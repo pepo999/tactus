@@ -1,0 +1,12 @@
+node_modules/
+dist/
+*.tsbuildinfo
+.claude/
+.env
+*.env
+
+# Source material kept on the laptop only, not uploaded: scans of the treatise and scores (IMSLP PDFs),
+# the Bach chorale encodings (the extracted notes are in src/ear/chorales.ts) and the owner's original cloud picture.
+*.pdf
+data/
+purepng.com-*.png

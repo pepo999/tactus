@@ -1,0 +1,97 @@
+/**
+ * Score of a completed exercise, out of 100, with a passed / not passed outcome.
+ * The weights are the project owner's decisions (see CLAUDE.md):
+ * - one error alone still passes; one error with one suggestion, or two errors, do not;
+ * - an exercise without errors can still fail if it sounds bad (many suggestions,
+ *   few imperfect consonances, little contrary motion).
+ */
+import { motionBetween, type Exercise } from '../core';
+import { harmonicPoints, isImperfectConsonance } from './analysis';
+import type { Violation } from './types';
+
+export const SCORING = {
+  errorPenalty: 38,
+  suggestionPenalty: 4,
+  /** Below this share of imperfect consonances, up to `ratioPenalty` points are lost, in proportion. */
+  imperfectTarget: 0.5,
+  /** Below this share of contrary motion, up to `ratioPenalty` points are lost, in proportion. */
+  contraryTarget: 0.4,
+  ratioPenalty: 15,
+  passMark: 60,
+} as const;
+
+export interface ScoreBreakdown {
+  readonly errors: number;
+  readonly suggestions: number;
+  /** Remarks are shown to the user but cost nothing. */
+  readonly remarks: number;
+  /** Share of harmonic intervals that are imperfect consonances (0-1). */
+  readonly imperfectShare: number;
+  /** Share of moves (at least one voice moving) in contrary motion (0-1). */
+  readonly contraryShare: number;
+  readonly errorPenalty: number;
+  readonly suggestionPenalty: number;
+  readonly imperfectPenalty: number;
+  readonly contraryPenalty: number;
+}
+
+export interface Score {
+  /** 0-100, rounded to an integer. */
+  readonly score: number;
+  readonly passed: boolean;
+  readonly breakdown: ScoreBreakdown;
+}
+
+/** Scores an exercise (the shares of imperfect consonances and contrary motion are those of the outer voices) from the violations `checkExercise` found in it. */
+export function scoreExercise(exercise: Exercise, violations: readonly Violation[]): Score {
+  const errors = violations.filter((v) => v.severity === 'error').length;
+  const suggestions = violations.filter((v) => v.severity === 'suggestion').length;
+  const remarks = violations.length - errors - suggestions; // remarks never change the score
+  const imperfectShare = imperfectConsonanceShare(exercise);
+  const contraryShare = contraryMotionShare(exercise);
+
+  const breakdown: ScoreBreakdown = {
+    errors,
+    suggestions,
+    remarks,
+    imperfectShare,
+    contraryShare,
+    errorPenalty: errors * SCORING.errorPenalty,
+    suggestionPenalty: suggestions * SCORING.suggestionPenalty,
+    imperfectPenalty: shortfallPenalty(imperfectShare, SCORING.imperfectTarget),
+    contraryPenalty: shortfallPenalty(contraryShare, SCORING.contraryTarget),
+  };
+  const total =
+    breakdown.errorPenalty + breakdown.suggestionPenalty + breakdown.imperfectPenalty + breakdown.contraryPenalty;
+  const score = Math.max(0, Math.round(100 - total));
+  return { score, passed: score >= SCORING.passMark, breakdown };
+}
+
+/** Full penalty at share 0, none at or above the target, linear in between. */
+function shortfallPenalty(share: number, target: number): number {
+  return (SCORING.ratioPenalty * Math.max(0, target - share)) / target;
+}
+
+function imperfectConsonanceShare(exercise: Exercise): number {
+  const points = harmonicPoints(exercise, 0, exercise.voices.length - 1);
+  if (points.length === 0) return 0;
+  return points.filter((point) => isImperfectConsonance(point.interval)).length / points.length;
+}
+
+function contraryMotionShare(exercise: Exercise): number {
+  const points = harmonicPoints(exercise, 0, exercise.voices.length - 1);
+  const motions = points.slice(1).map((current, index) => {
+    const previous = points[index];
+    return previous
+      ? motionBetween(
+          previous.upper.note.pitch,
+          current.upper.note.pitch,
+          previous.lower.note.pitch,
+          current.lower.note.pitch,
+        )
+      : 'noMotion';
+  });
+  const moves = motions.filter((motion) => motion !== 'noMotion');
+  if (moves.length === 0) return 0;
+  return moves.filter((motion) => motion === 'contraryMotion').length / moves.length;
+}

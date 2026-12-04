@@ -1,0 +1,561 @@
+# Counterpoint Trainer
+
+The app is called **Tactus** for now (owner's choice, may change later; it was Azoth, then Remì). It is the display name only
+(`appName` in `src/app/strings.it.ts` and the page title in `index.html`); the project, package and
+storage key names keep "counterpoint-trainer" so saved settings are not lost if the name changes.
+
+Mobile app for learning species counterpoint following Fux (*Gradus ad Parnassum*).
+Sections: exercises with automatic correction, random/curated cantus firmus, theory (opened
+from inside the exercises with a "?" button), ear training.
+
+## Language conventions
+- Code, comments, commit messages, docs: **English**.
+- The app UI and theory content: Italian first, structured for i18n later.
+
+## Tech stack (decided)
+- TypeScript everywhere, strict mode.
+- Rules engine: pure TypeScript, no UI or platform dependencies.
+- Mobile shell: Capacitor (web app in a native wrapper).
+- Notation rendering: VexFlow (rendering only; owner's choice).
+- Notation input: custom, constrained editor (NOT a general-purpose score editor).
+- Audio: Tone.js.
+- Tests: Vitest.
+
+## Architecture
+Five strictly separated layers:
+1. `core/` — music model (Pitch, Interval, Note, Voice, Exercise) and the seeded
+   random generator. No I/O, no UI.
+2. `rules/` — rules engine. Each rule is a pure function:
+   `(exercise) => Violation[]`, where a Violation has position, rule id and an explanation.
+3. `generator/` — cantus firmus generation and the solver. Uses `core/` and
+   `rules/`; never re-implements a rule.
+4. `ear/` — ear training: exercise generators and answer checkers. Reuses `core/`
+   (and the seeded random generator); does not depend on `rules/`.
+5. `app/` — UI, notation editor, audio, progress storage.
+
+Key principle: **the same rules engine is used for checking user answers AND for
+generating cantus firmus.** Never duplicate rules between checker and generator.
+
+## Requirements
+- Species 1 first (two voices), then species 2–5, then three/four voices.
+- Correction distinguishes **errors** (hard rule violations, e.g. parallel fifths/octaves)
+  from **suggestions** (stylistic issues). Avoid false errors.
+- A third kind of finding, the **remark** (owner's idea): neither an error, nor a
+  suggestion, nor plainly correct. It tells the user what Fux thought of a choice he
+  accepts or comments on (e.g. two fifths saved by a leap), so the user learns. A remark
+  never changes the score.
+- Feedback must show *where* and *why* an exercise is wrong.
+- **Score**: every completed exercise gets a score out of 100 and a passed / not passed
+  outcome. An exercise without errors can still score low (or fail) if it sounds bad:
+  e.g. few imperfect consonances, little contrary motion, many suggestions.
+  Weights and the pass threshold are the project owner's decision. Decided:
+  pass mark 60; one error alone passes, one error + one suggestion or two errors
+  do not (error −38, suggestion −4); imperfect consonances below 50% and contrary
+  motion below 40% cost up to −15 each, in proportion. See `src/rules/score.ts`.
+- Cantus firmus sources:
+  - examples from Fux;
+  - chorale melodies (simplified if necessary);
+  - randomly generated.
+- Every exercise has a `source` field (author, work, or "generated"),
+  displayed in small text in the UI.
+- Tonality: exercises are written either in one of Fux's six modes (on its natural
+  final or transposed) or in a major/minor key. Both are supported everywhere,
+  including generation.
+- Random generation: constraint-based with backtracking, reproducible via a **seed**.
+  Parameters: tonality (any mode or key, on any tonic/final), length (8–14 notes).
+- Cantus firmus rules, decided by the owner (Fux states none; his six are the reference):
+  - errors: start and end on the tonic; end 2→1, or 7→1 with the raised leading tone
+    (not in Phrygian); only diatonic notes (in minor/modes the raised leading tone only
+    before the final); the counterpoint's forbidden leaps; no repeated notes; range at
+    most an octave;
+  - suggestions: the counterpoint's melodic suggestions (leap recovery, consecutive
+    leaps, outlined tritone, single high point) and at most a third of the moves as leaps;
+  - a generated cantus firmus has no errors and no suggestions.
+- Solver (two voices): finds a valid counterpoint over a cantus firmus (to reject unsolvable
+  cantus firmus and to show an example solution). Species 1: `src/generator/solver.ts`; species 2, 3 and 4: `src/generator/solver2.ts`; species 5: `src/generator/solver5.ts` (draws a rhythm per bar, then searches pitches).
+  It looks for a solution with no suggestions first (budgeted), then for one with no
+  errors (exhaustive). Every generated cantus firmus has a first-species solution both
+  above and below.
+
+## Work order and playback (owner's decisions)
+- Counterpoint section first (species 2-5, then 3-4 voices, then the app for it);
+  the ear training section comes after it. The famous-melodies scores will be provided
+  by the owner when the counterpoint section is done.
+- Playback in the counterpoint section: the user can play an exercise both when it is
+  completed and while working on it (the notes entered so far, with or without the
+  cantus firmus). Keep it light: synthesized sound, no sample files. The pure part
+  (voices -> timed notes, ties merged, rests silent) lives in `core/playback.ts`; only
+  the sound itself (Tone.js) is in `app/`.
+- Repeated notes (owner's idea, for every kind of exercise now and later): when a voice plays the same pitch twice in a row
+  with no silence between, the first note is cut short by a small gap (a "breath", `REPEAT_GAP_SECONDS` = 0.07 s, at most 30%
+  of the note) so the two can be told apart. It is done in `toSeconds` (`core/playback.ts`), the one place every playback
+  goes through, so counterpoint, ear training and any later section (composition, harmony) get it without extra work. Tied
+  notes are one sound and are not affected; the notes of a chord or of different voices neither.
+- Audio level (owner reported distortion with two voices): every voice peaks at full level, so voices
+  plus the tails of earlier notes used to add up to 1.6-3.6 times the maximum (clipping). The synth now
+  has per-waveform headroom (`HEADROOM_DB` in `core/soundSettings.ts`) and a limiter before the output
+  (`app/audio.ts`); measured offline with two voices at 72 and 200 bpm: peak at most 0.9, no clipped
+  samples. Check three and four voices by ear when the editor supports them.
+- Sound settings (owner's request): a settings screen where the user changes the
+  waveform (sine, triangle, square, sawtooth, supersaw) and the envelope (attack, decay,
+  sustain, release) of the synthesized sound, with a few presets and a "play test note"
+  button. The supersaw (owner's request) is 7 slightly detuned sawtooth oscillators
+  (Tone.js "fatsawtooth"; constants in `core/soundSettings.ts`); it costs 7 oscillators per
+  note, so check it on a real phone with 4 voices. The detune is set by a "width" slider
+  from 0 to 1 (0 = no detune, 1 = 25 cents), shown only when the supersaw is selected;
+  default 0.3 because the owner found full width too wide.
+  Settings are saved with the progress storage and apply to counterpoint playback and
+  to ear training (this is the "timbre" option listed there). The settings model and its
+  validation (ranges: times in seconds, sustain 0-1) are pure and live outside `app/`,
+  so they can be tested; only applying them to the synth is in `app/`.
+
+## UI specifications (owner's requests)
+- Themes (settings screen, saved with the progress storage; colours as CSS variables so
+  a theme is just a set of values):
+  - light (default, shown as "Paper"): beige, a gradient from a darker bottom (`#dcc7a0`) to a lighter top
+    (`#f6eedc`), made to look like old paper: a fine grain on the page and the cards, a
+    soft vignette, and random "dirt" (specks, mostly near the edges, and faint stains), generated
+    by code (`src/app/paper.ts`, pure and seeded, drawn by `src/app/decor.ts`);
+  - dark (shown as "Night"): blue, an elegant dark mode, a gradient from a darker bottom (`#04090f`) to a
+    lighter top (`#070e1c`, very subtle) and small light dots like stars, some of them twinkling (`src/app/stars.ts`,
+    pure and seeded);
+  - Hidden for now (owner's decision, before the first public upload): the Trippy theme below stays in the code (`HIDDEN_THEMES` in `theme.ts`) but is not offered in the settings, and a saved "trippy" falls back to Paper.
+  - dreamy (shown as "Dreamy"; was "special", old saved settings are migrated): light dreamy pink, a gradient from `#d6a9c4` at the bottom to `#ebcade` at the top
+    (owner's hues), with small realistic white clouds in the sky (one cloud picture, `src/app/assets/cloud1.webp`, now drawn by code with `scripts/makeCloud.py`: puffs, fractal noise and
+    lighting, no outside image so no licence issue; the owner's own PNG, of unclear licence, was dropped and is not shipped; a flat vector
+    cloud was rejected earlier, the owner wants them realistic). The clouds are scattered at random
+    (new sky at every start, `src/app/clouds.ts`, pure and seeded): random positions, sizes
+    (some a bit bigger, about one in five 1.5 times bigger than the usual largest) and mirroring, never touching, not in rows. They are drawn behind
+    the content, so cards and buttons hide the part of a cloud under them. Decorative only:
+    fixed, not animated; it must not slow the app or hide the notation.
+- Notation colours (owner's request): everything drawn on the staff uses the theme's text colour, stems, flags,
+  beams and the short ledger lines of notes outside the staff included (VexFlow draws these in black unless told
+  otherwise, which cannot be seen on Night); ledger lines are a little thicker (1.5) so the note's position can
+  be read. A note with a finding keeps its finding colour.
+- Names in the settings screen (owner's request): the waveforms are shown in English (Sine, Triangle, Square,
+  Sawtooth, Supersaw) and the themes by one word (Paper, Night, Dreamy), without colours in brackets.
+- Home page: four choices: counterpoint training, ear training, rhythmic solfeggio, settings. More entries
+  may be added later. There is no separate "theory" entry: theory is reached from inside
+  an exercise (see below).
+- Counterpoint flow: the user picks "counterpoint training", then the species and the
+  number of voices, then enters the exercise.
+- Note editor (counterpoint, two voices, species 1-5; `src/app/editor/`, pure model + tap hit-testing, and
+  `src/app/screens/exercise.ts`; decided by Claude on the owner's delegation, to be reviewed). It is
+  constrained, not a score editor: the species fixes the rhythm, so each bar is a row of empty **cells**
+  (dashed circles on the staff) that the user fills.
+  - Tap the staff of the counterpoint: the note goes in the nearest cell at the tapped line or space,
+    spelled as the mode or key does (B natural in Dorian on D, B flat in Dorian on G); tapping the same
+    pitch of an existing note only selects it (in species 5 a tap on any existing note or rest only selects
+    it, owner's request: change it with the toolbar, or clear it first). A cursor shows the selected cell; a short sound plays
+    the note placed.
+  - Toolbar: up/down by step, sharp / natural / flat (sharp and flat switch between the sign and the
+    mode's own note, for the raised leading tone), rest, tie, clear, undo.
+  - Rests only in the very first cell (species 2-5, a minim or crotchet rest). Ties only in species 4 and
+    5, from the second minim of a bar to the first minim of the next, never into the last bar; the next
+    note takes the same pitch and the tied notes move together; a tie can never end on a different pitch.
+  - Species 5 (owner's request, decided with the owner): the user chooses the note values, not a rhythm for
+    the bar. A palette of semibreve, minim, crotchet and quaver sets the value of the next note; a bar starts as
+    one empty cell, and the time left after each note becomes new empty cells (dashed circles); the cursor goes
+    on to the next empty one. Choosing a value while a note or rest is selected changes it (shorter frees time,
+    longer silently overwrites what follows, undo restores; a tied note must be untied first). The editor blocks
+    what species 5 does not allow: a value is greyed out when no florid pattern can still be completed with it
+    (e.g. a quaver only at the second or fourth crotchet, a semibreve only in the last bar). Rests only as the
+    very first event (minim or crotchet); a tie from a weak-half minim makes the minim in the empty next bar.
+    The pure bar-filling logic is `src/app/editor/metre.ts` (no species in it, to be reused by possible
+    future editors, see "Future ideas"); the patterns, rest and tie predicates are `floridPatternsFor`,
+    `floridRestAllowed` and `floridTieAllowed` in `src/rules/species5.ts`, which the rule `species5Rhythm`
+    and the editor both use. Species 1-4 have a fixed rhythm (no palette); the last bar is a semibreve.
+  - Listening: "all" (with the cantus firmus) or "counterpoint only", at 72 quarter notes per minute,
+    also while the exercise is incomplete (empty cells are silent); a stop button.
+  - "Verifica" is enabled only when every cell is filled. It shows the score out of 100, passed or not,
+    and every finding in Italian (errors, suggestions, remarks) with its bar; the notes involved are
+    coloured by their worst finding. Any edit clears the result.
+  - Three and four voices (first species only): the setup has "Voci" and, with more than two voices, "Il
+    canto fermo è nella voce" (superiore/centrale/inferiore, or soprano/contralto/tenore/basso). The user
+    writes every other voice on its own staff (tap the staff of the voice; treble clef for the upper half,
+    bass for the lower half). Choosing three/four voices sets the species to 1, choosing another species
+    sets two voices. A generated cantus firmus is only kept if the solver can complete it in that
+    arrangement (up to 8 seeds are tried). "Counterpoint only" plays all the voices but the cantus firmus.
+    Checking uses `rules/multivoice.ts`.
+  - Saving the work in progress (owner's request): every change is saved at once (`src/app/work.ts`, key
+    `counterpoint-trainer.work`, format in `src/app/editor/serialize.ts`, read strictly: a damaged slot is
+    dropped, never a crash). There is one slot for each species and number of voices, so going back to a menu
+    entry (or switching species/voices in the setup, which no longer asks to confirm) brings back what was
+    there, with its cantus firmus; changing tonality, length, position or the cantus firmus still asks before
+    discarding. The undo history and the selection are not saved.
+  - "Mostra una soluzione": writes a solution of the solver (any species, two to four voices; a new one each
+    time) into the exercise, after a confirmation if there is work; it can be undone. While the solution is
+    on the page "Verifica" is disabled (owner's request) and a note says so; undoing back to before the
+    solution enables it again. The lock is not saved: after a restart the solution counts as the user's work.
+  - Score explanation: an exercise without errors or suggestions can still score below 100, because the
+    shares of imperfect consonances (target 50%) and contrary motion (target 40%) lose points in proportion
+    (e.g. 47% and 38% give 98). The result shows these lost points ("Punti persi") when there are any.
+  - Setup of the cantus firmus (owner's request): two settings, "Modo" (the six modes; Ionio is major and
+    Eolio is minor: the rules treat a key and the mode of the same scale alike, so no separate major/minor
+    entries) and "Tonalità" (the tonic / final: C D E F G A B, B♭ E♭ A♭ F♯ C♯, no D♭ (owner prefers C♯) and no G♯ (owner prefers A♭); only those whose
+    scale needs no double accidentals (at most 7 accidentals: a few modes on C♯, F♯ do need doubles and are left out, double accidentals are not supported by the pitch model or the notation); `src/app/tonalityChoice.ts`). So A minor is
+    "Eolio" on La. A saved exercise written in a key is shown as the matching mode. A new exercise starts with a random mode and tonic,
+    favouring the common modes (major, minor, Dorian...) and the tonics with fewer accidentals; a saved
+    exercise comes back as it was, but only if something was written in it: an empty exercise is made again
+    (new mode, tonic and cantus firmus) every time the screen is opened (owner's request). The "Nuovo canto fermo" button also picks a new random mode and tonic (owner's request); changing the mode, tonic or length by hand keeps the others.
+  - The "?" help for three and four voices has its own text and a solver-built example
+    (`THEORY_MULTI_IT`).
+  - Species 2 in three and four voices (built, rules to be reviewed by the owner): one active voice moves in
+    minims, the other voices being written are in semibreves (Fux's model); the setup has "La voce che segue la
+    specie" (any voice but the cantus firmus). The editor keeps `active` in its state (saved with the work;
+    older saves default to the first written voice); rests and ties only in the active voice; the only tie
+    is from the weak half of the third-last bar into the penultimate bar (Fux p. 96). A cantus firmus is
+    only kept if the skeleton in semibreves can be completed (`hasMultiSolution`, up to 8 seeds); the
+    solution button can still fail on a hard case ("no solution": press again, it draws a new one). A
+    solution takes about 0.3-10 s (4 voices, with the active voice below the cantus firmus, can take much
+    longer: the skeleton search is the slow part). The "?" help has its own text and a solver-built example
+    (`THEORY_MULTI_SPECIES2_IT`).
+  - Species 3 in three and four voices (built the same way, rules to be reviewed): the active voice moves in
+    four crotchets (a crotchet rest may open it; no ties), the cadence note of the penultimate bar is its last
+    crotchet; its pair rules are those of species 3 (dissonance on beats 2-4 only as passing notes or the
+    cambiata, fifths/octaves on consecutive downbeats a remark); the solver writes consonant crotchets over the
+    skeleton, so a solution usually has a few suggestions. Help text: `THEORY_MULTI_SPECIES3_IT`.
+  - Species 4 in three and four voices (built, rules to be reviewed): the active voice syncopates (a minim rest
+    may open it; the weak half is tied over the barline, never into the last bar); the chord of a bar is the
+    note struck on the weak half (the first sounding note in bar 1), "retardatione sublata"; pair rules are
+    those of species 4 (a held dissonance must be a second, fourth or seventh, resolved by a step down; a
+    perfect fourth between two upper voices counts as a consonance there too; parallels are tested on the weak
+    halves). The solver searches the chords with an extra condition (`accept` in `solveMulti`): the held note
+    must be consonant with the other voices of the next bar, or resolved by a step down onto the chord note.
+    A solution takes 2-40 s (the chord search is the slow part) and often finds nothing when the active voice
+    is the lowest one ("no solution": press again or change the voices). Help text `THEORY_MULTI_SPECIES4_IT`.
+  - Species 5 in three and four voices (built, rules to be reviewed): the active voice is florid as in two
+    voices (the user chooses the note values on its staff; the other voices are semibreves; the palette acts
+    on the active voice only); the chord of a bar is its first struck note (in the penultimate bar its last
+    note, the cadence); pair rules are those of species 5. The solver draws a figure per bar (no ties, no
+    rests, no limping crotchets, never the same figure twice in a row) and fills it with notes consonant with
+    all the other voices, so its solutions have no errors but many suggestions (repeated notes, leaps).
+    Help text `THEORY_MULTI_SPECIES5_IT`.
+  - Species 2-5 in three and four voices are all built now; none of them is validated against Fux's own
+    three- and four-part examples (the printed figures were not decoded), only against own cases and solver output.
+- Counterpoint menu (built): the five species, each with "two voices" available and "three voices" /
+  "four voices" available for every species. Picking a species opens the exercise with that species selected.
+- Playback tempo (owner's request): every playback (exercises now, ear training later) uses a tempo in
+  quarter notes per minute (bpm), 30-240, default 72, with a number box and - / + buttons
+  (`src/app/tempoControl.ts`) on the exercise screen and in the settings; it is saved with the settings.
+  The value and its validation are pure (`clampTempo` in `core/playback.ts`).
+- Tuning (owner's request): the settings screen has "Intonazione", the frequency of A4 in Hz, 400-480, default 440, number box with
+  - / + and a reset (`src/app/tuningControl.ts`, pure part `core/tuning.ts`); saved with the settings (`AppSettings.tuning`) and applied
+  to every playback in `app/audio.ts` (`setTuning`, `frequencyOf`).
+- Tempo of a new melody (owner's rule): every new dictation melody, generated or famous, sets the tempo by its note values
+  (`suggestedTempo` in `ear/dictation.ts`): 60 bpm with sixteenth notes, 120 with only crotchets and longer notes, 90 in between
+  (quavers, no sixteenths; Claude's choice for the gap in the rule). The user can then change it.
+- Dictation setup and "Nuova melodia" (owner's request): a generated melody comes in a new random mode and tonic and the setup shows them;
+  a famous melody shows its own mode and tonic in the setup, with the two choices disabled.
+- Confirmations (owner's request): "Nuova melodia" (dictation) and "Nuovo canto fermo" (counterpoint) never ask for confirmation; the
+  other setup changes ask only while an exercise is in progress, not after "Verifica" or after the answer was shown.
+- Settings from the exercise (owner's idea): a gear button next to the "?" opens the settings screen on top
+  of the exercise (the same screen stack), so the user can change sound, tempo or theme and come back with
+  the exercise untouched. The tempo box of the exercise follows changes made there. The exercise's own
+  setup (species, cantus firmus) stays on the exercise page.
+- Theory help (owner's idea, replaces the theory section of the home page): a "?" button at
+  the top of the exercise screen opens the rules of the selected species (and number of
+  voices) with examples. Whether it is a pop-up or a separate page is left to Claude
+  (a full-screen overlay on the exercise screen is the likely choice on a phone). The
+  examples can be rendered with the same notation component as the exercises, and the rule
+  text comes from the decisions recorded in this file, in Italian first. Closing it must
+  return to the exercise exactly as it was: the notes already entered, the selection and
+  the playback settings stay untouched, so the exercise screen is only covered, never
+  unmounted or reset. The same "?" idea can serve other sections later (e.g. ear training).
+  Built as a full-screen page on the screen stack (`src/app/screens/theory.ts`; the text is in
+  `src/app/theory/content.it.ts`, to be kept in step with the rules decided in this file): the
+  rules of the species by topic, Fux's own examples drawn with the notation component (species
+  1-4; species 5 has one built by the solver, as no Fux example was validated; the first species
+  also shows a pupil mistake with the wrong notes in red), and how the score works. First species in three and
+  four voices has its own page. The exercise screen is hidden below it, with its notes and scroll position kept.
+
+## Ear training section
+- Solfeggio, first version (built; its own entry in the main menu, not under ear training: owner's decision, it is reading and playing, not listening): `src/ear/rhythm.ts` (pure: seeded 4/4 rhythm of 4-16 bars with quavers,
+  semiquavers, dotted notes, rests and syncopations, never only rests in a bar and starting/ending on a note; the times of the
+  taps asked for; grace time = a third of the shortest gap between taps, kept between 0.06 and 0.15 s, to be tuned by trying it;
+  `matchTaps`: each wanted time takes the nearest tap within the grace time, a tap answers one note only, extra taps are
+  errors), `app/notation/rhythmRender.ts` (VexFlow, one line, one long row, with `xOf` for time -> position) and
+  `app/screens/solfeggio.ts`. Press "Suona": four clicks of count-in, then the passes of the rhythm go round with a
+  metronome until the pass is right or "Stop" (the rhythm itself is only heard with "Suona anche il ritmo" or "Ascolta il
+  ritmo"; Claude's reading of the owner's note, to confirm). Taps come from a pad one third of the screen high, full width
+  (`pointerdown`, the event's own time stamp); they are drawn on a second dashed line under the rhythm: filled circles for
+  the taps that answered a note, red filled for taps not asked for, red hollow where a note was missed. The sheet scrolls
+  sideways with the playing position; a bar is a third of the width (at least 120 px) so the playing bar and two more are
+  always in view. The count of the taps of a pass is judged at its end; the early taps of the first note belong to the pass
+  they lead into. Latency: the output delay of the audio context is added to the start time, and a setting "Ritardo del tocco"
+  (`AppSettings.tapOffset`, ms, -300..300) corrects the rest. Tempo is the general one (with the box on the screen).
+  Real phone testing is needed for the grace time, latency and the sight-reading view.
+- Exercise types, in this order of implementation:
+  1. Melodic intervals (ascending, descending), identify the interval.
+  2. Harmonic intervals (two notes together).
+  3. Melodic dictation: the app plays a melody (sound player), the user fills in an
+     empty staff with the heard notes using the same constrained note-entry editor
+     used for counterpoint exercises, and the answer is checked, showing which notes
+     are wrong. Melodies can be generated (seeded) or taken from a library of famous
+     melodies.
+- Interval recognition (built, types 1 and 2): `src/ear/intervals.ts` (seeded question, playback events, check; intervals by
+  semitones, a tritone is one answer) and `src/app/screens/intervals.ts` (`intervalsScreen('melodic'|'harmonic')`). Melodic:
+  melodic questions are randomly ascending or descending and the direction is shown in the question (no direction setting); harmonic: two notes together. No difficulty levels (owner's decision): all twelve intervals (m2 to octave, tritone included) are always asked. The answer buttons are the twelve intervals; the right one is marked after answering;
+  intervals answered wrongly in the session are asked more often (`weights`). Range G3-C6, tempo of its own (`AppSettings.intervalTempo`, default 60 bpm, set in the global settings page; owner: no tempo box on the interval screens). Not done:
+  saving the per-interval progress, interval set / register options.
+- Melodic dictation, first slice (built; owner's idea): the first note is given (a reference, for ears without
+  absolute pitch) and so are the bars and the note values; the user fills in the pitches of the empty cells,
+  and "Verifica" is enabled when all are filled; wrong notes are coloured and listed, the score is the share
+  of right notes (a note counts as right at the same sounding pitch). "Mostra la risposta" writes the answer
+  and disables "Verifica" until it is undone, as with the counterpoint solutions. The melody is played at the tempo of the settings; the tonic chord before it is an option in the setup ("Accordo iniziale", off by default, owner's request). Pure part: `src/ear/` (`melody.ts`, `dictation.ts`); screens
+  `src/app/screens/earMenu.ts` and `dictation.ts`, which reuse the counterpoint editor model with one written
+  voice. Generated melodies (seeded) have no difficulty levels (owner's decision): one profile `PROFILE`, 4-6 bars, minims,
+  crotchets and quaver pairs, leaps up to a sixth (about half of the moves), range a ninth. Rules: diatonic, 4/4, the last bar one semibreve on
+  the tonic reached by a step, start on the tonic, third or fifth, no repeated notes, a leap larger than a third
+  is recovered by a step the other way, no two leaps the same way, one highest note, few leaps. Mode and tonic
+  are random at entry and then chosen by the user. Harder on request (owner found it always 100): notes written on the staff do not sound by default
+  (setup checkbox "Suono mentre scrivo"; the given first note always sounds when tapped); medium and hard melodies have more
+  leaps (`leapChance`, `leapShare` in `PROFILES`); setup option "Alterazioni" = "Da scrivere": the staff has no key signature
+  (plain C) and the user puts every accidental with the ♯/♮/♭ buttons, checking is by sounding pitch; the melody and the tonic
+  chord keep the real mode and tonic. This also suits famous melodies (original key and mode kept, only the signature hidden;
+  the random setup does not apply to them). Not done yet: no saving of progress, no per-pattern error
+  tracking, no timbre/register options, the intervals exercises, and the famous melodies (to be added to the
+  same dictation screen when the owner's scores are provided).
+- Famous melodies, how they are transcribed (the PDFs in the project folder are scans, so no automatic parsing: OMR software
+  is not installed and would be a new dependency): Claude reads the page image zoomed on the melody staff and writes the
+  tune into `src/ear/famous.ts` (compact bar notation, `FamousMelody`, source file + number + page + bars noted, original key
+  and mode kept, grace notes left out, rests absorbed by the note before because the dictation has no rests, long tunes
+  cut into excerpts); the owner checks each one by ear. Two are in so far (Du, du liegst mir am Herzen, Kong Christian). Note values in the ear module are counted in sixteenths of a semibreve (`UNITS_PER_SEMIBREVE`), so sixteenth notes are supported (owner: also for a possible free composition later); generated bars may have four semiquavers. Displayed source of a famous melody: only "composer, title" (plus the bars, e.g. "bb. 1-8", when it is an excerpt of a larger work; owner's request); file and page are kept in `origin` for us. More melodies: the Bach chorales (owner's choice, downloaded by Claude into `data/bach-370-chorales/` from C. S. Sapp's digital edition, github.com/craigsapp/bach-370-chorales, Humdrum **kern, licence CC BY-NC-SA 4.0, see `LICENSE.txt` there): `scripts/extractChorales.py` writes the first two phrases of the soprano (up to the second fermata; only the first if the two do not fit) of each chorale that fits (one key signature and metre, no rests, writable note values, no tie over a barline; 276 of 370) into `src/ear/chorales.ts` (generated, do not edit). Shown as "Johann Sebastian Bach, <German title> (BWV n), batt. a-b". Also songs of the OpenScore Lieder corpus (CC0 1.0, github.com/OpenScore/Lieder; only Brahms, Schubert, Schumann and Fanny Hensel so far): `scripts/extractLieder.py` reads each MuseScore file from the network (not kept), takes the opening of the vocal line (from the first sung note, at most 8 bars, up to the first rest, tuplet, grace note, change of key or metre; 3+ bars, range G3-C6; 148 songs) and writes `src/ear/lieder.ts` (generated). The mode is major or minor, chosen from the key signature and the last note of the vocal line. Shown as "Composer, song (set), batt. a-b". Owner's rule for new sources: free licences only (public domain, CC0, FOSS), nothing non-free. Bach's melodies are public domain, but the encoding is NC-SA: only our extracted notes are in the app, the `.krn` files are not shipped; if the app is ever sold, check this licence again. Chosen
+  by the "Nuova melodia" button (outside the setup, like "Nuovo canto fermo" in the counterpoint section), which picks at random between a generated melody and a famous one (never the same famous one twice in a row); changing mode or tonic in the setup gives a generated melody. The notation supports dotted notes and an
+  upbeat (`durationParts`, `firstMeasureLength` in `buildNotation`); a time signature is not drawn yet. The 101 Classics
+  book is a piano arrangement (copyright notice on the arrangement; the tunes are public domain) and a 1928/1993 edition: use
+  only the melodies, not the arrangement.
+- Famous melodies library (owner's request): classical and "modern", each with a
+  `source` (composer, work). Public domain only: classical works, folk/traditional
+  songs, hymns and carols, and popular songs old enough to be in the public domain.
+  Copyrighted songs are out unless the owner obtains licences. Transcribe only from
+  scores the owner provides in the project folder (IMSLP etc.), noting source and page,
+  never from memory.
+- Start easy and scale up: few intervals at first, then more; short stepwise
+  melodies in a clear tonal context, then longer and with leaps.
+- Configurable: interval set, register/range, timbre, tempo.
+- All exercises generated with a seed (reproducible, testable).
+- Track errors per interval/pattern and resurface weak ones (simple spaced repetition).
+- Synergy with counterpoint: cantus firmus (Fux, chorales, generated) can be reused
+  as dictation material, with the `source` field displayed.
+- Audio notes: browsers/iOS require a user gesture to start audio (Tone.js);
+  keep sample files small; test latency on a real phone.
+
+## Publishing as an installable web app (owner's plan: GitHub Pages, on the owner's second account)
+- Built: `public/manifest.webmanifest`, icons `public/icon-192.png`, `icon-512.png`, `apple-touch-icon.png` (the logo, cream on brown) and
+  `icon.svg`, a hand-written service worker `public/sw.js` (pages network-first, the rest cached on first use; registered in
+  `main.ts` only in production builds), relative `base: './'` (works under any repo path and in Capacitor), and
+  `.github/workflows/deploy.yml` (typecheck, build, publish `dist/` with Pages; needs Settings > Pages > Source: GitHub Actions).
+- Not uploaded (`.gitignore`): `node_modules`, `dist`, `data/`, the IMSLP PDFs, the owner's cloud PNG. `NOTICE.md` lists the sources and licences.
+- The owner commits and pushes (Claude never does); Capacitor stays an option for the Play Store later.
+
+## UI pass (owner's requests, built)
+- Icons: inline SVG in `src/app/icons.ts` (`icon`, `withIcon`, drawn with `currentColor`): main menu has a semibreve
+  (counterpoint), an ear, a snare with two sticks (solfeggio) and a gear (settings); the settings screen's waveform
+  choice is a row of buttons, each with a small icon of the wave shape (replaces the old `<select>`).
+- Logo (owner chose variant A): a line heart that is the head of a note (stem and flag), for Tactus = the beat and the heartbeat. It is the `logo` icon in `src/app/icons.ts` (after the title on the home page) and `public/icon.svg` (favicon; cream line on a brown rounded square). PNG icons for the phone install come with Capacitor.
+- Shape and type: one `--radius` CSS variable (4px) for all rounded corners (circles stay round). Fonts are
+  self-hosted, SIL OFL, in `src/app/assets/fonts/` (licence file there): Hanken Grotesk for text, Source Serif 4 for
+  headings (closest free look to Anthropic's site; a change of font is a CSS-only edit).
+- Theme "Trippy" (owner's idea, shown as "Trippy"): a rainbow tie-dye background, generated by code, pure and seeded
+  (`src/app/tiedye.ts`: spiral/pleat centres, bent hue field; painted once on a small canvas by `decor.ts`, new
+  pattern at every start); cards are nearly opaque so text stays legible.
+- Layout (second round): action buttons are centred (`.actions`); in the melodic dictation and the counterpoint exercise "Nuova melodia" / "Nuovo canto fermo" and "Mostra la risposta" / "Mostra una soluzione" are side by side at the bottom and "Verifica" is alone below them; the play buttons of a row have the same height; the settings gear is a toothed gear, centred in its button.
+- Layout (first round): in the melodic dictation "Nuova melodia" sat under the sheet; in the interval screens the answers are in
+  rows (2nds, 3rds, 4th + tritone, 5th, 6ths, 7ths, octave) and "Riascolta" / "Prossimo" are in a bar fixed at the
+  bottom of the screen, within thumb reach (`has-bottom-bar`).
+
+## Future ideas (owner's, not started, not decided)
+- **Solfeggio (rhythm reading) section** (owner's note; the first version is built, see "Solfeggio, first version" in the ear section; what is not done yet: syncopation/ties, longer-term scoring, calibration screen): a random rhythm of 4 or more bars is
+  generated, without pitches, written like percussion music but with a single symbol (one line). The user presses
+  play; there is a 4-beat count-in, then the app records the user's taps on a big tap button (about 1/3 of the screen
+  high, full width) and compares them with the written rhythm in time. The taps are drawn on the staff in another
+  colour and on another line, so they can be told from the given rhythm. The rhythm loops (and keeps sounding) until
+  the user plays it right or presses stop. A grace time for the timing is needed (its size must be found by tests, and
+  probably depends on the tempo). The user can choose the number of bars. In this section the score does not wrap to a
+  new line but scrolls horizontally, to practise sight reading: at least two bars ahead of the playing position must
+  always be visible (to be tested on a real phone, otherwise sight reading becomes too hard). The pure parts (rhythm
+  generation with a seed, matching taps to onsets with a tolerance) go outside `app/`, to be tested; tap latency of
+  the device must be considered (calibration option maybe).
+- Two optional sections that may be added later, in this order, the second only "if we feel like it":
+  1. Harmony exercise: four-voice harmony writing and correction.
+  2. Free-form composition: the last thing to do, if ever.
+- Both would reuse a more general note-entry editor, where the user chooses the note values (and rests,
+  where allowed) one by one and the bar is validated against the metre, instead of the species fixing the
+  rhythm. This is why the fifth species editor (choosing note values instead of a rhythm pattern from a
+  list) is being designed in a way that can be reused (owner's request).
+
+## Rules source of truth
+- Reference treatise: Fux. Where editions or interpretations differ, the decision
+  belongs to the project owner, not to Claude. If a rule is ambiguous, ask; do not guess.
+- Keys follow Fux's rules too (owner's decision). In minor, the raised 6th and 7th
+  degrees are allowed; the leading tone is required at cadences.
+- Species 1, decided by the owner:
+  - errors: dissonance (the 4th included), wrong opening/closing interval, missing
+    cadence (M6 -> octave or m3 -> unison, leading tone raised except in Phrygian),
+    perfect consonances reached by similar motion (parallel and hidden 5ths/8ves),
+    octave reached by a leap of the counterpoint from a wider interval in contrary
+    motion, unison reached or left by a leap of the counterpoint (a leap in the
+    cantus firmus is tolerated), unison in the middle, forbidden melodic leaps (augmented/diminished, 7ths, larger
+    than an octave, major 6th, descending minor 6th);
+  - suggestions: repeated notes (any number: Fux repeats a note three times),
+    more than 3 consecutive 3rds/6ths, leaps not
+    recovered by step in the opposite direction, consecutive leaps in the same
+    direction, outlined tritone, more than one high point, voices more than a 10th
+    apart, voice crossing;
+  - not flagged: "octava battuta" (10th to octave by contrary step), which Fux
+    leaves to the composer's choice;
+  - score only (not violations): proportion of imperfect consonances and of
+    contrary motion.
+- Species 2 (two minims per cantus firmus note; first minim = downbeat, second = weak
+  beat; opening minim rest allowed; last bar one semibreve), decided by the owner, from
+  Fux's Latin text pp. 56-62:
+  - errors: wrong rhythm or ties; dissonant downbeat; dissonant weak beat unless it is a
+    passing note (reached and left by step in the same direction; neighbour notes are
+    errors); penultimate bar not starting on a fifth (where the diatonic fifth is not
+    perfect, in any mode or key, e.g. Phrygian with the counterpoint below or the
+    second degree of a minor scale with it above: a sixth instead, "mi contra fa"); the cadence of species 1 on the weak beat of
+    the penultimate bar; two fifths or octaves on consecutive downbeats in similar motion
+    even with a note between; unison on a downbeat in the middle; the species 1 opening,
+    closing, parallel/hidden (adjacent notes) and melodic rules;
+  - remarks (no score change): two fifths/octaves on consecutive downbeats saved by a leap
+    of a fourth or more between them (Fux p. 58); a unison on a weak beat in the middle
+    (Fux uses it in his own examples);
+  - suggestions: the species 1 suggestions, with the consecutive thirds/sixths counted on
+    the downbeats only, and the leap-recovery one relaxed: after a leap of a fourth or
+    more a change of direction is enough (by step or leap), because Fux's counterpoint
+    leaps within the bar all the time.
+- Species 3 (four crotchets per cantus firmus note; opening crotchet rest allowed; last bar
+  one semibreve), decided by the owner, from Fux's Latin text pp. 63-66: the species 2
+  rules carry over (cadence, unison rules, melodic rules with the relaxed leap recovery,
+  thirds/sixths on the downbeats), except two where Fux's own examples (pp. 66-67) differ:
+  there is no rule for the first crotchet of the penultimate bar (Fux starts it on a
+  third), and fifths/octaves on consecutive downbeats are only a remark (`perfectsAcrossBar`,
+  Fux has octaves on bars 3-4 of his first example). Fux's two Dorian examples are fixtures.
+  Dissonance on the other crotchets (`src/rules/species3.ts`):
+  - errors: a dissonance on beat 2 or 4 that is not a passing note (reached and left by
+    step in the same direction); a dissonant beat 3, unless it is a passing note between a
+    consonant beat 2 and a consonant beat 4 (Fux's "diminutio saltus tertiae"); neighbour
+    notes; dissonances reached or left by leap;
+  - allowed exception, the cambiata (Fux p. 64-65): a dissonant beat 2 reached by step down
+    may leap a third down to a consonant beat 3.
+- Species 4 (syncopation; two minims per cantus firmus note, the second tied over the barline
+  to the first of the next bar where possible; opening minim rest allowed; last bar one
+  semibreve, not tied), from Fux's Latin text pp. 69-76, `src/rules/species4.ts`. Decided by
+  Claude on the owner's delegation ("you take care of this"), to be reviewed by the owner:
+  - errors: a dissonant downbeat that is not tied from the previous bar; a tied dissonance that
+    is not a second, fourth or seventh (with compounds); a tied dissonance not resolved by a
+    step down onto a consonance (never up, never by leap); a dissonant weak half in a bar
+    that prepares or resolves a tie (in a bar without ligature the weak half is free as in
+    species 2: passing notes only); parallel fifths/octaves/unisons on consecutive weak halves in
+    similar motion, "retardatione sublata" (this is how Fux's ban on 1-2 and 8-9 ligatures is
+    expressed; a leap of a fourth or more between them is a remark, as in species 2); the
+    species 2 opening, closing, cadence (the weak half of the penultimate bar is the 6th or 3rd),
+    parallel/hidden, unison and melodic rules;
+  - suggestions: a seventh in ligature with the counterpoint below the cantus firmus (Fux leaves
+    it out "by the authority of the classics", p. 72); a missed ligature (the weak half held over
+    the next cantus firmus note would be a consonance, not a unison, and the counterpoint strikes
+    another note: "no occasion is to be passed over", p. 74); the species 2 suggestions, except
+    that runs of thirds/sixths are not counted (the 7-6 chain is the species itself);
+  - remarks: a unison on a weak half (the 2-1 resolution), fifths/octaves saved by a leap;
+  - no rule for the first downbeat of the penultimate bar (7th or 2nd is typical, but a consonant
+    tie is not forbidden). Fux's first example (p. 74, Dorian above, read from the printed figures)
+    is a fixture; the second (counterpoint below) is unfigured and was not transcribed.
+- Species 5 (florid), from Fux's Latin text pp. 76-80, `src/rules/species5.ts`. Fux says nothing new
+  is needed "except the concinnity of the melody", so the rules are those of species 2-4 applied
+  by position in the bar (decided by Claude on the owner's delegation, to be reviewed):
+  - rhythm (error otherwise): each bar is a semibreve, two minims, minim + two crotchets, two
+    crotchets + minim, or four crotchets; the second or fourth crotchet may be two quavers (p. 76:
+    "in the second and fourth part of the bar"); the first note may be a minim or crotchet rest; a
+    note never crosses a barline except by a tie from a weak-half minim to the minim that begins
+    the next bar (never into the last bar); the last bar is one semibreve;
+  - dissonance: the downbeat follows species 4 (only a prepared, tied dissonance resolved by a step
+    down); elsewhere a dissonance is only a passing note, by step in one direction between two
+    consonances (neighbour notes and leaps are errors); the cambiata of species 3 is allowed; a
+    note tied over the barline is consonant;
+  - fifths/octaves on consecutive downbeats: error if fewer than three notes lie between them, a
+    remark otherwise (species 2 against species 3, where Fux does it); the species 4 "retardatione
+    sublata" test applies to neighbouring syncope preparations;
+  - suggestions: two crotchets at the start of a bar with no ligature after them (Fux's advice, p.
+    80: "the singing seems to limp"); the same bar figure more than three bars in a row; the
+    species 2 melodic suggestions;
+  - not validated against Fux's own florid examples (unfigured and hard to read); tested with own
+    cases and with solver output only.
+- Three and four voices, first species only for now (`src/rules/multivoice.ts`, solver
+  `src/generator/solverMulti.ts`; the cantus firmus may be in any voice). From Fux pp. 81-88, whose
+  rules for more parts are looser ("need not be observed so rigorously", p. 86); decided by Claude on
+  the owner's delegation, to be reviewed:
+  - errors: every voice consonant with the bass (the fourth is a dissonance against it); two
+    upper voices consonant or a perfect fourth apart (the bass supports it); outer voices open
+    on a perfect consonance (no fifth when the bass is a counterpoint voice); the last chord is on
+    the final in the bass, outer voices octave/unison, the others unison/octave/fifth (third
+    omitted); cadence: the bass and at least one upper voice make 6 -> 8 or 3 -> 1 in contrary
+    motion by step; parallel fifths/octaves/unisons between any two voices; the melodic errors of
+    species 1 for each counterpoint voice;
+  - suggestions: a fifth or octave reached by similar motion (hidden) between any two voices (Fux
+    allows it where unavoidable, p. 87); a chord with no third or no fifth over the bass, except the
+    first and last (p. 82: "the triad wherever nothing prevents it"; a sixth for the fifth avoids
+    parallels); unison in the middle; neighbouring voices more than a twelfth apart; voice
+    crossing; the melodic suggestions of species 1;
+  - remark: in the last move into a correct cadence, perfect-to-perfect motion with the bass (Fux,
+    p. 86: "because it cannot be otherwise"): no penalty;
+  - score: imperfect-consonance and contrary-motion shares are those of the outer voices;
+  - not validated against Fux's own three-part examples (the printed figures were not decoded);
+    species 2-5 in three or four voices are described below (one active voice, the others in first species);
+    with four voices and the cantus firmus in the bass the cadence can be impossible (the solver then
+    finds nothing).
+- Species 2-5 in three and four voices (in progress, species 2 first, then 3, 4, 5 one at a time). Owner's
+  decisions: Fux's own model, not "the same species in every voice": ONE active voice moves in the chosen
+  species (the user also chooses which voice is the active one) and the other counterpoint voices stay in
+  first species (semibreves), as in Fux's three- and four-part examples (Latin edition pp. 94-136: "in una
+  partium ... Minimas, reliquis autem duabus Semibreves"). In species 2 the active voice may tie into the
+  penultimate bar (Fux p. 96; judged like a species 4 syncopation); a major third in the last chord (Fux p.
+  96, "excused by necessity") is a suggestion, not an error; a minim leap of a third that saves two fifths
+  (Fux p. 94, only with more than two voices) is a remark. The other rules are proposed by Claude from
+  Fux and marked "decided by Claude on the owner's delegation, to be reviewed" below as they are written.
+  - Species 2 (`src/rules/multiSpecies.ts`, solver `src/generator/solverMultiSpecies.ts`; decided by Claude on
+    the owner's delegation, to be reviewed): the chord of each bar (the active voice's downbeat; in the
+    penultimate bar its weak half, the cadence note) is judged by the first-species rules for more voices
+    (opening, closing, cadence, triad, spacing, crossing, unison in the middle); the active voice against
+    each other voice gets the species 2 harmony rules (dissonant downbeat, weak half only as a passing
+    note, parallels), the complete species 2 set (rhythm, melody, leap recovery) against the outer pair;
+    the perfect fourth between two upper voices is allowed; the penultimate-bar fifth rule is dropped (it
+    clashes with another voice's cadential sixth; Fux does not keep it, pp. 96/123); hidden fifths/octaves
+    and a unison in the middle are suggestions, not errors; perfect-to-perfect motion into the final cadence
+    is a remark (p. 86). Not validated against Fux's own examples (the figures were not decoded); tested
+    with own cases and solver output. The solver builds a first-species skeleton, then fills the active
+    voice at random (about 80% of the fillings have no errors).
+- Fux's own solutions must pass without errors, in every species. Where a rule flags
+  them, the rule follows Fux (e.g. the final note does not count as a second high point;
+  a weak-beat unison is a remark, not an error).
+- Every rule must have tests derived from treatise examples
+  (correct and incorrect exercises).
+- Use public-domain sources only (e.g. old editions on IMSLP). Transcribe melodies
+  from those; do not copy modern editions.
+
+## Testing
+- Unit tests for every rule, with positive and negative cases.
+- Property test: generate many cantus firmus and assert all pass full validation.
+- Run tests before declaring any task done.
+
+## Glossary (Italian → code)
+| Italian | English / code name |
+|---|---|
+| canto fermo / cantus firmus | `cantusFirmus` |
+| contrappunto | `counterpoint` |
+| specie | `species` |
+| moto retto | `similarMotion` |
+| moto contrario | `contraryMotion` |
+| moto obliquo | `obliqueMotion` |
+| quinte parallele | `parallelFifths` |
+| ottave parallele | `parallelOctaves` |
+| grado congiunto | `stepwiseMotion` / `step` |
+| salto | `leap` |
+| consonanza / dissonanza | `consonance` / `dissonance` |
+| cadenza | `cadence` |
+| modo (dorico, frigio...) | `mode` (`dorian`, `phrygian`...) |
+
+## Working style
+- Small, focused tasks. One module at a time; do not scaffold the whole app at once.
+- Prefer clarity over cleverness. Keep functions small and typed.
+- Ask before adding dependencies.

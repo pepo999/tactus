@@ -1,0 +1,63 @@
+/**
+ * What the app saves between sessions (for now: theme and sound). The progress
+ * storage will grow here. Reading is forgiving: damaged or old data falls back
+ * to the defaults field by field.
+ */
+import { clampTempo, clampTuning, DEFAULT_SOUND_SETTINGS, DEFAULT_TEMPO, DEFAULT_TUNING, parseSoundSettings, type SoundSettings } from '../core';
+import { DEFAULT_INTERVAL_TEMPO } from '../ear';
+import { DEFAULT_THEME, isThemeId, type ThemeId } from './theme';
+
+export interface AppSettings {
+  readonly theme: ThemeId;
+  readonly sound: SoundSettings;
+  /** Quarter notes per minute, for every playback. */
+  readonly tempo: number;
+  /** Quarter notes per minute of the two notes of the interval exercises. */
+  readonly intervalTempo: number;
+  /** Milliseconds to take off the time of a tap (the delay of the phone's touch and sound), for the solfeggio. */
+  readonly tapOffset: number;
+  /** The frequency of A4 in Hz (the reference pitch of the sound). */
+  readonly tuning: number;
+}
+
+export const DEFAULT_APP_SETTINGS: AppSettings = { theme: DEFAULT_THEME, sound: DEFAULT_SOUND_SETTINGS, tempo: DEFAULT_TEMPO, intervalTempo: DEFAULT_INTERVAL_TEMPO, tapOffset: 0, tuning: DEFAULT_TUNING };
+
+export const STORAGE_KEY = 'counterpoint-trainer.settings';
+
+/** The part of the browser's Storage that is needed, so tests can pass a fake. */
+export interface KeyValueStorage {
+  getItem(key: string): string | null;
+  setItem(key: string, value: string): void;
+}
+
+export function parseAppSettings(data: unknown): AppSettings {
+  const source = (typeof data === 'object' && data !== null ? data : {}) as Record<string, unknown>;
+  return {
+    // the pink theme was first saved as "special"
+    theme: isThemeId(source.theme) ? source.theme : source.theme === 'special' ? 'dreamy' : DEFAULT_THEME,
+    sound: parseSoundSettings(source.sound),
+    tempo: source.tempo === undefined ? DEFAULT_TEMPO : clampTempo(source.tempo),
+    intervalTempo: typeof source.intervalTempo === 'number' ? clampTempo(source.intervalTempo) : DEFAULT_INTERVAL_TEMPO,
+    tapOffset: typeof source.tapOffset === 'number' && Number.isFinite(source.tapOffset) ? Math.min(300, Math.max(-300, Math.round(source.tapOffset))) : 0,
+    tuning: clampTuning(source.tuning),
+  };
+}
+
+export function loadSettings(storage: KeyValueStorage): AppSettings {
+  try {
+    const raw = storage.getItem(STORAGE_KEY);
+    return parseAppSettings(raw === null ? undefined : JSON.parse(raw));
+  } catch {
+    return DEFAULT_APP_SETTINGS;
+  }
+}
+
+/** Returns false when saving failed (private mode, storage full): the app keeps working without saving. */
+export function saveSettings(storage: KeyValueStorage, settings: AppSettings): boolean {
+  try {
+    storage.setItem(STORAGE_KEY, JSON.stringify(settings));
+    return true;
+  } catch {
+    return false;
+  }
+}

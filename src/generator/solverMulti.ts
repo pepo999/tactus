@@ -1,0 +1,176 @@
+/**
+ * Solver for three or four voices, note against note: given a cantus firmus
+ * and the voice it sings in (0 = highest), finds the other voices. It only uses
+ * the rules of `rules/multivoice.ts`; the cantus firmus generator is unchanged.
+ */
+import {
+  cantusFirmus,
+  comparePitch,
+  counterpoint,
+  exercise,
+  formatPitch,
+  intervalBetween,
+  note,
+  seededRandom,
+  type Exercise,
+  type Note,
+  type Pitch,
+} from '../core';
+import { checkExercise, isConsonance, multiCadence, multiClosing, multiVoiceRules, type Rule } from '../rules';
+import { cantusNotesOf, diatonicCandidates, type Solution } from './solver';
+
+export interface MultiSolveOptions {
+  readonly cantus: Exercise;
+  /** Number of voices, the cantus firmus included. */
+  readonly voices: 3 | 4;
+  /** Where the cantus firmus is: 0 = highest voice. */
+  readonly cantusVoice: number;
+  readonly seed?: number;
+  /** Skip the searches for a skeleton without suggestions (faster; used when only the chords matter). */
+  readonly relaxed?: boolean;
+  /**
+   * Extra condition on a chord at a bar, given the chord of the bar before (none for the first bar). Used when one voice
+   * is going to be written in another species over these chords. The final check is still the one of the caller.
+   */
+  readonly accept?: (bar: number, chord: readonly Pitch[], previous: readonly Pitch[] | undefined) => boolean;
+}
+
+const STEPS = 4000;
+const ATTEMPTS = 4;
+/** Suggestions allowed in the successive searches; the last one is exhaustive. */
+const TIERS = [0, 3, 8, Number.POSITIVE_INFINITY] as const;
+const EXHAUSTIVE_NODE_LIMIT = 120_000;
+/** Chords kept per bar before the search (the best by smoothness are tried first). */
+const MAX_CHORDS_PER_BAR = 400;
+
+type Chord = readonly Pitch[]; // one pitch per voice, highest first
+
+/** Every chord of the bar: strictly descending voices, each consonant with the bass, upper voices consonant or a perfect fourth apart. */
+function chordsFor(cantus: Exercise, cantusNotes: readonly Note[], bar: number, voices: number, cantusVoice: number, last: boolean): Chord[] {
+  const cf = (cantusNotes[bar] as Note).pitch;
+  const pool = new Map<string, Pitch>();
+  for (const position of ['above', 'below'] as const) {
+    for (const pitch of diatonicCandidates(cantus, cf, position, bar === cantusNotes.length - 2)) pool.set(formatPitch(pitch), pitch);
+  }
+  const candidates = [...pool.values()].filter((p) => intervalBetween(p, cf).number <= 13);
+  const chords: Chord[] = [];
+  const bass = voices - 1;
+  const build = (voice: number, chosen: Pitch[]): void => {
+    if (voice === voices) {
+      chords.push(chosen);
+      return;
+    }
+    const options = voice === cantusVoice ? [cf] : candidates;
+    for (const pitch of options) {
+      const above = chosen[voice - 1];
+      if (above && (last ? comparePitch(above, pitch) < 0 : comparePitch(above, pitch) <= 0)) continue;
+      const fits = chosen.every((higher) => {
+        const interval = intervalBetween(higher, pitch);
+        const perfectFourth = interval.number % 7 === 4 && interval.quality === 'perfect';
+        return isConsonance(interval) || (voice !== bass && perfectFourth);
+      });
+      if (fits) build(voice + 1, [...chosen, pitch]);
+    }
+  };
+  build(0, []);
+  return chords;
+}
+
+/** Smoothness of a move: steps and small leaps are good, repeated notes and big leaps less so. */
+function smoothness(previous: Chord | undefined, chord: Chord, cantusVoice: number): number {
+  if (!previous) return 1;
+  let weight = 1;
+  chord.forEach((pitch, voice) => {
+    if (voice === cantusVoice) return;
+    const before = previous[voice] as Pitch;
+    const size = intervalBetween(before, pitch).number;
+    weight *= size === 1 ? 0.2 : size === 2 ? 6 : size === 3 ? 3 : size <= 5 ? 1 : 0.3;
+  });
+  return weight;
+}
+
+/** Fux's harmony is the triad: a chord with a third and a fifth over the bass comes first. */
+function triadWeight(chord: Chord): number {
+  const bass = chord.at(-1) as Pitch;
+  const numbers = new Set(chord.slice(0, -1).map((pitch) => intervalBetween(pitch, bass).number % 7 || 7));
+  return numbers.has(3) && numbers.has(5) ? 6 : 1;
+}
+
+/** Counterpoint for the other voices without errors (and without suggestions if the budgeted search finds it), or undefined. */
+export function solveMulti({ cantus, voices, cantusVoice, seed = 0, relaxed = false, accept }: MultiSolveOptions): Solution | undefined {
+  const cantusNotes = cantusNotesOf(cantus);
+  if (cantusNotes.length < 3) throw new RangeError('The cantus firmus needs at least three notes');
+  if (cantusVoice < 0 || cantusVoice >= voices) throw new RangeError('The cantus firmus voice is out of range');
+  const bars = cantusNotes.length;
+  const random = seededRandom(seed);
+  const chordsByBar = cantusNotes.map((_n, bar) => chordsFor(cantus, cantusNotes, bar, voices, cantusVoice, bar === bars - 1));
+
+  const build = (line: readonly Chord[]): Exercise => {
+    const built = Array.from({ length: voices }, (_v, voice) =>
+      voice === cantusVoice
+        ? cantusFirmus(cantusNotes.slice(0, line.length))
+        : counterpoint(1, line.map((chord) => note(chord[voice] as Pitch, (cantusNotes[0] as Note).duration))),
+    );
+    return exercise({ tonality: cantus.tonality, voices: built, source: cantus.source });
+  };
+
+  // errors and suggestions that can already be seen in the beginning of the exercise
+  const prefix: readonly Rule[] = multiVoiceRules.filter((rule) => rule !== multiClosing && rule !== multiCadence);
+
+  const count = (violations: readonly { severity: string }[]) => violations.filter((v) => v.severity === 'suggestion').length;
+  const clean = (violations: readonly { severity: string }[], allowed: number) =>
+    !violations.some((v) => v.severity === 'error') && count(violations) <= allowed;
+
+  for (const allowed of relaxed ? TIERS.slice(2) : TIERS) {
+    const exhaustive = allowed === Number.POSITIVE_INFINITY;
+    for (let attempt = 0; attempt < (exhaustive ? 1 : ATTEMPTS); attempt++) {
+      const line: Chord[] = [];
+      const deadEnds = new Set<string>();
+      let steps = 0;
+      let nodes = 0;
+      const key = () => `${line.length}:${line.slice(-2).map((c) => c.map(formatPitch).join('/')).join('|')}`;
+
+      const extend = (): boolean => {
+        const bar = line.length;
+        if (exhaustive && deadEnds.has(key())) return false;
+        if (exhaustive && ++nodes > EXHAUSTIVE_NODE_LIMIT) return false;
+        const last = bar === bars - 1;
+        const previous = line.at(-1);
+        const ordered = random
+          .weightedOrder(chordsByBar[bar] ?? [], (chord) => {
+            let weight = smoothness(previous, chord, cantusVoice) * triadWeight(chord);
+            if (bar === bars - 2) {
+              // the cadence needs a major sixth or a minor third with the bass
+              const bass = chord[voices - 1] as Pitch;
+              const cadential = chord.slice(0, -1).some((p) => [6, 3].includes(intervalBetween(p, bass).number % 7));
+              if (cadential) weight *= 40;
+            }
+            return weight;
+          })
+          .filter((chord) => accept === undefined || accept(bar, chord, previous))
+          .slice(0, exhaustive ? undefined : MAX_CHORDS_PER_BAR);
+        for (const chord of ordered) {
+          if (!exhaustive && ++steps > STEPS) return false;
+          line.push(chord);
+          const candidate = build(line);
+          const ok = last
+            ? clean(checkExercise(candidate), allowed)
+            : clean(prefix.flatMap((rule) => rule(candidate)), allowed) && extend();
+          if (ok) return true;
+          line.pop();
+        }
+        if (exhaustive) deadEnds.add(key());
+        return false;
+      };
+
+      if (extend()) return { exercise: build(line), strict: allowed === 0 };
+    }
+  }
+  return undefined;
+}
+
+/** True when the cantus firmus can be completed to the given number of voices. */
+export function hasMultiSolution(options: MultiSolveOptions): boolean {
+  return solveMulti(options) !== undefined;
+}
+

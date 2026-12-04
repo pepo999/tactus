@@ -1,0 +1,552 @@
+/**
+ * The state of an exercise being written, and the only ways to change it. The
+ * editor is deliberately constrained (not a general score editor): the rhythm of
+ * every bar is fixed by the species, the user fills the cells with notes, and
+ * ties and rests exist only where the species allows them. Everything here is
+ * pure and immutable, so it can be tested and undone.
+ */
+import {
+  cantusFirmus as cantusFirmusVoice,
+  cantusFirmusOf,
+  counterpoint,
+  diatonicIndex,
+  duration,
+  exercise,
+  note,
+  rest,
+  type Alter,
+  type Duration,
+  type Exercise,
+  type Pitch,
+  type Species,
+  type Step,
+  type Voice,
+  type VoiceEvent,
+} from '../../core';
+import type { CounterpointPosition } from '../../generator';
+import { floridPatternsFor, floridRestAllowed, floridTieAllowed } from '../../rules';
+import { fitsSomePattern, offsetsOf, overwrite, normalize, type Piece } from './metre';
+import { clefFor, keyAlterations, type Clef, type NotationEvent } from '../notation/model';
+
+export type CellContent =
+  | { readonly kind: 'empty' }
+  | { readonly kind: 'rest' }
+  | { readonly kind: 'note'; readonly pitch: Pitch; readonly tiedToNext: boolean };
+
+export interface Cell {
+  readonly duration: Duration;
+  readonly content: CellContent;
+}
+
+/** The bars of one counterpoint voice. */
+export type Track = readonly (readonly Cell[])[];
+
+/** How many voices, and which one (0 = highest) sings the cantus firmus. */
+export interface Arrangement {
+  readonly voices: 2 | 3 | 4;
+  readonly cantusVoice: number;
+  /**
+   * With three or four voices and a species after the first: the voice that moves in the species,
+   * the other counterpoint voices being in semibreves (Fux's model). Left out, the first voice being written.
+   */
+  readonly active?: number;
+}
+
+export interface EditorState {
+  /** The species of the active voice (with two voices, of the only voice; all voices in first species otherwise if it is 1). */
+  readonly species: Species;
+  /** The voice (of the exercise, 0 = highest) that is in `species`; the other voices being written are in semibreves. */
+  readonly active: number;
+  readonly voices: 2 | 3 | 4;
+  /** The voice that sings the cantus firmus, 0 = highest (the others are written by the user). */
+  readonly cantusVoice: number;
+  /** The exercise with only the cantus firmus. */
+  readonly cantus: Exercise;
+  /** The counterpoint voices, highest first (the cantus firmus voice is skipped), each bar by bar. */
+  readonly tracks: readonly Track[];
+}
+
+/**
+ * A cell: the bar and its place in the bar. `voice` is the voice of the exercise
+ * (0 = highest); left out, it means the first voice being written, which is the
+ * only one with two voices.
+ */
+export interface CellRef {
+  readonly voice?: number;
+  readonly bar: number;
+  readonly cell: number;
+}
+
+export type AccidentalChoice = 'sharp' | 'flat' | 'natural';
+
+// ---------------------------------------------------------------- creating
+
+/** Bar rhythms in eighths: 8 = semibreve, 4 = minim, 2 = crotchet, 1 = quaver. */
+function defaultPattern(species: Species, bar: number, bars: number): number[] {
+  if (species === 1 || species === 5 || bar === bars - 1) return [8]; // species 5: an empty bar, filled by choosing note values
+  if (species === 3) return [2, 2, 2, 2];
+  return [4, 4];
+}
+
+function cellsOf(pattern: readonly number[]): Cell[] {
+  return pattern.map((units) => ({ duration: duration(units, 8), content: { kind: 'empty' } }));
+}
+
+/** With two voices, the counterpoint above the cantus firmus means the cantus firmus is the lower voice. */
+export function arrangementOf(where: CounterpointPosition | Arrangement): Arrangement {
+  return typeof where === 'string' ? { voices: 2, cantusVoice: where === 'above' ? 1 : 0 } : where;
+}
+
+export function createEditor(cantus: Exercise, species: Species, where: CounterpointPosition | Arrangement): EditorState {
+  const { voices, cantusVoice, active: chosen } = arrangementOf(where);
+  const written = Array.from({ length: voices }, (_, voice) => voice).filter((voice) => voice !== cantusVoice);
+  const active = chosen ?? (written[0] as number);
+  if (!written.includes(active)) throw new RangeError('The active voice must be a voice that is written, not the cantus firmus');
+  const barCount = cantusFirmusOf(cantus).events.length;
+  const trackIn = (kind: Species): Track => Array.from({ length: barCount }, (_, bar) => cellsOf(defaultPattern(kind, bar, barCount)));
+  return { species, active, voices, cantusVoice, cantus, tracks: written.map((voice) => trackIn(voice === active ? species : 1)) };
+}
+
+/** The species a voice being written is in: the species of the exercise for the active voice, the first for the others. */
+export function speciesOfVoice(state: EditorState, voice?: number): Species {
+  const written = voice ?? (state.voices === 2 ? state.active : (counterpointVoices(state)[0] as number));
+  return written === state.active ? state.species : 1;
+}
+
+const speciesAt = (state: EditorState, ref: CellRef): Species => speciesOfVoice(state, ref.voice);
+
+/** The voices the user writes, highest first, as voices of the exercise. */
+export function counterpointVoices(state: EditorState): number[] {
+  return Array.from({ length: state.voices }, (_, voice) => voice).filter((voice) => voice !== state.cantusVoice);
+}
+
+/** The position of a voice of the exercise among the voices being written. */
+function trackIndex(state: EditorState, voice: number | undefined): number {
+  if (voice === undefined) return 0;
+  return voice < state.cantusVoice ? voice : voice - 1;
+}
+
+function voiceOf(ref: CellRef | undefined, state: EditorState): number {
+  return ref?.voice ?? (counterpointVoices(state)[0] as number);
+}
+
+const trackOf = (state: EditorState, ref: CellRef): Track => state.tracks[trackIndex(state, ref.voice)] ?? [];
+
+/** The number of bars (the length of the cantus firmus). */
+export function barCount(state: EditorState): number {
+  return state.tracks[0]?.length ?? 0;
+}
+
+// ---------------------------------------------------------------- positions
+
+interface Located {
+  readonly ref: CellRef;
+  readonly cell: Cell;
+}
+
+function flat(state: EditorState, voice?: number): Located[] {
+  const v = voice ?? voiceOf(undefined, state);
+  return (state.tracks[trackIndex(state, v)] ?? []).flatMap((cells, bar) =>
+    cells.map((cell, index) => ({ ref: { voice: v, bar, cell: index }, cell })),
+  );
+}
+
+/** The index of the cell among all the cells, which is also the index of its event in the voice. */
+export function eventIndexOf(state: EditorState, ref: CellRef): number {
+  let index = 0;
+  const track = trackOf(state, ref);
+  for (let bar = 0; bar < ref.bar; bar++) index += track[bar]?.length ?? 0;
+  return index + ref.cell;
+}
+
+export function refOfEventIndex(state: EditorState, eventIndex: number, voice?: number): CellRef | undefined {
+  return flat(state, voice)[eventIndex]?.ref;
+}
+
+export function cellAt(state: EditorState, ref: CellRef): Cell | undefined {
+  return trackOf(state, ref)[ref.bar]?.[ref.cell];
+}
+
+function neighbour(state: EditorState, ref: CellRef, delta: 1 | -1): CellRef | undefined {
+  return refOfEventIndex(state, eventIndexOf(state, ref) + delta, voiceOf(ref, state));
+}
+
+function replaceTrack(state: EditorState, ref: CellRef, change: (track: Track) => Track): EditorState {
+  const index = trackIndex(state, ref.voice);
+  return { ...state, tracks: state.tracks.map((track, i) => (i === index ? change(track) : track)) };
+}
+
+function replaceCell(state: EditorState, ref: CellRef, content: CellContent): EditorState {
+  return replaceTrack(state, ref, (track) =>
+    track.map((cells, bar) =>
+      bar === ref.bar ? cells.map((cell, index) => (index === ref.cell ? { ...cell, content } : cell)) : cells,
+    ),
+  );
+}
+
+/** The cells joined by ties with this one, in order (just this one if it is not tied). */
+function chainOf(state: EditorState, ref: CellRef): CellRef[] {
+  const chain = [ref];
+  for (let current = ref; ; ) {
+    const before = neighbour(state, current, -1);
+    const content = before && cellAt(state, before)?.content;
+    if (!before || content?.kind !== 'note' || !content.tiedToNext) break;
+    chain.unshift(before);
+    current = before;
+  }
+  for (let current = ref; ; ) {
+    const content = cellAt(state, current)?.content;
+    const after = neighbour(state, current, 1);
+    if (!after || content?.kind !== 'note' || !content.tiedToNext) break;
+    chain.push(after);
+    current = after;
+  }
+  return chain;
+}
+
+// ---------------------------------------------------------------- pitches
+
+/** The pitch on this line or space of the staff, spelled as the mode or key does (the raised notes are chosen with ♯). */
+export function spell(state: EditorState, diatonic: number): Pitch {
+  const step = (((diatonic % 7) + 7) % 7) as Step;
+  const alter = (keyAlterations(state.cantus.tonality)[step] ?? 0) as Alter;
+  return { step, alter, octave: Math.floor(diatonic / 7) };
+}
+
+/** Gives the same pitch to a whole chain of tied cells. */
+function setChainPitch(state: EditorState, ref: CellRef, pitch: Pitch): EditorState {
+  return chainOf(state, ref).reduce((current, link) => {
+    const content = cellAt(current, link)?.content;
+    const tiedToNext = content?.kind === 'note' ? content.tiedToNext : false;
+    return replaceCell(current, link, { kind: 'note', pitch, tiedToNext });
+  }, state);
+}
+
+/** Puts a note on a line or space in a cell (a note in a tie moves with the whole tie). */
+export function placeNote(state: EditorState, ref: CellRef, diatonic: number): EditorState {
+  if (!cellAt(state, ref)) return state;
+  return setChainPitch(state, ref, spell(state, diatonic));
+}
+
+/** Moves a note one step up (1) or down (-1) the staff. */
+export function shiftNote(state: EditorState, ref: CellRef, delta: 1 | -1): EditorState {
+  const content = cellAt(state, ref)?.content;
+  if (content?.kind !== 'note') return state;
+  return setChainPitch(state, ref, spell(state, diatonicIndex(content.pitch) + delta));
+}
+
+/**
+ * Sharp and flat switch between the sign and the note the mode or key gives;
+ * natural makes the note natural.
+ */
+export function setAccidental(state: EditorState, ref: CellRef, choice: AccidentalChoice): EditorState {
+  const content = cellAt(state, ref)?.content;
+  if (content?.kind !== 'note') return state;
+  const normal = spell(state, diatonicIndex(content.pitch)).alter;
+  const alter: Alter =
+    choice === 'natural' ? 0 : choice === 'sharp' ? (content.pitch.alter === 1 ? normal : 1) : content.pitch.alter === -1 ? normal : -1;
+  return setChainPitch(state, ref, { ...content.pitch, alter });
+}
+
+// ---------------------------------------------------------------- rests, ties, clearing
+
+/** Only the very first cell may be a rest (a minim or crotchet rest), and not in first species. */
+export function canRest(state: EditorState, ref: CellRef): boolean {
+  const cell = cellAt(state, ref);
+  if (!cell || speciesAt(state, ref) === 1 || ref.bar !== 0 || ref.cell !== 0) return false;
+  if (speciesAt(state, ref) === 5) return REST_UNITS.some((units) => rewrite(state, ref, units, { kind: 'rest' }) !== undefined);
+  return cell.duration.numerator * 8 / cell.duration.denominator <= 4;
+}
+
+/** The rest values of species 5, longest first. */
+const REST_UNITS = [4, 2] as const;
+
+/**
+ * Makes the first cell a rest. In species 5 `units` (4 or 2) is the value wanted, the other
+ * one is used if it is not possible; in the other species the cell keeps its length.
+ */
+export function setRest(state: EditorState, ref: CellRef, units?: number): EditorState {
+  if (speciesAt(state, ref) === 5) {
+    if (ref.bar !== 0 || ref.cell !== 0) return state;
+    const wanted = units === 2 ? [2, 4] : [4, 2];
+    for (const value of wanted) {
+      const changed = rewrite(state, ref, value, { kind: 'rest' });
+      if (changed) return changed;
+    }
+    return state;
+  }
+  return canRest(state, ref) ? replaceCell(state, ref, { kind: 'rest' }) : state;
+}
+
+/** Empties a cell; a tie into it is cut. */
+export function clearCell(state: EditorState, ref: CellRef): EditorState {
+  const before = neighbour(state, ref, -1);
+  const beforeContent = before && cellAt(state, before)?.content;
+  const cut =
+    before && beforeContent?.kind === 'note' && beforeContent.tiedToNext
+      ? replaceCell(state, before, { ...beforeContent, tiedToNext: false })
+      : state;
+  const cleared = replaceCell(cut, ref, { kind: 'empty' });
+  return speciesAt(state, ref) === 5 ? replaceTrack(cleared, ref, (track) => track.map((cells, bar) => (bar === ref.bar ? fromPieces(normalize(piecesOf(cells))) : cells))) : cleared;
+}
+
+function minims(cell: Cell | undefined): boolean {
+  return cell !== undefined && cell.duration.numerator * 2 === cell.duration.denominator;
+}
+
+/**
+ * A tie (syncopation) joins the second minim of a bar to the first minim of the
+ * next bar, and never goes into the last bar: fourth and fifth species only (and, with more
+ * than two voices, second species into the penultimate bar).
+ * In species 5 the next bar may still be empty: the tie then makes the minim.
+ */
+export function canTie(state: EditorState, ref: CellRef): boolean {
+  const cell = cellAt(state, ref);
+  if (!cell || cell.content.kind !== 'note') return false;
+  if (cell.content.tiedToNext) return true; // an existing tie can always be removed
+  const species = speciesAt(state, ref);
+  const track = trackOf(state, ref);
+  const cells = track[ref.bar] ?? [];
+  const isLastOfBar = ref.cell === cells.length - 1;
+  // species 2 with more voices: only the tie into the penultimate bar (Fux p. 96), the cadence's syncopation
+  if (species === 2) return state.voices > 2 && isLastOfBar && minims(cell) && ref.bar === track.length - 3 && minims(track[ref.bar + 1]?.[0]);
+  if (species !== 4 && species !== 5) return false;
+  if (!(isLastOfBar && minims(cell) && ref.bar < track.length - 2)) return false;
+  const next = track[ref.bar + 1]?.[0];
+  if (minims(next)) return true;
+  // species 5: an empty stretch at the start of the next bar can become the minim
+  return speciesAt(state, ref) === 5 && next?.content.kind === 'empty' && rewrite(state, cellOf(ref, ref.bar + 1, 0), 4, tiePlaceholder(cell)) !== undefined;
+}
+
+/** A cell of the same voice as `ref`. */
+function cellOf(ref: CellRef, bar: number, cell: number): CellRef {
+  return ref.voice === undefined ? { bar, cell } : { voice: ref.voice, bar, cell };
+}
+
+function tiePlaceholder(cell: Cell): CellContent {
+  return cell.content.kind === 'note' ? { kind: 'note', pitch: cell.content.pitch, tiedToNext: false } : { kind: 'empty' };
+}
+
+/** Adds the tie (the next cell takes the same note) or removes it (the next note stays). */
+export function toggleTie(state: EditorState, ref: CellRef): EditorState {
+  const content = cellAt(state, ref)?.content;
+  if (content?.kind !== 'note' || !canTie(state, ref)) return state;
+  if (content.tiedToNext) return replaceCell(state, ref, { ...content, tiedToNext: false });
+  let prepared = state;
+  const firstOfNext = cellOf(ref, ref.bar + 1, 0);
+  if (cellAt(state, firstOfNext)?.content.kind === 'empty' && speciesAt(state, ref) === 5) {
+    prepared = rewrite(state, firstOfNext, 4, { kind: 'note', pitch: content.pitch, tiedToNext: false }) ?? state;
+  }
+  const next = neighbour(prepared, ref, 1);
+  if (!next) return state;
+  const tied = replaceCell(prepared, ref, { ...content, tiedToNext: true });
+  return setChainPitch(tied, next, content.pitch);
+}
+
+// ---------------------------------------------------------------- note values (species 5)
+
+/** The cells of a bar as pieces for `metre.ts`: the length in eighths and what is in the cell. */
+function piecesOf(cells: readonly Cell[]): Piece<CellContent>[] {
+  return cells.map((cell) => ({
+    units: (cell.duration.numerator * 8) / cell.duration.denominator,
+    value: cell.content.kind === 'empty' ? undefined : cell.content,
+  }));
+}
+
+function fromPieces(pieces: readonly Piece<CellContent>[]): Cell[] {
+  return pieces.map((piece) => ({ duration: duration(piece.units, 8), content: piece.value ?? { kind: 'empty' } }));
+}
+
+/** The length of a cell in eighths of a semibreve. */
+export function unitsOfCell(cell: Cell): number {
+  return (cell.duration.numerator * 8) / cell.duration.denominator;
+}
+
+/**
+ * Species 5: puts `content` with the length `units` (8, 4, 2 or 1) at a cell. What it covers is
+ * overwritten and a shorter length frees time, as empty cells. Undefined when the bar could no longer
+ * be completed into one of the allowed patterns, or a rest would be where it is not allowed.
+ * A tie into the changed bar is cut if its minim is no longer there.
+ */
+function rewrite(state: EditorState, ref: CellRef, units: number, content: CellContent): EditorState | undefined {
+  if (speciesAt(state, ref) !== 5) return undefined;
+  const cells = trackOf(state, ref)[ref.bar];
+  if (!cells || !cells[ref.cell]) return undefined;
+  const pieces = overwrite(piecesOf(cells), ref.cell, units, content, 8);
+  if (!pieces) return undefined;
+  const bars = barCount(state);
+  const patterns = floridPatternsFor(ref.bar, bars).map((pattern) => pattern.split(',').map(Number));
+  if (!fitsSomePattern(pieces, patterns)) return undefined;
+  const starts = offsetsOf(pieces);
+  const badRest = pieces.some((piece, i) => piece.value?.kind === 'rest' && !floridRestAllowed(ref.bar, starts[i] as number, piece.units));
+  if (badRest) return undefined;
+  const changed = replaceTrack(state, ref, (track) => track.map((bar, index) => (index === ref.bar ? fromPieces(pieces) : bar)));
+  return keepTiesValid(changed, ref);
+}
+
+/** A tie into a bar needs the bar to start with a minim note: otherwise the tie is cut. */
+function keepTiesValid(state: EditorState, voiceRef: CellRef): EditorState {
+  const bar = voiceRef.bar;
+  const track = trackOf(state, voiceRef);
+  const before = track[bar - 1];
+  const last = before?.[before.length - 1];
+  const first = track[bar]?.[0];
+  if (!before || last?.content.kind !== 'note' || !last.content.tiedToNext) return state;
+  const stillThere = first?.content.kind === 'note' && minims(first);
+  const bars = barCount(state);
+  const allowed = floridTieAllowed(bar - 1, 4, 4, stillThere ? 4 : undefined, bars);
+  return stillThere && allowed ? state : replaceCell(state, cellOf(voiceRef, bar - 1, before.length - 1), { ...last.content, tiedToNext: false });
+}
+
+/** Where a note of this value could go: the cell as it is when a note can be put there, in species 5. */
+export function canSetValue(state: EditorState, ref: CellRef, units: number): boolean {
+  const content = cellAt(state, ref)?.content;
+  if (!content || speciesAt(state, ref) !== 5) return false;
+  if (content.kind === 'note' && (content.tiedToNext || chainOf(state, ref).length > 1)) return false; // untie first
+  const probe: CellContent = content.kind === 'empty' ? { kind: 'note', pitch: { step: 0, alter: 0, octave: 4 }, tiedToNext: false } : content;
+  return rewrite(state, ref, units, probe) !== undefined;
+}
+
+/** Gives a note or a rest another length (species 5). An empty cell is not changed. */
+export function setValue(state: EditorState, ref: CellRef, units: number): EditorState {
+  const content = cellAt(state, ref)?.content;
+  if (!content || content.kind === 'empty' || !canSetValue(state, ref, units)) return state;
+  return rewrite(state, ref, units, content.kind === 'note' ? { ...content, tiedToNext: false } : content) ?? state;
+}
+
+/**
+ * Writes a note in a cell. In species 5 an empty cell takes a note of the value `units`, or, if
+ * that value is not possible there, the length of the empty cell, or the longest value that is.
+ * A cell that already has a note just moves the note (keeping its value).
+ */
+export function placeNoteWithValue(state: EditorState, ref: CellRef, diatonic: number, units: number): EditorState {
+  const cell = cellAt(state, ref);
+  if (!cell) return state;
+  if (speciesAt(state, ref) !== 5 || cell.content.kind !== 'empty') return placeNote(state, ref, diatonic);
+  const content: CellContent = { kind: 'note', pitch: spell(state, diatonic), tiedToNext: false };
+  for (const value of [units, unitsOfCell(cell), 8, 4, 2, 1]) {
+    const changed = rewrite(state, ref, value, content);
+    if (changed) return changed;
+  }
+  return state;
+}
+
+/** The first empty cell after this one, in the same voice. */
+export function nextEmptyCell(state: EditorState, ref: CellRef): CellRef | undefined {
+  const cells = flat(state, voiceOf(ref, state));
+  const from = eventIndexOf(state, ref);
+  return cells.slice(from + 1).find(({ cell }) => cell.content.kind === 'empty')?.ref;
+}
+
+// ---------------------------------------------------------------- writing a whole voice
+
+const sameSound = (a: Pitch, b: Pitch): boolean => a.step === b.step && a.alter === b.alter && a.octave === b.octave;
+
+/**
+ * Writes a finished voice (for example a solution from the solver) into the cells of a voice
+ * being written, left to right. In species 5 each event gets its own value, so the bars take the
+ * rhythm of the voice. Anything already written in that voice is replaced.
+ */
+export function writeVoice(state: EditorState, voice: Voice, voiceIndex?: number): EditorState {
+  let current = state;
+  voice.events.forEach((event, index) => {
+    const ref = refOfEventIndex(current, index, voiceIndex);
+    if (!ref) return;
+    const units = (event.duration.numerator * 8) / event.duration.denominator;
+    if (event.kind === 'rest') {
+      current = setRest(current, ref, units);
+      return;
+    }
+    const diatonic = diatonicIndex(event.pitch);
+    current = speciesAt(current, ref) === 5 ? placeNoteWithValue(current, ref, diatonic, units) : placeNote(current, ref, diatonic);
+    const written = cellAt(current, ref)?.content;
+    if (written?.kind === 'note' && !sameSound(written.pitch, event.pitch)) {
+      current = setAccidental(current, ref, event.pitch.alter === 1 ? 'sharp' : event.pitch.alter === -1 ? 'flat' : 'natural');
+    }
+    const after = cellAt(current, ref)?.content;
+    if (event.tiedToNext && after?.kind === 'note' && !after.tiedToNext) current = toggleTie(current, ref);
+  });
+  return current;
+}
+
+// ---------------------------------------------------------------- results
+
+export function isComplete(state: EditorState): boolean {
+  return counterpointVoices(state).every((voice) => flat(state, voice).every(({ cell }) => cell.content.kind !== 'empty'));
+}
+
+export function filledCount(state: EditorState): number {
+  return counterpointVoices(state).reduce((sum, voice) => sum + flat(state, voice).filter(({ cell }) => cell.content.kind !== 'empty').length, 0);
+}
+
+function eventOf(cell: Cell, emptyAsRest: boolean): VoiceEvent | undefined {
+  const { content } = cell;
+  if (content.kind === 'note') return note(content.pitch, cell.duration, content.tiedToNext);
+  if (content.kind === 'rest' || emptyAsRest) return rest(cell.duration);
+  return undefined;
+}
+
+/** A counterpoint voice, for checking: every cell must be filled. Without `voice`, the first one. */
+export function toVoice(state: EditorState, voice?: number): Voice | undefined {
+  const events = flat(state, voice).map(({ cell }) => eventOf(cell, false));
+  return events.every((event) => event !== undefined) ? counterpoint(speciesOfVoice(state, voice), events as VoiceEvent[]) : undefined;
+}
+
+/** All the voices in the order of an exercise (highest first), the counterpoint voices made by `make`. */
+function orderVoices(state: EditorState, make: (voice: number) => Voice | undefined): Voice[] | undefined {
+  const cantus = cantusFirmusVoice(cantusFirmusOf(state.cantus).events);
+  const voices = Array.from({ length: state.voices }, (_, voice) => (voice === state.cantusVoice ? cantus : make(voice)));
+  return voices.every((voice) => voice !== undefined) ? (voices as Voice[]) : undefined;
+}
+
+/** The whole exercise, ready for the rules engine, when it is complete. */
+export function toExercise(state: EditorState): Exercise | undefined {
+  const voices = orderVoices(state, (voice) => toVoice(state, voice));
+  return voices ? exercise({ tonality: state.cantus.tonality, voices, source: state.cantus.source }) : undefined;
+}
+
+/**
+ * The voices to play: empty cells are silent, so the notes written so far keep
+ * their place in time. With `withCantus` false only the counterpoint voices are heard.
+ */
+export function playbackVoices(state: EditorState, withCantus: boolean): { voices: Voice[]; indexes: number[] } {
+  const voices = orderVoices(state, (voice) =>
+    counterpoint(speciesOfVoice(state, voice), flat(state, voice).map(({ cell }) => eventOf(cell, true) as VoiceEvent)),
+  ) as Voice[];
+  return { voices, indexes: withCantus ? voices.map((_, index) => index) : counterpointVoices(state) };
+}
+
+// ---------------------------------------------------------------- for the notation
+
+/** The first voice being written: the only one with two voices (0 above the cantus firmus, 1 below). */
+export function counterpointVoiceIndex(state: EditorState): number {
+  return counterpointVoices(state)[0] as number;
+}
+
+/** A counterpoint voice as the notation shows it: empty cells are placeholders. */
+export function notationEvents(state: EditorState, voice?: number): NotationEvent[] {
+  return flat(state, voice).map(({ cell }): NotationEvent => {
+    const event = eventOf(cell, false);
+    return event ?? { kind: 'ghost', duration: cell.duration };
+  });
+}
+
+export interface EditorClefs {
+  readonly counterpoint: Clef;
+  readonly cantus: Clef;
+}
+
+/** Treble for a counterpoint above the cantus firmus, bass below it; the cantus firmus by its range. */
+export function clefsFor(state: EditorState): EditorClefs {
+  return {
+    counterpoint: counterpointVoiceIndex(state) < state.cantusVoice ? 'treble' : 'bass',
+    cantus: clefFor(cantusFirmusOf(state.cantus).events),
+  };
+}
+
+/** The clef of every voice of the exercise: the upper half in treble, the lower half in bass, the cantus firmus by its range. */
+export function voiceClefs(state: EditorState): Clef[] {
+  return Array.from({ length: state.voices }, (_, voice) =>
+    voice === state.cantusVoice ? clefFor(cantusFirmusOf(state.cantus).events) : voice < state.voices / 2 || (state.voices === 3 && voice === 1) ? 'treble' : 'bass',
+  );
+}

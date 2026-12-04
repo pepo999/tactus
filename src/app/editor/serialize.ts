@@ -1,0 +1,154 @@
+/**
+ * The editor state as plain data for saving, and the way back. Reading is strict:
+ * anything that is not exactly what the editor could have produced (damaged storage,
+ * an older format) gives undefined, so a bad save is dropped instead of crashing the app.
+ */
+import {
+  cantusFirmus,
+  cantusFirmusOf,
+  duration,
+  exercise,
+  type Alter,
+  type Pitch,
+  type Source,
+  type Species,
+  type Step,
+  type Tonality,
+  type VoiceEvent,
+} from '../../core';
+import { counterpointVoices, createEditor, notationEvents, playbackVoices, toExercise, type Cell, type CellContent, type EditorState } from './model';
+
+export const FORMAT_VERSION = 1;
+
+/** What is stored: the exercise's cantus firmus and the written cells, nothing derived. */
+export interface SavedEditor {
+  readonly version: number;
+  readonly species: Species;
+  readonly voices: 2 | 3 | 4;
+  readonly cantusVoice: number;
+  /** The voice in the species (more than two voices); older saves do not have it. */
+  readonly active?: number;
+  readonly tonality: Tonality;
+  readonly source: Source;
+  readonly cantus: readonly VoiceEvent[];
+  readonly tracks: readonly (readonly (readonly Cell[])[])[];
+}
+
+export function serializeEditor(state: EditorState): SavedEditor {
+  return {
+    version: FORMAT_VERSION,
+    species: state.species,
+    voices: state.voices,
+    cantusVoice: state.cantusVoice,
+    active: state.active,
+    tonality: state.cantus.tonality,
+    source: state.cantus.source,
+    cantus: cantusFirmusOf(state.cantus).events,
+    tracks: state.tracks,
+  };
+}
+
+// ---------------------------------------------------------------- checking the shape
+
+type Data = Record<string, unknown>;
+const isObject = (value: unknown): value is Data => typeof value === 'object' && value !== null && !Array.isArray(value);
+const isInt = (value: unknown, min: number, max: number): value is number => Number.isInteger(value) && (value as number) >= min && (value as number) <= max;
+
+function pitchOf(value: unknown): Pitch | undefined {
+  if (!isObject(value) || !isInt(value.step, 0, 6) || !isInt(value.alter, -1, 1) || !isInt(value.octave, 0, 9)) return undefined;
+  return { step: value.step as Step, alter: value.alter as Alter, octave: value.octave };
+}
+
+function pitchClassOk(value: unknown): boolean {
+  return isObject(value) && isInt(value.step, 0, 6) && isInt(value.alter, -1, 1);
+}
+
+const MODES = ['dorian', 'phrygian', 'lydian', 'mixolydian', 'aeolian', 'ionian'];
+
+function tonalityOf(value: unknown): Tonality | undefined {
+  if (!isObject(value)) return undefined;
+  if (value.kind === 'mode' && typeof value.mode === 'string' && MODES.includes(value.mode) && pitchClassOk(value.final)) return value as unknown as Tonality;
+  if (value.kind === 'key' && (value.scale === 'major' || value.scale === 'minor') && pitchClassOk(value.tonic)) return value as unknown as Tonality;
+  return undefined;
+}
+
+function sourceOf(value: unknown): Source | undefined {
+  if (!isObject(value)) return undefined;
+  if (value.kind === 'generated' && typeof value.seed === 'number') return { kind: 'generated', seed: value.seed };
+  if (value.kind === 'published' && typeof value.author === 'string' && typeof value.work === 'string') {
+    return { kind: 'published', author: value.author, work: value.work, ...(typeof value.location === 'string' ? { location: value.location } : {}) };
+  }
+  return undefined;
+}
+
+/** A length in eighths of a semibreve: 8, 4, 2 or 1. */
+function unitsOf(value: unknown): number | undefined {
+  if (!isObject(value) || !isInt(value.numerator, 1, 8) || !isInt(value.denominator, 1, 8)) return undefined;
+  const units = (8 * value.numerator) / value.denominator;
+  return [8, 4, 2, 1].includes(units) ? units : undefined;
+}
+
+function contentOf(value: unknown): CellContent | undefined {
+  if (!isObject(value)) return undefined;
+  if (value.kind === 'empty' || value.kind === 'rest') return { kind: value.kind };
+  const pitch = value.kind === 'note' ? pitchOf(value.pitch) : undefined;
+  return pitch && typeof value.tiedToNext === 'boolean' ? { kind: 'note', pitch, tiedToNext: value.tiedToNext } : undefined;
+}
+
+function cantusOf(value: unknown): VoiceEvent[] | undefined {
+  if (!Array.isArray(value) || value.length < 3 || value.length > 20) return undefined;
+  const events: VoiceEvent[] = [];
+  for (const item of value) {
+    const pitch = isObject(item) && item.kind === 'note' ? pitchOf(item.pitch) : undefined;
+    if (!pitch || unitsOf((item as Data).duration) !== 8) return undefined;
+    events.push({ kind: 'note', pitch, duration: duration(1, 1), tiedToNext: false });
+  }
+  return events;
+}
+
+/** The editor state from saved data, or undefined if the data is not a state the editor could have made. */
+export function parseEditorState(data: unknown): EditorState | undefined {
+  try {
+    if (!isObject(data) || data.version !== FORMAT_VERSION) return undefined;
+    const { species, voices, cantusVoice } = data;
+    if (!isInt(species, 1, 5) || !isInt(voices, 2, 4) || !isInt(cantusVoice, 0, voices - 1)) return undefined;
+    const active = data.active === undefined ? undefined : isInt(data.active, 0, voices - 1) && data.active !== cantusVoice ? data.active : null;
+    if (active === null) return undefined;
+    const tonality = tonalityOf(data.tonality);
+    const source = sourceOf(data.source);
+    const events = cantusOf(data.cantus);
+    if (!tonality || !source || !events) return undefined;
+    const cantus = exercise({ tonality, voices: [cantusFirmus(events)], source });
+
+    // the cells must be the shape the editor makes for this species, or (species 5) bars of plain values filling the bar
+    const template = createEditor(cantus, species as Species, { voices: voices as 2 | 3 | 4, cantusVoice, ...(active === undefined ? {} : { active }) });
+    if (!Array.isArray(data.tracks) || data.tracks.length !== template.tracks.length) return undefined;
+    const tracks = data.tracks.map((track, trackIndex) => {
+      if (!Array.isArray(track) || track.length !== events.length) throw new RangeError('bars');
+      return track.map((bar, barIndex): Cell[] => {
+        if (!Array.isArray(bar) || bar.length === 0) throw new RangeError('cells');
+        const cells = bar.map((cell): Cell => {
+          const units = isObject(cell) ? unitsOf(cell.duration) : undefined;
+          const content = isObject(cell) ? contentOf(cell.content) : undefined;
+          if (units === undefined || !content) throw new RangeError('cell');
+          return { duration: duration(units, 8), content };
+        });
+        const lengths = cells.map((cell) => (cell.duration.numerator * 8) / cell.duration.denominator);
+        const fixed = (template.tracks[trackIndex]?.[barIndex] ?? []).map((cell) => (cell.duration.numerator * 8) / cell.duration.denominator);
+        const sum = lengths.reduce((a, b) => a + b, 0);
+        // only the active voice of the fifth species chooses its note values: the others are semibreves
+        const chooses = species === 5 && counterpointVoices(template)[trackIndex] === template.active;
+        if (chooses ? sum !== 8 : lengths.join() !== fixed.join()) throw new RangeError('bar');
+        return cells;
+      });
+    });
+    const state: EditorState = { ...template, tracks };
+    // the pure functions the screen uses must all work on it
+    for (let voice = 0; voice < voices; voice++) if (voice !== cantusVoice) notationEvents(state, voice);
+    playbackVoices(state, true);
+    toExercise(state);
+    return state;
+  } catch {
+    return undefined;
+  }
+}

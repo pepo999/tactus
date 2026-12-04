@@ -1,0 +1,97 @@
+import { describe, expect, it } from 'vitest';
+import { SOUND_PRESETS } from '../core';
+import {
+  DEFAULT_APP_SETTINGS,
+  loadSettings,
+  parseAppSettings,
+  saveSettings,
+  STORAGE_KEY,
+  type KeyValueStorage,
+} from './settings';
+import { THEME_IDS, THEME_VARIABLES, THEMES } from './theme';
+
+function fakeStorage(initial?: string): KeyValueStorage & { value: string | null } {
+  const store = { value: initial ?? null };
+  return {
+    get value() {
+      return store.value;
+    },
+    getItem: () => store.value,
+    setItem: (_key, value) => {
+      store.value = value;
+    },
+  };
+}
+
+describe('themes', () => {
+  it('define every variable, for every theme', () => {
+    for (const id of THEME_IDS) {
+      expect(Object.keys(THEMES[id].variables).sort(), id).toEqual([...THEME_VARIABLES].sort());
+    }
+  });
+});
+
+describe('app settings', () => {
+  it('start from the defaults when nothing is saved', () => {
+    expect(loadSettings(fakeStorage())).toEqual(DEFAULT_APP_SETTINGS);
+  });
+
+  it('save and load back', () => {
+    const storage = fakeStorage();
+    const settings = { theme: 'dark' as const, sound: SOUND_PRESETS[4]?.settings ?? DEFAULT_APP_SETTINGS.sound, tempo: 96, intervalTempo: 80, tapOffset: 20, tuning: 442 };
+    expect(saveSettings(storage, settings)).toBe(true);
+    expect(loadSettings(storage)).toEqual(settings);
+  });
+
+  it('survive damaged data', () => {
+    expect(loadSettings(fakeStorage('{not json'))).toEqual(DEFAULT_APP_SETTINGS);
+    expect(parseAppSettings({ theme: 'neon', sound: 7 })).toEqual(DEFAULT_APP_SETTINGS);
+  });
+
+  it('read the pink theme saved under its old name', () => {
+    expect(parseAppSettings({ theme: 'special' }).theme).toBe('dreamy');
+  });
+
+  it('keep the tempo within its range and default to the standard one', () => {
+    expect(parseAppSettings({ tempo: 5 }).tempo).toBe(30);
+    expect(parseAppSettings({ tempo: 500 }).tempo).toBe(240);
+    expect(parseAppSettings({ tempo: 'fast' }).tempo).toBe(72);
+    expect(parseAppSettings({}).tempo).toBe(72);
+  });
+
+  it('report a storage that refuses to save', () => {
+    const full: KeyValueStorage = {
+      getItem: () => null,
+      setItem: () => {
+        throw new Error('quota');
+      },
+    };
+    expect(saveSettings(full, DEFAULT_APP_SETTINGS)).toBe(false);
+  });
+
+  it('use one stable storage key', () => {
+    expect(STORAGE_KEY).toBe('counterpoint-trainer.settings');
+  });
+});
+
+describe('tuning setting', () => {
+  it('defaults to 440 Hz, is kept when valid and limited otherwise', () => {
+    expect(parseAppSettings({}).tuning).toBe(440);
+    expect(parseAppSettings({ tuning: 432 }).tuning).toBe(432);
+    expect(parseAppSettings({ tuning: 5000 }).tuning).toBe(480);
+    expect(parseAppSettings({ tuning: 'x' }).tuning).toBe(440);
+  });
+
+  it('keeps the interval tempo apart from the general one', () => {
+    expect(parseAppSettings({ tempo: 100 }).intervalTempo).toBe(60);
+    expect(parseAppSettings({ intervalTempo: 90 }).intervalTempo).toBe(90);
+    expect(parseAppSettings({ intervalTempo: 'x' }).intervalTempo).toBe(60);
+  });
+
+  it('keeps the tap delay within plus or minus 300 ms', () => {
+    expect(parseAppSettings({}).tapOffset).toBe(0);
+    expect(parseAppSettings({ tapOffset: -40 }).tapOffset).toBe(-40);
+    expect(parseAppSettings({ tapOffset: 999 }).tapOffset).toBe(300);
+    expect(parseAppSettings({ tapOffset: 'x' }).tapOffset).toBe(0);
+  });
+});

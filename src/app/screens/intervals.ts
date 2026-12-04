@@ -1,0 +1,99 @@
+/**
+ * Interval recognition (melodic, up or down, and harmonic): the app plays two notes and the user picks the interval.
+ * The weak intervals (wrongly answered in this session) are asked more often. Progress is not saved yet.
+ */
+import { toSeconds } from '../../core';
+import {
+  INTERVAL_SIZES,
+  checkInterval,
+  generateInterval,
+  intervalEvents,
+  type IntervalKind,
+  type IntervalQuestion,
+} from '../../ear';
+import { playNotes, stopPlayback } from '../audio';
+import type { Screen } from '../context';
+import { h } from '../dom';
+import { icon } from '../icons';
+import { it } from '../strings.it';
+import { settingsScreen } from './settings';
+
+type Family = 'melodic' | 'harmonic';
+
+/** The intervals in rows, by semitones: seconds, thirds, fourth and tritone, fifth, sixths, sevenths, octave. */
+const ROWS: readonly (readonly number[])[] = [[1, 2], [3, 4], [5, 6], [7], [8, 9], [10, 11], [12]];
+
+export const intervalsScreen = (family: Family): Screen => (context) => {
+  const text = it.intervals;
+  let question: IntervalQuestion;
+  let answered: number | undefined;
+  let right = 0;
+  let asked = 0;
+  const misses: Record<number, number> = {};
+
+  const kindFor = (seed: number): IntervalKind =>
+    family === 'harmonic' ? 'harmonic' : seed % 2 === 0 ? 'ascending' : 'descending';
+
+  const questionLine = h('p', { class: 'muted' });
+  const feedback = h('p', {});
+  const score = h('p', { class: 'muted small' });
+  const answers = h('div', { class: 'answers' });
+  const replay = h('button', { class: 'chip big', onclick: () => play() }, `▶ ${text.listenAgain}`);
+  const next = h('button', { class: 'primary big', onclick: () => newQuestion() }, text.next);
+
+  function play(): void {
+    stopPlayback();
+    void playNotes(toSeconds(intervalEvents(question), context.settings().intervalTempo), context.settings().sound);
+  }
+
+  function newQuestion(): void {
+    const seed = Math.floor(Math.random() * 1_000_000);
+    const weights = Object.fromEntries(Object.entries(misses).map(([size, count]) => [size, 1 + 2 * count]));
+    question = generateInterval({ kind: kindFor(seed), seed, weights });
+    answered = undefined;
+    redraw();
+    play();
+  }
+
+  function answer(semitones: number): void {
+    if (answered !== undefined) return;
+    answered = semitones;
+    asked++;
+    if (checkInterval(question, semitones)) right++;
+    else misses[question.semitones] = (misses[question.semitones] ?? 0) + 1;
+    redraw();
+  }
+
+  function redraw(): void {
+    questionLine.textContent =
+      family === 'harmonic' ? text.questionHarmonic : question.kind === 'ascending' ? text.questionUp : text.questionDown;
+    const button = (size: number) => {
+      const state = answered === undefined ? '' : size === question.semitones ? ' right' : size === answered ? ' wrong' : '';
+      return h('button', { class: `chip${state}`, onclick: () => answer(size), ...(answered !== undefined ? { disabled: '' } : {}) }, text.names[size] ?? String(size));
+    };
+    // one row for each kind of interval: seconds, thirds, fourth and tritone, fifth, sixths, sevenths, octave
+    answers.replaceChildren(...ROWS.map((row) => h('div', { class: 'interval-row' }, ...row.map(button))));
+    feedback.textContent =
+      answered === undefined ? '' : checkInterval(question, answered) ? text.right : `${text.wrong}: ${text.names[question.semitones]}`;
+    next.hidden = answered === undefined;
+    score.textContent = `${text.score}: ${right}/${asked}`;
+  }
+
+
+  newQuestion();
+  return h(
+    'main',
+    { class: 'screen has-bottom-bar' },
+    h(
+      'header',
+      { class: 'bar' },
+      h('button', { class: 'back', onclick: () => { stopPlayback(); context.back(); } }, '←'),
+      h('h1', {}, family === 'harmonic' ? it.ear.harmonicIntervals.title : it.ear.melodicIntervals.title),
+      h('button', { class: 'back gear', 'aria-label': it.exercise.openSettings, onclick: () => context.open(settingsScreen) }, icon('gear')),
+    ),
+    h('section', { class: 'card' }, questionLine, answers, feedback),
+    score,
+    // at the bottom of the screen, where the thumb reaches
+    h('div', { class: 'bottom-bar' }, replay, next),
+  );
+};

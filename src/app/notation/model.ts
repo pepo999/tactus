@@ -1,0 +1,239 @@
+/**
+ * What the notation shows, as plain data: for each voice a clef and a list of
+ * measures of notes and rests, with the accidentals that must be written and
+ * the ties. No VexFlow and no DOM here, so it can be tested; `render.ts` draws it.
+ * It also holds the staff geometry (pitch <-> vertical position) the note editor needs.
+ */
+import {
+  addDurations,
+  compareDurations,
+  diatonicIndex,
+  midi,
+  scalePitchClasses,
+  WHOLE,
+  ZERO,
+  type Alter,
+  type Duration,
+  type Pitch,
+  type Tonality,
+  type VoiceEvent,
+} from '../../core';
+
+export type Clef = 'treble' | 'bass';
+export type AccidentalSign = '#' | 'b' | 'n';
+
+export interface NotationItem {
+  /** Index of the event in the voice it comes from. */
+  readonly eventIndex: number;
+  /** A ghost is an empty place that takes room but draws nothing (an unwritten cell of the editor). */
+  readonly kind: 'note' | 'rest' | 'ghost';
+  readonly pitch?: Pitch;
+  /** VexFlow duration code: w, h, q, 8, 16. */
+  readonly code: string;
+  /** Number of augmentation dots (0 or 1). */
+  readonly dots?: number;
+  /** The accidental to write before the note, if the key signature and the bar do not already give it. */
+  readonly accidental?: AccidentalSign;
+  readonly tiedToNext: boolean;
+  readonly tiedFromPrevious: boolean;
+}
+
+export interface NotationVoice {
+  readonly voiceIndex: number;
+  readonly clef: Clef;
+  /** Every voice has the same number of measures; some may be empty. */
+  readonly measures: readonly (readonly NotationItem[])[];
+}
+
+export interface NotationModel {
+  /** A VexFlow key name: C, G, Bb... */
+  readonly keySignature: string;
+  readonly voices: readonly NotationVoice[];
+  readonly measureCount: number;
+}
+
+/** An empty place in a voice that is being written. */
+export interface GhostEvent {
+  readonly kind: 'ghost';
+  readonly duration: Duration;
+}
+export type NotationEvent = VoiceEvent | GhostEvent;
+
+/** The part of a voice the notation needs, so work in progress can be shown too. */
+export interface NotationSource {
+  readonly events: readonly NotationEvent[];
+  /** Force a clef (an empty voice has no pitches to choose from). */
+  readonly clef?: Clef;
+}
+
+export interface BuildOptions {
+  /** Length of a bar (default: one whole note, the cantus firmus note of the species). */
+  readonly measureLength?: Duration;
+  /** Show at least this many measures (empty ones are drawn as bare staves). */
+  readonly measureCount?: number;
+  /** Length of the first bar when it is shorter (an upbeat). */
+  readonly firstMeasureLength?: Duration;
+}
+
+// ---------------------------------------------------------------- clef and key
+
+/** Treble for voices that mostly lie above the B below middle C, bass otherwise. */
+export function clefFor(events: readonly NotationEvent[]): Clef {
+  const pitches = events.flatMap((event) => (event.kind === 'note' ? [midi(event.pitch)] : []));
+  if (pitches.length === 0) return 'treble';
+  const mean = pitches.reduce((sum, value) => sum + value, 0) / pitches.length;
+  return mean >= 58 ? 'treble' : 'bass';
+}
+
+const SHARP_KEYS = ['C', 'G', 'D', 'A', 'E', 'B', 'F#', 'C#'] as const;
+const FLAT_KEYS = ['C', 'F', 'Bb', 'Eb', 'Ab', 'Db', 'Gb', 'Cb'] as const;
+
+/** The alteration the key signature gives to each letter, by step (C=0 ... B=6). */
+export function keyAlterations(tonality: Tonality): Alter[] {
+  const alters: Alter[] = [0, 0, 0, 0, 0, 0, 0];
+  for (const pc of scalePitchClasses(tonality)) alters[pc.step] = pc.alter;
+  return alters;
+}
+
+/**
+ * The key signature of a mode or key: the accidentals of its scale. A mode on
+ * D without accidentals (Dorian) has none; Dorian on G has one flat.
+ */
+export function keySignatureFor(tonality: Tonality): string {
+  const net = keyAlterations(tonality).reduce<number>((sum, alter) => sum + alter, 0);
+  const name = net >= 0 ? SHARP_KEYS[net] : FLAT_KEYS[-net];
+  if (name === undefined) throw new RangeError(`No key signature for ${net} accidentals`);
+  return name;
+}
+
+// ---------------------------------------------------------------- durations and pitches
+
+const CODES: readonly (readonly [Duration, string])[] = [
+  [WHOLE, 'w'],
+  [{ numerator: 1, denominator: 2 }, 'h'],
+  [{ numerator: 1, denominator: 4 }, 'q'],
+  [{ numerator: 1, denominator: 8 }, '8'],
+  [{ numerator: 1, denominator: 16 }, '16'],
+];
+
+/** The VexFlow code of a duration, or undefined if it cannot be written as one plain note. */
+export function durationCode(duration: Duration): string | undefined {
+  return CODES.find(([d]) => compareDurations(d, duration) === 0)?.[1];
+}
+
+/** The code and the number of dots (0 or 1) of a duration: a dotted note is the plain one plus half of it. */
+export function durationParts(duration: Duration): { code: string; dots: number } | undefined {
+  const plain = durationCode(duration);
+  if (plain !== undefined) return { code: plain, dots: 0 };
+  const base = CODES.find(([d]) => compareDurations(addDurations(d, { numerator: d.numerator, denominator: d.denominator * 2 }), duration) === 0);
+  return base ? { code: base[1], dots: 1 } : undefined;
+}
+
+const LETTERS = ['c', 'd', 'e', 'f', 'g', 'a', 'b'] as const;
+
+/** VexFlow key of a pitch, without accidental (that is a separate sign): c/4. */
+export function vexKey(pitch: Pitch): string {
+  return `${LETTERS[pitch.step]}/${pitch.octave}`;
+}
+
+// ---------------------------------------------------------------- building
+
+export function buildNotation(
+  sources: readonly NotationSource[],
+  tonality: Tonality,
+  { measureLength = WHOLE, measureCount = 0, firstMeasureLength = measureLength }: BuildOptions = {},
+): NotationModel {
+  const keyAlters = keyAlterations(tonality);
+  const voices = sources.map((source, voiceIndex) => ({
+    voiceIndex,
+    clef: source.clef ?? clefFor(source.events),
+    measures: splitIntoMeasures(source.events, keyAlters, measureLength, firstMeasureLength),
+  }));
+  const count = Math.max(measureCount, ...voices.map((voice) => voice.measures.length));
+  return {
+    keySignature: keySignatureFor(tonality),
+    measureCount: count,
+    voices: voices.map((voice) => ({
+      ...voice,
+      measures: [...voice.measures, ...Array.from({ length: count - voice.measures.length }, () => [])],
+    })),
+  };
+}
+
+function splitIntoMeasures(
+  events: readonly NotationEvent[],
+  keyAlters: readonly Alter[],
+  fullLength: Duration,
+  firstLength: Duration,
+): NotationItem[][] {
+  const measures: NotationItem[][] = [];
+  let current: NotationItem[] = [];
+  let offset: Duration = ZERO;
+  const lengthNow = (): Duration => (measures.length === 0 ? firstLength : fullLength);
+  let shown = new Map<string, Alter>(); // alteration in force, by letter and octave, within the bar
+
+  events.forEach((event, eventIndex) => {
+    const end = addDurations(offset, event.duration);
+    if (compareDurations(end, lengthNow()) > 0) {
+      throw new RangeError(`Event ${eventIndex} crosses a barline: use two tied notes`);
+    }
+    const parts = durationParts(event.duration);
+    const code = parts?.code;
+    const dots = parts?.dots ?? 0;
+    if (code === undefined) throw new RangeError(`Event ${eventIndex} has a duration that cannot be written`);
+    const previous = events[eventIndex - 1];
+    const tiedFromPrevious = previous?.kind === 'note' && previous.tiedToNext;
+
+    if (event.kind === 'rest' || event.kind === 'ghost') {
+      current.push({ eventIndex, kind: event.kind, code, ...(dots ? { dots } : {}), tiedToNext: false, tiedFromPrevious: false });
+    } else {
+      const slot = `${event.pitch.step}:${event.pitch.octave}`;
+      const inForce = shown.get(slot) ?? keyAlters[event.pitch.step] ?? 0;
+      const needed = !tiedFromPrevious && event.pitch.alter !== inForce;
+      shown.set(slot, event.pitch.alter);
+      current.push({
+        eventIndex,
+        kind: 'note',
+        pitch: event.pitch,
+        code,
+        ...(dots ? { dots } : {}),
+        ...(needed ? { accidental: signFor(event.pitch.alter) } : {}),
+        tiedToNext: event.tiedToNext,
+        tiedFromPrevious,
+      });
+    }
+
+    offset = end;
+    if (compareDurations(offset, lengthNow()) === 0) {
+      measures.push(current);
+      current = [];
+      offset = ZERO;
+      shown = new Map();
+    }
+  });
+  if (current.length > 0) measures.push(current);
+  return measures;
+}
+
+function signFor(alter: Alter): AccidentalSign {
+  return alter === 1 ? '#' : alter === -1 ? 'b' : 'n';
+}
+
+// ---------------------------------------------------------------- staff geometry
+
+/** Diatonic index of the top line: F5 on the treble staff, A3 on the bass staff. */
+const TOP_LINE: Readonly<Record<Clef, number>> = { treble: 5 * 7 + 3, bass: 3 * 7 + 5 };
+
+/** Vertical position of a diatonic pitch (see `diatonicIndex`) on a staff whose top line is at `topLineY`. */
+export function yForDiatonic(clef: Clef, diatonic: number, topLineY: number, lineSpacing: number): number {
+  return topLineY + ((TOP_LINE[clef] - diatonic) * lineSpacing) / 2;
+}
+
+/** The nearest line or space to a vertical position, as a diatonic index. The inverse of `yForDiatonic`. */
+export function diatonicAtY(clef: Clef, y: number, topLineY: number, lineSpacing: number): number {
+  return Math.round(TOP_LINE[clef] - ((y - topLineY) * 2) / lineSpacing);
+}
+
+export function yForPitch(clef: Clef, pitch: Pitch, topLineY: number, lineSpacing: number): number {
+  return yForDiatonic(clef, diatonicIndex(pitch), topLineY, lineSpacing);
+}

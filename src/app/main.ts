@@ -1,0 +1,81 @@
+import { applySound, setTuning } from './audio';
+import type { AppContext, Screen } from './context';
+import { loadSettings, saveSettings, type AppSettings } from './settings';
+import { homeScreen } from './screens/home';
+import { counterpointMenuScreen } from './screens/counterpointMenu';
+import { dictationScreen } from './screens/dictation';
+import { earMenuScreen } from './screens/earMenu';
+import { intervalsScreen } from './screens/intervals';
+import { solfeggioScreen } from './screens/solfeggio';
+import { exerciseScreen } from './screens/exercise';
+import { theoryScreen } from './screens/theory';
+import { settingsScreen } from './screens/settings';
+import { THEMES } from './theme';
+import { renderDecor } from './decor';
+import { THEME_CHANGED } from './notation/view';
+import './style.css';
+
+const root = document.getElementById('app') as HTMLElement;
+let settings: AppSettings = loadSettings(localStorage);
+setTuning(settings.tuning);
+
+function applyTheme(): void {
+  const { id, variables } = THEMES[settings.theme];
+  document.documentElement.dataset.theme = id;
+  for (const [name, value] of Object.entries(variables)) document.documentElement.style.setProperty(name, value);
+  renderDecor(settings.theme, skySeed);
+  document.dispatchEvent(new Event(THEME_CHANGED));
+}
+
+/** A new sky at every start of the app (the seed is not saved: the decoration is only for show). */
+const skySeed = Date.now() % 2 ** 31;
+
+/**
+ * The screens form a stack. A screen stays in the page (hidden) while another is
+ * on top, so closing the top one brings the one below back exactly as it was.
+ */
+const stack: HTMLElement[] = [];
+/** The scroll position of each screen below the top one, restored when it comes back. */
+const scrolls: number[] = [];
+
+function show(): void {
+  stack.forEach((element, index) => {
+    element.hidden = index !== stack.length - 1;
+  });
+}
+
+const context: AppContext = {
+  settings: () => settings,
+  update(change) {
+    settings = { ...settings, ...change };
+    saveSettings(localStorage, settings);
+    applyTheme();
+    if (change.sound) applySound(settings.sound);
+    if (change.tuning !== undefined) setTuning(settings.tuning);
+  },
+  open(screen: Screen) {
+    const element = screen(context);
+    scrolls.push(window.scrollY);
+    stack.push(element);
+    root.append(element);
+    show();
+    window.scrollTo(0, 0);
+  },
+  back() {
+    if (stack.length > 1) {
+      stack.pop()?.remove();
+      show();
+      window.scrollTo(0, scrolls.pop() ?? 0);
+    }
+  },
+};
+
+applyTheme();
+context.open(homeScreen);
+// A link like index.html#counterpoint opens that screen straight away (handy for testing).
+const deepLinks: Record<string, Screen> = { counterpoint: counterpointMenuScreen, exercise: exerciseScreen(), theory: theoryScreen(1), settings: settingsScreen, ear: earMenuScreen, dictation: dictationScreen, solfeggio: solfeggioScreen, melodic: intervalsScreen('melodic'), harmonic: intervalsScreen('harmonic') };
+const linked = deepLinks[location.hash.slice(1).split('&')[0] ?? ''];
+if (linked) context.open(linked);
+
+// Offline use and installation (GitHub Pages): the service worker lives in public/sw.js. Not registered while developing.
+if ('serviceWorker' in navigator && import.meta.env.PROD) void navigator.serviceWorker.register('./sw.js');

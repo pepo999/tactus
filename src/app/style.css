@@ -1,0 +1,609 @@
+@font-face {
+  font-family: 'Hanken Grotesk';
+  src: url('./assets/fonts/hanken-grotesk-latin-400-normal.woff2') format('woff2');
+  font-weight: 400;
+  font-display: swap;
+}
+@font-face {
+  font-family: 'Hanken Grotesk';
+  src: url('./assets/fonts/hanken-grotesk-latin-600-normal.woff2') format('woff2');
+  font-weight: 600;
+  font-display: swap;
+}
+@font-face {
+  font-family: 'Source Serif 4';
+  src: url('./assets/fonts/source-serif-4-latin-600-normal.woff2') format('woff2');
+  font-weight: 600;
+  font-display: swap;
+}
+
+:root {
+  /* one small radius for buttons, cards and boxes (owner: the first ones were too bubbly) */
+  --radius: 4px;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+/* The background is on html only: a body background would paint over the clouds (z-index -1). */
+html {
+  background: var(--page-bg);
+  background-attachment: fixed;
+  min-height: 100%;
+}
+body {
+  margin: 0;
+  color: var(--text);
+  font-family: 'Hanken Grotesk', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  min-height: 100vh;
+}
+
+[hidden] {
+  display: none !important;
+}
+
+.screen {
+  max-width: 40rem;
+  margin: 0 auto;
+  padding: max(1rem, env(safe-area-inset-top)) 1rem 2rem;
+}
+
+h1,
+h2 {
+  font-family: 'Source Serif 4', Georgia, serif;
+  font-weight: 600;
+}
+h1 {
+  font-size: 1.5rem;
+  margin: 0;
+}
+h2 {
+  font-size: 1.1rem;
+  margin: 0 0 0.75rem;
+}
+h3 {
+  font-size: 0.95rem;
+  margin: 1rem 0 0.5rem;
+  color: var(--muted);
+}
+
+.home h1 {
+  text-align: center;
+  margin: 3rem 0 2rem;
+}
+
+.menu {
+  display: grid;
+  gap: 0.9rem;
+}
+
+.menu-item,
+.primary {
+  font: inherit;
+  padding: 1.1rem 1rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+  color: var(--text);
+  cursor: pointer;
+  text-align: left;
+}
+.menu-item:active,
+.chip:active {
+  filter: brightness(0.95);
+}
+
+.primary {
+  margin-top: 1rem;
+  background: var(--accent);
+  color: var(--accent-text);
+  border-color: var(--accent);
+  text-align: center;
+}
+
+.bar {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  margin-bottom: 1.25rem;
+}
+
+.back {
+  font: inherit;
+  font-size: 1.3rem;
+  width: 2.5rem;
+  height: 2.5rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+  color: var(--text);
+  cursor: pointer;
+}
+
+.card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 1rem;
+  margin-bottom: 1rem;
+}
+
+.row {
+  display: grid;
+  grid-template-columns: 7rem 1fr 3.5rem;
+  align-items: center;
+  gap: 0.5rem;
+  margin: 0.4rem 0;
+}
+.row select {
+  grid-column: 2 / 4;
+}
+.value {
+  text-align: right;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+
+select {
+  font: inherit;
+  padding: 0.5rem;
+  width: 100%;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--bg);
+  color: var(--text);
+}
+
+input[type='range'] {
+  width: 100%;
+  accent-color: var(--accent);
+}
+
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+.chip {
+  font: inherit;
+  padding: 0.45rem 0.9rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--bg);
+  color: var(--text);
+  cursor: pointer;
+}
+
+.small {
+  font-size: 0.8rem;
+  margin: 0.5rem 0 0;
+}
+
+.toolbar {
+  display: flex;
+  gap: 0.75rem;
+  align-items: center;
+  margin-bottom: 1rem;
+}
+.toolbar select {
+  width: auto;
+}
+
+.notation {
+  width: 100%;
+  color: var(--text);
+}
+.notation svg {
+  display: block;
+}
+
+.muted {
+  color: var(--muted);
+}
+
+/*
+ * The decoration behind the page (see decor.ts): clouds (dreamy), stars (dark), old
+ * paper (light). Fixed, never receives taps, behind everything.
+ */
+#decor {
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  overflow: hidden;
+}
+#decor img {
+  position: absolute;
+  height: auto;
+  opacity: 0.9;
+}
+#decor img.flipped {
+  transform: scaleX(-1);
+}
+#decor .star {
+  position: absolute;
+  border-radius: 50%;
+  background: #eef4ff;
+}
+#decor .star.twinkle {
+  animation: twinkle var(--period) ease-in-out var(--delay) infinite;
+}
+@keyframes twinkle {
+  0%,
+  100% {
+    opacity: var(--o);
+  }
+  50% {
+    opacity: calc(var(--o) * 0.3);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  #decor .star.twinkle {
+    animation: none;
+  }
+}
+#decor.light {
+  background-image: var(--grain);
+  /* the edges of old paper are darker */
+  box-shadow: inset 0 0 120px 10px rgba(110, 75, 30, 0.3);
+}
+#decor .speck {
+  position: absolute;
+  border-radius: 50%;
+}
+#decor .stain {
+  position: absolute;
+  border-radius: 50%;
+  transform: translate(-50%, -50%);
+  background: radial-gradient(closest-side, rgba(125, 88, 42, var(--o)), transparent);
+}
+
+/* the cards take the paper grain too (none in the other themes) */
+.card,
+.menu-item {
+  background-image: var(--grain);
+}
+
+/* ---- the exercise screen */
+.notation-wrap {
+  position: relative;
+}
+.overlay {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.cell-marker {
+  position: absolute;
+  width: 16px;
+  height: 16px;
+  margin: -8px 0 0 -8px;
+  border: 2px dashed var(--muted);
+  border-radius: 50%;
+  opacity: 0.55;
+}
+.cell-cursor {
+  position: absolute;
+  width: 30px;
+  margin-left: -15px;
+  border-radius: var(--radius);
+  background: var(--accent);
+  opacity: 0.18;
+}
+.notation {
+  cursor: pointer;
+}
+.tools {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(4.2rem, 1fr));
+  gap: 0.4rem;
+}
+.tool {
+  font: inherit;
+  padding: 0.55rem 0.3rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--bg);
+  color: var(--text);
+  cursor: pointer;
+}
+.tool:disabled,
+.chip:disabled,
+.primary:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+.play {
+  margin-bottom: 0.5rem;
+}
+.values {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 0.4rem;
+  margin-top: 0.75rem;
+}
+.values > span {
+  grid-column: 1 / -1;
+}
+.tool.active {
+  background: var(--accent);
+  color: var(--accent-text);
+  border-color: var(--accent);
+}
+.row.wide {
+  grid-template-columns: 8rem 1fr;
+}
+.row.wide select {
+  grid-column: auto;
+}
+details summary {
+  cursor: pointer;
+  margin-bottom: 0.5rem;
+}
+.findings {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+.finding {
+  padding: 0.5rem 0 0.5rem 0.75rem;
+  border-left: 4px solid var(--border);
+  margin: 0.5rem 0;
+}
+.finding.error {
+  border-left-color: var(--error);
+}
+.finding.suggestion {
+  border-left-color: var(--suggestion);
+}
+.finding.remark {
+  border-left-color: var(--remark);
+}
+.passed {
+  color: var(--remark);
+}
+.failed {
+  color: var(--error);
+}
+
+.tempo {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+  margin: 0.5rem 0;
+}
+.tempo-input {
+  font: inherit;
+  width: 4.5rem;
+  padding: 0.45rem;
+  text-align: center;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--bg);
+  color: var(--text);
+}
+
+.gear {
+  margin-left: auto;
+}
+.help {
+  margin-left: 0.5rem;
+  font-weight: bold;
+}
+.page-heading {
+  margin: 1.5rem 0 0.75rem;
+}
+.theory ul {
+  margin: 0;
+  padding-left: 1.2rem;
+}
+.theory li {
+  margin: 0.4rem 0;
+  line-height: 1.4;
+}
+.chip:disabled {
+  cursor: default;
+}
+.menu-heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  column-gap: 0.75rem;
+  margin-bottom: 0.75rem;
+}
+.menu-heading h2 {
+  margin: 0;
+}
+.menu-subtitle {
+  color: var(--muted);
+  font-size: 0.9rem;
+  opacity: 0.85;
+}
+
+.answers .chip.right {
+  border-color: var(--remark);
+  box-shadow: inset 0 0 0 2px var(--remark);
+}
+.answers .chip.wrong {
+  border-color: var(--error);
+  box-shadow: inset 0 0 0 2px var(--error);
+}
+.answers .chip:disabled {
+  opacity: 1;
+}
+
+/* solfeggio */
+.solfeggio {
+  padding-bottom: calc(34vh + 1rem);
+}
+.rhythm-scroll {
+  overflow-x: auto;
+  overflow-y: hidden;
+  position: relative;
+  color: var(--text);
+  -webkit-overflow-scrolling: touch;
+}
+.rhythm-sheet {
+  position: relative;
+}
+.playhead {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 2px;
+  background: var(--accent);
+  opacity: 0.7;
+  pointer-events: none;
+}
+.solfeggio-status {
+  margin: 0.5rem 0 0;
+  font-weight: 600;
+}
+.tap-pad {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 33vh;
+  width: 100%;
+  border: 0;
+  border-top: 2px solid var(--accent);
+  background: var(--card, var(--bg));
+  color: var(--text);
+  font: inherit;
+  font-size: 1.3rem;
+  touch-action: manipulation;
+  user-select: none;
+  -webkit-user-select: none;
+  padding-bottom: env(safe-area-inset-bottom);
+}
+.tap-pad:active {
+  background: var(--accent);
+  color: var(--accent-text);
+}
+[hidden] {
+  display: none !important;
+}
+
+/* icons */
+.icon {
+  width: 1.5em;
+  height: 1.5em;
+  flex: none;
+}
+.with-icon {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.75rem;
+}
+.back .icon {
+  width: 1.3em;
+  height: 1.3em;
+}
+.wave-choice {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin: 0.5rem 0;
+}
+.wave-choice .chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+}
+.wave-choice .chip[aria-pressed='true'] {
+  background: var(--accent);
+  color: var(--accent-text);
+  border-color: var(--accent);
+}
+
+/* a bar at the bottom of the screen, for the buttons the thumb needs */
+.has-bottom-bar {
+  padding-bottom: 6.5rem;
+}
+.bottom-bar {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 5;
+  display: flex;
+  gap: 0.6rem;
+  padding: 0.75rem 1rem calc(0.75rem + env(safe-area-inset-bottom));
+  background: var(--surface);
+  border-top: 1px solid var(--border);
+}
+.bottom-bar .big {
+  flex: 1;
+  min-height: 3rem;
+  margin: 0;
+}
+.answers {
+  display: grid;
+  gap: 0.5rem;
+  margin: 0.75rem 0;
+}
+.interval-row {
+  display: flex;
+  gap: 0.5rem;
+}
+.interval-row .chip {
+  flex: 1;
+}
+
+#decor.trippy {
+  background-size: 100% 100%;
+  background-repeat: no-repeat;
+}
+
+/* centred rows of action buttons; the buttons of a play row are all the same height */
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.5rem;
+  margin: 1rem 0 0.5rem;
+}
+.actions .primary {
+  margin-top: 0;
+}
+.play > button {
+  margin: 0;
+  padding: 0.6rem 0.9rem;
+  line-height: 1.2;
+}
+/* the icon buttons of the header: the drawing sits in the middle */
+.back {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+}
+
+/* Trippy: the page titles sit on the dark tie-dye, outside the cards, so they are light */
+[data-theme='trippy'] h1 {
+  color: #fff;
+  text-shadow: 0 1px 4px rgba(20, 5, 40, 0.8);
+}
+/* ... and so is the text that sits straight on the page (hints, counters, the tempo label) */
+[data-theme='trippy'] .screen > p,
+[data-theme='trippy'] .screen > p.muted,
+[data-theme='trippy'] .screen > .tempo > span,
+[data-theme='trippy'] .screen > .tempo > span.muted {
+  color: #fff;
+  text-shadow: 0 1px 4px rgba(20, 5, 40, 0.8);
+}
+
+.home-title {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.6rem;
+  margin-bottom: 1.25rem;
+}
+.home-title .icon {
+  width: 2.4rem;
+  height: 2.4rem;
+}

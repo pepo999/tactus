@@ -1,0 +1,11 @@
+# Sources and licences of what the app contains
+
+- **Rules:** Johann Joseph Fux, *Gradus ad Parnassum* (1725), public domain.
+- **Bach chorale melodies** (`src/ear/chorales.ts`, generated): notes extracted from Craig Stuart Sapp's digital edition
+  (github.com/craigsapp/bach-370-chorales), licence CC BY-NC-SA 4.0. The tunes are public domain; the encoding is not,
+  so this file is shared under the same licence: attribution, non-commercial, share-alike.
+- **Songs** (`src/ear/lieder.ts`, generated): openings of vocal lines from the OpenScore Lieder corpus
+  (github.com/OpenScore/Lieder), CC0 1.0.
+- **Famous melodies** (`src/ear/famous.ts`): public-domain tunes, transcribed by hand from scores in the public domain.
+- **Fonts** (`src/app/assets/fonts/`): Hanken Grotesk and Source Serif 4, SIL Open Font License 1.1.
+- **Cloud** (`src/app/assets/cloud1.webp`): drawn by code (`scripts/makeCloud.py`), no outside image.
