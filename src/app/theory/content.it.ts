@@ -26,6 +26,8 @@ export const THEORY_LABELS = {
   close: 'Torna all’esercizio',
   fux: 'Esempio di Fux',
   generated: 'Esempio costruito dal programma',
+  building: 'Costruisco l’esempio…',
+  noExample: 'Il programma non ha trovato un esempio.',
   pupilMistake: 'Errore dell’allievo, segnato in rosso: ',
 } as const;
 
@@ -438,6 +440,49 @@ export const THEORY_MULTI_SPECIES5_IT: SpeciesTheory = {
     {
       heading: 'Punteggio',
       items: ['La proporzione di terze e seste e quella di moto contrario si contano tra le voci estreme.'],
+    },
+  ],
+};
+
+/** Harmony (Armonia): four voices, one chord per bar. The rules are the usual textbook ones; those on which textbooks differ are suggestions. */
+export const THEORY_HARMONY_IT: SpeciesTheory = {
+  title: 'Armonia a quattro voci',
+  summary:
+    'Una voce (soprano, contralto, tenore o basso) è data; le altre tre si scrivono, una nota per battuta. Ogni battuta è un accordo della tonalità (maggiore o minore), riconosciuto dalle note. Le regole comuni a tutti i manuali sono errori; dove i manuali differiscono, la regola è un suggerimento o un’osservazione.',
+  sections: [
+    {
+      heading: 'Accordi',
+      items: [
+        'Le note di ogni battuta devono formare un accordo della tonalità: triadi dei gradi, settima di dominante (V7). Il minore usa la sesta e la settima alzate (V, vii°, IV).',
+        'La terza non si omette mai. Si raddoppia di preferenza la fondamentale; la terza raddoppiata in un accordo maggiore è un suggerimento.',
+        'La sensibile non si raddoppia (nell’accordo di dominante e in vii°); la settima dell’accordo non si raddoppia.',
+        'Si ammettono i rivolti (6, 6/4); il 6/4 è accettato solo come cadenzale (I 6/4 prima di V), altrimenti è un suggerimento.',
+      ],
+    },
+    {
+      heading: 'Movimento tra gli accordi',
+      items: [
+        'Niente quinte né ottave parallele tra due voci qualsiasi.',
+        'La sensibile sale alla tonica nel passaggio da V (o vii°) a I; in una voce interna può scendere alla quinta (osservazione).',
+        'La settima scende di grado nell’accordo seguente.',
+        'Le voci scritte non fanno salti non cantabili: oltre l’ottava, di settima, di tritono, o di seconda aumentata (sesta–settima nel minore).',
+      ],
+    },
+    {
+      heading: 'Cadenza',
+      items: ['L’ultimo accordo è la tonica, preceduto dalla dominante; la tonica in stato fondamentale (altrimenti è un suggerimento).'],
+    },
+    {
+      heading: 'Suggerimenti',
+      items: [
+        'Quinte e ottave per moto contrario; quinta o ottava tra le voci estreme per moto retto con un salto del soprano.',
+        'Voci incrociate o che superano la nota precedente della voce vicina; voci superiori a più di un’ottava di distanza; salti larghi nelle voci interne; voci fuori dalla loro estensione.',
+        'La fondamentale al basso nell’accordo di settimo grado diminuito.',
+      ],
+    },
+    {
+      heading: 'Punteggio',
+      items: ['Come nel contrappunto (errore −38, suggerimento −4); il moto contrario tra le voci estreme sotto il 40% costa fino a −15. Le consonanze imperfette non contano.'],
     },
   ],
 };

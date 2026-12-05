@@ -14,6 +14,7 @@ import { tapOffsetControl } from '../tapOffsetControl';
 import { tuningControl } from '../tuningControl';
 import { tempoControl } from '../tempoControl';
 import { it } from '../strings.it';
+import { SHEET_VIEWS, type SheetView } from '../settings';
 import { SELECTABLE_THEME_IDS, type ThemeId } from '../theme';
 
 const ENVELOPE_LABELS: Record<keyof Envelope, string> = {
@@ -34,6 +35,12 @@ export const settingsScreen: Screen = (context: AppContext) => {
     'select',
     { onchange: (event) => context.update({ theme: (event.target as HTMLSelectElement).value as ThemeId }) },
     ...SELECTABLE_THEME_IDS.map((id) => h('option', { value: id }, it.settings.themes[id])),
+  );
+
+  const sheetSelect = h(
+    'select',
+    { onchange: (event) => context.update({ sheetView: (event.target as HTMLSelectElement).value as SheetView }) },
+    ...SHEET_VIEWS.map((view) => h('option', { value: view }, it.settings.sheet[view])),
   );
 
   /** The waveforms as a row of buttons, each with a small drawing of its shape (a select cannot show icons). */
@@ -90,6 +97,7 @@ export const settingsScreen: Screen = (context: AppContext) => {
   function refresh(): void {
     const { theme, sound: current } = context.settings();
     themeSelect.value = theme;
+    sheetSelect.value = context.settings().sheetView;
     WAVEFORMS.forEach((w, index) => waveButtons[index]?.setAttribute('aria-pressed', String(w === current.waveform)));
     widthRow.hidden = current.waveform !== 'supersaw';
     widthInput.value = String(current.supersawWidth);
@@ -106,6 +114,7 @@ export const settingsScreen: Screen = (context: AppContext) => {
     { class: 'screen' },
     h('header', { class: 'bar' }, h('button', { class: 'back', onclick: () => context.back() }, '←'), h('h1', {}, it.settings.title)),
     h('section', { class: 'card' }, h('h2', {}, it.settings.theme), themeSelect),
+    h('section', { class: 'card' }, h('label', { class: 'row' }, h('span', {}, `${it.settings.sheet.label}:`), sheetSelect), h('p', { class: 'muted small' }, it.settings.sheet.hint)),
     h('section', { class: 'card' }, h('h2', {}, it.tempo.label), tempoControl(context)),
     h('section', { class: 'card' }, h('h2', {}, it.tempo.intervals), tempoControl(context, 'intervalTempo')),
     h('section', { class: 'card' }, h('h2', {}, it.tapOffset.label), tapOffsetControl(context)),

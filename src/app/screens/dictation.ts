@@ -8,7 +8,7 @@ import { cantusFirmus, diatonicIndex, duration, exercise, midi, note, toSeconds,
 import { FAMOUS_MELODIES, UNITS_PER_SEMIBREVE, checkDictation, famousMelody, generateMelody, melodyEvents, melodyWithContext, sequenceEvents, suggestedTempo, type Melody } from '../../ear';
 import type { Screen } from '../context';
 import { h } from '../dom';
-import { icon } from '../icons';
+import { icon, type IconName } from '../icons';
 import { hitTest, locateCell } from '../editor/hit';
 import {
   cellAt,
@@ -81,7 +81,7 @@ export const dictationScreen: Screen = (context) => {
   let revealedDepth: number | undefined;
   const revealedOn = (): boolean => revealedDepth !== undefined && history.length >= revealedDepth;
 
-  const view = createNotationView(() => updateOverlay());
+  const view = createNotationView(() => updateOverlay(), () => context.settings().sheetView);
   const overlay = h('div', { class: 'overlay' });
   const sourceLine = h('p', { class: 'muted small' });
   const resultCard = h('section', { class: 'card', hidden: '' });
@@ -176,6 +176,7 @@ export const dictationScreen: Screen = (context) => {
       }
       if (selected && selected.bar === ref.bar && selected.cell === ref.cell) {
         overlay.append(h('div', { class: 'cell-cursor', style: `left:${place.x}px;top:${place.topLineY - 2 * place.lineSpacing}px;height:${8 * place.lineSpacing}px` }));
+        view.reveal(place.x);
       }
     });
   }
@@ -213,6 +214,9 @@ export const dictationScreen: Screen = (context) => {
 
   // ---- tools
   const tool = (label: string, action: () => void) => h('button', { class: 'tool', onclick: action }, label);
+  /** A tool drawn as an icon; the name is for screen readers and the tooltip. */
+  const iconTool = (name: IconName, label: string, action: () => void) =>
+    h('button', { class: 'tool', 'aria-label': label, title: label, onclick: action }, icon(name));
   const selectedNote = (): CellRef | undefined => (selected && !locked(selected) && cellAt(state, selected)?.content.kind === 'note' ? selected : undefined);
   const edit = (change: (ref: CellRef) => EditorState) => () => {
     const ref = selectedNote();
@@ -221,13 +225,13 @@ export const dictationScreen: Screen = (context) => {
     const content = cellAt(state, ref)?.content;
     if (content?.kind === 'note') sound(content.pitch);
   };
-  const up = tool(it.dictation.tools.up, edit((ref) => shiftNote(state, ref, 1)));
-  const down = tool(it.dictation.tools.down, edit((ref) => shiftNote(state, ref, -1)));
+  const up = iconTool('arrowUp', it.dictation.tools.up, edit((ref) => shiftNote(state, ref, 1)));
+  const down = iconTool('arrowDown', it.dictation.tools.down, edit((ref) => shiftNote(state, ref, -1)));
   const sharp = tool('♯', edit((ref) => setAccidental(state, ref, 'sharp')));
   const natural = tool('♮', edit((ref) => setAccidental(state, ref, 'natural')));
   const flat = tool('♭', edit((ref) => setAccidental(state, ref, 'flat')));
   const clearButton = tool(it.dictation.tools.clear, () => selected && !locked(selected) && commit(clearCell(state, selected)));
-  const undoButton = tool(it.dictation.tools.undo, () => {
+  const undoButton = iconTool('undo', it.dictation.tools.undo, () => {
     const previous = history.at(-1);
     if (!previous) return;
     history = history.slice(0, -1);
@@ -261,7 +265,6 @@ export const dictationScreen: Screen = (context) => {
 
   /** Writes the right answer into the staff; it can be undone. */
   function reveal(): void {
-    if (answer().filter((pitch, index) => pitch !== undefined && index > 0).length > 0 && !window.confirm(it.dictation.confirmReveal)) return;
     stopSound();
     let next = answerFor(melody, staffTonality());
     melody.pitches.forEach((pitch, index) => {
@@ -334,19 +337,11 @@ export const dictationScreen: Screen = (context) => {
   // ---- the page
   const option = (value: string, label: string) => h('option', { value }, label);
   const row = (label: string, control: HTMLElement) => h('label', { class: 'row wide' }, h('span', {}, label), control);
-  /** Asked only when changing the setup in the middle of an exercise: not when it is checked or its answer shown (nor for a new melody). */
-  const confirmDiscard = (): boolean =>
-    result !== undefined || revealedOn() || answer().filter((pitch) => pitch !== undefined).length <= 1 || window.confirm(it.dictation.confirmReset);
-
   const modeSelect = h(
     'select',
     {
       onchange: (event) => {
         const select = event.target as HTMLSelectElement;
-        if (!confirmDiscard()) {
-          select.value = setup.mode;
-          return;
-        }
         const mode = select.value as ModeChoice;
         const tonics = tonicsFor(mode);
         setup = { mode, tonic: tonics.find((candidate) => samePitchClass(candidate, setup.tonic)) ?? tonics[0]! };
@@ -358,7 +353,7 @@ export const dictationScreen: Screen = (context) => {
   const tonicSelect = h('select', {
     onchange: (event) => {
       const chosen = tonicsFor(setup.mode)[Number((event.target as HTMLSelectElement).value)];
-      if (!chosen || !confirmDiscard()) {
+      if (!chosen) {
         syncSetup();
         return;
       }
@@ -388,10 +383,6 @@ export const dictationScreen: Screen = (context) => {
     {
       onchange: (event) => {
         const select = event.target as HTMLSelectElement;
-        if (!confirmDiscard()) {
-          select.value = signature;
-          return;
-        }
         signature = select.value as 'given' | 'write';
         newMelody('same');
       },
@@ -423,7 +414,7 @@ export const dictationScreen: Screen = (context) => {
       row(it.dictation.soundOnWrite, soundBox),
       row(it.dictation.startingChord, chordBox),
     ),
-    h('section', { class: 'card' }, h('div', { class: 'notation-wrap' }, view.element, overlay), sourceLine, h('p', { class: 'muted small' }, it.dictation.hint)),
+    h('section', { class: 'card' }, view.mount(overlay), sourceLine, h('p', { class: 'muted small' }, it.dictation.hint)),
     h('div', { class: 'chips play' }, listen, listenMine, stopButton),
     playsLine,
     h('section', { class: 'card' }, h('div', { class: 'tools' }, up, down, sharp, natural, flat, clearButton, undoButton)),

@@ -5,8 +5,8 @@
 export const THEME_IDS = ['light', 'dark', 'dreamy', 'trippy'] as const;
 export type ThemeId = (typeof THEME_IDS)[number];
 
-/** Themes that are built but not offered for now (owner's decision: Trippy is kept in the code, hidden). To show one again, remove it here. */
-const HIDDEN_THEMES: readonly ThemeId[] = ['trippy'];
+/** Themes that are built but not offered. Trippy was hidden before the first upload and is back (owner's request). To hide one, add it here. */
+const HIDDEN_THEMES: readonly ThemeId[] = [];
 export const SELECTABLE_THEME_IDS: readonly ThemeId[] = THEME_IDS.filter((id) => !HIDDEN_THEMES.includes(id));
 
 export const THEME_VARIABLES = [

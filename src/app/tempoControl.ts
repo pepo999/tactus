@@ -5,10 +5,19 @@ import { h } from './dom';
 import { THEME_CHANGED } from './notation/view';
 import { it } from './strings.it';
 
-const STEP = 4;
+/** Owner's request: the buttons change the tempo by one; for a bigger change the number is written in the box, then adjusted. */
+const STEP = 1;
 
-/** `field` says which setting the box changes: the general tempo, or the one of the interval exercises. */
-export function tempoControl(context: AppContext, field: 'tempo' | 'intervalTempo' = 'tempo'): HTMLElement {
+/** A tempo kept somewhere else than a top-level setting (the metronome's is inside `metronome`). */
+export interface TempoAccess {
+  readonly get: () => number;
+  readonly set: (tempo: number) => void;
+}
+
+/** `field` says which setting the box changes: the general tempo, or the one of the interval exercises; or give the access yourself. */
+export function tempoControl(context: AppContext, field: 'tempo' | 'intervalTempo' | TempoAccess = 'tempo'): HTMLElement {
+  const access: TempoAccess =
+    typeof field === 'string' ? { get: () => context.settings()[field], set: (tempo) => context.update({ [field]: tempo }) } : field;
   const input = h('input', {
     type: 'number',
     min: String(MIN_TEMPO),
@@ -23,13 +32,13 @@ export function tempoControl(context: AppContext, field: 'tempo' | 'intervalTemp
   function set(value: number): void {
     const tempo = clampTempo(value);
     input.value = String(tempo);
-    if (tempo !== context.settings()[field]) context.update({ [field]: tempo });
+    if (tempo !== access.get()) access.set(tempo);
   }
-  input.value = String(context.settings()[field]);
+  input.value = String(access.get());
   // the tempo may be changed on another screen (the settings opened from an exercise)
   const refresh = () => {
     if (!input.isConnected) document.removeEventListener(THEME_CHANGED, refresh);
-    else if (document.activeElement !== input) input.value = String(context.settings()[field]);
+    else if (document.activeElement !== input) input.value = String(access.get());
   };
   document.addEventListener(THEME_CHANGED, refresh);
 
@@ -37,9 +46,9 @@ export function tempoControl(context: AppContext, field: 'tempo' | 'intervalTemp
     'div',
     { class: 'tempo' },
     h('span', {}, it.tempo.label),
-    h('button', { class: 'tool', 'aria-label': it.tempo.slower, onclick: () => set(context.settings()[field] - STEP) }, '−'),
+    h('button', { class: 'tool', 'aria-label': it.tempo.slower, onclick: () => set(access.get() - STEP) }, '−'),
     input,
-    h('button', { class: 'tool', 'aria-label': it.tempo.faster, onclick: () => set(context.settings()[field] + STEP) }, '+'),
+    h('button', { class: 'tool', 'aria-label': it.tempo.faster, onclick: () => set(access.get() + STEP) }, '+'),
     h('span', { class: 'muted small' }, it.tempo.unit),
   );
 }

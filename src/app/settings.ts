@@ -3,7 +3,7 @@
  * storage will grow here. Reading is forgiving: damaged or old data falls back
  * to the defaults field by field.
  */
-import { clampTempo, clampTuning, DEFAULT_SOUND_SETTINGS, DEFAULT_TEMPO, DEFAULT_TUNING, parseSoundSettings, type SoundSettings } from '../core';
+import { clampTempo, clampTuning, DEFAULT_METRONOME, DEFAULT_SOUND_SETTINGS, DEFAULT_TEMPO, DEFAULT_TUNING, parseMetronomeSettings, parseSoundSettings, type MetronomeSettings, type SoundSettings } from '../core';
 import { DEFAULT_INTERVAL_TEMPO } from '../ear';
 import { DEFAULT_THEME, isThemeId, type ThemeId } from './theme';
 
@@ -18,9 +18,17 @@ export interface AppSettings {
   readonly tapOffset: number;
   /** The frequency of A4 in Hz (the reference pitch of the sound). */
   readonly tuning: number;
+  /** How the staves of the note editors are shown: on one row to scroll sideways ("scroll"), or wrapped to fit the width ("full"). */
+  readonly sheetView: SheetView;
+  /** The metronome: tempo, what it does (sound, flash), the bar and the click sound. */
+  readonly metronome: MetronomeSettings;
 }
 
-export const DEFAULT_APP_SETTINGS: AppSettings = { theme: DEFAULT_THEME, sound: DEFAULT_SOUND_SETTINGS, tempo: DEFAULT_TEMPO, intervalTempo: DEFAULT_INTERVAL_TEMPO, tapOffset: 0, tuning: DEFAULT_TUNING };
+export type SheetView = 'scroll' | 'full';
+export const SHEET_VIEWS: readonly SheetView[] = ['scroll', 'full'];
+export const DEFAULT_SHEET_VIEW: SheetView = 'scroll';
+
+export const DEFAULT_APP_SETTINGS: AppSettings = { theme: DEFAULT_THEME, sound: DEFAULT_SOUND_SETTINGS, tempo: DEFAULT_TEMPO, intervalTempo: DEFAULT_INTERVAL_TEMPO, tapOffset: 0, tuning: DEFAULT_TUNING, sheetView: DEFAULT_SHEET_VIEW, metronome: DEFAULT_METRONOME };
 
 export const STORAGE_KEY = 'counterpoint-trainer.settings';
 
@@ -40,6 +48,8 @@ export function parseAppSettings(data: unknown): AppSettings {
     intervalTempo: typeof source.intervalTempo === 'number' ? clampTempo(source.intervalTempo) : DEFAULT_INTERVAL_TEMPO,
     tapOffset: typeof source.tapOffset === 'number' && Number.isFinite(source.tapOffset) ? Math.min(300, Math.max(-300, Math.round(source.tapOffset))) : 0,
     tuning: clampTuning(source.tuning),
+    sheetView: SHEET_VIEWS.find((view) => view === source.sheetView) ?? DEFAULT_SHEET_VIEW,
+    metronome: parseMetronomeSettings(source.metronome),
   };
 }
 

@@ -26,8 +26,13 @@ export interface NotationColors {
 }
 
 export interface RenderOptions {
-  /** Pixels available (the SVG is as wide as this). */
+  /** Pixels available (in the wrapped layout the SVG is as wide as this). */
   readonly width: number;
+  /**
+   * "wrapped" (the default): systems stacked, the SVG shrinks to the width. "scroll": one system with all the bars at their own
+   * width, the SVG keeps its size and the page scrolls it sideways.
+   */
+  readonly layout?: 'wrapped' | 'scroll';
   readonly colors: NotationColors;
   /** A colour for single notes, by "voiceIndex:eventIndex" (errors, suggestions, remarks). */
   readonly marks?: ReadonlyMap<string, string>;
@@ -68,6 +73,7 @@ const STAFF_GAP = 104; // between the top lines of two voices of a system
 const SYSTEM_GAP = 28;
 const TOP_PADDING = 10;
 const NOTE_PADDING = 14; // free space at the end of a bar
+const SCROLL_MIN_BAR = 64; // a bar is never narrower than this when scrolling: easy to tap
 
 const KEY_ACCIDENTALS: Readonly<Record<string, number>> = {
   C: 0, G: 1, D: 2, A: 3, E: 4, B: 5, 'F#': 6, 'C#': 7, F: 1, Bb: 2, Eb: 3, Ab: 4, Db: 5, Gb: 6, Cb: 7,
@@ -89,16 +95,20 @@ interface DrawnNote {
 }
 
 export function renderNotation(container: HTMLElement, model: NotationModel, options: RenderOptions): NotationGeometry {
-  const { width, colors, marks } = options;
+  const { colors, marks } = options;
+  const scrolling = options.layout === 'scroll';
   const voiceCount = model.voices.length;
 
   // Plan the systems from the widest voice of each bar.
-  const naturalWidths = Array.from({ length: model.measureCount }, (_, measure) =>
-    barWidth(Math.max(1, ...model.voices.map((voice) => voice.measures[measure]?.length ?? 0))),
-  );
+  const naturalWidths = Array.from({ length: model.measureCount }, (_, measure) => {
+    const natural = barWidth(Math.max(1, ...model.voices.map((voice) => voice.measures[measure]?.length ?? 0)));
+    return scrolling ? Math.max(natural, SCROLL_MIN_BAR) : natural;
+  });
   const keySize = KEY_ACCIDENTALS[model.keySignature] ?? 0;
   const header = 56 + 11 * keySize;
-  const systems = planSystems(naturalWidths, width - 2 * MARGIN, header);
+  // scrolling: everything on one system, bars at their natural width
+  const width = scrolling ? 2 * MARGIN + header + naturalWidths.reduce((sum, w) => sum + w, 0) : options.width;
+  const systems = planSystems(naturalWidths, scrolling ? Number.POSITIVE_INFINITY : width - 2 * MARGIN, header, scrolling ? 1 : undefined);
   const height = TOP_PADDING + systems.length * (STAFF_GAP * Math.max(voiceCount, 1) + SYSTEM_GAP) + MARGIN;
 
   container.replaceChildren();
@@ -109,8 +119,15 @@ export function renderNotation(container: HTMLElement, model: NotationModel, opt
   context.setStrokeStyle(colors.ink);
   const svg = container.querySelector('svg');
   svg?.setAttribute('viewBox', `0 0 ${width} ${height}`);
-  svg?.style.setProperty('width', '100%');
-  svg?.style.setProperty('height', 'auto');
+  if (scrolling) {
+    // the sheet keeps its size: it is not shrunk to the width of the page
+    svg?.style.setProperty('width', `${width}px`);
+    svg?.style.setProperty('max-width', 'none');
+    svg?.style.setProperty('height', `${height}px`);
+  } else {
+    svg?.style.setProperty('width', '100%');
+    svg?.style.setProperty('height', 'auto');
+  }
 
   const bars: BarGeometry[] = [];
   const noteGeometry: NoteGeometry[] = [];

@@ -57,7 +57,29 @@ export type RuleId =
   | 'incompleteTriad'
   | 'limpingCrotchets'
   | 'monotonousRhythm'
-  | 'syncopatedSeventhBelow';
+  | 'syncopatedSeventhBelow'
+  // harmony (four voices, one chord per bar; see harmony.ts)
+  | 'unknownChord'
+  | 'missingThird'
+  | 'leadingToneDoubled'
+  | 'seventhDoubled'
+  | 'harmonyParallel'
+  | 'harmonyLeap'
+  | 'leadingToneResolution'
+  | 'seventhResolution'
+  | 'harmonyCadence'
+  | 'leadingToneFrustrated'
+  | 'contraryPerfect'
+  | 'hiddenPerfect'
+  | 'harmonyCrossing'
+  | 'harmonyOverlap'
+  | 'harmonySpacing'
+  | 'outOfRange'
+  | 'doubledThird'
+  | 'sixFour'
+  | 'diminishedRoot'
+  | 'innerLeap'
+  | 'finalInversion';
 
 /** A note in the exercise: the event at `eventIndex` in the voice at `voiceIndex`. */
 export interface NoteRef {

@@ -5,7 +5,9 @@ import { homeScreen } from './screens/home';
 import { counterpointMenuScreen } from './screens/counterpointMenu';
 import { dictationScreen } from './screens/dictation';
 import { earMenuScreen } from './screens/earMenu';
+import { harmonyScreen } from './screens/harmony';
 import { intervalsScreen } from './screens/intervals';
+import { metronomeScreen } from './screens/metronome';
 import { solfeggioScreen } from './screens/solfeggio';
 import { exerciseScreen } from './screens/exercise';
 import { theoryScreen } from './screens/theory';
@@ -73,7 +75,7 @@ const context: AppContext = {
 applyTheme();
 context.open(homeScreen);
 // A link like index.html#counterpoint opens that screen straight away (handy for testing).
-const deepLinks: Record<string, Screen> = { counterpoint: counterpointMenuScreen, exercise: exerciseScreen(), theory: theoryScreen(1), settings: settingsScreen, ear: earMenuScreen, dictation: dictationScreen, solfeggio: solfeggioScreen, melodic: intervalsScreen('melodic'), harmonic: intervalsScreen('harmonic') };
+const deepLinks: Record<string, Screen> = { counterpoint: counterpointMenuScreen, harmony: harmonyScreen, exercise: exerciseScreen(), theory: theoryScreen(1), settings: settingsScreen, ear: earMenuScreen, dictation: dictationScreen, solfeggio: solfeggioScreen, metronome: metronomeScreen, melodic: intervalsScreen('melodic'), harmonic: intervalsScreen('harmonic') };
 const linked = deepLinks[location.hash.slice(1).split('&')[0] ?? ''];
 if (linked) context.open(linked);
 

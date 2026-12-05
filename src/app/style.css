@@ -274,6 +274,13 @@ input[type='range'] {
   inset: 0;
   pointer-events: none;
 }
+/* the sheet on one row, moved sideways with the finger (the overlay is inside, so it moves with the notes) */
+.notation-wrap.scrolling {
+  overflow-x: auto;
+  overflow-y: hidden;
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior-x: contain;
+}
 .cell-marker {
   position: absolute;
   width: 16px;
@@ -470,7 +477,7 @@ details summary {
   width: 100%;
   border: 0;
   border-top: 2px solid var(--accent);
-  background: var(--card, var(--bg));
+  background: var(--bg);
   color: var(--text);
   font: inherit;
   font-size: 1.3rem;
@@ -553,9 +560,10 @@ details summary {
   flex: 1;
 }
 
-#decor.trippy {
-  background-size: 100% 100%;
-  background-repeat: no-repeat;
+#decor.trippy canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
 }
 
 /* centred rows of action buttons; the buttons of a play row are all the same height */
@@ -607,3 +615,84 @@ details summary {
   width: 2.4rem;
   height: 2.4rem;
 }
+/* the logo is not square: its height is its width x 1.618 */
+.home-title .icon-logo {
+  width: auto;
+  height: 3.4rem;
+  aspect-ratio: 1 / 1.618;
+}
+
+/* tools drawn as icons (up, down, undo) */
+.tool .icon {
+  display: block;
+  width: 1.3em;
+  height: 1.3em;
+  margin: 0 auto;
+}
+
+/* the loader: over the page of an exercise while the generator works (in a worker, so the page does not freeze) */
+.exercise-page {
+  position: relative;
+}
+.exercise-body[inert] {
+  opacity: 0.55;
+}
+.loader {
+  position: absolute;
+  inset: 0;
+  z-index: 10;
+  background: color-mix(in srgb, var(--bg) 55%, transparent);
+  border-radius: var(--radius);
+}
+.loader-box {
+  /* stays in view whatever the scroll position: the overlay is as tall as the page */
+  position: sticky;
+  top: 30vh;
+  width: fit-content;
+  max-width: 85%;
+  margin: 0 auto;
+  padding: 1.2rem 1.6rem;
+  text-align: center;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  box-shadow: 0 6px 24px rgba(0, 0, 0, 0.25);
+}
+.loader-box p {
+  margin: 0.4rem 0 0;
+}
+.spinner {
+  width: 2.2rem;
+  height: 2.2rem;
+  margin: 0 auto 0.4rem;
+  border: 3px solid var(--border);
+  border-top-color: var(--accent);
+  border-radius: 50%;
+  animation: spin 0.9s linear infinite;
+}
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+/* metronome */
+.metronome-flash {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  background: #fff;
+  opacity: 0;
+  pointer-events: none;
+}
+.metronome-main .tempo { justify-content: center; font-size: 1.3rem; }
+.metronome-dots { display: flex; flex-wrap: wrap; justify-content: center; gap: 0.6rem; margin: 1rem 0; min-height: 1.4rem; }
+.metronome-dots .dot { width: 1.2rem; height: 1.2rem; border-radius: 50%; border: 2px solid currentColor; opacity: 0.45; }
+.metronome-dots .dot.first { border-width: 3px; }
+.metronome-dots .dot.on { background: var(--accent, currentColor); opacity: 1; }
+.primary.big { min-width: 10rem; padding: 0.9rem 2rem; font-size: 1.2rem; }
+.row.check { grid-template-columns: 1.6rem 1fr; }
+
+.metro-tap { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0.3rem; width: 100%; min-height: 9rem; margin: 0.8rem 0; font-size: 1.5rem; font-family: inherit; color: inherit; background: var(--card, transparent); border: 2px dashed currentColor; border-radius: var(--radius); touch-action: manipulation; user-select: none; -webkit-user-select: none; }
+.metro-tap:active { background: var(--accent, currentColor); color: #fff; }
+.metro-tap small { font-size: 0.8rem; opacity: 0.7; }

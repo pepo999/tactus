@@ -28,6 +28,10 @@ export interface MultiSolveOptions {
   readonly seed?: number;
   /** Skip the searches for a skeleton without suggestions (faster; used when only the chords matter). */
   readonly relaxed?: boolean;
+  /** Look only for a counterpoint without errors, whatever the suggestions (enough to know that one exists; the fastest). */
+  readonly errorsOnly?: boolean;
+  /** A time (`Date.now()` value) after which the search gives up and returns undefined, so a caller can fall back to something else. */
+  readonly deadline?: number;
   /**
    * Extra condition on a chord at a bar, given the chord of the bar before (none for the first bar). Used when one voice
    * is going to be written in another species over these chords. The final check is still the one of the caller.
@@ -76,6 +80,23 @@ function chordsFor(cantus: Exercise, cantusNotes: readonly Note[], bar: number, 
   return chords;
 }
 
+/**
+ * A cheap necessary condition: some chord of the last bar closes correctly (the bass on the final, the outer voices in
+ * octave or unison, the others unison, octave or fifth) and some chord of the penultimate bar makes the cadence with it.
+ * Closing and cadence only look at the last two chords, so two-chord exercises are enough to test them. When no pair works
+ * (it happens, for example, with four voices and the cantus firmus in the bass) the long search could only fail, after
+ * spending its whole budget, so the solver gives up at once.
+ */
+function cadenceReachable(
+  build: (line: readonly Chord[], from?: number) => Exercise,
+  bars: number,
+  penultimate: readonly Chord[],
+  last: readonly Chord[],
+): boolean {
+  const closing = last.filter((chord) => multiClosing(build([chord], bars - 1)).length === 0);
+  return penultimate.some((before) => closing.some((after) => multiCadence(build([before, after], bars - 2)).length === 0));
+}
+
 /** Smoothness of a move: steps and small leaps are good, repeated notes and big leaps less so. */
 function smoothness(previous: Chord | undefined, chord: Chord, cantusVoice: number): number {
   if (!previous) return 1;
@@ -97,7 +118,7 @@ function triadWeight(chord: Chord): number {
 }
 
 /** Counterpoint for the other voices without errors (and without suggestions if the budgeted search finds it), or undefined. */
-export function solveMulti({ cantus, voices, cantusVoice, seed = 0, relaxed = false, accept }: MultiSolveOptions): Solution | undefined {
+export function solveMulti({ cantus, voices, cantusVoice, seed = 0, relaxed = false, errorsOnly = false, deadline, accept }: MultiSolveOptions): Solution | undefined {
   const cantusNotes = cantusNotesOf(cantus);
   if (cantusNotes.length < 3) throw new RangeError('The cantus firmus needs at least three notes');
   if (cantusVoice < 0 || cantusVoice >= voices) throw new RangeError('The cantus firmus voice is out of range');
@@ -105,14 +126,17 @@ export function solveMulti({ cantus, voices, cantusVoice, seed = 0, relaxed = fa
   const random = seededRandom(seed);
   const chordsByBar = cantusNotes.map((_n, bar) => chordsFor(cantus, cantusNotes, bar, voices, cantusVoice, bar === bars - 1));
 
-  const build = (line: readonly Chord[]): Exercise => {
+  /** The exercise of these chords, which start at bar `from` (the beginning, unless a part of the end is being tried). */
+  const build = (line: readonly Chord[], from = 0): Exercise => {
     const built = Array.from({ length: voices }, (_v, voice) =>
       voice === cantusVoice
-        ? cantusFirmus(cantusNotes.slice(0, line.length))
+        ? cantusFirmus(cantusNotes.slice(from, from + line.length))
         : counterpoint(1, line.map((chord) => note(chord[voice] as Pitch, (cantusNotes[0] as Note).duration))),
     );
     return exercise({ tonality: cantus.tonality, voices: built, source: cantus.source });
   };
+
+  if (!cadenceReachable(build, bars, chordsByBar[bars - 2] ?? [], chordsByBar[bars - 1] ?? [])) return undefined;
 
   // errors and suggestions that can already be seen in the beginning of the exercise
   const prefix: readonly Rule[] = multiVoiceRules.filter((rule) => rule !== multiClosing && rule !== multiCadence);
@@ -121,17 +145,22 @@ export function solveMulti({ cantus, voices, cantusVoice, seed = 0, relaxed = fa
   const clean = (violations: readonly { severity: string }[], allowed: number) =>
     !violations.some((v) => v.severity === 'error') && count(violations) <= allowed;
 
-  for (const allowed of relaxed ? TIERS.slice(2) : TIERS) {
+  let expired = false; // set once `deadline` has passed: every search then stops
+  for (const allowed of errorsOnly ? TIERS.slice(-1) : relaxed ? TIERS.slice(2) : TIERS) {
     const exhaustive = allowed === Number.POSITIVE_INFINITY;
     for (let attempt = 0; attempt < (exhaustive ? 1 : ATTEMPTS); attempt++) {
+      if (expired) return undefined;
       const line: Chord[] = [];
       const deadEnds = new Set<string>();
       let steps = 0;
       let nodes = 0;
+      let checked = 0;
       const key = () => `${line.length}:${line.slice(-2).map((c) => c.map(formatPitch).join('/')).join('|')}`;
 
       const extend = (): boolean => {
         const bar = line.length;
+        if (deadline !== undefined && !expired && ++checked % 64 === 0 && Date.now() > deadline) expired = true;
+        if (expired) return false;
         if (exhaustive && deadEnds.has(key())) return false;
         if (exhaustive && ++nodes > EXHAUSTIVE_NODE_LIMIT) return false;
         const last = bar === bars - 1;
@@ -164,6 +193,7 @@ export function solveMulti({ cantus, voices, cantusVoice, seed = 0, relaxed = fa
       };
 
       if (extend()) return { exercise: build(line), strict: allowed === 0 };
+      if (expired) return undefined;
     }
   }
   return undefined;
@@ -171,6 +201,6 @@ export function solveMulti({ cantus, voices, cantusVoice, seed = 0, relaxed = fa
 
 /** True when the cantus firmus can be completed to the given number of voices. */
 export function hasMultiSolution(options: MultiSolveOptions): boolean {
-  return solveMulti(options) !== undefined;
+  return solveMulti({ ...options, errorsOnly: true }) !== undefined;
 }
 

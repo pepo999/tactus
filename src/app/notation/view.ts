@@ -1,50 +1,90 @@
 /**
  * The notation as a page element: draws a model when it is shown, redraws it when
- * the width or the theme changes, and tells the owner where things are (for the editor).
+ * the width, the theme or the settings change, and tells the owner where things are (for the editor).
+ * The sheet is either wrapped to the width of the page or, scrolling, kept on one row that moves sideways.
  */
 import { h } from '../dom';
+import type { SheetView } from '../settings';
 import type { NotationModel } from './model';
 import { notationReady, renderNotation, type NotationGeometry } from './render';
 
-/** Fired on `document` after the theme changed, so drawings can take the new colours. */
+/** Fired on `document` after the theme or any setting changed, so drawings can take the new colours and layout. */
 export const THEME_CHANGED = 'counterpoint-theme-changed';
+
+/** Pixels kept free at the sides when a position is scrolled into view. */
+const REVEAL_MARGIN = 48;
 
 export interface NotationView {
   readonly element: HTMLElement;
+  /** The element to put in the page: the view, and what must move with it (the editor's overlay), able to scroll sideways. */
+  mount(...overlays: HTMLElement[]): HTMLElement;
   /** Show this music (and colour some notes: "voiceIndex:eventIndex" -> colour). */
   show(model: NotationModel, marks?: ReadonlyMap<string, string>): void;
   /** The geometry of the last drawing, if any. */
   geometry(): NotationGeometry | undefined;
+  /** When the sheet scrolls: moves it, if needed, so that this x (in the drawing) can be seen. */
+  reveal(x: number): void;
 }
 
-export function createNotationView(onDrawn?: (geometry: NotationGeometry) => void): NotationView {
+/** `sheetView` says how to draw (read at every drawing, so a change in the settings applies at once); wrapped when left out. */
+export function createNotationView(onDrawn?: (geometry: NotationGeometry) => void, sheetView?: () => SheetView): NotationView {
   const element = h('div', { class: 'notation' });
+  let wrap: HTMLElement | undefined;
   let current: { model: NotationModel; marks: ReadonlyMap<string, string> | undefined } | undefined;
   let last: NotationGeometry | undefined;
   let drawnWidth = 0;
+  /** A drawing was asked for while the view was hidden (another screen on top): it is made when the view is seen again. */
+  let stale = false;
+
+  const scrolling = (): boolean => sheetView?.() === 'scroll';
 
   async function draw(): Promise<void> {
     if (!current) return;
     await notationReady();
     const width = Math.floor(element.clientWidth);
-    if (!current || width < 120) return; // hidden or not laid out yet: the observer calls again
+    if (!current || width < 120) {
+      stale = true; // hidden or not laid out yet: the observer calls again
+      return;
+    }
+    stale = false;
     const ink = getComputedStyle(element).color;
-    last = renderNotation(element, current.model, { width, colors: { ink }, ...(current.marks ? { marks: current.marks } : {}) });
+    const scroll = scrolling();
+    wrap?.classList.toggle('scrolling', scroll);
+    // drawing again empties the sheet, which would bring the scroll back to the start
+    const scrolled = wrap?.scrollLeft ?? 0;
+    last = renderNotation(element, current.model, {
+      width,
+      colors: { ink },
+      layout: scroll ? 'scroll' : 'wrapped',
+      ...(current.marks ? { marks: current.marks } : {}),
+    });
     drawnWidth = width;
+    if (wrap && scroll) wrap.scrollLeft = scrolled;
     onDrawn?.(last);
   }
 
   new ResizeObserver(() => {
-    if (Math.floor(element.clientWidth) !== drawnWidth) void draw();
+    if (stale || Math.floor(element.clientWidth) !== drawnWidth) void draw();
   }).observe(element);
   document.addEventListener(THEME_CHANGED, () => void draw());
 
   return {
     element,
+    mount(...overlays) {
+      wrap = h('div', { class: 'notation-wrap' }, element, ...overlays);
+      wrap.classList.toggle('scrolling', scrolling());
+      return wrap;
+    },
     show(model, marks) {
       current = { model, marks };
       void draw();
     },
     geometry: () => last,
+    reveal(x) {
+      if (!wrap || !scrolling()) return;
+      const { scrollLeft, clientWidth } = wrap;
+      if (x < scrollLeft + REVEAL_MARGIN) wrap.scrollTo({ left: Math.max(0, x - clientWidth / 2), behavior: 'smooth' });
+      else if (x > scrollLeft + clientWidth - REVEAL_MARGIN) wrap.scrollTo({ left: x - clientWidth / 2, behavior: 'smooth' });
+    },
   };
 }

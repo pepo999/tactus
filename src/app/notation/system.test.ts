@@ -35,3 +35,13 @@ describe('planSystems', () => {
     expect(planSystems([], 300, 60)).toEqual([]);
   });
 });
+
+describe('planSystems for a sheet that scrolls', () => {
+  it('puts every bar on one system at its natural width (no stretching)', () => {
+    const plan = planSystems([54, 80, 128, 54], Number.POSITIVE_INFINITY, 60, 1);
+    expect(plan).toHaveLength(1);
+    expect(plan[0]?.measures).toEqual([0, 1, 2, 3]);
+    expect(plan[0]?.widths).toEqual([54, 80, 128, 54]);
+  });
+});
+

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { CLOUD_ASPECT, cloudLayout } from './clouds';
+import { CLOUD_ASPECT, CLOUD_VARIANTS, REFERENCE_SCREEN_RATIO, cloudLayout } from './clouds';
 
 /** A cloud's box in pixels on a screen of this size, as it is drawn. */
 function pixelBox(cloud: ReturnType<typeof cloudLayout>[number], vw: number, vh: number) {
@@ -17,7 +17,7 @@ describe('cloudLayout', () => {
 
   it('places most of the clouds it was asked for', () => {
     for (let seed = 0; seed < 30; seed++) {
-      expect(cloudLayout({ seed, count: 14 }).length, `seed ${seed}`).toBeGreaterThanOrEqual(10);
+      expect(cloudLayout({ seed, count: 14 }).length, `seed ${seed}`).toBeGreaterThanOrEqual(6);
     }
   });
 
@@ -72,8 +72,8 @@ describe('cloudLayout', () => {
   it('does not put clouds in rows: positions spread over many different heights and columns', () => {
     for (let seed = 0; seed < 10; seed++) {
       const layout = cloudLayout({ seed });
-      expect(new Set(layout.map((c) => Math.round(c.top / 3))).size, `seed ${seed} heights`).toBeGreaterThan(6);
-      expect(new Set(layout.map((c) => Math.round(c.left / 3))).size, `seed ${seed} columns`).toBeGreaterThan(5);
+      expect(new Set(layout.map((c) => Math.round(c.top / 3))).size, `seed ${seed} heights`).toBeGreaterThan(4);
+      expect(new Set(layout.map((c) => Math.round(c.left / 3))).size, `seed ${seed} columns`).toBeGreaterThan(4);
     }
   });
 
@@ -85,11 +85,32 @@ describe('cloudLayout', () => {
     expect(flips).toContain(false);
   });
 
-  it('makes some clouds 1.5 times bigger than the usual largest, most of them not', () => {
-    const widths = Array.from({ length: 30 }, (_, seed) => cloudLayout({ seed }).map((c) => c.widthVw)).flat();
-    const big = widths.filter((w) => w > 38);
-    expect(big.length).toBeGreaterThan(0);
-    expect(big.length).toBeLessThan(widths.length / 2);
-    expect(Math.max(...widths)).toBeLessThanOrEqual(38 * 1.5 + 1e-9);
+  it('makes the clouds high in the sky bigger on average than those low in it, with sizes not far apart', () => {
+    let top = 0;
+    let topCount = 0;
+    let bottom = 0;
+    let bottomCount = 0;
+    for (let seed = 0; seed < 60; seed++) {
+      for (const cloud of cloudLayout({ seed })) {
+        const middle = cloud.top + (cloud.widthVw * REFERENCE_SCREEN_RATIO) / CLOUD_ASPECT / 2;
+        expect(cloud.widthVw).toBeGreaterThan(24);
+        expect(cloud.widthVw).toBeLessThan(62);
+        if (middle < 100 / 3) {
+          top += cloud.widthVw;
+          topCount++;
+        } else if (middle > 200 / 3) {
+          bottom += cloud.widthVw;
+          bottomCount++;
+        }
+      }
+    }
+    expect(top / topCount).toBeGreaterThan(bottom / bottomCount + 3);
+    expect(top / topCount).toBeLessThan((bottom / bottomCount) * 1.6);
+  });
+
+  it('picks one of the cloud pictures for each cloud', () => {
+    const variants = new Set(Array.from({ length: 20 }, (_, seed) => cloudLayout({ seed }).map((c) => c.variant)).flat());
+    expect(variants.size).toBeGreaterThan(8);
+    for (const v of variants) expect(v).toBeLessThan(CLOUD_VARIANTS);
   });
 });

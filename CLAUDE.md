@@ -8,6 +8,23 @@ Mobile app for learning species counterpoint following Fux (*Gradus ad Parnassum
 Sections: exercises with automatic correction, random/curated cantus firmus, theory (opened
 from inside the exercises with a "?" button), ear training.
 
+## Commands
+```sh
+npm run dev          # Vite dev server
+npm run build        # production build into dist/ (CI also runs typecheck first)
+npm run preview      # serve the built app
+npm run typecheck    # tsc --noEmit (strict); no linter is configured
+npm test             # Vitest, whole suite once (uses --pool=vmForks)
+npm run test:watch   # watch mode
+npx vitest run --pool=vmForks src/rules/species2.test.ts            # one file
+npx vitest run --pool=vmForks -t "unison" src/rules/species2.test.ts # one test by name
+```
+- Tests sit next to the code (`*.test.ts`); the solver tests are slow (`testTimeout` 30 s in
+  `vite.config.ts`), so run a single file while iterating.
+- `scripts/*.py` (chorale/lieder extraction, cloud image, PNG app icons) generate files in `src/ear/`,
+  `src/app/assets/` and `public/`; the generated `src/ear/chorales.ts` and `lieder.ts` must not be edited by hand.
+- `README.md` is out of date (it says the UI does not exist); this file is the reference.
+
 ## Language conventions
 - Code, comments, commit messages, docs: **English**.
 - The app UI and theory content: Italian first, structured for i18n later.
@@ -119,11 +136,9 @@ generating cantus firmus.** Never duplicate rules between checker and generator.
   - dark (shown as "Night"): blue, an elegant dark mode, a gradient from a darker bottom (`#04090f`) to a
     lighter top (`#070e1c`, very subtle) and small light dots like stars, some of them twinkling (`src/app/stars.ts`,
     pure and seeded);
-  - Hidden for now (owner's decision, before the first public upload): the Trippy theme below stays in the code (`HIDDEN_THEMES` in `theme.ts`) but is not offered in the settings, and a saved "trippy" falls back to Paper.
+  - The Trippy theme (below) was hidden before the first public upload and is offered again (owner's request; `HIDDEN_THEMES` in `theme.ts` is empty, add a theme there to hide it). It now moves slowly, like a liquid rainbow (owner's request): the colours flow out of the spiral centres (one rainbow cycle in about 25 s, `FLOW_SPEED` in `tiedye.ts`) and the folds sway; 16 "sticks" (`TieDyeDrag`: 4 points of their own, not the spiral centres, with 4 lines each) drag the colour outward along lines of random direction and length, and darken it (`STREAK_DARKNESS`), like a stick through liquid colour (owner's idea), less saturated at the owner's request (`BASE_SATURATION` in `tiedye.ts`, 0.68, was 0.85), the pale pleat lines that radiated from the centres were removed (owner's request), and where the centres' hues cancel (the cause of the little squares) the colour is softened and paled; `decor.ts` paints an 80 x 136 canvas with `tieDyeColor` 12 times a second, stretched by CSS (a shader version at 360 x 612, `tiedyeGl.ts`, was tried and dropped: laggy, and the squares stayed where spirals meet or end; the low resolution looks smoother). Only while the page is visible; one still picture when the system asks for reduced motion.
   - dreamy (shown as "Dreamy"; was "special", old saved settings are migrated): light dreamy pink, a gradient from `#d6a9c4` at the bottom to `#ebcade` at the top
-    (owner's hues), with small realistic white clouds in the sky (one cloud picture, `src/app/assets/cloud1.webp`, now drawn by code with `scripts/makeCloud.py`: puffs, fractal noise and
-    lighting, no outside image so no licence issue; the owner's own PNG, of unclear licence, was dropped and is not shipped; a flat vector
-    cloud was rejected earlier, the owner wants them realistic). The clouds are scattered at random
+    (owner's hues), with small realistic white clouds in the sky (thirteen cloud pictures, about 33 KB each, `src/app/assets/cloud1.webp` ... `cloud13.webp`: seven simple ones (long, pair, small, round, tall, layered) and six complex ones that are sums of several simple clouds (small behind, big in front, on one base line; owner's request: bigger, more complex clouds), picked at random by the layout; lighter and see-through in patches inside (owner's request), all on one 640 x 400 canvas, drawn by code with `scripts/makeCloud.py` (owner's wish: no outside picture, so the app can be used commercially; the owner's CC BY 4.0 pictures were tried and dropped): a density field of puffs bent and roughened by fractal noise, lit from the upper left (slopes facing the light plus the light that gets through the cloud, found by a short ray march), white tops, lilac-grey undersides, wispy edges; a flat vector cloud was rejected earlier, the owner wants them realistic). The sky is cut into 3 horizontal sections (owner's idea; first 7 sections, then 3 with sizes not far apart and bigger clouds): clouds high up are a little bigger on average (mean width 46% of the screen) than those near the bottom (34%), each section's mean varied by 10% for every sky, and a section may have no cloud (each cloud picks its section at random; with bigger clouds about 8-9 fit on a screen without touching); within that they are scattered at random
     (new sky at every start, `src/app/clouds.ts`, pure and seeded): random positions, sizes
     (some a bit bigger, about one in five 1.5 times bigger than the usual largest) and mirroring, never touching, not in rows. They are drawn behind
     the content, so cards and buttons hide the part of a cloud under them. Decorative only:
@@ -134,7 +149,7 @@ generating cantus firmus.** Never duplicate rules between checker and generator.
   be read. A note with a finding keeps its finding colour.
 - Names in the settings screen (owner's request): the waveforms are shown in English (Sine, Triangle, Square,
   Sawtooth, Supersaw) and the themes by one word (Paper, Night, Dreamy), without colours in brackets.
-- Home page: four choices: counterpoint training, ear training, rhythmic solfeggio, settings. More entries
+- Home page: six choices: counterpoint training, harmony (Armonia), ear training, rhythmic solfeggio, metronome, settings. More entries
   may be added later. There is no separate "theory" entry: theory is reached from inside
   an exercise (see below).
 - Counterpoint flow: the user picks "counterpoint training", then the species and the
@@ -149,7 +164,9 @@ generating cantus firmus.** Never duplicate rules between checker and generator.
     it, owner's request: change it with the toolbar, or clear it first). A cursor shows the selected cell; a short sound plays
     the note placed.
   - Toolbar: up/down by step, sharp / natural / flat (sharp and flat switch between the sign and the
-    mode's own note, for the raised leading tone), rest, tie, clear, undo.
+    mode's own note, for the raised leading tone), rest, tie, clear, undo. Up, down and undo are icons (owner's request:
+    an up arrow, a down arrow and the curved arrow that turns back, `arrowUp`, `arrowDown`, `undo` in `icons.ts`), with the
+    Italian word as `aria-label` and tooltip; the same in the melodic dictation.
   - Rests only in the very first cell (species 2-5, a minim or crotchet rest). Ties only in species 4 and
     5, from the second minim of a bar to the first minim of the next, never into the last bar; the next
     note takes the same pitch and the tied notes move together; a tie can never end on a different pitch.
@@ -165,6 +182,46 @@ generating cantus firmus.** Never duplicate rules between checker and generator.
     future editors, see "Future ideas"); the patterns, rest and tie predicates are `floridPatternsFor`,
     `floridRestAllowed` and `floridTieAllowed` in `src/rules/species5.ts`, which the rule `species5Rhythm`
     and the editor both use. Species 1-4 have a fixed rhythm (no palette); the last bar is a semibreve.
+  - Sheet view (owner's request, after trying the app on a phone: the wrapped staves were too tall and changing a note
+    needed too much scrolling down): the setting "Mostra spartito" in the settings screen (`AppSettings.sheetView`):
+    "Scorri" (default: all the bars on one system at their natural width, at least 64 px, the sheet scrolls sideways, as in
+    the solfeggio; `layout: 'scroll'` in `notation/render.ts`) or "Mostra intero" (the wrapped sheet as it was). It applies to the
+    counterpoint exercise and the melodic dictation, not to the theory examples. The editor's overlay (empty cells, cursor) is
+    inside the scrolling element (`view.mount(overlay)`) so it moves with the notes, the scroll position survives a redraw,
+    and the selected cell is scrolled into view (`view.reveal`). Clef and key signature scroll away with the first bar (not
+    kept in view). A redraw that was asked for while the screen was hidden (the settings on top of it) is made when it is seen
+    again (`stale` in `notation/view.ts`; before, a theme change made while hidden was lost).
+  - Loader (owner's request: with more voices the page took so long to open that it looked broken): the searches of
+    the generator (a cantus firmus that can be completed, a solution) run in a Web Worker (`app/solverWorker.ts`, client
+    `app/solverClient.ts`; the plain jobs are in `generator/jobs.ts`, `app/solverJobs.ts` adds the theory examples), so the
+    page stays alive. The exercise screen shows a spinner with a text over the page below the header after 150 ms
+    (`runSlow` in `screens/exercise.ts`); the page below is `inert` while the work runs (nothing else can be started), the
+    header (back, settings, "?") is not. A solution search has an "Annulla" button (the worker is ended and a new one
+    starts at the next job); leaving the screen also ends it. Work with two voices (cantus firmus, completability) is quick
+    and runs on the page; without Worker support everything does. A new exercise starts with a cantus firmus generated at
+    once, and with more voices it is replaced as soon as the worker has one that can be completed. The "?" page does the same
+    for its solver-built examples (a spinner card, then the example).
+  - Why it was slow (measured, three and four voices): 90% of the time of a search is the rules, re-run on the whole
+    exercise written so far for every candidate chord (about 0.8 ms each, 16,000 of them for one search), and "can this
+    cantus firmus be completed?" used to run the whole solver, with its rounds that look for a counterpoint with no suggestions
+    first, only to get a yes or no. Now `hasMultiSolution` asks only for a counterpoint without errors (`errorsOnly` in
+    `solveMulti`: seconds became tens or hundreds of milliseconds, same answers on every case tried), and `solveMulti` gives
+    up at once when no pair of chords of the last two bars can close and make the cadence (`cadenceReachable`: e.g. four voices
+    with the cantus firmus in the bass often cannot; they took 15-25 s to fail, now 0.1 s). Not done: the search itself
+    would need the rules to be checked incrementally (only the new bar) instead of on the whole prefix; that touches every
+    rule, so it needs the owner's go-ahead.
+  - Every exercise offered has a solution (owner's rule: longer waiting is fine, but "Mostra una soluzione" must never say
+    there is none). Cause of the old "no solution found": with four voices only one cantus firmus in two to six can be
+    completed (it depends on the mode and on where the cantus firmus is), and `newCantus` stopped after eight tries and
+    returned the last one anyway. Now: `completable` (`generator/jobs.ts`) asks the real question, whether the solver can
+    write the chosen species with the chosen active voice (`hasMultiSpeciesSolution`, which runs `fastSolution`), `newCantus`
+    tries up to 80 seeds (each check has a 20 s limit and counts as a failure after it), and `solveMultiSpecies` falls back to
+    `fastSolution` when its quality search (no suggestions if possible, 15 s limit via `deadline`) finds nothing. The fast
+    solution is plain: the first skeleton without errors, and in species 2, 3 and 5 the active voice repeats the note of each
+    chord (always consonant, never a leap; it has suggestions for the repeated notes); species 4 is written from the chords
+    as always. Checked on 72 exercises (species 2-5, three and four voices, the cantus firmus in different voices): all had a
+    solution. Waiting times: usually a few seconds; the worst seen were about 50 s to prepare a cantus firmus and 35 s for a
+    solution (four voices, cantus firmus in the second voice).
   - Listening: "all" (with the cantus firmus) or "counterpoint only", at 72 quarter notes per minute,
     also while the exercise is incomplete (empty cells are silent); a stop button.
   - "Verifica" is enabled only when every cell is filled. It shows the score out of 100, passed or not,
@@ -184,7 +241,7 @@ generating cantus firmus.** Never duplicate rules between checker and generator.
     there, with its cantus firmus; changing tonality, length, position or the cantus firmus still asks before
     discarding. The undo history and the selection are not saved.
   - "Mostra una soluzione": writes a solution of the solver (any species, two to four voices; a new one each
-    time) into the exercise, after a confirmation if there is work; it can be undone. While the solution is
+    time) into the exercise with no confirmation (owner dislikes pop-ups; undo brings the work back; same for "Mostra la risposta" in the dictation). While the solution is
     on the page "Verifica" is disabled (owner's request) and a note says so; undoing back to before the
     solution enables it again. The lock is not saved: after a restart the solution counts as the user's work.
   - Score explanation: an exercise without errors or suggestions can still score below 100, because the
@@ -205,10 +262,8 @@ generating cantus firmus.** Never duplicate rules between checker and generator.
     specie" (any voice but the cantus firmus). The editor keeps `active` in its state (saved with the work;
     older saves default to the first written voice); rests and ties only in the active voice; the only tie
     is from the weak half of the third-last bar into the penultimate bar (Fux p. 96). A cantus firmus is
-    only kept if the skeleton in semibreves can be completed (`hasMultiSolution`, up to 8 seeds); the
-    solution button can still fail on a hard case ("no solution": press again, it draws a new one). A
-    solution takes about 0.3-10 s (4 voices, with the active voice below the cantus firmus, can take much
-    longer: the skeleton search is the slow part). The "?" help has its own text and a solver-built example
+    only kept if the species can be written over it with the chosen voices (`hasMultiSpeciesSolution`, up to 80 seeds, see
+    "Every exercise offered has a solution"). A solution takes about 0.3-10 s (up to 35 s with four voices). The "?" help has its own text and a solver-built example
     (`THEORY_MULTI_SPECIES2_IT`).
   - Species 3 in three and four voices (built the same way, rules to be reviewed): the active voice moves in
     four crotchets (a crotchet rest may open it; no ties), the cadence note of the penultimate bar is its last
@@ -222,8 +277,7 @@ generating cantus firmus.** Never duplicate rules between checker and generator.
     perfect fourth between two upper voices counts as a consonance there too; parallels are tested on the weak
     halves). The solver searches the chords with an extra condition (`accept` in `solveMulti`): the held note
     must be consonant with the other voices of the next bar, or resolved by a step down onto the chord note.
-    A solution takes 2-40 s (the chord search is the slow part) and often finds nothing when the active voice
-    is the lowest one ("no solution": press again or change the voices). Help text `THEORY_MULTI_SPECIES4_IT`.
+    A solution takes a few seconds to 35 s (the chord search is the slow part; it runs in the worker, with a cancel button). Help text `THEORY_MULTI_SPECIES4_IT`.
   - Species 5 in three and four voices (built, rules to be reviewed): the active voice is florid as in two
     voices (the user chooses the note values on its staff; the other voices are semibreves; the palette acts
     on the active voice only); the chord of a bar is its first struck note (in the penultimate bar its last
@@ -236,7 +290,7 @@ generating cantus firmus.** Never duplicate rules between checker and generator.
 - Counterpoint menu (built): the five species, each with "two voices" available and "three voices" /
   "four voices" available for every species. Picking a species opens the exercise with that species selected.
 - Playback tempo (owner's request): every playback (exercises now, ear training later) uses a tempo in
-  quarter notes per minute (bpm), 30-240, default 72, with a number box and - / + buttons
+  quarter notes per minute (bpm), 30-240, default 72, with a number box and - / + buttons that change it by 1 (owner's request; a bigger change is written in the box)
   (`src/app/tempoControl.ts`) on the exercise screen and in the settings; it is saved with the settings.
   The value and its validation are pure (`clampTempo` in `core/playback.ts`).
 - Tuning (owner's request): the settings screen has "Intonazione", the frequency of A4 in Hz, 400-480, default 440, number box with
@@ -247,8 +301,8 @@ generating cantus firmus.** Never duplicate rules between checker and generator.
   (quavers, no sixteenths; Claude's choice for the gap in the rule). The user can then change it.
 - Dictation setup and "Nuova melodia" (owner's request): a generated melody comes in a new random mode and tonic and the setup shows them;
   a famous melody shows its own mode and tonic in the setup, with the two choices disabled.
-- Confirmations (owner's request): "Nuova melodia" (dictation) and "Nuovo canto fermo" (counterpoint) never ask for confirmation; the
-  other setup changes ask only while an exercise is in progress, not after "Verifica" or after the answer was shown.
+- Clefs and register with three or four voices (owner's request): the clef follows the voice's place (soprano and alto treble, tenor and bass bass), the cantus firmus included; the cantus firmus is moved by whole octaves to the register of its voice (`placeCantus` in `editor/model.ts`), so one in the bass is low, written in the bass clef at the bottom.
+- No confirmations (owner dislikes pop-ups): no setup change, new melody, new cantus firmus, solution or answer asks to confirm; undo and the saved work slots are the safety net.
 - Settings from the exercise (owner's idea): a gear button next to the "?" opens the settings screen on top
   of the exercise (the same screen stack), so the user can change sound, tempo or theme and come back with
   the exercise untouched. The tempo box of the exercise follows changes made there. The exercise's own
@@ -268,6 +322,44 @@ generating cantus firmus.** Never duplicate rules between checker and generator.
   1-4; species 5 has one built by the solver, as no Fux example was validated; the first species
   also shows a pupil mistake with the wrong notes in red), and how the score works. First species in three and
   four voices has its own page. The exercise screen is hidden below it, with its notes and scroll position kept.
+
+## Armonia (four-voice harmony, owner's request; built, rules to be reviewed)
+- Entry "Armonia" on the home page (`src/app/screens/harmony.ts`, `#harmony` deep link). Four voices (soprano, alto, tenor, bass), one
+  semibreve chord per bar; one voice is a given melody (the `cantusFirmus` role; the user chooses which voice in the setup), the user
+  writes the other three on their own staves with the counterpoint editor (`createEditor` with four voices, first species and
+  `keepRegister`, so the melody stays where the generator put it; saved apart from the counterpoint slots, key
+  `counterpoint-trainer.harmony`, `loadHarmonyWork`/`saveHarmonyWork`). Major or minor only (Ionian/Aeolian); setup: voice of the melody, mode, tonic.
+- Rules `src/rules/harmony.ts` (pure; chords are recognised from the notes against the key's chord table: I ii iii IV V vi vii° V7, minor
+  with raised 6th/7th): errors are the textbook-universal rules (unknown chord, no third, parallel fifths/octaves, doubled leading tone or
+  seventh, unresolved leading tone/seventh, unsingable leaps, cadence V-I); suggestions or remarks where textbooks differ (doubled major third,
+  crossing, overlap, spacing, hidden fifths/octaves between the outer voices, 6/4 that is not cadential, inversion of the last chord, ranges).
+  Score: the counterpoint weights without the imperfect-consonance share (`scoreHarmony`). Findings are shown with the chords as roman numerals.
+- Melodies (`src/generator/harmony.ts`): generated (seeded, 6-9 beat notes, ending 2-1 or 7-1) or famous (major/minor melodies reduced to
+  their crotchet-beat notes when all of them are in the key's chords and the end is V7-I). Only a melody the solver can harmonize without errors
+  is offered (`harmonyMelody` job, up to 40 seeds; "Nuova melodia" picks a random key and at random a generated or a famous one, never the same
+  famous one twice). The solver (`solveHarmony`) searches chord by chord with the very same finding functions as the checker, no suggestions
+  first. Jobs run in the worker like the counterpoint ones (`harmonyMelody`, `harmonySolution` in `generator/jobs.ts`).
+- Screen: listening to all or to the written voices only, "Verifica" (disabled while a solution is shown), "Mostra una soluzione", the "?" help
+  (`THEORY_HARMONY_IT`, with a solver-built example), no confirmation pop-ups; messages that used to be `alert`s (no solution, a failed job) are a
+  line on the page (`say`), also in the counterpoint exercise.
+- Doubts for the owner (not decided): which textbook is the reference (the rules above are the common core); crossing/overlap/spacing as
+  suggestions; the leading tone of an inner voice (accepted as a remark); hidden fifths/octaves only between the outer voices; the voice
+  ranges (`core/voiceRanges.ts`); only contrary motion in the score; v1 reduces a famous melody to its beat notes and every chord is a semibreve
+  (keeping the melody's rhythm, with passing notes, is a next step); a melody in the bass; no secondary dominants, no seventh chords but V7,
+  cadential 6/4 only; Lieder need a metre before they can be used; four staves vs a grand staff; the tenor is written in the bass clef.
+
+## Metronome (owner's request, built)
+- Entry "Metronomo" on the home page (`src/app/screens/metronome.ts`, `#metronome` deep link). Pure model in `src/core/metronome.ts`
+  (`MetronomeSettings`, `tickAt`, parsing); saved in `AppSettings.metronome`. Settings: bpm (30-240, own tempo box with -/+ by 1),
+  "Suono" and "Lampeggio dello schermo" (independent switches; flash off by default, with a note on photosensitivity), click voice
+  (wood, beep, tick, bell; synthesized), beats per bar (1-12), subdivision (none, quavers, triplets, semiquavers), accent on the first
+  beat (on by default). Ticks are scheduled on the Tone.js transport (`startMetronome` in `app/audio.ts`), so they do not drift when
+  the page is busy; the flash and the beat dots run at the heard time through `Draw`. Tempo and the switches change live; beats per bar
+  and subdivision restart the count. Tap tempo (owner's request): a big dashed pad ("Tap tempo", at least 9 rem high, answers on
+  `pointerdown`) under the tempo box; the bpm is the mean gap of the last 6 taps, taps after a pause over 2 s start a new count
+  (`tapTempo` in `core/metronome.ts`, pure). Option "Continua a suonare quando esco da questa pagina" (`keepPlaying`, off by
+  default; owner's request): the back button then does not stop the click; the flash layer is on the body so it is seen on any
+  screen, and a reopened page shows the running state (`isMetronomeRunning`). Any other playback (an exercise) stops the metronome.
 
 ## Ear training section
 - Solfeggio, first version (built; its own entry in the main menu, not under ear training: owner's decision, it is reading and playing, not listening): `src/ear/rhythm.ts` (pure: seeded 4/4 rhythm of 4-16 bars with quavers,
@@ -342,7 +434,7 @@ generating cantus firmus.** Never duplicate rules between checker and generator.
   keep sample files small; test latency on a real phone.
 
 ## Publishing as an installable web app (owner's plan: GitHub Pages, on the owner's second account)
-- Built: `public/manifest.webmanifest`, icons `public/icon-192.png`, `icon-512.png`, `apple-touch-icon.png` (the logo, cream on brown) and
+- Built: `public/manifest.webmanifest`, icons `public/icon-192.png`, `icon-512.png`, `apple-touch-icon.png` (the logo, cream on black; the manifest and the page set the theme and splash colours to black, owner's request) and
   `icon.svg`, a hand-written service worker `public/sw.js` (pages network-first, the rest cached on first use; registered in
   `main.ts` only in production builds), relative `base: './'` (works under any repo path and in Capacitor), and
   `.github/workflows/deploy.yml` (typecheck, build, publish `dist/` with Pages; needs Settings > Pages > Source: GitHub Actions).
@@ -353,7 +445,13 @@ generating cantus firmus.** Never duplicate rules between checker and generator.
 - Icons: inline SVG in `src/app/icons.ts` (`icon`, `withIcon`, drawn with `currentColor`): main menu has a semibreve
   (counterpoint), an ear, a snare with two sticks (solfeggio) and a gear (settings); the settings screen's waveform
   choice is a row of buttons, each with a small icon of the wave shape (replaces the old `<select>`).
-- Logo (owner chose variant A): a line heart that is the head of a note (stem and flag), for Tactus = the beat and the heartbeat. It is the `logo` icon in `src/app/icons.ts` (after the title on the home page) and `public/icon.svg` (favicon; cream line on a brown rounded square). PNG icons for the phone install come with Capacitor.
+- Logo (second version, owner's request; the first was a line heart that was the head of a note): two semibreves a third
+  apart, one above the other like an 8, with the short line of the staff between them. Its box is 40 wide and 64.72 high
+  (height = width x 1.618, the golden ratio; the owner's rule for the logo's proportions). It is the `logo` icon in
+  `src/app/icons.ts` (the only icon with its own `viewBox`; after the title on the home page, `.icon-logo` in the CSS) and
+  `public/icon.svg` (favicon: cream line on a black rounded square). The PNG icons for the phone install are drawn by
+  `scripts/makeIcons.py` (PIL, same shapes; the glyph is kept inside the maskable safe zone, so the square tile holds a tall
+  glyph). Keep the three in step if the logo changes.
 - Shape and type: one `--radius` CSS variable (4px) for all rounded corners (circles stay round). Fonts are
   self-hosted, SIL OFL, in `src/app/assets/fonts/` (licence file there): Hanken Grotesk for text, Source Serif 4 for
   headings (closest free look to Anthropic's site; a change of font is a CSS-only edit).

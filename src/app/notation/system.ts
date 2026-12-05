@@ -24,7 +24,7 @@ export function planSystems(
   naturalWidths: readonly number[],
   available: number,
   header: number,
-  maxStretch = 1.4,
+  maxStretch: number = 1.4,
 ): SystemPlan[] {
   const groups: number[][] = [];
   let current: number[] = [];

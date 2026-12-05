@@ -2,7 +2,29 @@
  * Small inline SVG icons that take the colour of the text (`currentColor`), so they follow the theme. Drawn here, not
  * loaded, so there are no files and nothing to wait for. Use `withIcon` to put one before a label.
  */
-export type IconName = 'semibreve' | 'ear' | 'snare' | 'gear' | 'logo' | 'sine' | 'triangle' | 'square' | 'sawtooth' | 'supersaw';
+import { LOGO_HEIGHT, LOGO_STROKE, LOGO_WIDTH, logoPaths } from './logo';
+
+export type IconName =
+  | 'semibreve'
+  | 'chord'
+  | 'ear'
+  | 'snare'
+  | 'gear'
+  | 'metronome'
+  | 'logo'
+  | 'arrowUp'
+  | 'arrowDown'
+  | 'undo'
+  | 'sine'
+  | 'triangle'
+  | 'square'
+  | 'sawtooth'
+  | 'supersaw';
+
+/** The icons that are not square (the default box is 24 x 24). */
+const VIEW_BOXES: Readonly<Partial<Record<IconName, string>>> = {
+  logo: `0 0 ${LOGO_WIDTH} ${LOGO_HEIGHT}`, // height = width x 1.618 (the golden ratio)
+};
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
 let masks = 0;
@@ -15,6 +37,9 @@ const DRAWINGS: Readonly<Record<IconName, () => string>> = {
     return `<mask id="${id}"><rect width="24" height="24" fill="white"/><ellipse cx="12" cy="12" rx="2.6" ry="5.2" transform="rotate(-38 12 12)" fill="black"/></mask>
       <ellipse cx="12" cy="12" rx="9.5" ry="6.3" fill="currentColor" stroke="none" mask="url(#${id})"/>`;
   },
+  // a chord: three note heads one above the other on a stem
+  chord: () =>
+    `<ellipse cx="9" cy="18" rx="3.6" ry="2.6" fill="currentColor" stroke="none"/><ellipse cx="9" cy="12" rx="3.6" ry="2.6" fill="currentColor" stroke="none"/><ellipse cx="9" cy="6" rx="3.6" ry="2.6" fill="currentColor" stroke="none"/><path d="M12.6 18V3.5"/>`,
   // an ear: the outer rim, and the curl inside
   ear: () =>
     `<path d="M6.5 10.5a5.5 5.5 0 0 1 11 0c0 3.2-2.2 4.2-3.3 6.3-.9 1.8-.7 3.7-2.7 3.7-1.9 0-3-1.3-3-3"/>
@@ -25,13 +50,20 @@ const DRAWINGS: Readonly<Record<IconName, () => string>> = {
      <path d="M4 15v3.5c0 1.5 3.6 2.6 8 2.6s8-1.1 8-2.6V15"/>
      <path d="M7 3.5l7 8.5M17 3.5l-7 8.5"/>
      <circle cx="7" cy="3.5" r="1.1" fill="currentColor"/><circle cx="17" cy="3.5" r="1.1" fill="currentColor"/>`,
+  // a metronome: the tapering case, the swinging rod and its weight
+  metronome: () =>
+    `<path d="M8.2 3h7.6l3.2 18H5z" stroke-linejoin="round"/>
+     <path d="M12 17.5 16.5 5.5"/><circle cx="14.6" cy="10.6" r="1.4" fill="currentColor"/><path d="M8 21h8"/>`,
   // a gear: eight square teeth round a body, with a round hole
   gear: () =>
     `<path d="M10.17 4.62 L10.48 1.91 L13.52 1.91 L13.83 4.62 L15.92 5.49 L18.06 3.80 L20.20 5.94 L18.51 8.08 L19.38 10.17 L22.09 10.48 L22.09 13.52 L19.38 13.83 L18.51 15.92 L20.20 18.06 L18.06 20.20 L15.92 18.51 L13.83 19.38 L13.52 22.09 L10.48 22.09 L10.17 19.38 L8.08 18.51 L5.94 20.20 L3.80 18.06 L5.49 15.92 L4.62 13.83 L1.91 13.52 L1.91 10.48 L4.62 10.17 L5.49 8.08 L3.80 5.94 L5.94 3.80 L8.08 5.49Z" stroke-linejoin="round"/>
      <circle cx="12" cy="12" r="3.1"/>`,
-  // the logo: a heart that is the head of a note (Tactus: the beat, and the heartbeat)
-  logo: () =>
-    `<g transform="scale(0.375)"><path d="M24 53C7 41 5 28 13 24C19 21.5 24 25 24 30C24 25 29 21.5 35 24C42 28 41 41 24 53Z" stroke-width="3.4"/><path d="M39 34V9c0 7 11 8 11 20" stroke-width="3.4"/></g>`,
+  // the logo: five parallel lines (a staff) that follow the beat of an electrocardiogram; see logo.ts (its box is not square)
+  logo: () => `<g stroke-width="${LOGO_STROKE}">${logoPaths().map((d) => `<path d="${d}"/>`).join('')}</g>`,
+  // arrows to move a note up or down by a step, and the arrow that turns back (undo)
+  arrowUp: () => `<path d="M12 20V4M5.5 10.5 12 4l6.5 6.5"/>`,
+  arrowDown: () => `<path d="M12 4v16M5.5 13.5 12 20l6.5-6.5"/>`,
+  undo: () => `<path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/>`,
   sine: () => `<path d="M2 12C5 3.5 8.5 3.5 12 12s7 8.5 10 0"/>`,
   triangle: () => `<path d="M2 12 7 4.5 17 19.5 22 12"/>`,
   square: () => `<path d="M2 18V6h7v12h6V6h7"/>`,
@@ -45,8 +77,8 @@ const DRAWINGS: Readonly<Record<IconName, () => string>> = {
 
 export function icon(name: IconName): SVGSVGElement {
   const svg = document.createElementNS(SVG_NS, 'svg');
-  svg.setAttribute('viewBox', '0 0 24 24');
-  svg.setAttribute('class', 'icon');
+  svg.setAttribute('viewBox', VIEW_BOXES[name] ?? '0 0 24 24');
+  svg.setAttribute('class', `icon icon-${name}`);
   svg.setAttribute('aria-hidden', 'true');
   svg.setAttribute('fill', 'none');
   svg.setAttribute('stroke', 'currentColor');

@@ -16,13 +16,38 @@ export interface TieDyeCenter {
   readonly turn: number;
 }
 
+/** A line pulled out of a point, like a stick dragged through liquid colour: it drags the colour with it, along the line. */
+export interface TieDyeDrag {
+  /** Where the line starts (its own point, not a centre of a spiral). */
+  readonly x: number;
+  readonly y: number;
+  /** Direction (radians) and length of the line, the width of the dragged band, how far the colour is carried. */
+  readonly angle: number;
+  readonly length: number;
+  readonly width: number;
+  readonly pull: number;
+  /** Where it is in its slow sway (phase and speed), so the lines swing and stretch instead of staying put. */
+  readonly phase: number;
+  readonly speed: number;
+}
+
 export interface TieDyeParams {
+  readonly drags: readonly TieDyeDrag[];
   readonly centers: readonly TieDyeCenter[];
   /** Sine waves that bend the picture. */
   readonly bends: readonly { readonly amount: number; readonly kx: number; readonly ky: number; readonly phase: number }[];
   /** The picture is taller than wide: height over width. */
   readonly aspect: number;
 }
+
+/** Whole number of windings of a centre, so the colour meets itself where the angle wraps round (no seam). */
+export function centerWindings(center: TieDyeCenter): number {
+  return Math.sign(center.turn) * Math.max(1, Math.round(Math.abs(center.turn * center.arms * 0.5)));
+}
+
+/** Lines pulled out of points. */
+const LINE_ORIGINS = 4;
+const LINES_PER_ORIGIN = 4;
 
 export function tieDyeParams(seed: number, aspect = 1.7): TieDyeParams {
   const random = seededRandom(seed);
@@ -42,7 +67,23 @@ export function tieDyeParams(seed: number, aspect = 1.7): TieDyeParams {
     ky: between(3, 9),
     phase: between(0, Math.PI * 2),
   }));
-  return { centers, bends, aspect };
+  // the lines start from points of their own, not from the centres of the spirals
+  const drags = Array.from({ length: LINE_ORIGINS }, () => {
+    const x = between(0.1, 0.9);
+    const y = between(0.1, aspect - 0.1);
+    return Array.from({ length: LINES_PER_ORIGIN }, (_, index): TieDyeDrag => ({
+      x,
+      y,
+      // spread round the point with some random variation in direction and length
+      angle: ((index + between(-0.4, 0.4)) / LINES_PER_ORIGIN) * Math.PI * 2,
+      length: between(0.25, 0.7),
+      width: between(0.03, 0.07),
+      pull: between(0.06, 0.16) * (random.next() < 0.5 ? -1 : 1),
+      phase: between(0, Math.PI * 2),
+      speed: between(0.08, 0.2),
+    }));
+  }).flat();
+  return { centers, drags, bends, aspect };
 }
 
 function hslToRgb(hue: number, saturation: number, lightness: number): [number, number, number] {
@@ -54,34 +95,71 @@ function hslToRgb(hue: number, saturation: number, lightness: number): [number, 
   return [Math.round(channel(0) * 255), Math.round(channel(8) * 255), Math.round(channel(4) * 255)];
 }
 
-/** The colour at a point: x from 0 to 1 across, y from 0 to the aspect ratio down. */
-export function tieDyeColor(params: TieDyeParams, x: number, y: number): [number, number, number] {
+/** How vivid the colours are (0 grey, 1 full); it was 0.85, the owner found that too much. */
+export const BASE_SATURATION = 0.68;
+/** How much darker the colour is where a stick has passed (lightness taken away, 0 to 1). */
+export const STREAK_DARKNESS = 0.2;
+/** How fast the colours flow outward from the centres: cycles of the rainbow per second (one in about 25 s). */
+export const FLOW_SPEED = 0.04;
+/** How fast the folds of the cloth sway: radians per second of their phase. */
+export const SWAY_SPEED = 0.12;
+
+/**
+ * The colour at a point: x from 0 to 1 across, y from 0 to the aspect ratio down. `time` (seconds) makes it move like a
+ * liquid: the bands of colour flow away from the centres and the bends sway; at time 0 it is the still picture. The picture
+ * at time t and t + 1 / FLOW_SPEED is the same up to the swaying, so it never has to be restarted.
+ */
+export function tieDyeColor(params: TieDyeParams, x: number, y: number, time = 0): [number, number, number] {
   let px = x;
   let py = y;
   for (const bend of params.bends) {
-    px += bend.amount * Math.sin(bend.kx * y + bend.phase);
-    py += bend.amount * Math.sin(bend.ky * x + bend.phase * 1.7);
+    px += bend.amount * Math.sin(bend.kx * y + bend.phase + time * SWAY_SPEED);
+    py += bend.amount * Math.sin(bend.ky * x + bend.phase * 1.7 - time * SWAY_SPEED);
+  }
+  // the sticks: the colour at this point is the one that was upstream, carried along each line; the lines are also darker
+  let streak = 0;
+  for (const drag of params.drags) {
+    const sway = Math.sin(time * drag.speed + drag.phase);
+    const angle = drag.angle + 0.35 * sway;
+    const length = drag.length * (1 + 0.25 * Math.sin(time * drag.speed * 0.7 + drag.phase * 2));
+    const ux = Math.cos(angle);
+    const uy = Math.sin(angle);
+    const rx = px - drag.x;
+    const ry = py - drag.y;
+    const along = rx * ux + ry * uy;
+    if (along <= 0 || along >= length) continue;
+    const across = (rx * uy - ry * ux) / drag.width;
+    const strength = Math.exp(-across * across) * Math.sin((Math.PI * along) / length);
+    streak += strength;
+    const carried = drag.pull * strength;
+    px -= ux * carried;
+    py -= uy * carried;
   }
   // each centre says a hue (a point on the colour circle) and how near a pleat is; nearer centres count more
   let cos = 0;
   let sin = 0;
   let weights = 0;
-  let crease = 0;
+  let nearest = Infinity;
   for (const center of params.centers) {
     const dx = px - center.x;
     const dy = py - center.y;
     const distance = Math.hypot(dx, dy);
+    nearest = Math.min(nearest, distance);
     const turns = Math.atan2(dy, dx) / (Math.PI * 2);
     // a whole number of windings, so the colour meets itself where the angle wraps round (no seam)
-    const windings = Math.sign(center.turn) * Math.max(1, Math.round(Math.abs(center.turn * center.arms * 0.5)));
-    const phase = windings * turns + center.rings * distance;
+    const windings = centerWindings(center);
+    const phase = windings * turns + center.rings * distance - time * FLOW_SPEED;
     const weight = 1 / (distance * distance + 0.03);
     cos += weight * Math.cos(phase * Math.PI * 2);
     sin += weight * Math.sin(phase * Math.PI * 2);
-    crease += weight * Math.abs(Math.cos(Math.PI * turns * center.arms)) ** 10;
     weights += weight;
   }
   const hue = (Math.atan2(sin, cos) / (Math.PI * 2) + 1) % 1;
-  const fold = crease / weights;
-  return hslToRgb(hue, 0.85 - 0.3 * fold, 0.4 + 0.15 * fold);
+  // where the centres pull the hue in opposite ways it changes from one pixel to the next (the little squares): there the
+  // colour is made paler and softer, so the jump is not seen; `agreement` is 1 when they agree and falls towards 0 where they cancel
+  const agreement = Math.min(1, Math.hypot(cos, sin) / weights / 0.5);
+  // right at a centre the hue turns through every colour in a point: paled too, so no coloured star is left there
+  const close = Math.min(1, nearest / 0.06);
+  const soft = agreement * agreement * (3 - 2 * agreement) * close * close * (3 - 2 * close);
+  return hslToRgb(hue, BASE_SATURATION * (0.35 + 0.65 * soft), 0.4 + 0.12 * (1 - soft) - STREAK_DARKNESS * Math.min(1, streak));
 }

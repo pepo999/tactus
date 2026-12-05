@@ -8,5 +8,7 @@ dist/
 # Source material kept on the laptop only, not uploaded: scans of the treatise and scores (IMSLP PDFs),
 # the Bach chorale encodings (the extracted notes are in src/ear/chorales.ts) and the owner's original cloud picture.
 *.pdf
+# the owner's cloud pictures (the one in use is cropped into src/app/assets/cloud1.webp)
+*-cloud-png-image.png
 data/
 purepng.com-*.png

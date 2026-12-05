@@ -3,6 +3,7 @@ import {
   seededRandom,
   cantusFirmus,
   cantusFirmusOf,
+  midi,
   diatonicIndex,
   exercise,
   formatEvent,
@@ -359,9 +360,23 @@ describe('three and four voices', () => {
     expect(isComplete(state)).toBe(false);
   });
 
-  it('give the cantus firmus a place and clefs by register', () => {
-    expect(voiceClefs(createEditor(cantus, 1, { voices: 3, cantusVoice: 1 })).filter((_, i) => i !== 1)).toEqual(['treble', 'bass']);
-    expect(voiceClefs(createEditor(cantus, 1, { voices: 4, cantusVoice: 0 })).slice(1)).toEqual(['treble', 'bass', 'bass']);
+  it('give every voice its clef by place (soprano and alto treble, tenor and bass bass), the cantus firmus too', () => {
+    expect(voiceClefs(createEditor(cantus, 1, { voices: 3, cantusVoice: 1 }))).toEqual(['treble', 'treble', 'bass']);
+    expect(voiceClefs(createEditor(cantus, 1, { voices: 4, cantusVoice: 0 }))).toEqual(['treble', 'treble', 'bass', 'bass']);
+    expect(voiceClefs(createEditor(cantus, 1, { voices: 4, cantusVoice: 3 }))).toEqual(['treble', 'treble', 'bass', 'bass']);
+  });
+
+  it('puts the cantus firmus in the register of its voice, by whole octaves only', () => {
+    const mean = (state: ReturnType<typeof createEditor>) => {
+      const pitches = cantusFirmusOf(state.cantus).events.flatMap((event) => (event.kind === 'note' ? [midi(event.pitch)] : []));
+      return pitches.reduce((sum, value) => sum + value, 0) / pitches.length;
+    };
+    const bass = createEditor(cantus, 1, { voices: 4, cantusVoice: 3 });
+    const soprano = createEditor(cantus, 1, { voices: 4, cantusVoice: 0 });
+    expect(Math.abs(mean(bass) - 45)).toBeLessThanOrEqual(6);
+    expect(Math.abs(mean(soprano) - 67)).toBeLessThanOrEqual(6);
+    expect((mean(soprano) - mean(bass)) % 12).toBeCloseTo(0);
+    expect(createEditor(bass.cantus, 1, { voices: 4, cantusVoice: 3 }).cantus).toEqual(bass.cantus);
   });
 
   it('take any species, with an active voice that is not the cantus firmus', () => {

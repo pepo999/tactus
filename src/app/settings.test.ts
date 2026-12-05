@@ -38,7 +38,7 @@ describe('app settings', () => {
 
   it('save and load back', () => {
     const storage = fakeStorage();
-    const settings = { theme: 'dark' as const, sound: SOUND_PRESETS[4]?.settings ?? DEFAULT_APP_SETTINGS.sound, tempo: 96, intervalTempo: 80, tapOffset: 20, tuning: 442 };
+    const settings = { theme: 'dark' as const, sound: SOUND_PRESETS[4]?.settings ?? DEFAULT_APP_SETTINGS.sound, tempo: 96, intervalTempo: 80, tapOffset: 20, tuning: 442, sheetView: 'full' as const, metronome: { ...DEFAULT_APP_SETTINGS.metronome, bpm: 132, flash: true } };
     expect(saveSettings(storage, settings)).toBe(true);
     expect(loadSettings(storage)).toEqual(settings);
   });
@@ -46,6 +46,13 @@ describe('app settings', () => {
   it('survive damaged data', () => {
     expect(loadSettings(fakeStorage('{not json'))).toEqual(DEFAULT_APP_SETTINGS);
     expect(parseAppSettings({ theme: 'neon', sound: 7 })).toEqual(DEFAULT_APP_SETTINGS);
+  });
+
+  it('show the sheet scrolling sideways unless the user chose the whole sheet', () => {
+    expect(DEFAULT_APP_SETTINGS.sheetView).toBe('scroll');
+    expect(parseAppSettings({}).sheetView).toBe('scroll');
+    expect(parseAppSettings({ sheetView: 'full' }).sheetView).toBe('full');
+    expect(parseAppSettings({ sheetView: 'huge' }).sheetView).toBe('scroll');
   });
 
   it('read the pink theme saved under its old name', () => {

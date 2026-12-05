@@ -6,7 +6,11 @@
  * slow the app or hide the notation. The positions come from the pure layouts
  * (`clouds.ts`, `stars.ts`, `paper.ts`).
  */
-import cloudImage from './assets/cloud1.webp';
+
+/** The cloud pictures (`cloud1.webp`, `cloud2.webp`...), in order of their number. */
+const CLOUD_IMAGES: readonly string[] = Object.entries(import.meta.glob('./assets/cloud[0-9]*.webp', { eager: true, query: '?url', import: 'default' }))
+  .sort(([a], [b]) => Number(a.match(/\d+/)?.[0]) - Number(b.match(/\d+/)?.[0]))
+  .map(([, url]) => url as string);
 import { cloudLayout } from './clouds';
 import { paperLayout } from './paper';
 import { starLayout } from './stars';
@@ -25,7 +29,7 @@ function div(className: string, style: string): HTMLDivElement {
 function clouds(layer: HTMLElement, seed: number): void {
   for (const cloud of cloudLayout({ seed })) {
     const image = document.createElement('img');
-    image.src = cloudImage;
+    image.src = CLOUD_IMAGES[cloud.variant % CLOUD_IMAGES.length] as string;
     image.alt = '';
     image.className = cloud.flipped ? 'flipped' : '';
     image.style.left = `${cloud.left}%`;
@@ -66,26 +70,52 @@ function paper(layer: HTMLElement, seed: number): void {
   }
 }
 
-/** The tie-dye: a small canvas painted with the pure colour function, stretched over the page (so it comes out soft). */
+/** Frames per second of the processor fallback: slower, because every frame costs the processor. */
+const TIE_DYE_FPS = 12;
+let stopTieDye: (() => void) | undefined;
+
+/**
+ * The tie-dye, moving slowly like a liquid rainbow: a small canvas (80 x 136) painted with the pure colour function and
+ * stretched by CSS, which keeps it soft; a dozen times a second, only while the page is visible, and one still picture when the
+ * user asks for less motion. (A shader at 360 x 612 was tried: sharper but laggy, and the squares stayed where spirals meet.)
+ */
 function tieDye(layer: HTMLElement, seed: number): void {
-  const width = 120;
-  const height = 200;
   const canvas = document.createElement('canvas');
+  layer.append(canvas);
+  paintTieDye(canvas, seed, !window.matchMedia?.('(prefers-reduced-motion: reduce)').matches);
+}
+
+function paintTieDye(canvas: HTMLCanvasElement, seed: number, animate: boolean): void {
+  const width = 80;
+  const height = 136;
   canvas.width = width;
   canvas.height = height;
   const context = canvas.getContext('2d');
   if (!context) return;
   const params = tieDyeParams(seed, height / width);
   const image = context.createImageData(width, height);
-  for (let row = 0; row < height; row++) {
-    for (let column = 0; column < width; column++) {
-      const [r, g, b] = tieDyeColor(params, column / width, (row / height) * params.aspect);
-      const at = (row * width + column) * 4;
-      image.data.set([r, g, b, 255], at);
+  const paint = (seconds: number) => {
+    const data = image.data;
+    for (let row = 0; row < height; row++) {
+      const y = (row / height) * params.aspect;
+      for (let column = 0; column < width; column++) {
+        const [r, g, b] = tieDyeColor(params, column / width, y, seconds);
+        const at = (row * width + column) * 4;
+        data[at] = r;
+        data[at + 1] = g;
+        data[at + 2] = b;
+        data[at + 3] = 255;
+      }
     }
-  }
-  context.putImageData(image, 0, 0);
-  layer.style.backgroundImage = `url(${canvas.toDataURL()})`;
+    context.putImageData(image, 0, 0);
+  };
+  paint(0);
+  if (!animate) return;
+  const started = performance.now();
+  const timer = window.setInterval(() => {
+    if (!document.hidden) paint((performance.now() - started) / 1000);
+  }, 1000 / TIE_DYE_FPS);
+  stopTieDye = () => window.clearInterval(timer);
 }
 
 const BUILDERS: Readonly<Record<ThemeId, (layer: HTMLElement, seed: number) => void>> = {
@@ -103,6 +133,8 @@ export function renderDecor(theme: ThemeId, seed: number): void {
   const existing = document.getElementById(LAYER_ID);
   if (existing?.dataset.theme === theme) return;
   existing?.remove();
+  stopTieDye?.();
+  stopTieDye = undefined;
   const layer = document.createElement('div');
   layer.id = LAYER_ID;
   layer.className = theme;

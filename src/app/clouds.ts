@@ -7,8 +7,10 @@
  */
 import { seededRandom } from '../core';
 
-/** Width / height of the cloud image. */
-export const CLOUD_ASPECT = 640 / 346;
+/** Width / height of the cloud images (all drawn on the same canvas by `scripts/makeCloud.py`). */
+export const CLOUD_ASPECT = 640 / 400;
+/** How many different cloud pictures there are (`cloud1.webp` ...). */
+export const CLOUD_VARIANTS = 13;
 
 /**
  * Widest portrait screen the layout is guaranteed for, as width / height (a
@@ -25,6 +27,8 @@ export interface CloudPlacement {
   readonly widthVw: number;
   readonly widthVh: number;
   readonly flipped: boolean;
+  /** Which picture: 0 to `CLOUD_VARIANTS` - 1. */
+  readonly variant: number;
 }
 
 export interface CloudOptions {
@@ -33,12 +37,19 @@ export interface CloudOptions {
   readonly count?: number;
 }
 
-/** Width of a cloud, in percent of the screen width. */
-const MIN_WIDTH = 21;
-const MAX_WIDTH = 38;
-/** Some clouds are bigger than the usual range: this chance, and by this factor. */
-const BIG_CHANCE = 0.2;
-const BIG_FACTOR = 1.5;
+/**
+ * The screen is cut into horizontal sections (owner's idea): the clouds high in the sky are a little bigger on average and
+ * those near the bottom a little smaller. Three sections, with ranges that are not far apart (owner's request after the first
+ * try: the clouds were too small). Each section's mean is drawn at random for every sky; a cloud's width is the mean of the
+ * section it is in (as a percent of the screen width) within the spread. A section may well have no cloud at all: each cloud
+ * picks its section at random.
+ */
+const SECTIONS = 3;
+const TOP_WIDTH = 46;
+const BOTTOM_WIDTH = 34;
+/** Each section's mean is the stepped one times a random factor in this range, and a cloud is within this share of it. */
+const SECTION_JITTER: readonly [number, number] = [0.9, 1.1];
+const WIDTH_SPREAD = 0.2;
 /** Free space kept around each cloud, in percent of the screen width / height. */
 const GAP_X = 2;
 const GAP_Y = 1.5;
@@ -55,15 +66,19 @@ interface Box {
   readonly bottom: number;
 }
 
-export function cloudLayout({ seed, count = 17 }: CloudOptions): CloudPlacement[] {
+export function cloudLayout({ seed, count = 22 }: CloudOptions): CloudPlacement[] {
   const random = seededRandom(seed);
   const placements: CloudPlacement[] = [];
   const boxes: Box[] = [];
-  for (let n = 0; n < count; n++) {
+  const meanWidth = Array.from({ length: SECTIONS }, (_, section) => {
+    const stepped = TOP_WIDTH + ((BOTTOM_WIDTH - TOP_WIDTH) * section) / (SECTIONS - 1);
+    return stepped * (SECTION_JITTER[0] + random.next() * (SECTION_JITTER[1] - SECTION_JITTER[0]));
+  });
+  // every cloud picks a section; the high ones (big) are placed first, so they find room
+  const sections = Array.from({ length: count }, () => random.int(SECTIONS)).sort((a, b) => a - b);
+  for (const section of sections) {
     for (let attempt = 0; attempt < ATTEMPTS_PER_CLOUD; attempt++) {
-      // Smaller clouds are more common than big ones.
-      const usual = MIN_WIDTH + Math.pow(random.next(), 1.4) * (MAX_WIDTH - MIN_WIDTH);
-      const width = random.next() < BIG_CHANCE ? usual * BIG_FACTOR : usual;
+      const width = (meanWidth[section] as number) * (1 - WIDTH_SPREAD + random.next() * 2 * WIDTH_SPREAD);
       const height = (width * REFERENCE_SCREEN_RATIO) / CLOUD_ASPECT; // in percent of the screen height
       // An ordinary cloud lies inside the screen; an edge cloud may stick out of it by a part of its size.
       const spill = random.next() < EDGE_CHANCE ? MAX_HIDDEN : 0;
@@ -71,12 +86,17 @@ export function cloudLayout({ seed, count = 17 }: CloudOptions): CloudPlacement[
       // the planned height is the tallest the cloud can be (see REFERENCE_SCREEN_RATIO): on a taller
       // phone it is smaller, so the vertical spill is kept lower to stay within MAX_HIDDEN there too
       const spillY = spill * 0.55;
-      const top = -spillY * height + random.next() * (100 - height + 2 * spillY * height);
+      const lowest = -spillY * height;
+      const highest = 100 - height + spillY * height;
+      // the middle of the cloud is in its section (clamped to what fits on the screen)
+      const middle = ((section + random.next()) / SECTIONS) * 100;
+      const top = Math.min(highest, Math.max(lowest, middle - height / 2));
       const flipped = random.next() < 0.5;
+      const variant = random.int(CLOUD_VARIANTS);
       const box = { left: left - GAP_X, top: top - GAP_Y, right: left + width + GAP_X, bottom: top + height + GAP_Y };
       if (boxes.some((other) => overlaps(box, other))) continue;
       boxes.push(box);
-      placements.push({ left, top, widthVw: width, widthVh: width * REFERENCE_SCREEN_RATIO, flipped });
+      placements.push({ left, top, widthVw: width, widthVh: width * REFERENCE_SCREEN_RATIO, flipped, variant });
       break;
     }
   }

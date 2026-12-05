@@ -56,3 +56,27 @@ export function saveWorkSlot(storage: KeyValueStorage, slots: WorkSlots, work: S
     return { slots: next, saved: false };
   }
 }
+
+// ---------------------------------------------------------------- harmony (one slot: the exercise being written)
+
+export const HARMONY_STORAGE_KEY = 'counterpoint-trainer.harmony';
+
+/** The harmony exercise saved last, or undefined (nothing saved, or damaged: dropped, never a crash). */
+export function loadHarmonyWork(storage: KeyValueStorage): EditorState | undefined {
+  try {
+    const raw = storage.getItem(HARMONY_STORAGE_KEY);
+    const state = raw === null ? undefined : parseEditorState(JSON.parse(raw));
+    return state && state.voices === 4 && state.species === 1 && state.keepRegister ? state : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+export function saveHarmonyWork(storage: KeyValueStorage, state: EditorState): boolean {
+  try {
+    storage.setItem(HARMONY_STORAGE_KEY, JSON.stringify(serializeEditor(state)));
+    return true;
+  } catch {
+    return false;
+  }
+}

@@ -41,6 +41,8 @@ export interface MultiSpeciesSolveOptions {
   readonly active: number;
   readonly species: Exclude<Species, 1>;
   readonly seed?: number;
+  /** A time (`Date.now()` value) after which `fastSolution` gives up (used to test many cantus firmi without waiting on a bad one). */
+  readonly deadline?: number;
 }
 
 /** Different skeletons tried (each is a search of its own, the slow part), and fillings of the active voice over each (cheap). */
@@ -56,13 +58,27 @@ function pitchesAt(voice: Voice, bar: number): Pitch | undefined {
   return event?.kind === 'note' ? event.pitch : undefined;
 }
 
-export function solveMultiSpecies(options: MultiSpeciesSolveOptions): Solution | undefined {
-  const { cantus, voices, cantusVoice, active, species, seed = 0 } = options;
+/** The quality search (skeletons with few suggestions, many fillings) gives up after this long and the fast search takes over. */
+const QUALITY_SECONDS = 15;
+
+function checkVoices(options: MultiSpeciesSolveOptions): void {
+  const { voices, cantusVoice, active } = options;
   if (active === cantusVoice || active < 0 || active >= voices) throw new RangeError('The active voice must be a voice other than the cantus firmus');
+}
+
+/**
+ * A solution of the exercise (undefined only if the cantus firmus cannot be completed in this arrangement, see
+ * `hasMultiSpeciesSolution`). It looks for a good one first (no suggestions if possible, for up to `QUALITY_SECONDS`), then
+ * falls back to `fastSolution`, so what `hasMultiSpeciesSolution` accepts always gets an answer.
+ */
+export function solveMultiSpecies(options: MultiSpeciesSolveOptions): Solution | undefined {
+  checkVoices(options);
+  const { cantus, voices, cantusVoice, active, species, seed = 0 } = options;
+  const deadline = Date.now() + QUALITY_SECONDS * 1000;
   const random = seededRandom(seed);
-  if (species === 4) return solveSyncopated(options);
-  for (let attempt = 0; attempt < SKELETONS; attempt++) {
-    const skeleton = solveMulti({ cantus, voices, cantusVoice, seed: seed * 31 + attempt, relaxed: true });
+  if (species === 4) return solveSyncopated(options, deadline) ?? fastSolution(options);
+  for (let attempt = 0; attempt < SKELETONS && Date.now() < deadline; attempt++) {
+    const skeleton = solveMulti({ cantus, voices, cantusVoice, seed: seed * 31 + attempt, relaxed: true, deadline });
     if (!skeleton) continue;
     // many cheap fillings over this skeleton: the first with no suggestions wins, otherwise the first with no errors
     let best: Exercise | undefined;
@@ -81,11 +97,39 @@ export function solveMultiSpecies(options: MultiSpeciesSolveOptions): Solution |
     }
     if (best) return { exercise: best, strict: false };
   }
-  return undefined;
+  return fastSolution(options);
 }
 
-/** One filling of the active voice over the skeleton, or undefined if some bar has no candidate. */
-function fill(skeleton: Exercise, active: number, cantus: Exercise, species: 2 | 3 | 5, random: Random): Exercise | undefined {
+/**
+ * The quickest valid solution, usually plain (it has suggestions): the skeleton is the first one without errors, and the active
+ * voice repeats the note of each chord (second, third and fifth species), which is always consonant and never leaps; the fourth
+ * species is written from the chords as always. Undefined if no skeleton fits (the cantus firmus cannot be completed here).
+ */
+export function fastSolution(options: MultiSpeciesSolveOptions): Solution | undefined {
+  checkVoices(options);
+  const { cantus, voices, cantusVoice, active, species, seed = 0 } = options;
+  if (species === 4) return solveSyncopated(options, options.deadline, true);
+  const skeleton = solveMulti({ cantus, voices, cantusVoice, errorsOnly: true, ...(options.deadline !== undefined ? { deadline: options.deadline } : {}) });
+  if (!skeleton) return undefined;
+  const built = fill(skeleton.exercise, active, cantus, species as 2 | 3 | 5, seededRandom(seed), true);
+  if (!built) return undefined;
+  return checkExercise(built).some((v) => v.severity === 'error') ? undefined : { exercise: built, strict: false };
+}
+
+/**
+ * True when the cantus firmus can be completed with this species in this arrangement: the question the app asks before it
+ * offers a cantus firmus, so that "show a solution" always has an answer.
+ */
+export function hasMultiSpeciesSolution(options: MultiSpeciesSolveOptions): boolean {
+  return fastSolution(options) !== undefined;
+}
+
+/**
+ * One filling of the active voice over the skeleton, or undefined if some bar has no candidate. With `repeat` every note of a bar
+ * is the note of the chord (the same pitch again): always consonant with the other voices and never a leap, so it cannot run out
+ * of candidates; the result is plain (it has suggestions for the repeated notes) but valid. It is the last resort.
+ */
+function fill(skeleton: Exercise, active: number, cantus: Exercise, species: 2 | 3 | 5, random: Random, repeat = false): Exercise | undefined {
   const bars = cantusNotesOf(cantus).length;
   const lowest = skeleton.voices.length - 1;
   const skeletonLine = skeleton.voices[active] as Voice;
@@ -163,7 +207,7 @@ function fill(skeleton: Exercise, active: number, cantus: Exercise, species: 2 |
       // the last note of the bar is the cadence note of the skeleton; the ones before it are free
       for (let slot = 0; slot < per - 1; slot++) {
         const after = slot === per - 2 ? own : undefined;
-        const chosen = pick(withoutPerfect(around(own, bar).filter((p) => fits(p, bar) && smooth(previous, p, after)), bar), previous, own);
+        const chosen: Pitch | undefined = repeat ? own : pick(withoutPerfect(around(own, bar).filter((p) => fits(p, bar) && smooth(previous, p, after)), bar), previous, own);
         if (!chosen) return undefined;
         events.push(note(chosen, lengths[slot] as ReturnType<typeof duration>));
         previous = chosen;
@@ -176,7 +220,7 @@ function fill(skeleton: Exercise, active: number, cantus: Exercise, species: 2 |
       previous = own;
       for (let slot = 1; slot < per; slot++) {
         const following = slot === per - 1 && bar + 1 < bars - 2 ? pitchesAt(skeletonLine, bar + 1) : undefined; // the next downbeat, when it is already known
-        const chosen = pick(withoutPerfect(around(own, bar).filter((p) => fits(p, bar) && smooth(previous, p, following)), bar), previous, own);
+        const chosen: Pitch | undefined = repeat ? own : pick(withoutPerfect(around(own, bar).filter((p) => fits(p, bar) && smooth(previous, p, following)), bar), previous, own);
         if (!chosen) return undefined;
         events.push(note(chosen, lengths[slot] as ReturnType<typeof duration>));
         previous = chosen;
@@ -210,7 +254,7 @@ const SYNCOPATED_SKELETONS = 8;
  * the held note must be consonant with the other voices of the next bar, or else be resolved by a step down onto
  * the note of that bar (a dissonant syncope). The first bar opens with a minim rest; the last bar is a semibreve.
  */
-function solveSyncopated({ cantus, voices, cantusVoice, active, seed = 0 }: MultiSpeciesSolveOptions): Solution | undefined {
+function solveSyncopated({ cantus, voices, cantusVoice, active, seed = 0 }: MultiSpeciesSolveOptions, deadline?: number, fast = false): Solution | undefined {
   const bars = cantusNotesOf(cantus).length;
   const lowest = voices - 1;
   const others = Array.from({ length: voices }, (_v, voice) => voice).filter((voice) => voice !== active);
@@ -235,7 +279,17 @@ function solveSyncopated({ cantus, voices, cantusVoice, active, seed = 0 }: Mult
   let best: Exercise | undefined;
   let clean = 0;
   for (let attempt = 0; attempt < SYNCOPATED_SKELETONS; attempt++) {
-    const skeleton = solveMulti({ cantus, voices, cantusVoice, seed: seed * 31 + attempt, relaxed: true, accept: held });
+    if (deadline !== undefined && Date.now() > deadline) break;
+    // fast: the first skeleton without errors that the held notes allow (the seed is changed at each attempt); otherwise the good ones
+    const skeleton = solveMulti({
+      cantus,
+      voices,
+      cantusVoice,
+      seed: seed * 31 + attempt,
+      accept: held,
+      ...(fast ? { errorsOnly: true } : { relaxed: true }),
+      ...(deadline !== undefined ? { deadline } : {}),
+    });
     if (!skeleton) continue;
     const line = skeleton.exercise.voices[active] as Voice;
     const chordNotes = line.events.flatMap((event) => (event.kind === 'note' ? [event.pitch] : []));
@@ -255,7 +309,7 @@ function solveSyncopated({ cantus, voices, cantusVoice, active, seed = 0 }: Mult
     if (found.some((v) => v.severity === 'error')) continue;
     if (!found.some((v) => v.severity === 'suggestion')) return { exercise: built, strict: true };
     best ??= built;
-    if (++clean >= 3) break; // a few skeletons without errors are enough to look for one without suggestions
+    if (fast || ++clean >= 3) break; // a few skeletons without errors are enough to look for one without suggestions
   }
   return best ? { exercise: best, strict: false } : undefined;
 }

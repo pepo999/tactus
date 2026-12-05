@@ -1,6 +1,6 @@
 /* Service worker: makes the app work offline once it has been opened. Pages (navigation) go to the network first so a new
    version is picked up; everything else (scripts, fonts, pictures: their names change with every build) is cached when first used. */
-const CACHE = 'tactus-v1';
+const CACHE = 'tactus-v2';
 
 self.addEventListener('install', (event) => {
   event.waitUntil(caches.open(CACHE).then((cache) => cache.addAll(['./', 'manifest.webmanifest', 'icon-192.png'])));

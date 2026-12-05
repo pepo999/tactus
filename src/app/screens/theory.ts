@@ -4,24 +4,39 @@
  * this brings it back exactly as it was, with every note still in place.
  */
 import type { Species } from '../../core';
+import type { HarmonyMelody } from '../../generator';
 import type { Screen } from '../context';
 import { h } from '../dom';
 import { buildNotation } from '../notation/model';
 import { createNotationView } from '../notation/view';
-import { SCORE_RULES, THEORY_IT, THEORY_LABELS, THEORY_MULTI_IT, THEORY_MULTI_SPECIES2_IT, THEORY_MULTI_SPECIES3_IT, THEORY_MULTI_SPECIES4_IT, THEORY_MULTI_SPECIES5_IT } from '../theory/content.it';
-import { examplesFor } from '../theory/examples';
+import { SCORE_RULES, THEORY_IT, THEORY_LABELS, THEORY_MULTI_IT, THEORY_MULTI_SPECIES2_IT, THEORY_MULTI_SPECIES3_IT, THEORY_MULTI_SPECIES4_IT, THEORY_MULTI_SPECIES5_IT, THEORY_HARMONY_IT } from '../theory/content.it';
+import { examplesFor, type TheoryExample } from '../theory/examples';
+import { runInWorker } from '../solverClient';
 
 export function theoryScreen(species: Species, voices: 2 | 3 | 4 = 2): Screen {
   return (context) => {
     const theory = voices === 2 ? THEORY_IT[species] : species === 2 ? THEORY_MULTI_SPECIES2_IT : species === 3 ? THEORY_MULTI_SPECIES3_IT : species === 4 ? THEORY_MULTI_SPECIES4_IT : species === 5 ? THEORY_MULTI_SPECIES5_IT : THEORY_MULTI_IT;
     const errorColor = getComputedStyle(document.documentElement).getPropertyValue('--error').trim();
 
-    const examples = examplesFor(species, voices).map((example) => {
-      const view = createNotationView();
+    function exampleCard(example: TheoryExample): HTMLElement {
+      const view = createNotationView(undefined, () => 'full');
       const marks = example.errors ? new Map(example.errors.map((id) => [id, errorColor])) : undefined;
       view.show(buildNotation(example.exercise.voices, example.exercise.tonality), marks);
       return h('section', { class: 'card' }, view.element, h('p', { class: 'muted small' }, example.caption));
-    });
+    }
+
+    // two voices: Fux's own examples, quick. More voices: built by the solver, which can take several seconds, so in the worker
+    let examples: HTMLElement[];
+    const pendingExample = voices === 2 ? undefined : h('section', { class: 'card' }, h('div', { class: 'spinner' }), h('p', { class: 'muted small' }, THEORY_LABELS.building));
+    if (pendingExample) {
+      examples = [pendingExample];
+      runInWorker({ kind: 'examples', species, voices }).then(
+        (found) => pendingExample.replaceWith(...(found.length > 0 ? found.map(exampleCard) : [h('p', { class: 'muted small' }, THEORY_LABELS.noExample)])),
+        () => pendingExample.replaceWith(h('p', { class: 'muted small' }, THEORY_LABELS.noExample)),
+      );
+    } else {
+      examples = examplesFor(species, voices).map(exampleCard);
+    }
 
     return h(
       'main',
@@ -39,6 +54,39 @@ export function theoryScreen(species: Species, voices: 2 | 3 | 4 = 2): Screen {
       h('h2', { class: 'page-heading' }, THEORY_LABELS.examples),
       ...examples,
       h('section', { class: 'card' }, h('h2', {}, THEORY_LABELS.scoreHeading), h('ul', {}, ...SCORE_RULES.map((rule) => h('li', {}, rule)))),
+    );
+  };
+}
+
+/** The rules of the harmony exercise, with an example the solver writes over the melody being worked on. */
+export function harmonyTheoryScreen(melody: HarmonyMelody): Screen {
+  return (context) => {
+    const theory = THEORY_HARMONY_IT;
+    const pending = h('section', { class: 'card' }, h('div', { class: 'spinner' }), h('p', { class: 'muted small' }, THEORY_LABELS.building));
+    runInWorker({ kind: 'harmonySolution', melody, seed: 1 }).then(
+      (found) => {
+        if (!found) return pending.replaceWith(h('p', { class: 'muted small' }, THEORY_LABELS.noExample));
+        const view = createNotationView(undefined, () => 'full');
+        view.show(buildNotation(found.exercise.voices, found.exercise.tonality), undefined);
+        pending.replaceWith(h('section', { class: 'card' }, view.element, h('p', { class: 'muted small' }, THEORY_LABELS.generated)));
+      },
+      () => pending.replaceWith(h('p', { class: 'muted small' }, THEORY_LABELS.noExample)),
+    );
+    return h(
+      'main',
+      { class: 'screen theory' },
+      h(
+        'header',
+        { class: 'bar' },
+        h('button', { class: 'back', 'aria-label': THEORY_LABELS.close, onclick: () => context.back() }, '←'),
+        h('h1', {}, `${THEORY_LABELS.help} · ${theory.title}`),
+      ),
+      h('section', { class: 'card' }, h('p', {}, theory.summary)),
+      ...theory.sections.map((section) =>
+        h('section', { class: 'card' }, h('h2', {}, section.heading), h('ul', {}, ...section.items.map((item) => h('li', {}, item)))),
+      ),
+      h('h2', { class: 'page-heading' }, THEORY_LABELS.examples),
+      pending,
     );
   };
 }

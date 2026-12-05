@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { tieDyeColor, tieDyeParams } from './tiedye';
+import { FLOW_SPEED, tieDyeColor, tieDyeParams } from './tiedye';
 
 describe('tie-dye', () => {
   it('has the same picture for the same seed and another for another seed', () => {
@@ -47,5 +47,16 @@ describe('tie-dye', () => {
     expect(reds).toBeGreaterThan(100);
     expect(greens).toBeGreaterThan(100);
     expect(blues).toBeGreaterThan(100);
+  });
+
+  it('moves with time, is the old picture at time 0, and gives valid colours', () => {
+    const params = tieDyeParams(3);
+    expect(tieDyeColor(params, 0.4, 0.7, 0)).toEqual(tieDyeColor(params, 0.4, 0.7));
+    expect(tieDyeColor(params, 0.4, 0.7, 5)).not.toEqual(tieDyeColor(params, 0.4, 0.7, 0));
+    for (const channel of tieDyeColor(params, 0.2, 0.3, 123.4)) {
+      expect(channel).toBeGreaterThanOrEqual(0);
+      expect(channel).toBeLessThanOrEqual(255);
+    }
+    expect(FLOW_SPEED).toBeGreaterThan(0);
   });
 });

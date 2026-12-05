@@ -9,6 +9,7 @@ export * from './multivoice';
 export * from './multiSpecies';
 export * from './melodic';
 export * from './cantusFirmus';
+export * from './harmony';
 export * from './check';
 export * from './score';
 export * from './messages.it';

@@ -28,6 +28,8 @@ export interface SavedEditor {
   readonly cantusVoice: number;
   /** The voice in the species (more than two voices); older saves do not have it. */
   readonly active?: number;
+  /** Harmony: the melody keeps its own register. */
+  readonly keepRegister?: boolean;
   readonly tonality: Tonality;
   readonly source: Source;
   readonly cantus: readonly VoiceEvent[];
@@ -41,6 +43,7 @@ export function serializeEditor(state: EditorState): SavedEditor {
     voices: state.voices,
     cantusVoice: state.cantusVoice,
     active: state.active,
+    ...(state.keepRegister ? { keepRegister: true } : {}),
     tonality: state.cantus.tonality,
     source: state.cantus.source,
     cantus: cantusFirmusOf(state.cantus).events,
@@ -121,7 +124,7 @@ export function parseEditorState(data: unknown): EditorState | undefined {
     const cantus = exercise({ tonality, voices: [cantusFirmus(events)], source });
 
     // the cells must be the shape the editor makes for this species, or (species 5) bars of plain values filling the bar
-    const template = createEditor(cantus, species as Species, { voices: voices as 2 | 3 | 4, cantusVoice, ...(active === undefined ? {} : { active }) });
+    const template = createEditor(cantus, species as Species, { voices: voices as 2 | 3 | 4, cantusVoice, ...(active === undefined ? {} : { active }), ...(data.keepRegister === true ? { keepRegister: true } : {}) });
     if (!Array.isArray(data.tracks) || data.tracks.length !== template.tracks.length) return undefined;
     const tracks = data.tracks.map((track, trackIndex) => {
       if (!Array.isArray(track) || track.length !== events.length) throw new RangeError('bars');

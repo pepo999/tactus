@@ -1,0 +1,491 @@
+/**
+ * The harmony screen (Armonia): four voices, one chord per bar. One voice is a given melody, the user writes the other three by
+ * tapping the staves, listens, and checks with the harmony rules (`rules/harmony.ts`). It reuses the counterpoint editor model
+ * (four voices, first species, `keepRegister` so the melody stays where the generator put it); the melodies and the solution
+ * come from the worker (`generator/jobs.ts`).
+ */
+import { cantusFirmusOf, key, midi, playbackEvents, toSeconds, type Pitch, type PitchClass, type Voice } from '../../core';
+import { generateHarmonyMelody, melodyExercise, type HarmonyMelody } from '../../generator';
+import { analysisLine, checkHarmony, messageIt, scoreHarmony, type Severity, type Violation } from '../../rules';
+import { playNotes, stopPlayback } from '../audio';
+import type { Screen } from '../context';
+import { h } from '../dom';
+import { icon, type IconName } from '../icons';
+import {
+  cellAt,
+  clearCell,
+  counterpointVoices,
+  createEditor,
+  filledCount,
+  isComplete,
+  nextEmptyCell,
+  notationEvents,
+  placeNote,
+  playbackVoices,
+  refOfEventIndex,
+  setAccidental,
+  shiftNote,
+  toExercise,
+  voiceClefs,
+  writeVoice,
+  type CellRef,
+  type EditorState,
+} from '../editor/model';
+import { hitTest, locateCell } from '../editor/hit';
+import { buildNotation, type NotationSource } from '../notation/model';
+import { markKey } from '../notation/render';
+import { createNotationView } from '../notation/view';
+import { cancelJobs, runInWorker } from '../solverClient';
+import { it } from '../strings.it';
+import { samePitchClass, tonicsFor } from '../tonalityChoice';
+import { tempoControl } from '../tempoControl';
+import { THEORY_LABELS } from '../theory/content.it';
+import { loadHarmonyWork, saveHarmonyWork } from '../work';
+import { settingsScreen } from './settings';
+import { harmonyTheoryScreen } from './theory';
+
+const PREVIEW_SECONDS = 0.7;
+const LOADER_DELAY_MS = 150;
+
+type Scale = 'major' | 'minor';
+const modeOf = (scale: Scale) => (scale === 'major' ? 'ionian' : 'aeolian');
+
+function tonicName(tonic: PitchClass): string {
+  return `${it.exercise.tonicLetters[tonic.step]}${tonic.alter === 1 ? '♯' : tonic.alter === -1 ? '♭' : ''}`;
+}
+
+const option = (value: string, label: string): HTMLOptionElement => h('option', { value }, label);
+
+/** A melody made at once, not yet checked for harmonizing (the worker's checked one replaces it). */
+function quickMelody(scale: Scale, tonic: PitchClass, voice: number, seed: number): HarmonyMelody {
+  const tonality = key(tonic, scale);
+  for (let attempt = 0; attempt < 100; attempt++) {
+    const melody = generateHarmonyMelody(tonality, voice, seed + attempt);
+    if (melody) return melody;
+  }
+  throw new Error('No melody could be generated');
+}
+
+const melodyOf = (state: EditorState): HarmonyMelody => ({
+  tonality: state.cantus.tonality,
+  pitches: cantusFirmusOf(state.cantus).events.flatMap((event) => (event.kind === 'note' ? [event.pitch] : [])) as Pitch[],
+  voice: state.cantusVoice,
+  source: state.cantus.source,
+});
+
+const editorFor = (melody: HarmonyMelody): EditorState => createEditor(melodyExercise(melody), 1, { voices: 4, cantusVoice: melody.voice, keepRegister: true });
+
+const randomSeed = (): number => Math.floor(Math.random() * 1_000_000);
+
+function randomTonic(scale: Scale): PitchClass {
+  const tonics = tonicsFor(modeOf(scale));
+  return tonics[Math.floor(Math.random() * tonics.length)] as PitchClass;
+}
+
+export const harmonyScreen: Screen = (context) => {
+  const resumed = loadHarmonyWork(localStorage);
+  const startTonality = resumed?.cantus.tonality;
+  let scale: Scale = startTonality?.kind === 'key' ? startTonality.scale : Math.random() < 0.5 ? 'major' : 'minor';
+  let tonic: PitchClass = startTonality?.kind === 'key' ? startTonality.tonic : randomTonic(scale);
+  let voice = resumed?.cantusVoice ?? 0;
+  let state: EditorState = resumed && filledCount(resumed) > 0 ? resumed : editorFor(quickMelody(scale, tonic, voice, randomSeed()));
+  const kept = resumed !== undefined && filledCount(resumed) > 0;
+  let history: EditorState[] = [];
+  let selected: CellRef | undefined;
+  let findings: { violations: Violation[]; score: number; passed: boolean; lost: string[]; chords: string } | undefined;
+  let playing = false;
+  let solutionDepth: number | undefined;
+  /** The famous melody shown last, so it does not come twice in a row. */
+  let lastFamous: string | undefined;
+  const solutionOn = (): boolean => solutionDepth !== undefined && history.length >= solutionDepth;
+
+  const view = createNotationView(() => updateOverlay(), () => context.settings().sheetView);
+  const overlay = h('div', { class: 'overlay' });
+  const sourceLine = h('p', { class: 'muted small' });
+  const result = h('section', { class: 'card', hidden: '' });
+  const solutionNote = h('p', { class: 'muted small', hidden: '' }, it.exercise.solutionShown);
+  const message = h('p', { class: 'muted small', role: 'status', hidden: '' });
+  const say = (text?: string): void => {
+    message.textContent = text ?? '';
+    message.hidden = !text;
+  };
+
+  // ---- changing the state
+  function commit(next: EditorState): void {
+    if (next === state) return;
+    history = [...history, state];
+    state = next;
+    findings = undefined;
+    say();
+    redraw();
+  }
+
+  function startOver(next: EditorState): void {
+    stopPlayback();
+    state = next;
+    history = [];
+    solutionDepth = undefined;
+    selected = undefined;
+    findings = undefined;
+    say();
+    const tonality = next.cantus.tonality;
+    if (tonality.kind === 'key') {
+      scale = tonality.scale;
+      tonic = tonality.tonic;
+    }
+    voice = next.cantusVoice;
+    syncSetup();
+    redraw();
+  }
+
+  // ---- slow work (the worker), with the loader on the page
+  let jobToken = 0;
+  const loaderText = h('p', {});
+  const cancelLoading = h('button', { class: 'chip', onclick: () => abandonSlowWork() }, it.exercise.loading.cancel);
+  const loader = h(
+    'div',
+    { class: 'loader', hidden: '', role: 'status' },
+    h('div', { class: 'loader-box' }, h('div', { class: 'spinner' }), loaderText, h('p', { class: 'muted small' }, it.exercise.loading.hint), cancelLoading),
+  );
+  const body = h('div', { class: 'exercise-body' });
+  function runSlow<T>(label: string, start: () => Promise<T>, done: (value: T) => void): void {
+    const token = ++jobToken;
+    cancelJobs();
+    body.inert = true;
+    const timer = window.setTimeout(() => {
+      if (token !== jobToken) return;
+      loaderText.textContent = label;
+      loader.hidden = false;
+    }, LOADER_DELAY_MS);
+    const finish = (): void => {
+      window.clearTimeout(timer);
+      loader.hidden = true;
+      body.inert = false;
+    };
+    start().then(
+      (value) => {
+        if (token !== jobToken) return;
+        finish();
+        done(value);
+      },
+      (error: unknown) => {
+        if (token !== jobToken) return;
+        finish();
+        console.error(error);
+        say(it.harmony.failed);
+      },
+    );
+  }
+  function abandonSlowWork(): void {
+    jobToken++;
+    cancelJobs();
+    loader.hidden = true;
+    body.inert = false;
+  }
+
+  /** A new melody that can be harmonized, from the worker: a generated one in the chosen key, or (`famous`) possibly a famous one. */
+  function newMelody(famous: boolean): void {
+    const tonality = key(tonic, scale);
+    runSlow(
+      it.harmony.loading,
+      () => runInWorker({ kind: 'harmonyMelody', tonality, voice, seed: randomSeed(), famous, ...(lastFamous !== undefined ? { avoid: lastFamous } : {}) }),
+      (melody) => {
+        if (!melody) {
+          say(it.harmony.noMelody);
+          return;
+        }
+        lastFamous = melody.source.kind === 'published' ? melody.source.work : lastFamous;
+        startOver(editorFor(melody));
+      },
+    );
+  }
+
+  /** "Nuova melodia": a new random major or minor key, and a generated or a famous melody. */
+  function newRandomMelody(): void {
+    scale = Math.random() < 0.5 ? 'major' : 'minor';
+    tonic = randomTonic(scale);
+    syncSetup();
+    newMelody(Math.random() < 0.5);
+  }
+
+  // ---- drawing
+  function sources(): NotationSource[] {
+    return voiceClefs(state).map((clef, index) => ({
+      events: index === state.cantusVoice ? cantusFirmusOf(state.cantus).events : notationEvents(state, index),
+      clef,
+    }));
+  }
+
+  function marks(): Map<string, string> {
+    const map = new Map<string, string>();
+    if (!findings) return map;
+    const style = getComputedStyle(document.documentElement);
+    const colors: Record<Severity, string> = {
+      error: style.getPropertyValue('--error').trim(),
+      suggestion: style.getPropertyValue('--suggestion').trim(),
+      remark: style.getPropertyValue('--remark').trim(),
+    };
+    const rank: Record<Severity, number> = { error: 3, suggestion: 2, remark: 1 };
+    const worst = new Map<string, Severity>();
+    for (const violation of findings.violations) {
+      for (const ref of violation.notes) {
+        const id = markKey(ref.voiceIndex, ref.eventIndex);
+        const current = worst.get(id);
+        if (!current || rank[violation.severity] > rank[current]) worst.set(id, violation.severity);
+      }
+    }
+    worst.forEach((severity, id) => map.set(id, colors[severity]));
+    return map;
+  }
+
+  function redraw(): void {
+    saveHarmonyWork(localStorage, state);
+    view.show(buildNotation(sources(), state.cantus.tonality), marks());
+    const source = state.cantus.source;
+    sourceLine.textContent =
+      source.kind === 'generated' ? `${it.exercise.source}: ${it.exercise.generated}, ${it.exercise.seed} ${source.seed}` : `${it.exercise.source}: ${source.author}, ${source.work}${source.location ? `, ${source.location}` : ''}`;
+    updateOverlay();
+    updateControls();
+    renderResult();
+  }
+
+  function updateOverlay(): void {
+    overlay.replaceChildren();
+    const geometry = view.geometry();
+    if (!geometry) return;
+    for (const written of counterpointVoices(state)) {
+      const total = notationEvents(state, written).length;
+      for (let eventIndex = 0; eventIndex < total; eventIndex++) {
+        const ref = refOfEventIndex(state, eventIndex, written);
+        const place = locateCell(geometry, written, eventIndex);
+        if (!ref || !place) continue;
+        if (cellAt(state, ref)?.content.kind === 'empty') {
+          overlay.append(h('div', { class: 'cell-marker', style: `left:${place.x}px;top:${place.topLineY + 2 * place.lineSpacing}px` }));
+        }
+        if (selected && selected.voice === written && selected.bar === ref.bar && selected.cell === ref.cell) {
+          overlay.append(h('div', { class: 'cell-cursor', style: `left:${place.x}px;top:${place.topLineY - 2 * place.lineSpacing}px;height:${8 * place.lineSpacing}px` }));
+          view.reveal(place.x);
+        }
+      }
+    }
+  }
+
+  // ---- the tools
+  const tool = (label: string, action: () => void) => h('button', { class: 'tool', onclick: action }, label);
+  const iconTool = (name: IconName, label: string, action: () => void) => h('button', { class: 'tool', 'aria-label': label, title: label, onclick: action }, icon(name));
+  const selectedNote = () => (selected && cellAt(state, selected)?.content.kind === 'note' ? selected : undefined);
+  const edit = (change: (ref: CellRef) => EditorState) => () => {
+    const ref = selectedNote();
+    if (ref) {
+      commit(change(ref));
+      previewSelected();
+    }
+  };
+  const up = iconTool('arrowUp', it.exercise.tools.up, edit((ref) => shiftNote(state, ref, 1)));
+  const down = iconTool('arrowDown', it.exercise.tools.down, edit((ref) => shiftNote(state, ref, -1)));
+  const sharp = tool(it.exercise.tools.sharp, edit((ref) => setAccidental(state, ref, 'sharp')));
+  const natural = tool(it.exercise.tools.natural, edit((ref) => setAccidental(state, ref, 'natural')));
+  const flat = tool(it.exercise.tools.flat, edit((ref) => setAccidental(state, ref, 'flat')));
+  const clearButton = tool(it.exercise.tools.clear, () => selected && commit(clearCell(state, selected)));
+  const undoButton = iconTool('undo', it.exercise.tools.undo, () => {
+    const previous = history.at(-1);
+    if (!previous) return;
+    history = history.slice(0, -1);
+    state = previous;
+    findings = undefined;
+    redraw();
+  });
+
+  function updateControls(): void {
+    const note = selectedNote();
+    for (const button of [up, down, sharp, natural, flat]) button.disabled = !note;
+    clearButton.disabled = !selected || cellAt(state, selected)?.content.kind === 'empty';
+    undoButton.disabled = history.length === 0;
+    checkButton.disabled = !isComplete(state) || solutionOn();
+    solutionNote.hidden = !solutionOn();
+    playAll.disabled = playing;
+    playWritten.disabled = playing || filledCount(state) === 0;
+    stopButton.disabled = !playing;
+  }
+
+  // ---- listening
+  function previewSelected(): void {
+    if (!selected || playing) return;
+    const content = cellAt(state, selected)?.content;
+    if (content?.kind === 'note') void playNotes([{ voiceIndex: 0, midi: midi(content.pitch), startSeconds: 0, durationSeconds: PREVIEW_SECONDS }], context.settings().sound);
+  }
+
+  function play(withGiven: boolean): void {
+    const { voices, indexes } = playbackVoices(state, withGiven);
+    const notes = toSeconds(playbackEvents(voices, indexes), context.settings().tempo);
+    playing = true;
+    updateControls();
+    void playNotes(notes, context.settings().sound, () => {
+      playing = false;
+      updateControls();
+    });
+  }
+  const playAll = h('button', { class: 'chip', onclick: () => play(true) }, `▶ ${it.exercise.play}`);
+  const playWritten = h('button', { class: 'chip', onclick: () => play(false) }, `▶ ${it.harmony.playWritten}`);
+  const stopButton = h('button', { class: 'chip', onclick: () => { stopPlayback(); playing = false; updateControls(); } }, `■ ${it.exercise.stop}`);
+
+  // ---- a solution
+  function showSolution(): void {
+    stopPlayback();
+    const melody = melodyOf(state);
+    runSlow(
+      it.harmony.solutionLoading,
+      () => runInWorker({ kind: 'harmonySolution', melody, seed: randomSeed() }),
+      (solved) => {
+        if (!solved) {
+          say(it.harmony.noSolution);
+          return;
+        }
+        let next = editorFor(melody);
+        for (const written of counterpointVoices(next)) next = writeVoice(next, solved.exercise.voices[written] as Voice, written);
+        selected = undefined;
+        commit(next);
+        solutionDepth = history.length;
+        updateControls();
+      },
+    );
+  }
+
+  // ---- checking
+  const checkButton = h('button', { class: 'primary', onclick: () => check() }, it.exercise.check);
+  function check(): void {
+    if (solutionOn()) return;
+    const exercise = toExercise(state);
+    if (!exercise) return;
+    const violations = checkHarmony(exercise);
+    const score = scoreHarmony(exercise, violations);
+    const lost: string[] = [];
+    const { contraryPenalty, contraryShare } = score.breakdown;
+    if (contraryPenalty >= 0.5) lost.push(`${it.exercise.lostContrary} ${Math.round(contraryShare * 100)}%: −${Math.round(contraryPenalty)}`);
+    findings = { violations, score: score.score, passed: score.passed, lost, chords: analysisLine(exercise) };
+    redraw();
+  }
+
+  function renderResult(): void {
+    result.replaceChildren();
+    result.hidden = findings === undefined;
+    if (!findings) return;
+    const order: Record<Severity, number> = { error: 0, suggestion: 1, remark: 2 };
+    const sorted = [...findings.violations].sort((a, b) => order[a.severity] - order[b.severity]);
+    result.append(h('h2', { class: findings.passed ? 'passed' : 'failed' }, `${it.exercise.score}: ${findings.score}/100 — ${findings.passed ? it.exercise.passed : it.exercise.failed}`));
+    result.append(h('p', { class: 'muted small' }, `${it.harmony.chords}: ${findings.chords}`));
+    if (sorted.filter((v) => v.severity !== 'remark').length === 0) result.append(h('p', {}, it.exercise.noFindings));
+    if (findings.lost.length > 0) result.append(h('p', { class: 'muted small' }, `${it.exercise.lostPoints}: ${findings.lost.join('; ')}`));
+    result.append(
+      h(
+        'ul',
+        { class: 'findings' },
+        ...sorted.map((violation) =>
+          h('li', { class: `finding ${violation.severity}` }, h('strong', {}, `${it.exercise.severity[violation.severity]} · ${it.exercise.bar} ${(violation.notes[0]?.eventIndex ?? 0) + 1}`), h('span', {}, ` ${messageIt(violation)}`)),
+        ),
+      ),
+    );
+  }
+
+  // ---- tapping the staves
+  view.element.addEventListener('click', (event) => {
+    const geometry = view.geometry();
+    const svg = view.element.querySelector('svg');
+    if (!geometry || !svg) return;
+    const box = svg.getBoundingClientRect();
+    const x = ((event.clientX - box.left) * geometry.width) / box.width;
+    const y = ((event.clientY - box.top) * geometry.height) / box.height;
+    for (const written of counterpointVoices(state)) {
+      const hit = hitTest(geometry, written, x, y);
+      if (!hit) continue;
+      const ref = refOfEventIndex(state, hit.eventIndex, written);
+      if (!ref) return;
+      const content = cellAt(state, ref)?.content;
+      selected = ref;
+      if (content?.kind === 'note' && content.pitch.octave * 7 + content.pitch.step === hit.diatonic) {
+        updateOverlay();
+        updateControls();
+        previewSelected();
+        return;
+      }
+      commit(placeNote(state, ref, hit.diatonic));
+      previewSelected();
+      return;
+    }
+    selected = undefined;
+    updateOverlay();
+    updateControls();
+  });
+
+  // ---- the page
+  const row = (label: string, control: HTMLElement) => h('label', { class: 'row wide' }, h('span', {}, label), control);
+  const voiceSelect = h(
+    'select',
+    {
+      onchange: (event) => {
+        voice = Number((event.target as HTMLSelectElement).value);
+        newMelody(false);
+      },
+    },
+    ...it.exercise.voiceNames[4]!.map((name, index) => option(String(index), name)),
+  );
+  const scaleSelect = h(
+    'select',
+    {
+      onchange: (event) => {
+        scale = (event.target as HTMLSelectElement).value as Scale;
+        const tonics = tonicsFor(modeOf(scale));
+        tonic = tonics.find((candidate) => samePitchClass(candidate, tonic)) ?? (tonics[0] as PitchClass);
+        syncSetup();
+        newMelody(false);
+      },
+    },
+    option('major', it.harmony.major),
+    option('minor', it.harmony.minor),
+  );
+  const tonicSelect = h('select', {
+    onchange: (event) => {
+      const chosen = tonicsFor(modeOf(scale))[Number((event.target as HTMLSelectElement).value)];
+      if (!chosen) return;
+      tonic = chosen;
+      newMelody(false);
+    },
+  });
+  function syncSetup(): void {
+    voiceSelect.value = String(voice);
+    scaleSelect.value = scale;
+    const tonics = tonicsFor(modeOf(scale));
+    tonicSelect.replaceChildren(...tonics.map((candidate, index) => option(String(index), tonicName(candidate))));
+    tonicSelect.value = String(tonics.findIndex((candidate) => samePitchClass(candidate, tonic)));
+  }
+  syncSetup();
+
+  redraw();
+  body.append(
+    h('details', { class: 'card' }, h('summary', {}, it.harmony.setup), row(it.harmony.givenVoice, voiceSelect), row(it.harmony.scale, scaleSelect), row(it.exercise.tonic, tonicSelect)),
+    h('section', { class: 'card' }, view.mount(overlay), sourceLine, h('p', { class: 'muted small' }, it.harmony.hint)),
+    h('section', { class: 'card' }, h('div', { class: 'tools' }, up, down, sharp, natural, flat, clearButton, undoButton)),
+    h('div', { class: 'chips play' }, playAll, playWritten, stopButton),
+    tempoControl(context),
+    h('div', { class: 'actions' }, h('button', { class: 'chip', onclick: newRandomMelody }, it.harmony.newMelody), h('button', { class: 'chip', onclick: showSolution }, it.exercise.solution)),
+    h('div', { class: 'actions' }, checkButton),
+    solutionNote,
+    message,
+    result,
+  );
+  // a new exercise starts with a melody made at once; the worker's one, checked to be harmonizable, replaces it
+  if (!kept) newMelody(false);
+  return h(
+    'main',
+    { class: 'screen' },
+    h(
+      'header',
+      { class: 'bar' },
+      h('button', { class: 'back', onclick: () => { stopPlayback(); abandonSlowWork(); context.back(); } }, '←'),
+      h('h1', {}, it.harmony.title),
+      h('button', { class: 'back gear', 'aria-label': it.exercise.openSettings, onclick: () => context.open(settingsScreen) }, icon('gear')),
+      h('button', { class: 'back help', 'aria-label': THEORY_LABELS.help, onclick: () => context.open(harmonyTheoryScreen(melodyOf(state))) }, '?'),
+    ),
+    h('div', { class: 'exercise-page' }, body, loader),
+  );
+};

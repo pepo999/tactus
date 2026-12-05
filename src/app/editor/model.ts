@@ -12,6 +12,7 @@ import {
   diatonicIndex,
   duration,
   exercise,
+  midi,
   note,
   rest,
   type Alter,
@@ -50,6 +51,8 @@ export interface Arrangement {
    * the other counterpoint voices being in semibreves (Fux's model). Left out, the first voice being written.
    */
   readonly active?: number;
+  /** Keep the given melody where it is instead of moving it by octaves to the register of its voice (harmony: the generator placed it). */
+  readonly keepRegister?: boolean;
 }
 
 export interface EditorState {
@@ -64,6 +67,8 @@ export interface EditorState {
   readonly cantus: Exercise;
   /** The counterpoint voices, highest first (the cantus firmus voice is skipped), each bar by bar. */
   readonly tracks: readonly Track[];
+  /** See `Arrangement.keepRegister`. */
+  readonly keepRegister?: boolean;
 }
 
 /**
@@ -97,14 +102,35 @@ export function arrangementOf(where: CounterpointPosition | Arrangement): Arrang
   return typeof where === 'string' ? { voices: 2, cantusVoice: where === 'above' ? 1 : 0 } : where;
 }
 
+/** The mean pitch the cantus firmus should have in each voice of three or four voices (soprano, alto, tenor, bass): the treble clef for the upper half, the bass clef for the lower. */
+const VOICE_REGISTERS: Readonly<Record<number, readonly number[]>> = { 3: [67, 62, 48], 4: [67, 62, 52, 45] };
+
+/**
+ * With more than two voices the cantus firmus is moved by whole octaves to the register of its voice, so a cantus firmus in the
+ * bass is low (written in the bass clef, at the bottom) and one in the soprano is high. Only the octave changes: every rule
+ * and the solver look at intervals, so nothing else is affected, and doing it again changes nothing.
+ */
+export function placeCantus(cantus: Exercise, voices: number, cantusVoice: number): Exercise {
+  const target = VOICE_REGISTERS[voices]?.[cantusVoice];
+  if (target === undefined) return cantus;
+  const voice = cantusFirmusOf(cantus);
+  const pitches = voice.events.flatMap((event) => (event.kind === 'note' ? [midi(event.pitch)] : []));
+  if (pitches.length === 0) return cantus;
+  const octaves = Math.round((target - pitches.reduce((sum, value) => sum + value, 0) / pitches.length) / 12);
+  if (octaves === 0) return cantus;
+  const moved = voice.events.map((event): VoiceEvent => (event.kind === 'note' ? { ...event, pitch: { ...event.pitch, octave: event.pitch.octave + octaves } } : event));
+  return exercise({ ...cantus, voices: cantus.voices.map((v) => (v.role === 'cantusFirmus' ? cantusFirmusVoice(moved) : v)) });
+}
+
 export function createEditor(cantus: Exercise, species: Species, where: CounterpointPosition | Arrangement): EditorState {
-  const { voices, cantusVoice, active: chosen } = arrangementOf(where);
+  const { voices, cantusVoice, active: chosen, keepRegister } = arrangementOf(where);
+  if (!keepRegister) cantus = placeCantus(cantus, voices, cantusVoice);
   const written = Array.from({ length: voices }, (_, voice) => voice).filter((voice) => voice !== cantusVoice);
   const active = chosen ?? (written[0] as number);
   if (!written.includes(active)) throw new RangeError('The active voice must be a voice that is written, not the cantus firmus');
   const barCount = cantusFirmusOf(cantus).events.length;
   const trackIn = (kind: Species): Track => Array.from({ length: barCount }, (_, bar) => cellsOf(defaultPattern(kind, bar, barCount)));
-  return { species, active, voices, cantusVoice, cantus, tracks: written.map((voice) => trackIn(voice === active ? species : 1)) };
+  return { species, active, voices, cantusVoice, cantus, tracks: written.map((voice) => trackIn(voice === active ? species : 1)), ...(keepRegister ? { keepRegister } : {}) };
 }
 
 /** The species a voice being written is in: the species of the exercise for the active voice, the first for the others. */
@@ -544,9 +570,13 @@ export function clefsFor(state: EditorState): EditorClefs {
   };
 }
 
-/** The clef of every voice of the exercise: the upper half in treble, the lower half in bass, the cantus firmus by its range. */
+/** The clef of every voice of the exercise: the upper half in treble, the lower half in bass (with two voices the cantus firmus by its range). */
 export function voiceClefs(state: EditorState): Clef[] {
   return Array.from({ length: state.voices }, (_, voice) =>
-    voice === state.cantusVoice ? clefFor(cantusFirmusOf(state.cantus).events) : voice < state.voices / 2 || (state.voices === 3 && voice === 1) ? 'treble' : 'bass',
+    voice === state.cantusVoice && state.voices === 2
+      ? clefFor(cantusFirmusOf(state.cantus).events)
+      : voice < state.voices / 2 || (state.voices === 3 && voice === 1)
+        ? 'treble'
+        : 'bass',
   );
 }

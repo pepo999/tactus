@@ -11,3 +11,5 @@ export * from './random';
 export * from './playback';
 export * from './tuning';
 export * from './soundSettings';
+export * from './metronome';
+export * from './voiceRanges';

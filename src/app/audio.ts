@@ -4,7 +4,20 @@
  * so `Tone.start()` is called from the play actions, never at load.
  */
 import * as Tone from 'tone';
-import { frequencyOf, DEFAULT_TUNING, HEADROOM_DB, SUPERSAW_OSCILLATORS, supersawSpreadCents, type SoundSettings, type TimedNote } from '../core';
+import {
+  frequencyOf,
+  DEFAULT_TUNING,
+  HEADROOM_DB,
+  SUPERSAW_OSCILLATORS,
+  supersawSpreadCents,
+  tickAt,
+  type MetronomeSettings,
+  type MetronomeVoice,
+  type SoundSettings,
+  type Tick,
+  type TickKind,
+  type TimedNote,
+} from '../core';
 
 let synth: Tone.PolySynth | undefined;
 /** The frequency of A4, set from the settings. */
@@ -142,8 +155,94 @@ export async function playRhythm(rhythm: RhythmPlayback, settings: SoundSettings
   return { startedAt };
 }
 
+// ---------------------------------------------------------------- the metronome
+
+/** How loud each kind of tick is, 0..1: the first beat of a bar stands out, the subdivisions stay in the background. */
+const TICK_LEVEL: Readonly<Record<TickKind, number>> = { bar: 1, beat: 0.75, sub: 0.35 };
+
+type ClickPlayer = (time: number, kind: TickKind) => void;
+let clickLimiter: Tone.Limiter | undefined;
+const clickPlayers = new Map<MetronomeVoice, ClickPlayer>();
+
+/** The metronome clicks (synthesized, like everything else): made on first use, kept for the next time. */
+function clickPlayer(voice: MetronomeVoice): ClickPlayer {
+  const known = clickPlayers.get(voice);
+  if (known) return known;
+  clickLimiter ??= new Tone.Limiter(LIMITER_DB).toDestination();
+  const output = clickLimiter;
+  let player: ClickPlayer;
+  switch (voice) {
+    case 'wood': {
+      const synth = new Tone.MembraneSynth({ pitchDecay: 0.008, octaves: 2, envelope: { attack: 0.001, decay: 0.09, sustain: 0, release: 0.05 } }).connect(output);
+      player = (time, kind) => synth.triggerAttackRelease(kind === 'bar' ? 'G5' : 'C5', 0.03, time, TICK_LEVEL[kind]);
+      break;
+    }
+    case 'beep': {
+      const synth = new Tone.Synth({ oscillator: { type: 'sine' }, envelope: { attack: 0.001, decay: 0.05, sustain: 0, release: 0.02 } }).connect(output);
+      player = (time, kind) => synth.triggerAttackRelease(kind === 'bar' ? 1500 : kind === 'beat' ? 1000 : 800, 0.04, time, TICK_LEVEL[kind]);
+      break;
+    }
+    case 'tick': {
+      const synth = new Tone.NoiseSynth({ noise: { type: 'white' }, envelope: { attack: 0.0005, decay: 0.025, sustain: 0, release: 0.01 } }).connect(output);
+      player = (time, kind) => synth.triggerAttackRelease(0.02, time, TICK_LEVEL[kind]);
+      break;
+    }
+    case 'bell': {
+      const synth = new Tone.FMSynth({ harmonicity: 8, modulationIndex: 2, envelope: { attack: 0.001, decay: 0.25, sustain: 0, release: 0.1 } }).connect(output);
+      player = (time, kind) => synth.triggerAttackRelease(kind === 'bar' ? 'C6' : 'G5', 0.1, time, TICK_LEVEL[kind]);
+      break;
+    }
+  }
+  clickPlayers.set(voice, player);
+  return player;
+}
+
+let metronomeOn = false;
+/** True while the metronome is sounding (any other playback stops it). */
+export function isMetronomeRunning(): boolean {
+  return metronomeOn;
+}
+
+/** What the page is told at every tick (at the moment it is heard). */
+export interface MetronomeTick extends Tick {
+  /** The screen should flash on this tick (only on the beats, not on the subdivisions). */
+  readonly flash: boolean;
+}
+
+/**
+ * Starts the metronome. `read` gives the settings at every tick, so the tempo, the sound and the flash can be changed while it
+ * runs; the bar (beats and subdivision) is the one at the start: to change it, stop and start again. The ticks are scheduled on
+ * the audio clock, not with timers, so they stay even when the page is busy; `onTick` runs when the tick is heard, so a flash
+ * is in time with the click (and also when the click is turned off). Needs a user gesture, like any sound.
+ */
+export async function startMetronome(read: () => MetronomeSettings, onTick: (tick: MetronomeTick) => void): Promise<void> {
+  await Tone.start();
+  stopPlayback();
+  const { beatsPerBar, subdivision } = read();
+  const transport = Tone.getTransport();
+  // one transport "quarter note" is one tick, so a change of tempo applies at once
+  transport.bpm.value = read().bpm * subdivision;
+  let counter = 0;
+  transport.scheduleRepeat((time) => {
+    const settings = read();
+    transport.bpm.value = settings.bpm * subdivision;
+    const tick = tickAt(counter++, subdivision, beatsPerBar, settings.accentFirst);
+    if (settings.sound) clickPlayer(settings.voice)(time, tick.kind);
+    Tone.getDraw().schedule(() => onTick({ ...tick, flash: settings.flash && tick.sub === 0 }), time);
+  }, '4n');
+  transport.start(Tone.now() + 0.1);
+  metronomeOn = true;
+}
+
+/** Plays one click, to hear the sound that was chosen. */
+export async function previewClick(voice: MetronomeVoice): Promise<void> {
+  await Tone.start();
+  clickPlayer(voice)(Tone.now() + 0.02, 'bar');
+}
+
 /** Stops the playback in progress and silences the notes still sounding. */
 export function stopPlayback(): void {
+  metronomeOn = false;
   const transport = Tone.getTransport();
   transport.stop();
   transport.cancel();

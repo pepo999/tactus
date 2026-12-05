@@ -14,20 +14,7 @@ import {
   type Tonality,
   type Voice,
 } from '../../core';
-import {
-  GenerationError,
-  generateCantusFirmus,
-  hasMultiSolution,
-  MAX_CANTUS_LENGTH,
-  MIN_CANTUS_LENGTH,
-  solveMulti,
-  solveMultiSpecies,
-  solveSpecies1,
-  solveSpecies2,
-  solveSpecies3,
-  solveSpecies4,
-  solveSpecies5,
-} from '../../generator';
+import { generateCantus, MAX_CANTUS_LENGTH, MIN_CANTUS_LENGTH } from '../../generator';
 import {
   checkExercise,
   messageIt,
@@ -40,7 +27,7 @@ import {
 import { playNotes, stopPlayback } from '../audio';
 import type { Screen } from '../context';
 import { h } from '../dom';
-import { icon } from '../icons';
+import { icon, type IconName } from '../icons';
 import {
   arrangementOf,
   barCount,
@@ -76,6 +63,7 @@ import {
   type EditorState,
 } from '../editor/model';
 import { hitTest, locateCell } from '../editor/hit';
+import { cancelJobs, runInWorker } from '../solverClient';
 import { tempoControl } from '../tempoControl';
 import { THEORY_LABELS } from '../theory/content.it';
 import { settingsScreen } from './settings';
@@ -88,34 +76,8 @@ import { choiceOf, MODE_CHOICES, randomChoice, samePitchClass, tonalityOf, tonic
 import { loadWork, saveWorkSlot, slotKey, type SavedWork, type WorkSlots } from '../work';
 
 const PREVIEW_SECONDS = 0.7;
-
-function generate(tonality: Tonality, length: number, seed: number): Exercise {
-  try {
-    return generateCantusFirmus({ tonality, length, seed });
-  } catch (error) {
-    if (error instanceof GenerationError) return generateCantusFirmus({ tonality, length, seed: seed + 1 });
-    throw error;
-  }
-}
-
-/** True when the cantus firmus can be completed in this arrangement (always so with two voices). */
-function completable(cantus: Exercise, { voices, cantusVoice }: Arrangement): boolean {
-  if (voices === 2) return true;
-  // the skeleton in semibreves is what decides; filling the active voice usually works (a solution is looked for again at each press)
-  return hasMultiSolution({ cantus, voices, cantusVoice });
-}
-
-/** Seeds tried to find a cantus firmus that can be completed to three or four voices. */
-const MULTI_ATTEMPTS = 8;
-
-/** Every generated cantus firmus can be completed in two voices; with more voices some cannot, so those are skipped. */
-function newCantus(tonality: Tonality, length: number, seed: number, arrangement: Arrangement): Exercise {
-  let cantus = generate(tonality, length, seed);
-  for (let attempt = 1; attempt < MULTI_ATTEMPTS && !completable(cantus, arrangement); attempt++) {
-    cantus = generate(tonality, length, seed + 17 * attempt);
-  }
-  return cantus;
-}
+/** The loader appears only if the work takes longer than this, so quick changes do not flash it. */
+const LOADER_DELAY_MS = 150;
 
 /** Italian name of a tonic: Do, Si♭, Fa♯... */
 function tonicName(tonic: PitchClass): string {
@@ -158,7 +120,9 @@ export function exerciseScreen(initialSpecies: Species = 1, initialVoices: 2 | 3
       activeVoice = resumed.editor.active;
       if (voices === 2) position = cantusVoice === 1 ? 'above' : 'below';
     }
-    let state: EditorState = resumed?.editor ?? createEditor(newCantus(tonalityOf(setup.mode, setup.tonic), length, seed, arrangement()), species, arrangement());
+    // a new exercise starts with a cantus firmus at once (quick to make); with more voices it is replaced, after the check that it
+    // can be completed, as soon as the worker has it (see the end of this screen)
+    let state: EditorState = resumed?.editor ?? createEditor(generateCantus(tonalityOf(setup.mode, setup.tonic), length, seed), species, arrangement());
     let history: EditorState[] = [];
     let selected: CellRef | undefined;
     let findings: { violations: Violation[]; score: number; passed: boolean; lost: string[] } | { unsupported: true } | undefined;
@@ -169,11 +133,17 @@ export function exerciseScreen(initialSpecies: Species = 1, initialVoices: 2 | 3
     let solutionDepth: number | undefined;
     const solutionOn = (): boolean => solutionDepth !== undefined && history.length >= solutionDepth;
 
-    const view = createNotationView(() => updateOverlay());
+    const view = createNotationView(() => updateOverlay(), () => context.settings().sheetView);
     const overlay = h('div', { class: 'overlay' });
     const sourceLine = h('p', { class: 'muted small' });
     const result = h('section', { class: 'card', hidden: '' });
     const solutionNote = h('p', { class: 'muted small', hidden: '' }, it.exercise.solutionShown);
+    /** A short message on the page (no pop-ups: the owner dislikes them), cleared by the next change. */
+    const message = h('p', { class: 'muted small', role: 'status', hidden: '' });
+    const say = (text?: string): void => {
+      message.textContent = text ?? '';
+      message.hidden = !text;
+    };
 
     // ---- changing the state
     function commit(next: EditorState): void {
@@ -181,6 +151,7 @@ export function exerciseScreen(initialSpecies: Species = 1, initialVoices: 2 | 3
       history = [...history, state];
       state = next;
       findings = undefined;
+      say();
       redraw();
     }
 
@@ -214,14 +185,79 @@ export function exerciseScreen(initialSpecies: Species = 1, initialVoices: 2 | 3
       redraw();
     }
 
-    /** Asked when changing the setup in the middle of an exercise, not when it has been checked. */
-    function confirmDiscard(): boolean {
-      return filledCount(state) === 0 || (findings !== undefined && !('unsupported' in findings)) || window.confirm(it.exercise.confirmReset);
-    }
-
     function regenerate(): void {
       seed = Math.floor(Math.random() * 1_000_000);
-      startOver(createEditor(newCantus(tonalityOf(setup.mode, setup.tonic), length, seed, arrangement()), species, arrangement()));
+      const layout = arrangement();
+      const tonality = tonalityOf(setup.mode, setup.tonic);
+      const wanted = { species, arrangement: layout };
+      runSlow(
+        it.exercise.loading.cantus,
+        () => runInWorker({ kind: 'cantus', tonality, length, seed, voices: layout.voices, cantusVoice: layout.cantusVoice, species: wanted.species, active: layout.active ?? activeOf() }),
+        (cantus) => startOver(createEditor(cantus, wanted.species, wanted.arrangement)),
+      );
+    }
+
+    /** Keeps the cantus firmus if it can be completed in the chosen arrangement, otherwise makes a new one. */
+    function keepOrRegenerate(): void {
+      const layout = arrangement();
+      runSlow(
+        it.exercise.loading.cantus,
+        () => runInWorker({ kind: 'completable', cantus: state.cantus, voices: layout.voices, cantusVoice: layout.cantusVoice, species, active: layout.active ?? activeOf() }),
+        (ok) => (ok ? startOver(createEditor(state.cantus, species, arrangement())) : regenerate()),
+      );
+    }
+
+    // ---- slow work (the searches of the generator): in a worker, with the loader on the page
+    let jobToken = 0;
+    const loaderText = h('p', {});
+    /** Only for work that can be dropped without changing anything (looking for a solution). */
+    const cancelLoading = h('button', { class: 'chip', onclick: () => abandonSlowWork() }, it.exercise.loading.cancel);
+    const loader = h(
+      'div',
+      { class: 'loader', hidden: '', role: 'status' },
+      h('div', { class: 'loader-box' }, h('div', { class: 'spinner' }), loaderText, h('p', { class: 'muted small' }, it.exercise.loading.hint), cancelLoading),
+    );
+    const body = h('div', { class: 'exercise-body' });
+    /**
+     * Runs `start` (which returns a promise), then `done` with its result. While it runs the page below the header cannot be used
+     * (so nothing else is started), and the loader is shown if it takes more than a moment. A newer call replaces an older one.
+     */
+    function runSlow<T>(label: string, start: () => Promise<T>, done: (value: T) => void, cancellable = false): void {
+      const token = ++jobToken;
+      cancelJobs();
+      body.inert = true;
+      const timer = window.setTimeout(() => {
+        if (token !== jobToken) return;
+        loaderText.textContent = label;
+        cancelLoading.hidden = !cancellable;
+        loader.hidden = false;
+      }, LOADER_DELAY_MS);
+      const finish = (): void => {
+        if (token !== jobToken) return; // another job took over
+        window.clearTimeout(timer);
+        loader.hidden = true;
+        body.inert = false;
+      };
+      start().then(
+        (value) => {
+          if (token !== jobToken) return;
+          finish();
+          done(value);
+        },
+        (error: unknown) => {
+          if (token !== jobToken) return;
+          finish();
+          console.error(error);
+          say(it.exercise.loading.failed);
+        },
+      );
+    }
+    /** Stops the search in progress, if any (when leaving the screen, or when the user cancels it), and gives the page back. */
+    function abandonSlowWork(): void {
+      jobToken++;
+      cancelJobs();
+      loader.hidden = true;
+      body.inert = false;
     }
 
     // ---- drawing
@@ -293,6 +329,7 @@ export function exerciseScreen(initialSpecies: Species = 1, initialVoices: 2 | 3
             overlay.append(
               h('div', { class: 'cell-cursor', style: `left:${place.x}px;top:${top}px;height:${8 * place.lineSpacing}px` }),
             );
+            view.reveal(place.x);
           }
         }
       }
@@ -300,6 +337,9 @@ export function exerciseScreen(initialSpecies: Species = 1, initialVoices: 2 | 3
 
     // ---- the tools
     const tool = (label: string, action: () => void) => h('button', { class: 'tool', onclick: action }, label);
+    /** A tool drawn as an icon; the name is for screen readers and the tooltip. */
+    const iconTool = (name: IconName, label: string, action: () => void) =>
+      h('button', { class: 'tool', 'aria-label': label, title: label, onclick: action }, icon(name));
     const selectedNote = () => (selected && cellAt(state, selected)?.content.kind === 'note' ? selected : undefined);
     const edit = (change: (ref: CellRef) => EditorState) => () => {
       const ref = selectedNote();
@@ -309,15 +349,15 @@ export function exerciseScreen(initialSpecies: Species = 1, initialVoices: 2 | 3
       }
   };
 
-  const up = tool(it.exercise.tools.up, edit((ref) => shiftNote(state, ref, 1)));
-  const down = tool(it.exercise.tools.down, edit((ref) => shiftNote(state, ref, -1)));
+  const up = iconTool('arrowUp', it.exercise.tools.up, edit((ref) => shiftNote(state, ref, 1)));
+  const down = iconTool('arrowDown', it.exercise.tools.down, edit((ref) => shiftNote(state, ref, -1)));
   const sharp = tool(it.exercise.tools.sharp, edit((ref) => setAccidental(state, ref, 'sharp')));
   const natural = tool(it.exercise.tools.natural, edit((ref) => setAccidental(state, ref, 'natural')));
   const flat = tool(it.exercise.tools.flat, edit((ref) => setAccidental(state, ref, 'flat')));
   const restButton = tool(it.exercise.tools.rest, () => selected && commit(setRest(state, selected, noteValue)));
   const tieButton = tool(it.exercise.tools.tie, () => selected && commit(toggleTie(state, selected)));
   const clearButton = tool(it.exercise.tools.clear, () => selected && commit(clearCell(state, selected)));
-  const undoButton = tool(it.exercise.tools.undo, () => {
+  const undoButton = iconTool('undo', it.exercise.tools.undo, () => {
     const previous = history.at(-1);
     if (!previous) return;
     history = history.slice(0, -1);
@@ -397,30 +437,38 @@ export function exerciseScreen(initialSpecies: Species = 1, initialVoices: 2 | 3
 
   // ---- checking
   // ---- a solution
-  function solve(solutionSeed: number) {
-    if (voices !== 2) {
-      if (species !== 1) return solveMultiSpecies({ cantus: state.cantus, voices, cantusVoice, active: activeOf(), species, seed: solutionSeed });
-      return solveMulti({ cantus: state.cantus, voices, cantusVoice, seed: solutionSeed });
-    }
-    const options = { cantus: state.cantus, position, seed: solutionSeed };
-    return { 1: solveSpecies1, 2: solveSpecies2, 3: solveSpecies3, 4: solveSpecies4, 5: solveSpecies5 }[species](options);
-  }
-
   /** Writes a solution of the solver into the exercise. It can be undone, like any other change. */
   function showSolution(): void {
-    if (filledCount(state) > 0 && !window.confirm(it.exercise.confirmSolution)) return;
     stopPlayback();
-    const solved = solve(Math.floor(Math.random() * 1_000_000));
-    if (!solved) {
-      window.alert(it.exercise.noSolution);
-      return;
-    }
-    let next = createEditor(state.cantus, species, arrangement());
-    for (const voice of counterpointVoices(next)) next = writeVoice(next, solved.exercise.voices[voice] as Voice, voice);
-    selected = undefined;
-    commit(next);
-    solutionDepth = history.length;
-    updateControls();
+    const layout = arrangement();
+    const cantus = state.cantus;
+    const wanted = { species, arrangement: layout };
+    runSlow(
+      it.exercise.loading.solution,
+      () =>
+        runInWorker({
+          kind: 'solution',
+          cantus,
+          voices: layout.voices,
+          cantusVoice: layout.cantusVoice,
+          species: wanted.species,
+          active: layout.active ?? activeOf(),
+          seed: Math.floor(Math.random() * 1_000_000),
+        }),
+      (solved) => {
+        if (!solved) {
+          say(it.exercise.noSolution);
+          return;
+        }
+        let next = createEditor(cantus, wanted.species, wanted.arrangement);
+        for (const voice of counterpointVoices(next)) next = writeVoice(next, solved.exercise.voices[voice] as Voice, voice);
+        selected = undefined;
+        commit(next);
+        solutionDepth = history.length;
+        updateControls();
+      },
+      true,
+    );
   }
 
   const checkButton = h('button', { class: 'primary', onclick: () => check() }, it.exercise.check);
@@ -549,7 +597,7 @@ export function exerciseScreen(initialSpecies: Species = 1, initialVoices: 2 | 3
       onchange: (event) => {
         // the work of the species being left stays saved; each species and number of voices has its own
         species = Number((event.target as HTMLSelectElement).value) as Species;
-        openSlot(() => (completable(state.cantus, arrangement()) ? startOver(createEditor(state.cantus, species, arrangement())) : regenerate()));
+        openSlot(keepOrRegenerate);
       },
     },
     ...([1, 2, 3, 4, 5] as const).map((s) => option(String(s), `${it.exercise.species} ${s}`)),
@@ -559,10 +607,6 @@ export function exerciseScreen(initialSpecies: Species = 1, initialVoices: 2 | 3
     {
       onchange: (event) => {
         const value = (event.target as HTMLSelectElement).value as 'above' | 'below';
-        if (!confirmDiscard()) {
-          (event.target as HTMLSelectElement).value = position;
-          return;
-        }
         position = value;
         startOver(createEditor(state.cantus, species, arrangement()));
       },
@@ -584,14 +628,9 @@ export function exerciseScreen(initialSpecies: Species = 1, initialVoices: 2 | 3
   const cantusVoiceSelect = h('select', {
     onchange: (event) => {
       const value = Number((event.target as HTMLSelectElement).value);
-      if (!confirmDiscard()) {
-        (event.target as HTMLSelectElement).value = String(cantusVoice);
-        return;
-      }
       cantusVoice = value;
       // keep the cantus firmus if it can be completed with the new arrangement, otherwise make a new one
-      if (completable(state.cantus, arrangement())) startOver(createEditor(state.cantus, species, arrangement()));
-      else regenerate();
+      keepOrRegenerate();
     },
   });
   const row = (label: string, control: HTMLElement) => h('label', { class: 'row wide' }, h('span', {}, label), control);
@@ -599,13 +638,8 @@ export function exerciseScreen(initialSpecies: Species = 1, initialVoices: 2 | 3
   const activeVoiceSelect = h('select', {
     onchange: (event) => {
       const value = Number((event.target as HTMLSelectElement).value);
-      if (!confirmDiscard()) {
-        (event.target as HTMLSelectElement).value = String(activeOf());
-        return;
-      }
       activeVoice = value;
-      if (completable(state.cantus, arrangement())) startOver(createEditor(state.cantus, species, arrangement()));
-      else regenerate();
+      keepOrRegenerate();
     },
   });
   const cantusVoiceRow = row(it.exercise.cantusVoice, cantusVoiceSelect);
@@ -634,10 +668,6 @@ export function exerciseScreen(initialSpecies: Species = 1, initialVoices: 2 | 3
     {
       onchange: (event) => {
         const select = event.target as HTMLSelectElement;
-        if (!confirmDiscard()) {
-          select.value = setup.mode;
-          return;
-        }
         const mode = select.value as ModeChoice;
         // keep the tonic if the new mode can be written on it, otherwise the nearest the mode offers
         const tonics = tonicsFor(mode);
@@ -653,7 +683,7 @@ export function exerciseScreen(initialSpecies: Species = 1, initialVoices: 2 | 3
     onchange: (event) => {
       const select = event.target as HTMLSelectElement;
       const chosen = tonicsFor(setup.mode)[Number(select.value)];
-      if (!chosen || !confirmDiscard()) {
+      if (!chosen) {
         showTonics();
         return;
       }
@@ -672,10 +702,6 @@ export function exerciseScreen(initialSpecies: Species = 1, initialVoices: 2 | 3
     'select',
     {
       onchange: (event) => {
-        if (!confirmDiscard()) {
-          (event.target as HTMLSelectElement).value = String(length);
-          return;
-        }
         length = Number((event.target as HTMLSelectElement).value);
         regenerate();
       },
@@ -695,17 +721,7 @@ export function exerciseScreen(initialSpecies: Species = 1, initialVoices: 2 | 3
   const newCantusButton = h('button', { class: 'chip', onclick: newRandomCantus }, it.exercise.newCantus);
 
   redraw();
-  return h(
-    'main',
-    { class: 'screen' },
-    h(
-      'header',
-      { class: 'bar' },
-      h('button', { class: 'back', onclick: () => { stopPlayback(); context.back(); } }, '←'),
-      titleHeading,
-      h('button', { class: 'back gear', 'aria-label': it.exercise.openSettings, onclick: () => context.open(settingsScreen) }, icon('gear')),
-      h('button', { class: 'back help', 'aria-label': THEORY_LABELS.help, onclick: () => context.open(theoryScreen(species, voices)) }, '?'),
-    ),
+  body.append(
     h(
       'details',
       { class: 'card' },
@@ -719,7 +735,7 @@ export function exerciseScreen(initialSpecies: Species = 1, initialVoices: 2 | 3
       row(it.exercise.tonic, tonicSelect),
       row(it.exercise.length, lengthSelect),
     ),
-    h('section', { class: 'card' }, h('div', { class: 'notation-wrap' }, view.element, overlay), sourceLine, h('p', { class: 'muted small' }, it.exercise.hint)),
+    h('section', { class: 'card' }, view.mount(overlay), sourceLine, h('p', { class: 'muted small' }, it.exercise.hint)),
     h('section', { class: 'card' },
       h('div', { class: 'tools' }, up, down, sharp, natural, flat, restButton, tieButton, clearButton, undoButton),
       valueRow,
@@ -729,7 +745,24 @@ export function exerciseScreen(initialSpecies: Species = 1, initialVoices: 2 | 3
     h('div', { class: 'actions' }, newCantusButton, h('button', { class: 'chip', onclick: showSolution }, it.exercise.solution)),
     h('div', { class: 'actions' }, checkButton),
     solutionNote,
+    message,
     result,
+  );
+  // with more voices the cantus firmus just made may not be completable: look for one that is, with the loader on the page
+  if (!resumed && voices > 2) regenerate();
+  return h(
+    'main',
+    { class: 'screen' },
+    h(
+      'header',
+      { class: 'bar' },
+      h('button', { class: 'back', onclick: () => { stopPlayback(); abandonSlowWork(); context.back(); } }, '←'),
+      titleHeading,
+      h('button', { class: 'back gear', 'aria-label': it.exercise.openSettings, onclick: () => context.open(settingsScreen) }, icon('gear')),
+      h('button', { class: 'back help', 'aria-label': THEORY_LABELS.help, onclick: () => context.open(theoryScreen(species, voices)) }, '?'),
+    ),
+    // the loader is next to the body, not in it: the body cannot be used while it works, the loader's button can
+    h('div', { class: 'exercise-page' }, body, loader),
   );
 };
 }

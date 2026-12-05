@@ -8,4 +8,4 @@
   (github.com/OpenScore/Lieder), CC0 1.0.
 - **Famous melodies** (`src/ear/famous.ts`): public-domain tunes, transcribed by hand from scores in the public domain.
 - **Fonts** (`src/app/assets/fonts/`): Hanken Grotesk and Source Serif 4, SIL Open Font License 1.1.
-- **Cloud** (`src/app/assets/cloud1.webp`): drawn by code (`scripts/makeCloud.py`), no outside image.
+- **Clouds** (`src/app/assets/cloud1.webp` ... `cloud13.webp`): drawn by code (`scripts/makeCloud.py`), no outside image, so no licence to care about (the owner wants the app to be usable commercially; CC BY pictures were tried and dropped).
