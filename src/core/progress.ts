@@ -1,0 +1,149 @@
+/**
+ * The progress log (owner's design): one entry for the FIRST check of each exercise (counterpoint, harmony, dictation),
+ * for every answer of the interval recognition and for the first pass of each rhythm. Corrections are not recorded.
+ * Pure: parsing, appending, the time series for the charts and the weak spots. Where it is stored is `app/progressStore.ts`.
+ */
+
+export interface ProgressEntry {
+  /** When, in milliseconds since 1970. */
+  readonly t: number;
+  /** What was practised: `counterpoint:<species>:<voices>`, `harmony`, `dictation`, `intervals:melodic|harmonic`, `solfeggio`. */
+  readonly skill: string;
+  /** 0-100. */
+  readonly score: number;
+  readonly passed: boolean;
+  /** The things practised that can be got wrong (an interval); the denominators of the weak spots. */
+  readonly items: readonly string[];
+  /** What went wrong: rule ids with an error, the interval missed, `missed` / `extra` taps. */
+  readonly errors: readonly string[];
+  /** A fingerprint of the exercise, so that its later checks are not recorded. */
+  readonly exercise: string;
+}
+
+export const MAX_ENTRIES = 2000;
+
+export const familyOf = (skill: string): string => skill.split(':')[0] as string;
+
+/** A short stable hash of a text (not for security): the fingerprint of an exercise. */
+export function hashText(text: string): string {
+  let hash = 5381;
+  for (let i = 0; i < text.length; i++) hash = ((hash * 33) ^ text.charCodeAt(i)) >>> 0;
+  return hash.toString(36);
+}
+
+const isStrings = (value: unknown): value is string[] => Array.isArray(value) && value.every((item) => typeof item === 'string');
+
+/** Reads a stored log; an entry that is damaged is dropped, the others stay. */
+export function parseLog(data: unknown): ProgressEntry[] {
+  if (!Array.isArray(data)) return [];
+  const entries: ProgressEntry[] = [];
+  for (const raw of data) {
+    if (typeof raw !== 'object' || raw === null) continue;
+    const { t, skill, score, passed, items, errors, exercise } = raw as Record<string, unknown>;
+    if (typeof t !== 'number' || !Number.isFinite(t) || typeof skill !== 'string' || skill === '') continue;
+    if (typeof score !== 'number' || !Number.isFinite(score) || typeof passed !== 'boolean') continue;
+    if (!isStrings(items) || !isStrings(errors) || typeof exercise !== 'string') continue;
+    entries.push({ t, skill, score: Math.min(100, Math.max(0, score)), passed, items, errors, exercise });
+  }
+  return entries.slice(-MAX_ENTRIES);
+}
+
+export function appendEntry(log: readonly ProgressEntry[], entry: ProgressEntry): ProgressEntry[] {
+  return [...log, entry].slice(-MAX_ENTRIES);
+}
+
+/** Whether this exercise has been checked before (only the first check counts). An empty fingerprint is never "recorded". */
+export function alreadyRecorded(log: readonly ProgressEntry[], skill: string, exercise: string): boolean {
+  return exercise !== '' && log.some((entry) => entry.skill === skill && entry.exercise === exercise);
+}
+
+// ---------------------------------------------------------------- the charts
+
+export interface DayPoint {
+  /** Local midnight of the day, in ms. */
+  readonly day: number;
+  readonly mean: number;
+  readonly count: number;
+}
+
+const startOfDay = (t: number): number => {
+  const date = new Date(t);
+  date.setHours(0, 0, 0, 0);
+  return date.getTime();
+};
+
+/** The mean score of each day (days with no entry are left out), oldest first. */
+export function dailyMeans(entries: readonly ProgressEntry[]): DayPoint[] {
+  const days = new Map<number, { sum: number; count: number }>();
+  for (const entry of entries) {
+    const day = startOfDay(entry.t);
+    const slot = days.get(day) ?? { sum: 0, count: 0 };
+    slot.sum += entry.score;
+    slot.count += 1;
+    days.set(day, slot);
+  }
+  return [...days.entries()].sort((a, b) => a[0] - b[0]).map(([day, { sum, count }]) => ({ day, mean: sum / count, count }));
+}
+
+export const entriesOf = (log: readonly ProgressEntry[], skill: string): ProgressEntry[] => log.filter((entry) => entry.skill === skill);
+
+/** The summary line under a chart: the mean of the last `window` entries and the share that passed. */
+export function recentSummary(entries: readonly ProgressEntry[], window = 10): { count: number; mean: number; passed: number } | undefined {
+  const last = entries.slice(-window);
+  if (last.length === 0) return undefined;
+  return {
+    count: last.length,
+    mean: last.reduce((sum, entry) => sum + entry.score, 0) / last.length,
+    passed: last.filter((entry) => entry.passed).length / last.length,
+  };
+}
+
+// ---------------------------------------------------------------- the weak spots
+
+export interface WeakSpot {
+  readonly family: string;
+  /** A rule id, `melodic:7` (an interval), `missed` or `extra`. */
+  readonly tag: string;
+  /** How many times it went wrong, out of `of` (exercises, or times that thing was asked). */
+  readonly count: number;
+  readonly of: number;
+}
+
+export interface WeakSpotOptions {
+  /** How many of the latest entries of a family are looked at. */
+  readonly window?: number;
+  /** A thing must have gone wrong at least this many times... */
+  readonly minCount?: number;
+  /** ...and in at least this share of the times it counted. */
+  readonly minShare?: number;
+  readonly perFamily?: number;
+}
+
+/**
+ * What goes wrong most, by family (counterpoint, harmony, intervals...). A tag that is an item (an interval) is judged by the
+ * times it was asked; any other (a rule) by the share of the exercises in the window. Most frequent first.
+ */
+export function weakSpots(log: readonly ProgressEntry[], options: WeakSpotOptions = {}): WeakSpot[] {
+  const { window = 30, minCount = 3, minShare = 0.15, perFamily = 5 } = options;
+  const families = [...new Set(log.map((entry) => familyOf(entry.skill)))];
+  const result: WeakSpot[] = [];
+  for (const family of families) {
+    // intervals are one entry per answer: a longer window
+    const size = family === 'intervals' ? window * 4 : window;
+    const recent = log.filter((entry) => familyOf(entry.skill) === family).slice(-size);
+    const wrong = new Map<string, number>();
+    const asked = new Map<string, number>();
+    for (const entry of recent) {
+      for (const tag of new Set(entry.errors)) wrong.set(tag, (wrong.get(tag) ?? 0) + 1);
+      for (const tag of new Set(entry.items)) asked.set(tag, (asked.get(tag) ?? 0) + 1);
+    }
+    const spots: WeakSpot[] = [];
+    for (const [tag, count] of wrong) {
+      const of = asked.get(tag) ?? recent.length;
+      if (count >= minCount && count / of >= minShare) spots.push({ family, tag, count, of });
+    }
+    spots.sort((a, b) => b.count / b.of - a.count / a.of || b.count - a.count);
+    result.push(...spots.slice(0, perFamily));
+  }
+  return result;
+}

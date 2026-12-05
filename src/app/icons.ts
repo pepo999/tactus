@@ -14,6 +14,7 @@ export type IconName =
   | 'logo'
   | 'arrowUp'
   | 'arrowLeft'
+  | 'chart'
   | 'play'
   | 'playPart'
   | 'pause'
@@ -74,6 +75,7 @@ const DRAWINGS: Readonly<Record<IconName, () => string>> = {
   noteCrotchet: () => `<ellipse cx="9" cy="18" rx="4.6" ry="3.1" transform="rotate(-22 9 18)" fill="currentColor"/><path d="M13.2 16.6V3"/>`,
   noteQuaver: () =>
     `<ellipse cx="9" cy="18" rx="4.6" ry="3.1" transform="rotate(-22 9 18)" fill="currentColor"/><path d="M13.2 16.6V3c0 4.5 6 5.5 6 11"/>`,
+  chart: () => `<path d="M3.5 20.5h17M5 16.5l4.5-5 4 3.5 6-8"/><circle cx="5" cy="16.5" r="1" fill="currentColor"/><circle cx="9.5" cy="11.5" r="1" fill="currentColor"/><circle cx="13.5" cy="15" r="1" fill="currentColor"/><circle cx="19.5" cy="7" r="1" fill="currentColor"/>`,
   play: () => `<path d="M7 4.5 20 12 7 19.5Z" fill="currentColor"/>`,
   // an outlined triangle with its lower half filled: only part of the music is played
   playPart: () => `<path d="M7 4.5 20 12 7 19.5Z"/><path d="M7 12h13L7 19.5Z" fill="currentColor"/>`,

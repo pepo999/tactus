@@ -13,3 +13,4 @@ export * from './tuning';
 export * from './soundSettings';
 export * from './metronome';
 export * from './voiceRanges';
+export * from './progress';

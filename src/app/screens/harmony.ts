@@ -8,7 +8,9 @@ import { cantusFirmusOf, key, midi, playbackEvents, toSeconds, type Pitch, type 
 import { generateHarmonyMelody, melodyExercise, type HarmonyMelody } from '../../generator';
 import { analysisLine, checkHarmony, scoreHarmony, type Severity, type Violation } from '../../rules';
 import { playNotes, stopPlayback } from '../audio';
+import { errorRules, fingerprintOf, recordFirstCheck } from '../progressStore';
 import { createPlayer, transportButton } from '../player';
+import { createVeil, solutionColor } from '../solutionVeil';
 import type { Screen } from '../context';
 import { h } from '../dom';
 import { icon, type IconName } from '../icons';
@@ -103,6 +105,7 @@ export const harmonyScreen: Screen = (context) => {
 
   const view = createNotationView(() => updateOverlay(), () => context.settings().sheetView);
   const player = createPlayer(view, () => updateControls());
+  const veil = createVeil();
   const overlay = h('div', { class: 'overlay' });
   const sourceLine = h('p', { class: 'muted small' });
   const result = h('section', { class: 'card', hidden: '' });
@@ -222,6 +225,11 @@ export const harmonyScreen: Screen = (context) => {
 
   function marks(): Map<string, string> {
     const map = new Map<string, string>();
+    if (solutionOn()) {
+      const color = solutionColor();
+      for (const voice of counterpointVoices(state)) notationEvents(state, voice).forEach((event, index) => event.kind === 'note' && map.set(markKey(voice, index), color));
+      return map;
+    }
     if (!findings) return map;
     const style = getComputedStyle(document.documentElement);
     const colors: Record<Severity, string> = {
@@ -307,6 +315,8 @@ export const harmonyScreen: Screen = (context) => {
     undoButton.disabled = history.length === 0;
     checkButton.disabled = !isComplete(state) || solutionOn();
     solutionNote.hidden = !solutionOn();
+    veil.hidden = !solutionOn();
+    if (solutionOn()) for (const button of [up, down, sharp, natural, flat, clearButton]) button.disabled = true;
     const status = player.state();
     playing = status === 'playing';
     playAll.disabled = playing;
@@ -353,7 +363,7 @@ export const harmonyScreen: Screen = (context) => {
         selected = undefined;
         commit(next);
         solutionDepth = history.length;
-        updateControls();
+        redraw();
       },
     );
   }
@@ -369,6 +379,7 @@ export const harmonyScreen: Screen = (context) => {
     const lost: string[] = [];
     const { contraryPenalty, contraryShare } = score.breakdown;
     if (contraryPenalty >= 0.5) lost.push(`${it.exercise.lostContrary} ${Math.round(contraryShare * 100)}%: −${Math.round(contraryPenalty)}`);
+    recordFirstCheck({ skill: 'harmony', score: score.score, passed: score.passed, errors: errorRules(violations) }, fingerprintOf(state));
     findings = { violations, score: score.score, passed: score.passed, lost, chords: analysisLine(exercise) };
     redraw();
   }
@@ -396,6 +407,7 @@ export const harmonyScreen: Screen = (context) => {
 
   // ---- tapping the staves
   view.element.addEventListener('click', (event) => {
+    if (solutionOn()) return; // the sheet is locked until the solution is undone
     const geometry = view.geometry();
     const svg = view.element.querySelector('svg');
     if (!geometry || !svg) return;
@@ -470,7 +482,7 @@ export const harmonyScreen: Screen = (context) => {
   redraw();
   body.append(
     h('details', { class: 'card' }, h('summary', {}, it.harmony.setup), row(it.harmony.givenVoice, voiceSelect), row(it.harmony.scale, scaleSelect), row(it.exercise.tonic, tonicSelect)),
-    h('section', { class: 'card' }, view.mount(overlay, player.playhead), sourceLine, h('p', { class: 'muted small' }, it.harmony.hint)),
+    h('section', { class: 'card' }, h('div', { class: 'sheet' }, view.mount(overlay, player.playhead), veil), sourceLine, h('p', { class: 'muted small' }, it.harmony.hint)),
     h('section', { class: 'card' }, h('div', { class: 'tools' }, up, down, sharp, natural, flat, clearButton, undoButton)),
     h('div', { class: 'chips play' }, playAll, playWritten, pauseButton, stopButton),
     tempoControl(context),

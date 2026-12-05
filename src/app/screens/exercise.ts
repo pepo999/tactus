@@ -24,7 +24,9 @@ import {
   type Violation,
 } from '../../rules';
 import { playNotes, stopPlayback } from '../audio';
+import { errorRules, fingerprintOf, recordFirstCheck } from '../progressStore';
 import { createPlayer, transportButton } from '../player';
+import { createVeil, solutionColor } from '../solutionVeil';
 import type { Screen } from '../context';
 import { h } from '../dom';
 import { icon, type IconName } from '../icons';
@@ -136,6 +138,7 @@ export function exerciseScreen(initialSpecies: Species = 1, initialVoices: 2 | 3
 
     const view = createNotationView(() => updateOverlay(), () => context.settings().sheetView);
     const player = createPlayer(view, () => updateControls());
+    const veil = createVeil();
     const overlay = h('div', { class: 'overlay' });
     const sourceLine = h('p', { class: 'muted small' });
     const result = h('section', { class: 'card', hidden: '' });
@@ -285,6 +288,12 @@ export function exerciseScreen(initialSpecies: Species = 1, initialVoices: 2 | 3
     /** Notes with a finding are coloured; the worst finding of a note decides the colour. */
     function marks(): Map<string, string> {
       const map = new Map<string, string>();
+      if (solutionOn()) {
+        // the notes of the solution stand out
+        const color = solutionColor();
+        for (const voice of counterpointVoices(state)) notationEvents(state, voice).forEach((event, index) => event.kind === 'note' && map.set(markKey(voice, index), color));
+        return map;
+      }
       if (!findings || 'unsupported' in findings) return map;
       const colors = severityColors();
       const rank: Record<Severity, number> = { error: 3, suggestion: 2, remark: 1 };
@@ -404,12 +413,17 @@ export function exerciseScreen(initialSpecies: Species = 1, initialVoices: 2 | 3
     pauseButton.disabled = !playing;
     stopButton.disabled = status === 'stopped';
 
+    veil.hidden = !solutionOn();
     valueRow.hidden = state.species !== 5;
     ([8, 4, 2, 1] as const).forEach((units, index) => {
       const button = valueButtons[index] as HTMLButtonElement;
       button.classList.toggle('active', noteValue === units);
       button.disabled = selected ? !canSetValue(state, selected, units) : false;
     });
+    if (solutionOn()) {
+      // locked: only "Annulla" works
+      for (const button of [up, down, sharp, natural, flat, restButton, tieButton, clearButton, ...valueButtons]) (button as HTMLButtonElement).disabled = true;
+    }
   }
 
   // ---- listening
@@ -469,7 +483,7 @@ export function exerciseScreen(initialSpecies: Species = 1, initialVoices: 2 | 3
         selected = undefined;
         commit(next);
         solutionDepth = history.length;
-        updateControls();
+        redraw();
       },
       true,
     );
@@ -489,6 +503,7 @@ export function exerciseScreen(initialSpecies: Species = 1, initialVoices: 2 | 3
       const lost: string[] = [];
       if (imperfectPenalty >= 0.5) lost.push(`${it.exercise.lostImperfect} ${percent(imperfectShare)} (${it.exercise.lostOf} ${percent(SCORING.imperfectTarget)}): −${Math.round(imperfectPenalty)}`);
       if (contraryPenalty >= 0.5) lost.push(`${it.exercise.lostContrary} ${percent(contraryShare)} (${it.exercise.lostOf} ${percent(SCORING.contraryTarget)}): −${Math.round(contraryPenalty)}`);
+      recordFirstCheck({ skill: `counterpoint:${state.species}:${state.voices}`, score: score.score, passed: score.passed, errors: errorRules(violations) }, fingerprintOf(state));
       findings = { violations, score: score.score, passed: score.passed, lost };
     } catch (error) {
       if (!(error instanceof UnsupportedExerciseError)) throw error;
@@ -544,6 +559,7 @@ export function exerciseScreen(initialSpecies: Species = 1, initialVoices: 2 | 3
 
   // ---- tapping the staff
   view.element.addEventListener('click', (event) => {
+    if (solutionOn()) return; // the sheet is locked until the solution is undone
     const geometry = view.geometry();
     const svg = view.element.querySelector('svg');
     if (!geometry || !svg) return;
@@ -739,7 +755,7 @@ export function exerciseScreen(initialSpecies: Species = 1, initialVoices: 2 | 3
       row(it.exercise.tonic, tonicSelect),
       row(it.exercise.length, lengthSelect),
     ),
-    h('section', { class: 'card' }, view.mount(overlay, player.playhead), sourceLine, h('p', { class: 'muted small' }, it.exercise.hint)),
+    h('section', { class: 'card' }, h('div', { class: 'sheet' }, view.mount(overlay, player.playhead), veil), sourceLine, h('p', { class: 'muted small' }, it.exercise.hint)),
     h('section', { class: 'card' },
       h('div', { class: 'tools' }, up, down, sharp, natural, flat, restButton, tieButton, clearButton, undoButton),
       valueRow,

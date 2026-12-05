@@ -6,6 +6,7 @@ import { counterpointMenuScreen } from './counterpointMenu';
 import { earMenuScreen } from './earMenu';
 import { harmonyScreen } from './harmony';
 import { metronomeScreen } from './metronome';
+import { progressScreen } from './progress';
 import { settingsScreen } from './settings';
 import { solfeggioScreen } from './solfeggio';
 
@@ -22,6 +23,7 @@ export const homeScreen: Screen = (context: AppContext) =>
       h('button', { class: 'menu-item', onclick: () => context.open(earMenuScreen) }, withIcon('ear', it.home.ear)),
       h('button', { class: 'menu-item', onclick: () => context.open(solfeggioScreen) }, withIcon('snare', it.home.solfeggio)),
       h('button', { class: 'menu-item', onclick: () => context.open(metronomeScreen) }, withIcon('metronome', it.home.metronome)),
+      h('button', { class: 'menu-item', onclick: () => context.open(progressScreen) }, withIcon('chart', it.home.progress)),
       h('button', { class: 'menu-item', onclick: () => context.open(settingsScreen) }, withIcon('gear', it.home.settings)),
     ),
   );

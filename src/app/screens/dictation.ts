@@ -26,7 +26,9 @@ import { buildNotation } from '../notation/model';
 import { markKey } from '../notation/render';
 import { createNotationView } from '../notation/view';
 import { playNotes, stopPlayback } from '../audio';
+import { fingerprintOf, recordFirstCheck } from '../progressStore';
 import { createPlayer, transportButton } from '../player';
+import { createVeil, solutionColor } from '../solutionVeil';
 import { tempoControl } from '../tempoControl';
 import { it, localAuthor, localLocation } from '../strings.it';
 import { MODE_CHOICES, randomChoice, samePitchClass, tonalityOf, tonicsFor, type ModeChoice } from '../tonalityChoice';
@@ -84,6 +86,7 @@ export const dictationScreen: Screen = (context) => {
 
   const view = createNotationView(() => updateOverlay(), () => context.settings().sheetView);
   const player = createPlayer(view, () => updateControls());
+  const veil = createVeil();
   const overlay = h('div', { class: 'overlay' });
   const sourceLine = h('p', { class: 'muted small' });
   const resultCard = h('section', { class: 'card', hidden: '' });
@@ -132,6 +135,11 @@ export const dictationScreen: Screen = (context) => {
   // ---- drawing
   function marks(): Map<string, string> {
     const map = new Map<string, string>();
+    if (revealedOn()) {
+      const color = solutionColor();
+      notationOf().forEach((event, index) => event.kind === 'note' && map.set(markKey(0, index), color));
+      return map;
+    }
     if (!result) return map;
     const color = getComputedStyle(document.documentElement).getPropertyValue('--error').trim();
     for (const index of result.wrong) map.set(markKey(0, index), color);
@@ -255,6 +263,8 @@ export const dictationScreen: Screen = (context) => {
     undoButton.disabled = history.length === 0;
     checkButton.disabled = !complete() || revealedOn();
     revealedNote.hidden = !revealedOn();
+    veil.hidden = !revealedOn();
+    if (revealedOn()) for (const button of [up, down, sharp, natural, flat, clearButton]) button.disabled = true;
     const status = player.state();
     playing = status === 'playing';
     listen.disabled = playing;
@@ -266,6 +276,7 @@ export const dictationScreen: Screen = (context) => {
   function check(): void {
     if (revealedOn() || !complete()) return;
     result = checkDictation(melody.pitches, answer());
+    recordFirstCheck({ skill: 'dictation', score: result.score, passed: result.passed }, fingerprintOf(state));
     redraw();
   }
 
@@ -285,7 +296,7 @@ export const dictationScreen: Screen = (context) => {
     selected = undefined;
     commit(next);
     revealedDepth = history.length;
-    updateControls();
+    redraw();
   }
 
   function renderResult(): void {
@@ -304,6 +315,7 @@ export const dictationScreen: Screen = (context) => {
 
   // ---- tapping the staff
   view.element.addEventListener('click', (event) => {
+    if (revealedOn()) return; // the sheet is locked until the answer is undone
     const geometry = view.geometry();
     const svg = view.element.querySelector('svg');
     if (!geometry || !svg) return;
@@ -420,7 +432,7 @@ export const dictationScreen: Screen = (context) => {
       row(it.dictation.soundOnWrite, soundBox),
       row(it.dictation.startingChord, chordBox),
     ),
-    h('section', { class: 'card' }, view.mount(overlay, player.playhead), sourceLine, h('p', { class: 'muted small' }, it.dictation.hint)),
+    h('section', { class: 'card' }, h('div', { class: 'sheet' }, view.mount(overlay, player.playhead), veil), sourceLine, h('p', { class: 'muted small' }, it.dictation.hint)),
     h('div', { class: 'chips play' }, listen, listenMine, pauseButton, stopButton),
     playsLine,
     h('section', { class: 'card' }, h('div', { class: 'tools' }, up, down, sharp, natural, flat, clearButton, undoButton)),

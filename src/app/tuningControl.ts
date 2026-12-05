@@ -25,7 +25,7 @@ export function tuningControl(context: AppContext): HTMLElement {
 
   return h(
     'div',
-    { class: 'tempo' },
+    { class: 'tempo tuning' },
     h('span', {}, it.tuning.reference),
     h('button', { class: 'tool', 'aria-label': it.tuning.lower, onclick: () => set(context.settings().tuning - 1) }, '−'),
     input,

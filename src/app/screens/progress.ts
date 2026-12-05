@@ -1,0 +1,170 @@
+/**
+ * "I miei progressi": a time series for each skill (the score of the first check of each exercise, with the mean of each day),
+ * and, at the end, the weak spots. The data is the log of `core/progress.ts`; here is only the drawing.
+ */
+import { dailyMeans, entriesOf, recentSummary, weakSpots, type ProgressEntry, type WeakSpot } from '../../core';
+import type { Screen } from '../context';
+import { h } from '../dom';
+import { icon } from '../icons';
+import { clearProgress, loadProgress } from '../progressStore';
+import { it, language } from '../strings.it';
+
+const SVG_NS = 'http://www.w3.org/2000/svg';
+const W = 320;
+const H = 150;
+const PAD = { left: 30, right: 10, top: 10, bottom: 22 };
+const PASS_MARK = 60;
+
+function svg(name: string, attrs: Record<string, string | number>, text?: string): SVGElement {
+  const element = document.createElementNS(SVG_NS, name);
+  for (const [key, value] of Object.entries(attrs)) element.setAttribute(key, String(value));
+  if (text !== undefined) element.textContent = text;
+  return element;
+}
+
+const dateLabel = (t: number): string => new Date(t).toLocaleDateString(language === 'en' ? 'en-GB' : 'it-IT', { day: 'numeric', month: 'short' });
+
+/** The chart of some entries: dots for each one (optional) and a line through the mean of each day. */
+export function chart(entries: readonly ProgressEntry[], dots: boolean): SVGElement {
+  const root = svg('svg', { viewBox: `0 0 ${W} ${H}`, class: 'chart', role: 'img' });
+  const plotW = W - PAD.left - PAD.right;
+  const plotH = H - PAD.top - PAD.bottom;
+  const y = (score: number): number => PAD.top + plotH * (1 - score / 100);
+  for (const mark of [0, 50, 100]) {
+    root.append(svg('line', { x1: PAD.left, x2: W - PAD.right, y1: y(mark), y2: y(mark), class: 'chart-grid' }));
+    root.append(svg('text', { x: PAD.left - 5, y: y(mark) + 3, class: 'chart-label', 'text-anchor': 'end' }, String(mark)));
+  }
+  if (dots) root.append(svg('line', { x1: PAD.left, x2: W - PAD.right, y1: y(PASS_MARK), y2: y(PASS_MARK), class: 'chart-pass' }));
+  if (entries.length === 0) return root;
+  const first = entries[0]!.t;
+  const last = entries[entries.length - 1]!.t;
+  const x = (t: number): number => (last === first ? PAD.left + plotW / 2 : PAD.left + (plotW * (t - first)) / (last - first));
+  if (dots) for (const entry of entries) root.append(svg('circle', { cx: x(entry.t), cy: y(entry.score), r: 3, class: 'chart-dot' }));
+  const days = dailyMeans(entries);
+  // a day is placed at the time of its last entry in the range, so the line stays inside the plot
+  const dayX = (day: number): number => x(Math.min(last, Math.max(first, day + 12 * 3600_000)));
+  if (days.length > 1) {
+    root.append(svg('polyline', { points: days.map((d) => `${dayX(d.day)},${y(d.mean)}`).join(' '), class: 'chart-line' }));
+  }
+  for (const d of days) root.append(svg('circle', { cx: dayX(d.day), cy: y(d.mean), r: 3.5, class: 'chart-mean' }));
+  root.append(svg('text', { x: PAD.left, y: H - 5, class: 'chart-label', 'text-anchor': 'start' }, dateLabel(first)));
+  if (last !== first) root.append(svg('text', { x: W - PAD.right, y: H - 5, class: 'chart-label', 'text-anchor': 'end' }, dateLabel(last)));
+  return root;
+}
+
+const text = it.progress;
+const FAMILY_LABEL: Readonly<Record<string, string>> = {
+  counterpoint: text.counterpoint,
+  harmony: text.harmony,
+  dictation: text.dictation,
+  intervals: `${text.intervalsMelodic} / ${text.intervalsHarmonic}`,
+  solfeggio: text.solfeggio,
+};
+
+/** A readable name for what went wrong: a rule, an interval or a kind of tap. */
+export function weakLabel(spot: WeakSpot): string {
+  const [kind, size] = spot.tag.split(':');
+  if ((kind === 'melodic' || kind === 'harmonic') && size !== undefined) {
+    return `${text.interval}: ${it.intervals.names[Number(size)] ?? size} (${kind === 'melodic' ? text.melodic : text.harmonic})`;
+  }
+  if (spot.tag === 'missed') return text.missed;
+  if (spot.tag === 'extra') return text.extra;
+  return text.rules[spot.tag] ?? spot.tag.replace(/([A-Z0-9])/g, ' $1').toLowerCase();
+}
+
+export const progressScreen: Screen = (context) => {
+  let log = loadProgress();
+
+  const summaryLine = (entries: readonly ProgressEntry[], window: number): HTMLElement => {
+    const summary = recentSummary(entries, window);
+    return h(
+      'p',
+      { class: 'muted small' },
+      summary
+        ? `${text.last} ${summary.count}: ${text.average} ${Math.round(summary.mean)} · ${Math.round(summary.passed * 100)}% ${text.passedShare}`
+        : text.noData,
+    );
+  };
+
+  const card = (title: string, ...content: (HTMLElement | SVGElement)[]) => h('section', { class: 'card' }, h('h2', {}, title), ...content);
+
+  function plotCard(title: string, skill: string, dots: boolean, window: number): HTMLElement {
+    const entries = entriesOf(log, skill);
+    return card(title, ...(entries.length > 0 ? [chart(entries, dots)] : []), summaryLine(entries, window));
+  }
+
+  // counterpoint: the species and the number of voices are chosen
+  const lastCounterpoint = [...log].reverse().find((entry) => entry.skill.startsWith('counterpoint:'));
+  let [, species = '1', voices = '2'] = (lastCounterpoint?.skill ?? 'counterpoint:1:2').split(':');
+  const counterpointBox = h('div', {});
+  const select = (label: string, values: readonly string[], names: (value: string) => string, current: string, change: (value: string) => void) => {
+    const element = h('select', {}, ...values.map((value) => h('option', { value, ...(value === current ? { selected: '' } : {}) }, names(value))));
+    element.addEventListener('change', () => change(element.value));
+    return h('label', { class: 'progress-select' }, h('span', { class: 'muted small' }, label), element);
+  };
+  function drawCounterpoint(): void {
+    const entries = entriesOf(log, `counterpoint:${species}:${voices}`);
+    counterpointBox.replaceChildren(
+      h(
+        'div',
+        { class: 'progress-selects' },
+        select(text.species, ['1', '2', '3', '4', '5'], (value) => it.menu.species[Number(value) as 1 | 2 | 3 | 4 | 5].title, species, (value) => { species = value; drawCounterpoint(); }),
+        select(text.voices, ['2', '3', '4'], (value) => it.menu.voices[Number(value) as 2 | 3 | 4], voices, (value) => { voices = value; drawCounterpoint(); }),
+      ),
+      ...(entries.length > 0 ? [chart(entries, true)] : []),
+      summaryLine(entries, 10),
+    );
+  }
+  drawCounterpoint();
+
+  const weakCard = h('section', { class: 'card' });
+  const resetButton = h('button', { class: 'chip' }, text.reset);
+  let armed = false;
+  resetButton.addEventListener('click', () => {
+    if (!armed) {
+      armed = true;
+      resetButton.textContent = text.resetSure;
+      return;
+    }
+    clearProgress();
+    log = [];
+    context.back();
+  });
+
+  function drawWeak(): void {
+    const spots = weakSpots(log);
+    weakCard.replaceChildren(h('h2', {}, text.weakTitle), h('p', { class: 'muted small' }, text.weakHint));
+    if (spots.length === 0) {
+      weakCard.append(h('p', {}, text.noWeak));
+      return;
+    }
+    for (const family of [...new Set(spots.map((spot) => spot.family))]) {
+      weakCard.append(
+        h('h3', {}, FAMILY_LABEL[family] ?? family),
+        h(
+          'ul',
+          { class: 'findings' },
+          ...spots
+            .filter((spot) => spot.family === family)
+            .map((spot) => h('li', { class: 'finding' }, h('strong', {}, weakLabel(spot)), h('span', {}, ` — ${spot.count} ${text.timesOf} ${spot.of} ${family === 'intervals' ? text.asked : text.exercises}`))),
+        ),
+      );
+    }
+  }
+  drawWeak();
+
+  return h(
+    'main',
+    { class: 'screen' },
+    h('header', { class: 'bar' }, h('button', { class: 'back', onclick: () => context.back() }, icon('arrowLeft')), h('h1', {}, text.title)),
+    h('p', { class: 'muted' }, text.hint),
+    h('section', { class: 'card' }, h('h2', {}, text.counterpoint), counterpointBox),
+    plotCard(text.harmony, 'harmony', true, 10),
+    plotCard(text.dictation, 'dictation', true, 10),
+    plotCard(text.intervalsMelodic, 'intervals:melodic', false, 50),
+    plotCard(text.intervalsHarmonic, 'intervals:harmonic', false, 50),
+    plotCard(text.solfeggio, 'solfeggio', true, 10),
+    weakCard,
+    h('div', { class: 'actions' }, resetButton),
+  );
+};

@@ -20,6 +20,7 @@ import {
   type TapMatch,
 } from '../../ear';
 import { playRhythm, stopPlayback } from '../audio';
+import { recordAnswer } from '../progressStore';
 import type { Screen } from '../context';
 import { h } from '../dom';
 import { icon } from '../icons';
@@ -48,6 +49,8 @@ export const solfeggioScreen: Screen = (context) => {
   let run: { startedAt: number; tempo: number; grace: number; passSeconds: number; pass: number; taps: number[]; shown: boolean } | undefined;
   let frame = 0;
   let attempts = 0;
+  /** The first pass of the rhythm on the page has been recorded in the progress log (pressing "Suona" again does not count). */
+  let recorded = false;
   let lastMatch: { match: TapMatch; taps: number[]; expected: number[] } | undefined;
 
   const scroller = h('div', { class: 'rhythm-scroll' });
@@ -78,6 +81,7 @@ export const solfeggioScreen: Screen = (context) => {
     stop();
     rhythm = generateRhythm({ bars, seed: Math.floor(Math.random() * 1_000_000) });
     attempts = 0;
+    recorded = false;
     lastMatch = undefined;
     scroller.scrollLeft = 0;
     result.textContent = '';
@@ -223,6 +227,14 @@ export const solfeggioScreen: Screen = (context) => {
     attempts++;
     lastMatch = { match, taps: run.taps, expected };
     const done = match.right;
+    if (!recorded) {
+      // only the first pass of a rhythm counts
+      recorded = true;
+      const missedTaps = match.answers.filter((answer) => answer === undefined).length;
+      const hit = expected.length - missedTaps;
+      const score = expected.length === 0 ? 0 : Math.max(0, Math.round((100 * (hit - match.extra.length)) / expected.length));
+      recordAnswer({ skill: 'solfeggio', score, passed: done, errors: [...(missedTaps > 0 ? ['missed'] : []), ...(match.extra.length > 0 ? ['extra'] : [])] });
+    }
     run.pass += 1;
     run.taps = [];
     drawTaps();

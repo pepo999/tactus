@@ -244,6 +244,9 @@ generating cantus firmus.** Never duplicate rules between checker and generator.
     time) into the exercise with no confirmation (owner dislikes pop-ups; undo brings the work back; same for "Mostra la risposta" in the dictation). While the solution is
     on the page "Verifica" is disabled (owner's request) and a note says so; undoing back to before the
     solution enables it again. The lock is not saved: after a restart the solution counts as the user's work.
+    While it is on the page the sheet is locked (owner's request; also for the harmony solution and the dictation answer): taps on the staff do nothing,
+    the toolbar and the value palette are disabled except "Annulla", a faint layer lies over the sheet (`.sheet-veil`, `src/app/solutionVeil.ts`) and the
+    notes of the solution are drawn in the accent colour; undo gives the user's work back.
   - Score explanation: an exercise without errors or suggestions can still score below 100, because the
     shares of imperfect consonances (target 50%) and contrary motion (target 40%) lose points in proportion
     (e.g. 47% and 38% give 98). The result shows these lost points ("Punti persi") when there are any.
@@ -332,6 +335,21 @@ generating cantus firmus.** Never duplicate rules between checker and generator.
 - Playhead: a thin translucent line (`.playhead`, accent colour, opacity 0.55) inside the sheet's overlay, drawn by a `requestAnimationFrame` loop in the
   player; the pure part (time -> x, per system, `systemBox`) is `notation/playhead.ts`. In the scrolling sheet it is followed (`view.follow`). Not
   in the intervals, solfeggio and metronome screens (they have no score of this kind, solfeggio has its own moving position).
+
+## Progress (owner's design, built: "I miei progressi")
+- Home entry "I miei progressi" (`src/app/screens/progress.ts`): a time series for each skill (counterpoint with a dropdown for species and voices;
+  Armonia; melodic dictation; melodic and harmonic intervals; rhythmic solfeggio), then, **at the end** under the plots, the "Punti deboli" recap, then a
+  two-tap "delete my progress" button (no pop-up). Charts are small SVGs drawn by code (no library): a dot per exercise, a line through the mean of each day;
+  intervals (one entry per answer) show only the daily mean (the accuracy).
+- What is recorded (owner's rules): only the **first** check ("Verifica") of each exercise, **never the corrections**; a solution shown does not matter
+  (curiosity is not penalised; "Verifica" stays disabled while a solution is on the page, so the computer's work is never scored); an exercise that is
+  skipped is not recorded. Which exercise it is: a fingerprint of its cantus firmus/melody and arrangement (`fingerprintOf`, not of the notes written).
+  Interval answers are recorded each time; solfeggio: the first pass of each rhythm on the page (pressing "Suona" again does not count).
+  Exercises are not replayed later (too many of them): weak spots are by pattern (rule ids with errors, interval missed, missed/extra taps), and any
+  future drill should generate new material aimed at them.
+- Code: pure log (parsing, cap 2000 entries, daily means, summaries, weak spots: a rule counts if it went wrong in at least 3 and 15% of the last 30
+  exercises of its family; an interval by the same thresholds over the times it was asked, last 120 answers) in `src/core/progress.ts`; storage key `counterpoint-trainer.progress` and the
+  recording functions in `src/app/progressStore.ts` (`recordFirstCheck`, `recordAnswer`). Rule names for the recap: `it.progress.rules` (both languages).
 
 ## Armonia (four-voice harmony, owner's request; built, rules to be reviewed)
 - Entry "Armonia" on the home page (`src/app/screens/harmony.ts`, `#harmony` deep link). Four voices (soprano, alto, tenor, bass), one

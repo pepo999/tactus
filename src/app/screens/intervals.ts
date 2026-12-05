@@ -12,6 +12,7 @@ import {
   type IntervalQuestion,
 } from '../../ear';
 import { playNotes, stopPlayback } from '../audio';
+import { recordAnswer } from '../progressStore';
 import type { Screen } from '../context';
 import { h } from '../dom';
 import { icon } from '../icons';
@@ -59,7 +60,10 @@ export const intervalsScreen = (family: Family): Screen => (context) => {
     if (answered !== undefined) return;
     answered = semitones;
     asked++;
-    if (checkInterval(question, semitones)) right++;
+    const correct = checkInterval(question, semitones);
+    const item = `${family}:${question.semitones}`;
+    recordAnswer({ skill: `intervals:${family}`, score: correct ? 100 : 0, passed: correct, items: [item], errors: correct ? [] : [item] });
+    if (correct) right++;
     else misses[question.semitones] = (misses[question.semitones] ?? 0) + 1;
     redraw();
   }
