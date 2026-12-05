@@ -134,14 +134,14 @@ generating cantus firmus.** Never duplicate rules between checker and generator.
     soft vignette, and random "dirt" (specks, mostly near the edges, and faint stains), generated
     by code (`src/app/paper.ts`, pure and seeded, drawn by `src/app/decor.ts`);
   - dark (shown as "Night"): blue, an elegant dark mode, a gradient from a darker bottom (`#04090f`) to a
-    lighter top (`#070e1c`, very subtle) and small light dots like stars, some of them twinkling (`src/app/stars.ts`,
+    lighter top (`#070e1c`, very subtle) and small light dots like stars, some of them twinkling, and six bright stars (bigger, with a halo and a very faint blue, red, yellow or pink hue, `brightStarLayout`; owner's request) (`src/app/stars.ts`,
     pure and seeded);
   - The Trippy theme (below) was hidden before the first public upload and is offered again (owner's request; `HIDDEN_THEMES` in `theme.ts` is empty, add a theme there to hide it). It now moves slowly, like a liquid rainbow (owner's request): the colours flow out of the spiral centres (one rainbow cycle in about 25 s, `FLOW_SPEED` in `tiedye.ts`) and the folds sway; 16 "sticks" (`TieDyeDrag`: 4 points of their own, not the spiral centres, with 4 lines each) drag the colour outward along lines of random direction and length, and darken it (`STREAK_DARKNESS`), like a stick through liquid colour (owner's idea), less saturated at the owner's request (`BASE_SATURATION` in `tiedye.ts`, 0.68, was 0.85), the pale pleat lines that radiated from the centres were removed (owner's request), and where the centres' hues cancel (the cause of the little squares) the colour is softened and paled; `decor.ts` paints an 80 x 136 canvas with `tieDyeColor` 12 times a second, stretched by CSS (a shader version at 360 x 612, `tiedyeGl.ts`, was tried and dropped: laggy, and the squares stayed where spirals meet or end; the low resolution looks smoother). Only while the page is visible; one still picture when the system asks for reduced motion.
   - dreamy (shown as "Dreamy"; was "special", old saved settings are migrated): light dreamy pink, a gradient from `#d6a9c4` at the bottom to `#ebcade` at the top
     (owner's hues), with small realistic white clouds in the sky (thirteen cloud pictures, `src/app/assets/cloud1.webp` ... `cloud13.webp`, all on one 640 x 400 canvas, drawn by code with `scripts/makeCloud.py` (owner's wish: no outside picture, so the app can be used commercially; the owner's CC BY 4.0 pictures were tried and dropped): eight single cumulus clouds with a random outline and five cloud banks that are sums of three or four of them, picked at random by the layout. Built like a real cumulus: a body of big spheres under a random skyline, each sphere growing smaller ones on its upper and outer side, four levels deep, drawn with a depth buffer so every billow has its own lit face (light from the upper left) and a crease between neighbours (ambient occlusion), the picture bent by noise so it is organic, the underside ragged and not flat (owner's request), the edge eroded into wisps; white tops, lilac-grey undersides; the owner picked this look from two test clouds, rejecting loose separate pieces and the see-through 'diffuse' variant; a flat vector cloud was rejected earlier, the owner wants them realistic). The sky is cut into 3 horizontal sections (owner's idea; first 7 sections, then 3 with sizes not far apart and bigger clouds): clouds high up are a little bigger on average (mean width 46% of the screen) than those near the bottom (34%), each section's mean varied by 10% for every sky, and a section may have no cloud (each cloud picks its section at random; with bigger clouds about 8-9 fit on a screen without touching); within that they are scattered at random
     (new sky at every start, `src/app/clouds.ts`, pure and seeded): random positions, sizes
     (some a bit bigger, about one in five 1.5 times bigger than the usual largest) and mirroring, never touching, not in rows. They are drawn behind
-    the content, so cards and buttons hide the part of a cloud under them. Decorative only:
+    the content, so cards and buttons hide the part of a cloud under them. The clouds are softened by a CSS layer (`filter: blur(2.4px)` and a faint white haze, `#decor img`; owner's request, dreamy) and are decorative only:
     fixed, not animated; it must not slow the app or hide the notation.
 - Notation colours (owner's request): everything drawn on the staff uses the theme's text colour, stems, flags,
   beams and the short ledger lines of notes outside the staff included (VexFlow draws these in black unless told
@@ -171,7 +171,7 @@ generating cantus firmus.** Never duplicate rules between checker and generator.
     5, from the second minim of a bar to the first minim of the next, never into the last bar; the next
     note takes the same pitch and the tied notes move together; a tie can never end on a different pitch.
   - Species 5 (owner's request, decided with the owner): the user chooses the note values, not a rhythm for
-    the bar. A palette of semibreve, minim, crotchet and quaver sets the value of the next note; a bar starts as
+    the bar. A palette of semibreve, minim, crotchet and quaver, drawn as note icons (`noteMinim`, `noteCrotchet`, `noteQuaver` and `semibreve` in `icons.ts`; the name is the tooltip; owner's request), sets the value of the next note; a bar starts as
     one empty cell, and the time left after each note becomes new empty cells (dashed circles); the cursor goes
     on to the next empty one. Choosing a value while a note or rest is selected changes it (shorter frees time,
     longer silently overwrites what follows, undo restores; a tied note must be untied first). The editor blocks
@@ -290,7 +290,7 @@ generating cantus firmus.** Never duplicate rules between checker and generator.
 - Counterpoint menu (built): the five species, each with "two voices" available and "three voices" /
   "four voices" available for every species. Picking a species opens the exercise with that species selected.
 - Playback tempo (owner's request): every playback (exercises now, ear training later) uses a tempo in
-  quarter notes per minute (bpm), 30-240, default 72, with a number box and - / + buttons that change it by 1 (owner's request; a bigger change is written in the box)
+  quarter notes per minute (bpm), 30-240, default 72, with a number box and - / + buttons that change it by 1, the row centred and with no unit text under it (owner's request; a bigger change is written in the box)
   (`src/app/tempoControl.ts`) on the exercise screen and in the settings; it is saved with the settings.
   The value and its validation are pure (`clampTempo` in `core/playback.ts`).
 - Tuning (owner's request): the settings screen has "Intonazione", the frequency of A4 in Hz, 400-480, default 440, number box with
@@ -347,6 +347,20 @@ generating cantus firmus.** Never duplicate rules between checker and generator.
   ranges (`core/voiceRanges.ts`); only contrary motion in the score; v1 reduces a famous melody to its beat notes and every chord is a semibreve
   (keeping the melody's rhythm, with passing notes, is a next step); a melody in the bass; no secondary dominants, no seventh chords but V7,
   cadential 6/4 only; Lieder need a metre before they can be used; four staves vs a grand staff; the tenor is written in the bass clef.
+
+## Languages (owner's request, built)
+- The app has two languages, Italian (first) and English; the settings screen has "Lingua / Language" at the top (`AppSettings.language`, saved;
+  with nothing saved the device language decides: Italian for Italian devices, English for the rest, `detectLanguage` in `src/app/language.ts`).
+  The texts are read once at start-up, so changing the language reloads the page and comes back to the settings (`document.documentElement.lang` follows).
+- Files: `strings.italian.ts` (the reference; `Strings` is its widened type) and `strings.en.ts` (same shape, checked by the compiler);
+  `strings.it.ts` exports `it`, the texts in the language in use (the name is historical), plus `language`, `localLocation` ("batt." -> "bb.") and
+  `localAuthor` (two Italian author names of the melody data). Rule explanations: `rules/messages.it.ts` and `messages.en.ts` (`messageIt`, `messageEn`;
+  the app uses `violationMessage` from `app/violationText.ts`). Theory texts: `theory/content.italian.ts` and `content.en.ts` (same exported names, the
+  `_IT` suffix is historical), picked in `content.it.ts`. In English the tonics are C D E (not Do Re Mi), note values use British names (semibreve,
+  minim, crotchet, quaver).
+- A new text goes in both languages (the compiler enforces it for `Strings`; for the rule messages and the theory a missing one shows as a type error
+  or a failing test). Data that is not UI text (famous melody titles, composers) stays as it is, except the two Italian author names.
+- Not translated: the manifest description, and the notes in code comments.
 
 ## Metronome (owner's request, built)
 - Entry "Metronomo" on the home page (`src/app/screens/metronome.ts`, `#metronome` deep link). Pure model in `src/core/metronome.ts`

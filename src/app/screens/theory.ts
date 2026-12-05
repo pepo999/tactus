@@ -7,6 +7,7 @@ import type { Species } from '../../core';
 import type { HarmonyMelody } from '../../generator';
 import type { Screen } from '../context';
 import { h } from '../dom';
+import { icon } from '../icons';
 import { buildNotation } from '../notation/model';
 import { createNotationView } from '../notation/view';
 import { SCORE_RULES, THEORY_IT, THEORY_LABELS, THEORY_MULTI_IT, THEORY_MULTI_SPECIES2_IT, THEORY_MULTI_SPECIES3_IT, THEORY_MULTI_SPECIES4_IT, THEORY_MULTI_SPECIES5_IT, THEORY_HARMONY_IT } from '../theory/content.it';
@@ -44,7 +45,7 @@ export function theoryScreen(species: Species, voices: 2 | 3 | 4 = 2): Screen {
       h(
         'header',
         { class: 'bar' },
-        h('button', { class: 'back', 'aria-label': THEORY_LABELS.close, onclick: () => context.back() }, '←'),
+        h('button', { class: 'back', 'aria-label': THEORY_LABELS.close, onclick: () => context.back() }, icon('arrowLeft')),
         h('h1', {}, `${THEORY_LABELS.help} · ${theory.title}`),
       ),
       h('section', { class: 'card' }, h('p', {}, theory.summary), h('p', { class: 'muted small' }, (voices === 2 ? THEORY_LABELS.twoVoices : THEORY_LABELS.moreVoices))),
@@ -78,7 +79,7 @@ export function harmonyTheoryScreen(melody: HarmonyMelody): Screen {
       h(
         'header',
         { class: 'bar' },
-        h('button', { class: 'back', 'aria-label': THEORY_LABELS.close, onclick: () => context.back() }, '←'),
+        h('button', { class: 'back', 'aria-label': THEORY_LABELS.close, onclick: () => context.back() }, icon('arrowLeft')),
         h('h1', {}, `${THEORY_LABELS.help} · ${theory.title}`),
       ),
       h('section', { class: 'card' }, h('p', {}, theory.summary)),

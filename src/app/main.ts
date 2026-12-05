@@ -12,6 +12,7 @@ import { solfeggioScreen } from './screens/solfeggio';
 import { exerciseScreen } from './screens/exercise';
 import { theoryScreen } from './screens/theory';
 import { settingsScreen } from './screens/settings';
+import { language } from './strings.it';
 import { THEMES } from './theme';
 import { renderDecor } from './decor';
 import { THEME_CHANGED } from './notation/view';
@@ -72,6 +73,7 @@ const context: AppContext = {
   },
 };
 
+document.documentElement.lang = language;
 applyTheme();
 context.open(homeScreen);
 // A link like index.html#counterpoint opens that screen straight away (handy for testing).

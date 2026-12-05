@@ -38,9 +38,14 @@ describe('app settings', () => {
 
   it('save and load back', () => {
     const storage = fakeStorage();
-    const settings = { theme: 'dark' as const, sound: SOUND_PRESETS[4]?.settings ?? DEFAULT_APP_SETTINGS.sound, tempo: 96, intervalTempo: 80, tapOffset: 20, tuning: 442, sheetView: 'full' as const, metronome: { ...DEFAULT_APP_SETTINGS.metronome, bpm: 132, flash: true } };
+    const settings = { theme: 'dark' as const, sound: SOUND_PRESETS[4]?.settings ?? DEFAULT_APP_SETTINGS.sound, tempo: 96, intervalTempo: 80, tapOffset: 20, tuning: 442, sheetView: 'full' as const, metronome: { ...DEFAULT_APP_SETTINGS.metronome, bpm: 132, flash: true }, language: 'en' as const };
     expect(saveSettings(storage, settings)).toBe(true);
     expect(loadSettings(storage)).toEqual(settings);
+  });
+
+  it('the language is saved, and a wrong one falls back to the default', () => {
+    expect(parseAppSettings({ language: 'en' }).language).toBe('en');
+    expect(parseAppSettings({ language: 'fr' }).language).toBe('it'); // no window in the tests: Italian
   });
 
   it('survive damaged data', () => {

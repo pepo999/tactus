@@ -216,7 +216,9 @@ input[type='range'] {
 #decor img {
   position: absolute;
   height: auto;
-  opacity: 0.9;
+  opacity: 0.88;
+  /* dreamy: a layer that makes the clouds less definite, a soft blur and a faint white haze round them (owner's request) */
+  filter: blur(2.4px) drop-shadow(0 0 10px rgba(255, 255, 255, 0.35));
 }
 #decor img.flipped {
   transform: scaleX(-1);
@@ -375,11 +377,28 @@ details summary {
 }
 
 .tempo {
+  position: relative;
   display: flex;
   align-items: center;
+  justify-content: center;
   gap: 0.5rem;
   flex-wrap: wrap;
   margin: 0.5rem 0;
+}
+/* the word "Tempo" sits at the left edge, so the buttons and the number are centred on their own */
+.tempo > span:first-child {
+  position: absolute;
+  left: 0;
+}
+/* no native up/down arrows in the number box: the - and + buttons do the same */
+.tempo-input {
+  appearance: textfield;
+  -moz-appearance: textfield;
+}
+.tempo-input::-webkit-outer-spin-button,
+.tempo-input::-webkit-inner-spin-button {
+  -webkit-appearance: none;
+  margin: 0;
 }
 .tempo-input {
   font: inherit;

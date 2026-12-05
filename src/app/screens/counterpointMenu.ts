@@ -2,6 +2,7 @@
 import type { Species } from '../../core';
 import type { Screen } from '../context';
 import { h } from '../dom';
+import { icon } from '../icons';
 import { it } from '../strings.it';
 import { exerciseScreen } from './exercise';
 
@@ -14,7 +15,7 @@ export const counterpointMenuScreen: Screen = (context) =>
   h(
     'main',
     { class: 'screen' },
-    h('header', { class: 'bar' }, h('button', { class: 'back', onclick: () => context.back() }, '←'), h('h1', {}, it.menu.title)),
+    h('header', { class: 'bar' }, h('button', { class: 'back', onclick: () => context.back() }, icon('arrowLeft')), h('h1', {}, it.menu.title)),
     h('p', { class: 'muted' }, it.menu.hint),
     ...SPECIES.map((species) =>
       h(

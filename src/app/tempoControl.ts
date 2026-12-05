@@ -49,6 +49,5 @@ export function tempoControl(context: AppContext, field: 'tempo' | 'intervalTemp
     h('button', { class: 'tool', 'aria-label': it.tempo.slower, onclick: () => set(access.get() - STEP) }, '−'),
     input,
     h('button', { class: 'tool', 'aria-label': it.tempo.faster, onclick: () => set(access.get() + STEP) }, '+'),
-    h('span', { class: 'muted small' }, it.tempo.unit),
   );
 }

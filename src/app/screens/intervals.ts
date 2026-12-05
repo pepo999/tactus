@@ -87,7 +87,7 @@ export const intervalsScreen = (family: Family): Screen => (context) => {
     h(
       'header',
       { class: 'bar' },
-      h('button', { class: 'back', onclick: () => { stopPlayback(); context.back(); } }, '←'),
+      h('button', { class: 'back', onclick: () => { stopPlayback(); context.back(); } }, icon('arrowLeft')),
       h('h1', {}, family === 'harmonic' ? it.ear.harmonicIntervals.title : it.ear.melodicIntervals.title),
       h('button', { class: 'back gear', 'aria-label': it.exercise.openSettings, onclick: () => context.open(settingsScreen) }, icon('gear')),
     ),

@@ -13,7 +13,7 @@ const CLOUD_IMAGES: readonly string[] = Object.entries(import.meta.glob('./asset
   .map(([, url]) => url as string);
 import { cloudLayout } from './clouds';
 import { paperLayout } from './paper';
-import { starLayout } from './stars';
+import { brightStarLayout, starLayout } from './stars';
 import { tieDyeColor, tieDyeParams } from './tiedye';
 import type { ThemeId } from './theme';
 
@@ -47,6 +47,19 @@ function stars(layer: HTMLElement, seed: number): void {
       div(
         star.twinkle ? 'star twinkle' : 'star',
         `left:${star.x}%;top:${star.y}%;width:${star.size}px;height:${star.size}px;--o:${star.opacity.toFixed(2)};opacity:${star.opacity.toFixed(2)};${glow}${twinkle}`,
+      ),
+    );
+  }
+  // a few bright ones on top: a halo, and a very faint hue (blue, red, yellow or pink)
+  for (const star of brightStarLayout({ seed })) {
+    const [r, g, b] = star.tint;
+    // only a very small, faint glow (the owner found the first halo too big)
+    const halo = `box-shadow:0 0 ${(star.size * 1.4).toFixed(1)}px ${(star.size * 0.25).toFixed(1)}px rgba(${r},${g},${b},0.16);`;
+    const twinkle = star.twinkle ? `--period:${star.period.toFixed(1)}s;--delay:${star.delay.toFixed(1)}s;` : '';
+    layer.append(
+      div(
+        star.twinkle ? 'star twinkle' : 'star',
+        `left:${star.x}%;top:${star.y}%;width:${star.size.toFixed(1)}px;height:${star.size.toFixed(1)}px;--o:0.95;opacity:0.95;background:rgb(${r},${g},${b});${halo}${twinkle}`,
       ),
     );
   }

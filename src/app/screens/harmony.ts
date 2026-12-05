@@ -6,7 +6,7 @@
  */
 import { cantusFirmusOf, key, midi, playbackEvents, toSeconds, type Pitch, type PitchClass, type Voice } from '../../core';
 import { generateHarmonyMelody, melodyExercise, type HarmonyMelody } from '../../generator';
-import { analysisLine, checkHarmony, messageIt, scoreHarmony, type Severity, type Violation } from '../../rules';
+import { analysisLine, checkHarmony, scoreHarmony, type Severity, type Violation } from '../../rules';
 import { playNotes, stopPlayback } from '../audio';
 import type { Screen } from '../context';
 import { h } from '../dom';
@@ -36,7 +36,8 @@ import { buildNotation, type NotationSource } from '../notation/model';
 import { markKey } from '../notation/render';
 import { createNotationView } from '../notation/view';
 import { cancelJobs, runInWorker } from '../solverClient';
-import { it } from '../strings.it';
+import { it, localAuthor, localLocation } from '../strings.it';
+import { violationMessage } from '../violationText';
 import { samePitchClass, tonicsFor } from '../tonalityChoice';
 import { tempoControl } from '../tempoControl';
 import { THEORY_LABELS } from '../theory/content.it';
@@ -243,7 +244,7 @@ export const harmonyScreen: Screen = (context) => {
     view.show(buildNotation(sources(), state.cantus.tonality), marks());
     const source = state.cantus.source;
     sourceLine.textContent =
-      source.kind === 'generated' ? `${it.exercise.source}: ${it.exercise.generated}, ${it.exercise.seed} ${source.seed}` : `${it.exercise.source}: ${source.author}, ${source.work}${source.location ? `, ${source.location}` : ''}`;
+      source.kind === 'generated' ? `${it.exercise.source}: ${it.exercise.generated}, ${it.exercise.seed} ${source.seed}` : `${it.exercise.source}: ${localAuthor(source.author)}, ${source.work}${source.location ? `, ${localLocation(source.location)}` : ''}`;
     updateOverlay();
     updateControls();
     renderResult();
@@ -381,7 +382,7 @@ export const harmonyScreen: Screen = (context) => {
         'ul',
         { class: 'findings' },
         ...sorted.map((violation) =>
-          h('li', { class: `finding ${violation.severity}` }, h('strong', {}, `${it.exercise.severity[violation.severity]} · ${it.exercise.bar} ${(violation.notes[0]?.eventIndex ?? 0) + 1}`), h('span', {}, ` ${messageIt(violation)}`)),
+          h('li', { class: `finding ${violation.severity}` }, h('strong', {}, `${it.exercise.severity[violation.severity]} · ${it.exercise.bar} ${(violation.notes[0]?.eventIndex ?? 0) + 1}`), h('span', {}, ` ${violationMessage(violation)}`)),
         ),
       ),
     );
@@ -481,7 +482,7 @@ export const harmonyScreen: Screen = (context) => {
     h(
       'header',
       { class: 'bar' },
-      h('button', { class: 'back', onclick: () => { stopPlayback(); abandonSlowWork(); context.back(); } }, '←'),
+      h('button', { class: 'back', onclick: () => { stopPlayback(); abandonSlowWork(); context.back(); } }, icon('arrowLeft')),
       h('h1', {}, it.harmony.title),
       h('button', { class: 'back gear', 'aria-label': it.exercise.openSettings, onclick: () => context.open(settingsScreen) }, icon('gear')),
       h('button', { class: 'back help', 'aria-label': THEORY_LABELS.help, onclick: () => context.open(harmonyTheoryScreen(melodyOf(state))) }, '?'),

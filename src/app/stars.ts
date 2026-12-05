@@ -49,3 +49,52 @@ export function starLayout({ seed, count = 70 }: StarOptions): Star[] {
   }
   return stars;
 }
+
+/** A bright star: bigger, with a halo, and a very faint colour (blue, red, yellow or pink) in the star and its halo. */
+export interface BrightStar {
+  readonly x: number;
+  readonly y: number;
+  /** Diameter in pixels. */
+  readonly size: number;
+  /** Radius of the (small) glow in pixels, used for the glow's reach only. */
+  readonly halo: number;
+  /** The faint colour as red, green, blue (0-255): near white, so the hue is hardly felt. */
+  readonly tint: readonly [number, number, number];
+  readonly twinkle: boolean;
+  readonly period: number;
+  readonly delay: number;
+}
+
+/** Faint hues: blue, red, yellow, pink. */
+const TINTS: readonly (readonly [number, number, number])[] = [
+  [205, 225, 255],
+  [255, 214, 206],
+  [255, 243, 204],
+  [255, 214, 236],
+];
+
+/** A handful of bright stars, spread apart (the dark theme draws them on top of the small ones). */
+export function brightStarLayout({ seed, count = 6 }: StarOptions): BrightStar[] {
+  const random = seededRandom(seed * 7919 + 13);
+  const stars: BrightStar[] = [];
+  for (let n = 0; n < count; n++) {
+    for (let attempt = 0; attempt < ATTEMPTS; attempt++) {
+      const x = 5 + random.next() * 90;
+      const y = 4 + random.next() * 88;
+      if (stars.some((other) => Math.hypot(other.x - x, other.y - y) < 22)) continue;
+      const size = 3.6 + random.next() * 2.4;
+      stars.push({
+        x,
+        y,
+        size,
+        halo: size * (3 + random.next() * 2),
+        tint: TINTS[random.int(TINTS.length)] as readonly [number, number, number],
+        twinkle: random.next() < 0.5,
+        period: 4 + random.next() * 4,
+        delay: random.next() * 6,
+      });
+      break;
+    }
+  }
+  return stars;
+}

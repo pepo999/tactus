@@ -27,7 +27,7 @@ import { markKey } from '../notation/render';
 import { createNotationView } from '../notation/view';
 import { playNotes, stopPlayback } from '../audio';
 import { tempoControl } from '../tempoControl';
-import { it } from '../strings.it';
+import { it, localAuthor, localLocation } from '../strings.it';
 import { MODE_CHOICES, randomChoice, samePitchClass, tonalityOf, tonicsFor, type ModeChoice } from '../tonalityChoice';
 import { settingsScreen } from './settings';
 
@@ -149,7 +149,7 @@ export const dictationScreen: Screen = (context) => {
     sourceLine.textContent =
       melody.source.kind === 'generated'
         ? `${it.dictation.source}: ${it.dictation.generated}, ${it.dictation.seed} ${melody.source.seed}`
-        : `${melody.source.author}, ${melody.source.work}${melody.source.location ? `, ${melody.source.location}` : ''}`;
+        : `${localAuthor(melody.source.author)}, ${melody.source.work}${melody.source.location ? `, ${localLocation(melody.source.location)}` : ''}`;
     playsLine.textContent = `${it.dictation.plays}: ${plays}`;
     updateOverlay();
     updateControls();
@@ -400,7 +400,7 @@ export const dictationScreen: Screen = (context) => {
     h(
       'header',
       { class: 'bar' },
-      h('button', { class: 'back', onclick: () => { stopSound(); context.back(); } }, '←'),
+      h('button', { class: 'back', onclick: () => { stopSound(); context.back(); } }, icon('arrowLeft')),
       h('h1', {}, it.dictation.title),
       h('button', { class: 'back gear', 'aria-label': it.exercise.openSettings, onclick: () => context.open(settingsScreen) }, icon('gear')),
     ),

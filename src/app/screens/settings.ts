@@ -15,6 +15,7 @@ import { tuningControl } from '../tuningControl';
 import { tempoControl } from '../tempoControl';
 import { it } from '../strings.it';
 import { SHEET_VIEWS, type SheetView } from '../settings';
+import { LANGUAGES, type Language } from '../language';
 import { SELECTABLE_THEME_IDS, type ThemeId } from '../theme';
 
 const ENVELOPE_LABELS: Record<keyof Envelope, string> = {
@@ -31,6 +32,18 @@ export const settingsScreen: Screen = (context: AppContext) => {
     refresh();
   };
 
+  /** Changing the language reloads the app (the texts are read once, when it starts), and comes back to this page. */
+  const languageSelect = h(
+    'select',
+    {
+      onchange: (event) => {
+        context.update({ language: (event.target as HTMLSelectElement).value as Language });
+        location.hash = 'settings';
+        location.reload();
+      },
+    },
+    ...LANGUAGES.map((id) => h('option', { value: id }, it.settings.languages[id])),
+  );
   const themeSelect = h(
     'select',
     { onchange: (event) => context.update({ theme: (event.target as HTMLSelectElement).value as ThemeId }) },
@@ -97,6 +110,7 @@ export const settingsScreen: Screen = (context: AppContext) => {
   function refresh(): void {
     const { theme, sound: current } = context.settings();
     themeSelect.value = theme;
+    languageSelect.value = context.settings().language;
     sheetSelect.value = context.settings().sheetView;
     WAVEFORMS.forEach((w, index) => waveButtons[index]?.setAttribute('aria-pressed', String(w === current.waveform)));
     widthRow.hidden = current.waveform !== 'supersaw';
@@ -112,7 +126,8 @@ export const settingsScreen: Screen = (context: AppContext) => {
   return h(
     'main',
     { class: 'screen' },
-    h('header', { class: 'bar' }, h('button', { class: 'back', onclick: () => context.back() }, '←'), h('h1', {}, it.settings.title)),
+    h('header', { class: 'bar' }, h('button', { class: 'back', onclick: () => context.back() }, icon('arrowLeft')), h('h1', {}, it.settings.title)),
+    h('section', { class: 'card' }, h('h2', {}, it.settings.language), languageSelect),
     h('section', { class: 'card' }, h('h2', {}, it.settings.theme), themeSelect),
     h('section', { class: 'card' }, h('label', { class: 'row' }, h('span', {}, `${it.settings.sheet.label}:`), sheetSelect), h('p', { class: 'muted small' }, it.settings.sheet.hint)),
     h('section', { class: 'card' }, h('h2', {}, it.tempo.label), tempoControl(context)),

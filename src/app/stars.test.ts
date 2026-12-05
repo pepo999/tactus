@@ -41,3 +41,21 @@ describe('starLayout', () => {
     for (const s of stars) expect(s.opacity).toBeLessThanOrEqual(1);
   });
 });
+
+import { brightStarLayout } from './stars';
+
+describe('brightStarLayout', () => {
+  it('is reproducible, with a few bright stars that are bigger than the small ones and far apart', () => {
+    expect(brightStarLayout({ seed: 4 })).toEqual(brightStarLayout({ seed: 4 }));
+    for (let seed = 0; seed < 20; seed++) {
+      const stars = brightStarLayout({ seed });
+      expect(stars.length).toBeGreaterThanOrEqual(3);
+      for (const star of stars) {
+        expect(star.size).toBeGreaterThanOrEqual(3.6);
+        expect(star.halo).toBeGreaterThan(star.size);
+        // the hue is very faint: every channel stays close to white
+        for (const channel of star.tint) expect(channel).toBeGreaterThanOrEqual(200);
+      }
+    }
+  });
+});

@@ -1,6 +1,7 @@
 /** Choosing the ear training exercise. Dictation and interval recognition (melodic, harmonic). */
 import type { Screen } from '../context';
 import { h } from '../dom';
+import { icon } from '../icons';
 import { it } from '../strings.it';
 import { dictationScreen } from './dictation';
 import { intervalsScreen } from './intervals';
@@ -20,7 +21,7 @@ export const earMenuScreen: Screen = (context) => {
   return h(
     'main',
     { class: 'screen' },
-    h('header', { class: 'bar' }, h('button', { class: 'back', onclick: () => context.back() }, '←'), h('h1', {}, it.ear.title)),
+    h('header', { class: 'bar' }, h('button', { class: 'back', onclick: () => context.back() }, icon('arrowLeft')), h('h1', {}, it.ear.title)),
     h('p', { class: 'muted' }, it.ear.hint),
     entry(it.ear.dictation.title, it.ear.dictation.subtitle, () => context.open(dictationScreen)),
     entry(it.ear.melodicIntervals.title, it.ear.melodicIntervals.subtitle, () => context.open(intervalsScreen('melodic'))),

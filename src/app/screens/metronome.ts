@@ -7,6 +7,7 @@ import { MAX_BEATS_PER_BAR, tapTempo, METRONOME_VOICES, MIN_BEATS_PER_BAR, SUBDI
 import { isMetronomeRunning, previewClick, startMetronome, stopPlayback, type MetronomeTick } from '../audio';
 import type { Screen } from '../context';
 import { h } from '../dom';
+import { icon } from '../icons';
 import { it } from '../strings.it';
 import { tempoControl } from '../tempoControl';
 
@@ -112,7 +113,7 @@ export const metronomeScreen: Screen = (context) => {
     h(
       'header',
       { class: 'bar' },
-      h('button', { class: 'back', onclick: () => { if (!settings().keepPlaying) stop(); context.back(); } }, '←'),
+      h('button', { class: 'back', onclick: () => { if (!settings().keepPlaying) stop(); context.back(); } }, icon('arrowLeft')),
       h('h1', {}, text.title),
     ),
     h('section', { class: 'card metronome-main' }, tempoControl(context, { get: () => settings().bpm, set: (bpm) => change({ bpm }) }), dots, h('div', { class: 'actions' }, startButton)),

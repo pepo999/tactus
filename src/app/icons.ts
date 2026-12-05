@@ -13,6 +13,10 @@ export type IconName =
   | 'metronome'
   | 'logo'
   | 'arrowUp'
+  | 'arrowLeft'
+  | 'noteMinim'
+  | 'noteCrotchet'
+  | 'noteQuaver'
   | 'arrowDown'
   | 'undo'
   | 'sine'
@@ -61,6 +65,12 @@ const DRAWINGS: Readonly<Record<IconName, () => string>> = {
   // the logo: five parallel lines (a staff) that follow the beat of an electrocardiogram; see logo.ts (its box is not square)
   logo: () => `<g stroke-width="${LOGO_STROKE}">${logoPaths().map((d) => `<path d="${d}"/>`).join('')}</g>`,
   // arrows to move a note up or down by a step, and the arrow that turns back (undo)
+  // note values: the head is a tilted oval (open for the minim, filled for the others), the stem rises on its right, the quaver has a flag
+  noteMinim: () => `<ellipse cx="9" cy="18" rx="4.6" ry="3.1" transform="rotate(-22 9 18)"/><path d="M13.2 16.6V3"/>`,
+  noteCrotchet: () => `<ellipse cx="9" cy="18" rx="4.6" ry="3.1" transform="rotate(-22 9 18)" fill="currentColor"/><path d="M13.2 16.6V3"/>`,
+  noteQuaver: () =>
+    `<ellipse cx="9" cy="18" rx="4.6" ry="3.1" transform="rotate(-22 9 18)" fill="currentColor"/><path d="M13.2 16.6V3c0 4.5 6 5.5 6 11"/>`,
+  arrowLeft: () => `<path d="M20 12H4M10.5 5.5 4 12l6.5 6.5"/>`,
   arrowUp: () => `<path d="M12 20V4M5.5 10.5 12 4l6.5 6.5"/>`,
   arrowDown: () => `<path d="M12 4v16M5.5 13.5 12 20l6.5-6.5"/>`,
   undo: () => `<path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/>`,

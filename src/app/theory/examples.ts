@@ -40,7 +40,7 @@ export function examplesFor(species: Species, voices: 2 | 3 | 4 = 2): TheoryExam
         ...(pupil
           ? [
               {
-                caption: `${THEORY_LABELS.pupilMistake}il salto di tritono (“mi contra fa”) dal sesto al settimo suono. ${sourceOf(pupil.exercise)}`,
+                caption: `${THEORY_LABELS.pupilMistake}${THEORY_LABELS.pupilTritone}${sourceOf(pupil.exercise)}`,
                 exercise: pupil.exercise,
                 // counterpoint below the cantus firmus: the second voice, notes 6 and 7
                 errors: ['1:5', '1:6'],

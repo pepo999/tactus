@@ -17,7 +17,6 @@ import {
 import { generateCantus, MAX_CANTUS_LENGTH, MIN_CANTUS_LENGTH } from '../../generator';
 import {
   checkExercise,
-  messageIt,
   SCORING,
   scoreExercise,
   UnsupportedExerciseError,
@@ -72,6 +71,7 @@ import { buildNotation, type NotationSource } from '../notation/model';
 import { markKey } from '../notation/render';
 import { createNotationView } from '../notation/view';
 import { it } from '../strings.it';
+import { violationMessage } from '../violationText';
 import { choiceOf, MODE_CHOICES, randomChoice, samePitchClass, tonalityOf, tonicsFor, type ModeChoice } from '../tonalityChoice';
 import { loadWork, saveWorkSlot, slotKey, type SavedWork, type WorkSlots } from '../work';
 
@@ -367,16 +367,20 @@ export function exerciseScreen(initialSpecies: Species = 1, initialVoices: 2 | 3
   });
 
   /** Species 5: the user chooses the value of the notes, here, instead of a rhythm for the bar. */
+  /** The note values as notes (a semibreve, a minim, a crotchet, a quaver), not as words; the word is the tooltip. */
+  const VALUE_ICONS: Readonly<Record<8 | 4 | 2 | 1, IconName>> = { 8: 'semibreve', 4: 'noteMinim', 2: 'noteCrotchet', 1: 'noteQuaver' };
   const valueButtons = ([8, 4, 2, 1] as const).map((units) =>
     h('button', {
       class: 'tool value',
+      'aria-label': it.exercise.values[units],
+      title: it.exercise.values[units],
       onclick: () => {
         noteValue = units;
         const cell = selected && cellAt(state, selected);
         if (selected && cell && cell.content.kind !== 'empty' && unitsOfCell(cell) !== units) commit(setValue(state, selected, units));
         else updateControls();
       },
-    }, it.exercise.values[units]),
+    }, icon(VALUE_ICONS[units])),
   );
   const valueRow = h('div', { class: 'values', hidden: '' }, h('span', { class: 'muted small' }, it.exercise.value), ...valueButtons);
 
@@ -531,7 +535,7 @@ export function exerciseScreen(initialSpecies: Species = 1, initialVoices: 2 | 3
             'li',
             { class: `finding ${violation.severity}` },
             h('strong', {}, `${it.exercise.severity[violation.severity]}${barsOf(violation) ? ` · ${barsOf(violation)}` : ''}`),
-            h('span', {}, ` ${messageIt(violation)}`),
+            h('span', {}, ` ${violationMessage(violation)}`),
           ),
         ),
       ),
@@ -647,7 +651,7 @@ export function exerciseScreen(initialSpecies: Species = 1, initialVoices: 2 | 3
 
   /** Shows what the current choices need: the position with two voices, the voice of the cantus firmus with more. */
   function syncSetup(): void {
-    titleHeading.textContent = `${species}ª specie · ${voices} voci`;
+    titleHeading.textContent = `${it.menu.species[species].title} · ${it.menu.voices[voices]}`;
     speciesSelect.value = String(species);
     voicesSelect.value = String(voices);
     positionRow.hidden = voices !== 2;
@@ -756,7 +760,7 @@ export function exerciseScreen(initialSpecies: Species = 1, initialVoices: 2 | 3
     h(
       'header',
       { class: 'bar' },
-      h('button', { class: 'back', onclick: () => { stopPlayback(); abandonSlowWork(); context.back(); } }, '←'),
+      h('button', { class: 'back', onclick: () => { stopPlayback(); abandonSlowWork(); context.back(); } }, icon('arrowLeft')),
       titleHeading,
       h('button', { class: 'back gear', 'aria-label': it.exercise.openSettings, onclick: () => context.open(settingsScreen) }, icon('gear')),
       h('button', { class: 'back help', 'aria-label': THEORY_LABELS.help, onclick: () => context.open(theoryScreen(species, voices)) }, '?'),

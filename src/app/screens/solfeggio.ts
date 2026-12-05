@@ -294,7 +294,7 @@ export const solfeggioScreen: Screen = (context) => {
     h(
       'header',
       { class: 'bar' },
-      h('button', { class: 'back', onclick: () => { stop(); context.back(); } }, '←'),
+      h('button', { class: 'back', onclick: () => { stop(); context.back(); } }, icon('arrowLeft')),
       h('h1', {}, text.title),
       h('button', { class: 'back gear', 'aria-label': it.exercise.openSettings, onclick: () => context.open(settingsScreen) }, icon('gear')),
     ),
