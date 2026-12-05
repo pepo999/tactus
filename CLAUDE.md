@@ -435,7 +435,7 @@ generating cantus firmus.** Never duplicate rules between checker and generator.
 
 ## Publishing as an installable web app (owner's plan: GitHub Pages, on the owner's second account)
 - Built: `public/manifest.webmanifest`, icons `public/icon-192.png`, `icon-512.png`, `apple-touch-icon.png` (the logo, cream on black; the manifest and the page set the theme and splash colours to black, owner's request) and
-  `icon.svg`, a hand-written service worker `public/sw.js` (pages network-first, the rest cached on first use; registered in
+  `icon.svg`, a hand-written service worker `public/sw.js` (pages, manifest and icons network-first, only the built files in `assets/` cached on first use; the manifest and icons used to be cache-first under an unchanged cache name, so phones kept the old logo and colours: bump `CACHE` when the strategy changes; registered in
   `main.ts` only in production builds), relative `base: './'` (works under any repo path and in Capacitor), and
   `.github/workflows/deploy.yml` (typecheck, build, publish `dist/` with Pages; needs Settings > Pages > Source: GitHub Actions).
 - Not uploaded (`.gitignore`): `node_modules`, `dist`, `data/`, the IMSLP PDFs, the owner's cloud PNG. `NOTICE.md` lists the sources and licences.
