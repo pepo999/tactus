@@ -257,6 +257,9 @@ export const solfeggioScreen: Screen = (context) => {
 
   const pad = h('button', { class: 'tap-pad', type: 'button' }, text.pad);
   pad.addEventListener('pointerdown', tapped);
+  // the colour follows the finger exactly: `:active` lingers for a moment after the finger is lifted
+  pad.addEventListener('pointerdown', () => pad.classList.add('down'));
+  for (const type of ['pointerup', 'pointercancel', 'pointerleave']) pad.addEventListener(type, () => pad.classList.remove('down'));
 
   // ---- controls
   const startButton = h('button', { class: 'primary', onclick: () => void start() }, `▶ ${text.start}`);

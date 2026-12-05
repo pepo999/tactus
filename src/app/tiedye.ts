@@ -38,6 +38,8 @@ export interface TieDyeParams {
   readonly bends: readonly { readonly amount: number; readonly kx: number; readonly ky: number; readonly phase: number }[];
   /** The picture is taller than wide: height over width. */
   readonly aspect: number;
+  /** A smooth, random bending of the colour circle (new colours at every start, like oil on water). */
+  readonly palette: { readonly offset: number; readonly a1: number; readonly p1: number; readonly a2: number; readonly p2: number };
 }
 
 /** Whole number of windings of a centre, so the colour meets itself where the angle wraps round (no seam). */
@@ -83,7 +85,15 @@ export function tieDyeParams(seed: number, aspect = 1.7): TieDyeParams {
       speed: between(0.08, 0.2),
     }));
   }).flat();
-  return { centers, drags, bends, aspect };
+  // drawn last, so the layout of a seed is unchanged; amplitudes keep the bending monotonic (2*pi*a1 + 4*pi*a2 < 1)
+  const palette = {
+    offset: between(0, 1),
+    a1: between(0.04, 0.09),
+    p1: between(0, Math.PI * 2),
+    a2: between(0.015, 0.04),
+    p2: between(0, Math.PI * 2),
+  };
+  return { centers, drags, bends, aspect, palette };
 }
 
 function hslToRgb(hue: number, saturation: number, lightness: number): [number, number, number] {
@@ -154,7 +164,9 @@ export function tieDyeColor(params: TieDyeParams, x: number, y: number, time = 0
     sin += weight * Math.sin(phase * Math.PI * 2);
     weights += weight;
   }
-  const hue = (Math.atan2(sin, cos) / (Math.PI * 2) + 1) % 1;
+  const turned = (Math.atan2(sin, cos) / (Math.PI * 2) + 1) % 1;
+  const { offset, a1, p1, a2, p2 } = params.palette;
+  const hue = (((turned + offset + a1 * Math.sin(turned * Math.PI * 2 + p1) + a2 * Math.sin(turned * Math.PI * 4 + p2)) % 1) + 1) % 1;
   // where the centres pull the hue in opposite ways it changes from one pixel to the next (the little squares): there the
   // colour is made paler and softer, so the jump is not seen; `agreement` is 1 when they agree and falls towards 0 where they cancel
   const agreement = Math.min(1, Math.hypot(cos, sin) / weights / 0.5);

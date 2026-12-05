@@ -8,6 +8,7 @@ import { cantusFirmusOf, key, midi, playbackEvents, toSeconds, type Pitch, type 
 import { generateHarmonyMelody, melodyExercise, type HarmonyMelody } from '../../generator';
 import { analysisLine, checkHarmony, scoreHarmony, type Severity, type Violation } from '../../rules';
 import { playNotes, stopPlayback } from '../audio';
+import { createPlayer, transportButton } from '../player';
 import type { Screen } from '../context';
 import { h } from '../dom';
 import { icon, type IconName } from '../icons';
@@ -101,6 +102,7 @@ export const harmonyScreen: Screen = (context) => {
   const solutionOn = (): boolean => solutionDepth !== undefined && history.length >= solutionDepth;
 
   const view = createNotationView(() => updateOverlay(), () => context.settings().sheetView);
+  const player = createPlayer(view, () => updateControls());
   const overlay = h('div', { class: 'overlay' });
   const sourceLine = h('p', { class: 'muted small' });
   const result = h('section', { class: 'card', hidden: '' });
@@ -123,6 +125,7 @@ export const harmonyScreen: Screen = (context) => {
 
   function startOver(next: EditorState): void {
     stopPlayback();
+    player.stop();
     state = next;
     history = [];
     solutionDepth = undefined;
@@ -304,9 +307,12 @@ export const harmonyScreen: Screen = (context) => {
     undoButton.disabled = history.length === 0;
     checkButton.disabled = !isComplete(state) || solutionOn();
     solutionNote.hidden = !solutionOn();
+    const status = player.state();
+    playing = status === 'playing';
     playAll.disabled = playing;
     playWritten.disabled = playing || filledCount(state) === 0;
-    stopButton.disabled = !playing;
+    pauseButton.disabled = !playing;
+    stopButton.disabled = status === 'stopped';
   }
 
   // ---- listening
@@ -318,21 +324,21 @@ export const harmonyScreen: Screen = (context) => {
 
   function play(withGiven: boolean): void {
     const { voices, indexes } = playbackVoices(state, withGiven);
-    const notes = toSeconds(playbackEvents(voices, indexes), context.settings().tempo);
-    playing = true;
-    updateControls();
-    void playNotes(notes, context.settings().sound, () => {
-      playing = false;
-      updateControls();
-    });
+    const tempo = context.settings().tempo;
+    player.play(
+      { mode: withGiven ? 'all' : 'written', notes: toSeconds(playbackEvents(voices, indexes), tempo), sequences: voices, tempo },
+      context.settings().sound,
+    );
   }
-  const playAll = h('button', { class: 'chip', onclick: () => play(true) }, `▶ ${it.exercise.play}`);
-  const playWritten = h('button', { class: 'chip', onclick: () => play(false) }, `▶ ${it.harmony.playWritten}`);
-  const stopButton = h('button', { class: 'chip', onclick: () => { stopPlayback(); playing = false; updateControls(); } }, `■ ${it.exercise.stop}`);
+  const playAll = transportButton('play', it.exercise.play, () => play(true));
+  const playWritten = transportButton('playPart', it.harmony.playWritten, () => play(false));
+  const pauseButton = transportButton('pause', it.exercise.pause, () => player.pause());
+  const stopButton = transportButton('stop', it.exercise.stop, () => player.stop());
 
   // ---- a solution
   function showSolution(): void {
     stopPlayback();
+    player.stop();
     const melody = melodyOf(state);
     runSlow(
       it.harmony.solutionLoading,
@@ -464,9 +470,9 @@ export const harmonyScreen: Screen = (context) => {
   redraw();
   body.append(
     h('details', { class: 'card' }, h('summary', {}, it.harmony.setup), row(it.harmony.givenVoice, voiceSelect), row(it.harmony.scale, scaleSelect), row(it.exercise.tonic, tonicSelect)),
-    h('section', { class: 'card' }, view.mount(overlay), sourceLine, h('p', { class: 'muted small' }, it.harmony.hint)),
+    h('section', { class: 'card' }, view.mount(overlay, player.playhead), sourceLine, h('p', { class: 'muted small' }, it.harmony.hint)),
     h('section', { class: 'card' }, h('div', { class: 'tools' }, up, down, sharp, natural, flat, clearButton, undoButton)),
-    h('div', { class: 'chips play' }, playAll, playWritten, stopButton),
+    h('div', { class: 'chips play' }, playAll, playWritten, pauseButton, stopButton),
     tempoControl(context),
     h('div', { class: 'actions' }, h('button', { class: 'chip', onclick: newRandomMelody }, it.harmony.newMelody), h('button', { class: 'chip', onclick: showSolution }, it.exercise.solution)),
     h('div', { class: 'actions' }, checkButton),
@@ -482,7 +488,7 @@ export const harmonyScreen: Screen = (context) => {
     h(
       'header',
       { class: 'bar' },
-      h('button', { class: 'back', onclick: () => { stopPlayback(); abandonSlowWork(); context.back(); } }, icon('arrowLeft')),
+      h('button', { class: 'back', onclick: () => { stopPlayback(); player.stop(); abandonSlowWork(); context.back(); } }, icon('arrowLeft')),
       h('h1', {}, it.harmony.title),
       h('button', { class: 'back gear', 'aria-label': it.exercise.openSettings, onclick: () => context.open(settingsScreen) }, icon('gear')),
       h('button', { class: 'back help', 'aria-label': THEORY_LABELS.help, onclick: () => context.open(harmonyTheoryScreen(melodyOf(state))) }, '?'),

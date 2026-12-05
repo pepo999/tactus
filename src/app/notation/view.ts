@@ -24,6 +24,8 @@ export interface NotationView {
   geometry(): NotationGeometry | undefined;
   /** When the sheet scrolls: moves it, if needed, so that this x (in the drawing) can be seen. */
   reveal(x: number): void;
+  /** While playing: keeps the moving position in view by jumping, without the smooth movement of `reveal`. */
+  follow(x: number): void;
 }
 
 /** `sheetView` says how to draw (read at every drawing, so a change in the settings applies at once); wrapped when left out. */
@@ -80,6 +82,11 @@ export function createNotationView(onDrawn?: (geometry: NotationGeometry) => voi
       void draw();
     },
     geometry: () => last,
+    follow(x) {
+      if (!wrap || !scrolling()) return;
+      const { scrollLeft, clientWidth } = wrap;
+      if (x < scrollLeft || x > scrollLeft + clientWidth - REVEAL_MARGIN) wrap.scrollLeft = Math.max(0, x - clientWidth * 0.2);
+    },
     reveal(x) {
       if (!wrap || !scrolling()) return;
       const { scrollLeft, clientWidth } = wrap;

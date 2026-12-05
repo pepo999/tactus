@@ -76,6 +76,7 @@ export const italian = {
     play: 'Ascolta tutto',
     playCounterpoint: 'Ascolta il contrappunto',
     stop: 'Stop',
+    pause: 'Pausa',
     check: 'Verifica',
     solution: 'Mostra una soluzione',
     noSolution: 'Non ho trovato una soluzione per questo canto fermo.',

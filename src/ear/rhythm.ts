@@ -115,11 +115,11 @@ export function shortestGap(rhythm: Rhythm, tempo: number): number {
   return shortest;
 }
 
-/** The most a tap may be early or late, in seconds, and still count; never over a third of the shortest gap between taps. */
-export const MIN_GRACE = 0.06;
-export const MAX_GRACE = 0.15;
+/** The most a tap may be early or late, in seconds, and still count; never over two fifths of the shortest gap between taps. */
+export const MIN_GRACE = 0.09;
+export const MAX_GRACE = 0.2;
 export function graceSeconds(shortest: number): number {
-  return Math.min(MAX_GRACE, Math.max(MIN_GRACE, shortest / 3));
+  return Math.min(MAX_GRACE, Math.max(MIN_GRACE, (shortest * 2) / 5));
 }
 
 export interface TapMatch {

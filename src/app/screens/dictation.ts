@@ -26,6 +26,7 @@ import { buildNotation } from '../notation/model';
 import { markKey } from '../notation/render';
 import { createNotationView } from '../notation/view';
 import { playNotes, stopPlayback } from '../audio';
+import { createPlayer, transportButton } from '../player';
 import { tempoControl } from '../tempoControl';
 import { it, localAuthor, localLocation } from '../strings.it';
 import { MODE_CHOICES, randomChoice, samePitchClass, tonalityOf, tonicsFor, type ModeChoice } from '../tonalityChoice';
@@ -82,6 +83,7 @@ export const dictationScreen: Screen = (context) => {
   const revealedOn = (): boolean => revealedDepth !== undefined && history.length >= revealedDepth;
 
   const view = createNotationView(() => updateOverlay(), () => context.settings().sheetView);
+  const player = createPlayer(view, () => updateControls());
   const overlay = h('div', { class: 'overlay' });
   const sourceLine = h('p', { class: 'muted small' });
   const resultCard = h('section', { class: 'card', hidden: '' });
@@ -184,6 +186,7 @@ export const dictationScreen: Screen = (context) => {
   // ---- sound
   function stopSound(): void {
     stopPlayback();
+    player.stop();
     playing = false;
   }
 
@@ -192,24 +195,23 @@ export const dictationScreen: Screen = (context) => {
     void playNotes([{ voiceIndex: 0, midi: midi(pitch), startSeconds: 0, durationSeconds: PREVIEW_SECONDS }], context.settings().sound);
   }
 
+  /** What the player needs to place its line: the cells of the sheet, with their note values. */
+  const sheetSequences = () => [{ events: cellsOf().map(({ cell }) => ({ duration: cell.duration })) }];
+
   function playMelody(): void {
     plays++;
-    playing = true;
-    void playNotes(toSeconds(startingChord ? melodyWithContext(melody) : melodyEvents(melody), context.settings().tempo), context.settings().sound, () => {
-      playing = false;
-      updateControls();
-    });
+    const tempo = context.settings().tempo;
+    const notes = toSeconds(startingChord ? melodyWithContext(melody) : melodyEvents(melody), tempo);
+    // the tonic chord takes a minim and a crotchet of silence (three quarters of a semibreve) before the melody
+    const lead = startingChord ? (3 / 4) * ((4 * 60) / tempo) : 0;
+    player.play({ mode: 'melody', notes, sequences: sheetSequences(), tempo, lead }, context.settings().sound);
     redraw();
   }
 
   function playMine(): void {
+    const tempo = context.settings().tempo;
     const events = sequenceEvents(answer(), cellsOf().map(({ cell }) => cell.duration));
-    playing = true;
-    void playNotes(toSeconds(events, context.settings().tempo), context.settings().sound, () => {
-      playing = false;
-      updateControls();
-    });
-    updateControls();
+    player.play({ mode: 'mine', notes: toSeconds(events, tempo), sequences: sheetSequences(), tempo }, context.settings().sound);
   }
 
   // ---- tools
@@ -239,9 +241,10 @@ export const dictationScreen: Screen = (context) => {
     result = undefined;
     redraw();
   });
-  const listen = h('button', { class: 'chip', onclick: playMelody }, `▶ ${it.dictation.listen}`);
-  const listenMine = h('button', { class: 'chip', onclick: playMine }, `▶ ${it.dictation.listenMine}`);
-  const stopButton = h('button', { class: 'chip', onclick: () => { stopSound(); updateControls(); } }, `■ ${it.exercise.stop}`);
+  const listen = transportButton('play', it.dictation.listen, playMelody);
+  const listenMine = transportButton('playPart', it.dictation.listenMine, playMine);
+  const pauseButton = transportButton('pause', it.exercise.pause, () => player.pause());
+  const stopButton = transportButton('stop', it.exercise.stop, () => { stopSound(); updateControls(); });
   const checkButton = h('button', { class: 'primary', onclick: () => check() }, it.dictation.check);
   const revealButton = h('button', { class: 'chip', onclick: () => reveal() }, it.dictation.reveal);
 
@@ -252,9 +255,12 @@ export const dictationScreen: Screen = (context) => {
     undoButton.disabled = history.length === 0;
     checkButton.disabled = !complete() || revealedOn();
     revealedNote.hidden = !revealedOn();
+    const status = player.state();
+    playing = status === 'playing';
     listen.disabled = playing;
     listenMine.disabled = playing || answer().every((pitch) => pitch === undefined);
-    stopButton.disabled = !playing;
+    pauseButton.disabled = !playing;
+    stopButton.disabled = status === 'stopped';
   }
 
   function check(): void {
@@ -414,8 +420,8 @@ export const dictationScreen: Screen = (context) => {
       row(it.dictation.soundOnWrite, soundBox),
       row(it.dictation.startingChord, chordBox),
     ),
-    h('section', { class: 'card' }, view.mount(overlay), sourceLine, h('p', { class: 'muted small' }, it.dictation.hint)),
-    h('div', { class: 'chips play' }, listen, listenMine, stopButton),
+    h('section', { class: 'card' }, view.mount(overlay, player.playhead), sourceLine, h('p', { class: 'muted small' }, it.dictation.hint)),
+    h('div', { class: 'chips play' }, listen, listenMine, pauseButton, stopButton),
     playsLine,
     h('section', { class: 'card' }, h('div', { class: 'tools' }, up, down, sharp, natural, flat, clearButton, undoButton)),
     tempoControl(context),

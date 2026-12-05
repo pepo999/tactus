@@ -74,6 +74,7 @@ export const english: Strings = {
     play: 'Listen to all',
     playCounterpoint: 'Listen to the counterpoint',
     stop: 'Stop',
+    pause: 'Pause',
     check: 'Check',
     solution: 'Show a solution',
     noSolution: 'I could not find a solution for this cantus firmus.',

@@ -14,6 +14,10 @@ export type IconName =
   | 'logo'
   | 'arrowUp'
   | 'arrowLeft'
+  | 'play'
+  | 'playPart'
+  | 'pause'
+  | 'stop'
   | 'noteMinim'
   | 'noteCrotchet'
   | 'noteQuaver'
@@ -70,6 +74,11 @@ const DRAWINGS: Readonly<Record<IconName, () => string>> = {
   noteCrotchet: () => `<ellipse cx="9" cy="18" rx="4.6" ry="3.1" transform="rotate(-22 9 18)" fill="currentColor"/><path d="M13.2 16.6V3"/>`,
   noteQuaver: () =>
     `<ellipse cx="9" cy="18" rx="4.6" ry="3.1" transform="rotate(-22 9 18)" fill="currentColor"/><path d="M13.2 16.6V3c0 4.5 6 5.5 6 11"/>`,
+  play: () => `<path d="M7 4.5 20 12 7 19.5Z" fill="currentColor"/>`,
+  // an outlined triangle with its lower half filled: only part of the music is played
+  playPart: () => `<path d="M7 4.5 20 12 7 19.5Z"/><path d="M7 12h13L7 19.5Z" fill="currentColor"/>`,
+  pause: () => `<rect x="6" y="4.5" width="4" height="15" fill="currentColor"/><rect x="14" y="4.5" width="4" height="15" fill="currentColor"/>`,
+  stop: () => `<rect x="5.5" y="5.5" width="13" height="13" fill="currentColor"/>`,
   arrowLeft: () => `<path d="M20 12H4M10.5 5.5 4 12l6.5 6.5"/>`,
   arrowUp: () => `<path d="M12 20V4M5.5 10.5 12 4l6.5 6.5"/>`,
   arrowDown: () => `<path d="M12 4v16M5.5 13.5 12 20l6.5-6.5"/>`,

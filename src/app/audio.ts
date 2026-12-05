@@ -75,19 +75,32 @@ const LEAD_IN = 0.1;
  * settings. A new call replaces the playback in progress. `onEnd` runs when the
  * last note has finished, and not when the playback is stopped.
  */
-export async function playNotes(notes: readonly TimedNote[], settings: SoundSettings, onEnd?: () => void): Promise<void> {
+export async function playNotes(notes: readonly TimedNote[], settings: SoundSettings, onEnd?: () => void, fromSeconds = 0): Promise<void> {
   await Tone.start();
   stopPlayback();
   const instrument = applySound(settings);
   const transport = Tone.getTransport();
   let end = 0;
   for (const timed of notes) {
+    const finish = timed.startSeconds + timed.durationSeconds;
+    end = Math.max(end, finish);
+    if (finish <= fromSeconds) continue; // already played before the point we start from
+    const start = Math.max(timed.startSeconds, fromSeconds);
     const frequency = frequencyOf(timed.midi, tuning);
-    transport.schedule((time) => instrument.triggerAttackRelease(frequency, timed.durationSeconds, time), LEAD_IN + timed.startSeconds);
-    end = Math.max(end, timed.startSeconds + timed.durationSeconds);
+    transport.schedule((time) => instrument.triggerAttackRelease(frequency, finish - start, time), LEAD_IN + start - fromSeconds);
   }
-  transport.schedule((time) => Tone.getDraw().schedule(() => onEnd?.(), time), LEAD_IN + end + 0.8);
+  transport.schedule((time) => Tone.getDraw().schedule(() => onEnd?.(), time), LEAD_IN + Math.max(0, end - fromSeconds) + 0.8);
+  scoreStart = { audioTime: Tone.now() + LEAD_IN, from: fromSeconds };
   transport.start();
+}
+
+/** Where the score clock started: the audio time of the position `from` (seconds in the music). */
+let scoreStart: { audioTime: number; from: number } | undefined;
+
+/** The position, in seconds of the music, of the playback in progress (0 before the first note; undefined when nothing plays). */
+export function playbackPosition(): number | undefined {
+  if (!scoreStart || Tone.getTransport().state !== 'started') return undefined;
+  return Math.max(scoreStart.from, scoreStart.from + Tone.immediate() - scoreStart.audioTime);
 }
 
 let clickSynth: Tone.MembraneSynth | undefined;
@@ -243,6 +256,7 @@ export async function previewClick(voice: MetronomeVoice): Promise<void> {
 /** Stops the playback in progress and silences the notes still sounding. */
 export function stopPlayback(): void {
   metronomeOn = false;
+  scoreStart = undefined;
   const transport = Tone.getTransport();
   transport.stop();
   transport.cancel();

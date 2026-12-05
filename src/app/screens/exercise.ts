@@ -24,6 +24,7 @@ import {
   type Violation,
 } from '../../rules';
 import { playNotes, stopPlayback } from '../audio';
+import { createPlayer, transportButton } from '../player';
 import type { Screen } from '../context';
 import { h } from '../dom';
 import { icon, type IconName } from '../icons';
@@ -126,7 +127,7 @@ export function exerciseScreen(initialSpecies: Species = 1, initialVoices: 2 | 3
     let history: EditorState[] = [];
     let selected: CellRef | undefined;
     let findings: { violations: Violation[]; score: number; passed: boolean; lost: string[] } | { unsupported: true } | undefined;
-    let playing = false;
+    let playing = false; // true while the player plays (kept for the guards below)
     /** Species 5: the value (in eighths: 8, 4, 2, 1) of the next note to write. */
     let noteValue = 4;
     /** Length of the history just after a solution was shown: while it is at least this long, the work is the solver's, not the user's. */
@@ -134,6 +135,7 @@ export function exerciseScreen(initialSpecies: Species = 1, initialVoices: 2 | 3
     const solutionOn = (): boolean => solutionDepth !== undefined && history.length >= solutionDepth;
 
     const view = createNotationView(() => updateOverlay(), () => context.settings().sheetView);
+    const player = createPlayer(view, () => updateControls());
     const overlay = h('div', { class: 'overlay' });
     const sourceLine = h('p', { class: 'muted small' });
     const result = h('section', { class: 'card', hidden: '' });
@@ -168,6 +170,7 @@ export function exerciseScreen(initialSpecies: Species = 1, initialVoices: 2 | 3
     /** Goes to the exercise of the chosen species and voices: the one saved there, or what `otherwise` makes. */
     function openSlot(otherwise: () => void): void {
       stopPlayback();
+      player.stop();
       const saved = usableSlot(species, voices);
       syncSetup();
       if (saved) adopt(saved);
@@ -177,6 +180,7 @@ export function exerciseScreen(initialSpecies: Species = 1, initialVoices: 2 | 3
 
     function startOver(next: EditorState): void {
       stopPlayback();
+      player.stop();
       state = next;
       history = [];
       solutionDepth = undefined;
@@ -393,9 +397,12 @@ export function exerciseScreen(initialSpecies: Species = 1, initialVoices: 2 | 3
     undoButton.disabled = history.length === 0;
     checkButton.disabled = !isComplete(state) || solutionOn();
     solutionNote.hidden = !solutionOn();
+    const status = player.state();
+    playing = status === 'playing';
     playAll.disabled = playing;
     playCounterpoint.disabled = playing || filledCount(state) === 0;
-    stopButton.disabled = !playing;
+    pauseButton.disabled = !playing;
+    stopButton.disabled = status === 'stopped';
 
     valueRow.hidden = state.species !== 5;
     ([8, 4, 2, 1] as const).forEach((units, index) => {
@@ -419,31 +426,24 @@ export function exerciseScreen(initialSpecies: Species = 1, initialVoices: 2 | 3
 
   function play(withCantus: boolean): void {
     const { voices, indexes } = playbackVoices(state, withCantus);
-    const notes = toSeconds(playbackEvents(voices, indexes), context.settings().tempo);
-    playing = true;
-    updateControls();
-    void playNotes(notes, context.settings().sound, () => {
-      playing = false;
-      updateControls();
-    });
+    const tempo = context.settings().tempo;
+    player.play(
+      { mode: withCantus ? 'all' : 'counterpoint', notes: toSeconds(playbackEvents(voices, indexes), tempo), sequences: voices, tempo },
+      context.settings().sound,
+    );
   }
 
-  const playAll = h('button', { class: 'chip', onclick: () => play(true) }, `▶ ${it.exercise.play}`);
-  const playCounterpoint = h('button', { class: 'chip', onclick: () => play(false) }, `▶ ${it.exercise.playCounterpoint}`);
-  const stopButton = h('button', {
-    class: 'chip',
-    onclick: () => {
-      stopPlayback();
-      playing = false;
-      updateControls();
-    },
-  }, `■ ${it.exercise.stop}`);
+  const playAll = transportButton('play', it.exercise.play, () => play(true));
+  const playCounterpoint = transportButton('playPart', it.exercise.playCounterpoint, () => play(false));
+  const pauseButton = transportButton('pause', it.exercise.pause, () => player.pause());
+  const stopButton = transportButton('stop', it.exercise.stop, () => player.stop());
 
   // ---- checking
   // ---- a solution
   /** Writes a solution of the solver into the exercise. It can be undone, like any other change. */
   function showSolution(): void {
     stopPlayback();
+    player.stop();
     const layout = arrangement();
     const cantus = state.cantus;
     const wanted = { species, arrangement: layout };
@@ -739,12 +739,12 @@ export function exerciseScreen(initialSpecies: Species = 1, initialVoices: 2 | 3
       row(it.exercise.tonic, tonicSelect),
       row(it.exercise.length, lengthSelect),
     ),
-    h('section', { class: 'card' }, view.mount(overlay), sourceLine, h('p', { class: 'muted small' }, it.exercise.hint)),
+    h('section', { class: 'card' }, view.mount(overlay, player.playhead), sourceLine, h('p', { class: 'muted small' }, it.exercise.hint)),
     h('section', { class: 'card' },
       h('div', { class: 'tools' }, up, down, sharp, natural, flat, restButton, tieButton, clearButton, undoButton),
       valueRow,
     ),
-    h('div', { class: 'chips play' }, playAll, playCounterpoint, stopButton),
+    h('div', { class: 'chips play' }, playAll, playCounterpoint, pauseButton, stopButton),
     tempoControl(context),
     h('div', { class: 'actions' }, newCantusButton, h('button', { class: 'chip', onclick: showSolution }, it.exercise.solution)),
     h('div', { class: 'actions' }, checkButton),
@@ -760,7 +760,7 @@ export function exerciseScreen(initialSpecies: Species = 1, initialVoices: 2 | 3
     h(
       'header',
       { class: 'bar' },
-      h('button', { class: 'back', onclick: () => { stopPlayback(); abandonSlowWork(); context.back(); } }, icon('arrowLeft')),
+      h('button', { class: 'back', onclick: () => { stopPlayback(); player.stop(); abandonSlowWork(); context.back(); } }, icon('arrowLeft')),
       titleHeading,
       h('button', { class: 'back gear', 'aria-label': it.exercise.openSettings, onclick: () => context.open(settingsScreen) }, icon('gear')),
       h('button', { class: 'back help', 'aria-label': THEORY_LABELS.help, onclick: () => context.open(theoryScreen(species, voices)) }, '?'),

@@ -84,7 +84,7 @@ describe('times of the taps asked for', () => {
 
 describe('grace time', () => {
   it('is a third of the shortest gap, kept between the minimum and the maximum', () => {
-    expect(graceSeconds(0.3)).toBeCloseTo(0.1, 9);
+    expect(graceSeconds(0.3)).toBeCloseTo(0.12, 9);
     expect(graceSeconds(0.05)).toBe(MIN_GRACE);
     expect(graceSeconds(5)).toBe(MAX_GRACE);
   });

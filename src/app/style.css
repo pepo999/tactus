@@ -503,9 +503,11 @@ details summary {
   touch-action: manipulation;
   user-select: none;
   -webkit-user-select: none;
+  -webkit-tap-highlight-color: transparent;
+  transition: none;
   padding-bottom: env(safe-area-inset-bottom);
 }
-.tap-pad:active {
+.tap-pad.down {
   background: var(--accent);
   color: var(--accent-text);
 }
@@ -715,3 +717,27 @@ details summary {
 .metro-tap { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0.3rem; width: 100%; min-height: 9rem; margin: 0.8rem 0; font-size: 1.5rem; font-family: inherit; color: inherit; background: var(--card, transparent); border: 2px dashed currentColor; border-radius: var(--radius); touch-action: manipulation; user-select: none; -webkit-user-select: none; }
 .metro-tap:active { background: var(--accent, currentColor); color: #fff; }
 .metro-tap small { font-size: 0.8rem; opacity: 0.7; }
+
+/* ---- play / pause / stop and the playhead */
+.chip.transport {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 3rem;
+}
+.chip.transport .icon {
+  width: 1.3rem;
+  height: 1.3rem;
+}
+.playhead {
+  position: absolute;
+  width: 2px;
+  margin-left: -1px;
+  background: var(--accent);
+  opacity: 0.55;
+  border-radius: 1px;
+  pointer-events: none;
+}
+.playhead[hidden] {
+  display: none;
+}
