@@ -376,6 +376,8 @@ export function exerciseScreen(initialSpecies: Species = 1, initialVoices: 2 | 3
     if (!previous) return;
     history = history.slice(0, -1);
     state = previous;
+    // undoing back past the solution ends it; otherwise the next edit would bring the history back to its length and the solution would be "on" again
+    if (solutionDepth !== undefined && history.length < solutionDepth) solutionDepth = undefined;
     findings = undefined;
     redraw();
   });

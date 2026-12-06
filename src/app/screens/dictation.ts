@@ -246,6 +246,8 @@ export const dictationScreen: Screen = (context) => {
     if (!previous) return;
     history = history.slice(0, -1);
     state = previous;
+    // undoing back past the solution ends it; otherwise the next edit would bring the history back to its length and the solution would be "on" again
+    if (revealedDepth !== undefined && history.length < revealedDepth) revealedDepth = undefined;
     result = undefined;
     redraw();
   });

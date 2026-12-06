@@ -49,7 +49,7 @@ const SHORT_LOOK_AHEAD = 0.1;
  * transport; `use` makes one of them the current one before anything is built or scheduled.
  */
 type EngineKind = 'music' | 'live' | 'preview';
-/** 'preview': the notes the user taps while writing, a test note, an interval question: the smallest buffer and look-ahead there are. */
+/** 'preview': the notes the user taps while writing, a test note, an interval question: the usual 'playback' buffer (the 'interactive' one crackled on the phone) but almost no look-ahead or lead-in. */
 const PREVIEW_LOOK_AHEAD = 0.02;
 
 interface Engine {
@@ -83,7 +83,7 @@ const LONG_PIECE_SECONDS = 2;
 /** A time in seconds is accepted by the browser but Tone's types only list the named hints. */
 function makeContext(kind: EngineKind): Tone.Context {
   if (kind === 'live') return new Tone.Context({ latencyHint: 'playback', lookAhead: SHORT_LOOK_AHEAD });
-  if (kind === 'preview') return new Tone.Context({ latencyHint: 'interactive', lookAhead: PREVIEW_LOOK_AHEAD });
+  if (kind === 'preview') return new Tone.Context({ latencyHint: 'playback', lookAhead: PREVIEW_LOOK_AHEAD });
   const hint = chosenLatencyHint();
   // the look-ahead has to be longer than the output buffer
   return new Tone.Context({ latencyHint: hint as 'playback', lookAhead: typeof hint === 'number' ? hint + 0.15 : MUSIC_LOOK_AHEAD });
