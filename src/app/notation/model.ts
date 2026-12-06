@@ -6,6 +6,7 @@
  */
 import {
   addDurations,
+  barDuration,
   compareDurations,
   diatonicIndex,
   midi,
@@ -14,6 +15,7 @@ import {
   ZERO,
   type Alter,
   type Duration,
+  type Metre,
   type Pitch,
   type Tonality,
   type VoiceEvent,
@@ -48,6 +50,8 @@ export interface NotationVoice {
 export interface NotationModel {
   /** A VexFlow key name: C, G, Bb... */
   readonly keySignature: string;
+  /** Drawn after the key signature of the first bar, "4/4" or "3/4" (left out in the counterpoint, which has none). */
+  readonly timeSignature?: string;
   readonly voices: readonly NotationVoice[];
   readonly measureCount: number;
 }
@@ -73,6 +77,17 @@ export interface BuildOptions {
   readonly measureCount?: number;
   /** Length of the first bar when it is shorter (an upbeat). */
   readonly firstMeasureLength?: Duration;
+  /** The time signature to draw. */
+  readonly timeSignature?: string;
+}
+
+/** The bar lengths and time signature of a harmony exercise with real measures (an upbeat makes the first bar shorter). */
+export function metreOptions(m: Metre): BuildOptions {
+  return {
+    measureLength: barDuration(m),
+    timeSignature: `${m.beats}/4`,
+    ...(m.upbeat > 0 ? { firstMeasureLength: { numerator: m.upbeat, denominator: 4 } } : {}),
+  };
 }
 
 // ---------------------------------------------------------------- clef and key
@@ -141,7 +156,7 @@ export function vexKey(pitch: Pitch): string {
 export function buildNotation(
   sources: readonly NotationSource[],
   tonality: Tonality,
-  { measureLength = WHOLE, measureCount = 0, firstMeasureLength = measureLength }: BuildOptions = {},
+  { measureLength = WHOLE, measureCount = 0, firstMeasureLength = measureLength, timeSignature }: BuildOptions = {},
 ): NotationModel {
   const keyAlters = keyAlterations(tonality);
   const voices = sources.map((source, voiceIndex) => ({
@@ -152,6 +167,7 @@ export function buildNotation(
   const count = Math.max(measureCount, ...voices.map((voice) => voice.measures.length));
   return {
     keySignature: keySignatureFor(tonality),
+    ...(timeSignature ? { timeSignature } : {}),
     measureCount: count,
     voices: voices.map((voice) => ({
       ...voice,

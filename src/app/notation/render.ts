@@ -105,7 +105,7 @@ export function renderNotation(container: HTMLElement, model: NotationModel, opt
     return scrolling ? Math.max(natural, SCROLL_MIN_BAR) : natural;
   });
   const keySize = KEY_ACCIDENTALS[model.keySignature] ?? 0;
-  const header = 56 + 11 * keySize;
+  const header = 56 + 11 * keySize + (model.timeSignature ? 24 : 0);
   // scrolling: everything on one system, bars at their natural width
   const width = scrolling ? 2 * MARGIN + header + naturalWidths.reduce((sum, w) => sum + w, 0) : options.width;
   const systems = planSystems(naturalWidths, scrolling ? Number.POSITIVE_INFINITY : width - 2 * MARGIN, header, scrolling ? 1 : undefined);
@@ -145,6 +145,7 @@ export function renderNotation(container: HTMLElement, model: NotationModel, opt
         if (isFirst) {
           stave.addClef(voice.clef);
           if (model.keySignature !== 'C') stave.addKeySignature(model.keySignature);
+          if (model.timeSignature) stave.addTimeSignature(model.timeSignature);
         }
         stave.setContext(context).draw();
         return stave;
@@ -162,7 +163,7 @@ export function renderNotation(container: HTMLElement, model: NotationModel, opt
         const items = voice.measures[measure] ?? [];
         if (items.length === 0) return;
         const notes = items.map((item) => makeNote(item, voice.clef, marks?.get(markKey(voiceIndex, item.eventIndex)), colors.ink));
-        const vexVoice = new Voice('4/4').setMode(Voice.Mode.SOFT).addTickables(notes);
+        const vexVoice = new Voice(model.timeSignature ?? '4/4').setMode(Voice.Mode.SOFT).addTickables(notes);
         vexVoices.push({ voice: vexVoice, stave: staves[voiceIndex] as Stave, notes, items, voiceIndex });
       });
       if (vexVoices.length > 0) {

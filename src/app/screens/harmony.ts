@@ -4,8 +4,8 @@
  * (four voices, first species, `keepRegister` so the melody stays where the generator put it); the melodies and the solution
  * come from the worker (`generator/jobs.ts`).
  */
-import { cantusFirmusOf, key, midi, playbackEvents, toSeconds, type Pitch, type PitchClass, type Voice } from '../../core';
-import { generateHarmonyMelody, melodyExercise, type HarmonyMelody } from '../../generator';
+import { cantusFirmusOf, key, metre as makeMetre, midi, playbackEvents, toSeconds, type Metre, type Pitch, type PitchClass, type Voice } from '../../core';
+import { generateHarmonyMelody, generateMeasuredMelody, melodyExercise, type HarmonyMelody } from '../../generator';
 import { analysisLine, checkHarmony, scoreHarmony, type Severity, type Violation } from '../../rules';
 import { playNotes, stopPlayback } from '../audio';
 import { errorRules, fingerprintOf, recordFirstCheck } from '../progressStore';
@@ -35,7 +35,7 @@ import {
   type EditorState,
 } from '../editor/model';
 import { hitTest, locateCell } from '../editor/hit';
-import { buildNotation, type NotationSource } from '../notation/model';
+import { buildNotation, metreOptions, type NotationSource } from '../notation/model';
 import { markKey } from '../notation/render';
 import { createNotationView } from '../notation/view';
 import { cancelJobs, runInWorker } from '../solverClient';
@@ -61,23 +61,30 @@ function tonicName(tonic: PitchClass): string {
 const option = (value: string, label: string): HTMLOptionElement => h('option', { value }, label);
 
 /** A melody made at once, not yet checked for harmonizing (the worker's checked one replaces it). */
-function quickMelody(scale: Scale, tonic: PitchClass, voice: number, seed: number): HarmonyMelody {
+function quickMelody(scale: Scale, tonic: PitchClass, voice: number, seed: number, metre?: Metre): HarmonyMelody {
   const tonality = key(tonic, scale);
   for (let attempt = 0; attempt < 100; attempt++) {
-    const melody = generateHarmonyMelody(tonality, voice, seed + attempt);
+    const melody = metre ? generateMeasuredMelody(tonality, voice, seed + attempt, { metre }) : generateHarmonyMelody(tonality, voice, seed + attempt);
     if (melody) return melody;
   }
   throw new Error('No melody could be generated');
 }
 
-const melodyOf = (state: EditorState): HarmonyMelody => ({
-  tonality: state.cantus.tonality,
-  pitches: cantusFirmusOf(state.cantus).events.flatMap((event) => (event.kind === 'note' ? [event.pitch] : [])) as Pitch[],
-  voice: state.cantusVoice,
-  source: state.cantus.source,
-});
+const melodyOf = (state: EditorState): HarmonyMelody => {
+  const events = cantusFirmusOf(state.cantus).events;
+  return {
+    tonality: state.cantus.tonality,
+    pitches: events.flatMap((event) => (event.kind === 'note' ? [event.pitch] : [])) as Pitch[],
+    voice: state.cantusVoice,
+    source: state.cantus.source,
+    ...(state.cantus.metre ? { metre: state.cantus.metre, held: events.map((_, index) => index > 0 && (events[index - 1] as { tiedToNext?: boolean }).tiedToNext === true) } : {}),
+  };
+};
 
 const editorFor = (melody: HarmonyMelody): EditorState => createEditor(melodyExercise(melody), 1, { voices: 4, cantusVoice: melody.voice, keepRegister: true });
+
+/** The notation options of an exercise: with real measures, the bar length, the first short bar and the time signature. */
+const notationOptionsOf = (state: EditorState) => (state.cantus.metre ? metreOptions(state.cantus.metre) : undefined);
 
 const randomSeed = (): number => Math.floor(Math.random() * 1_000_000);
 
@@ -92,7 +99,9 @@ export const harmonyScreen: Screen = (context) => {
   let scale: Scale = startTonality?.kind === 'key' ? startTonality.scale : Math.random() < 0.5 ? 'major' : 'minor';
   let tonic: PitchClass = startTonality?.kind === 'key' ? startTonality.tonic : randomTonic(scale);
   let voice = resumed?.cantusVoice ?? 0;
-  let state: EditorState = resumed && filledCount(resumed) > 0 ? resumed : editorFor(quickMelody(scale, tonic, voice, randomSeed()));
+  /** The time signature and upbeat chosen in the setup (a resumed exercise from before the measures has none: it shows 4/4, and the next melody has measures). */
+  let metre: Metre = resumed?.cantus.metre ?? makeMetre(4);
+  let state: EditorState = resumed && filledCount(resumed) > 0 ? resumed : editorFor(quickMelody(scale, tonic, voice, randomSeed(), metre));
   const kept = resumed !== undefined && filledCount(resumed) > 0;
   let history: EditorState[] = [];
   let selected: CellRef | undefined;
@@ -141,6 +150,7 @@ export const harmonyScreen: Screen = (context) => {
       tonic = tonality.tonic;
     }
     voice = next.cantusVoice;
+    if (next.cantus.metre) metre = next.cantus.metre;
     syncSetup();
     redraw();
   }
@@ -195,7 +205,7 @@ export const harmonyScreen: Screen = (context) => {
     const tonality = key(tonic, scale);
     runSlow(
       it.harmony.loading,
-      () => runInWorker({ kind: 'harmonyMelody', tonality, voice, seed: randomSeed(), famous, ...(lastFamous !== undefined ? { avoid: lastFamous } : {}) }),
+      () => runInWorker({ kind: 'harmonyMelody', tonality, voice, seed: randomSeed(), famous, metre, ...(lastFamous !== undefined ? { avoid: lastFamous } : {}) }),
       (melody) => {
         if (!melody) {
           say(it.harmony.noMelody);
@@ -211,8 +221,9 @@ export const harmonyScreen: Screen = (context) => {
   function newRandomMelody(): void {
     scale = Math.random() < 0.5 ? 'major' : 'minor';
     tonic = randomTonic(scale);
+    metre = makeMetre(Math.random() < 0.5 ? 4 : 3, Math.random() < 0.3 ? 1 : 0);
     syncSetup();
-    newMelody(Math.random() < 0.5);
+    newMelody(Math.random() < 0.4);
   }
 
   // ---- drawing
@@ -252,7 +263,7 @@ export const harmonyScreen: Screen = (context) => {
 
   function redraw(): void {
     saveHarmonyWork(localStorage, state);
-    view.show(buildNotation(sources(), state.cantus.tonality), marks());
+    view.show(buildNotation(sources(), state.cantus.tonality, notationOptionsOf(state)), marks());
     const source = state.cantus.source;
     sourceLine.textContent =
       source.kind === 'generated' ? `${it.exercise.source}: ${it.exercise.generated}, ${it.exercise.seed} ${source.seed}` : `${it.exercise.source}: ${localAuthor(source.author)}, ${source.work}${source.location ? `, ${localLocation(source.location)}` : ''}`;
@@ -403,7 +414,7 @@ export const harmonyScreen: Screen = (context) => {
         'ul',
         { class: 'findings' },
         ...sorted.map((violation) =>
-          h('li', { class: `finding ${violation.severity}` }, h('strong', {}, `${it.exercise.severity[violation.severity]} · ${it.exercise.bar} ${(violation.notes[0]?.eventIndex ?? 0) + 1}`), h('span', {}, ` ${violationMessage(violation)}`)),
+          h('li', { class: `finding ${violation.severity}` }, h('strong', {}, `${it.exercise.severity[violation.severity]} · ${it.exercise.bar} ${Number(violation.params.bar) || (violation.notes[0]?.eventIndex ?? 0) + 1}${Number(violation.params.beat) > 0 ? `, ${it.harmony.beat} ${violation.params.beat}` : ''}`), h('span', {}, ` ${violationMessage(violation)}`)),
         ),
       ),
     );
@@ -474,7 +485,32 @@ export const harmonyScreen: Screen = (context) => {
       newMelody(false);
     },
   });
+  const metreSelect = h(
+    'select',
+    {
+      onchange: (event) => {
+        metre = makeMetre(Number((event.target as HTMLSelectElement).value) as 3 | 4, metre.upbeat);
+        newMelody(false);
+      },
+    },
+    option('4', '4/4'),
+    option('3', '3/4'),
+  );
+  const upbeatSelect = h(
+    'select',
+    {
+      onchange: (event) => {
+        metre = makeMetre(metre.beats, Number((event.target as HTMLSelectElement).value));
+        newMelody(false);
+      },
+    },
+    option('0', it.harmony.upbeatNone),
+    option('1', it.harmony.upbeatBeats[1]),
+    option('2', it.harmony.upbeatBeats[2]),
+  );
   function syncSetup(): void {
+    metreSelect.value = String(metre.beats);
+    upbeatSelect.value = String(metre.upbeat);
     voiceSelect.value = String(voice);
     scaleSelect.value = scale;
     const tonics = tonicsFor(modeOf(scale));
@@ -485,12 +521,13 @@ export const harmonyScreen: Screen = (context) => {
 
   redraw();
   body.append(
-    h('details', { class: 'card' }, h('summary', {}, it.harmony.setup), row(it.harmony.givenVoice, voiceSelect), row(it.harmony.scale, scaleSelect), row(it.exercise.tonic, tonicSelect)),
+    h('details', { class: 'card' }, h('summary', {}, it.harmony.setup), row(it.harmony.givenVoice, voiceSelect), row(it.harmony.scale, scaleSelect), row(it.exercise.tonic, tonicSelect), row(it.harmony.metre, metreSelect), row(it.harmony.upbeat, upbeatSelect)),
+    h('div', { class: 'actions' }, h('button', { class: 'chip', onclick: newRandomMelody }, it.harmony.newMelody)),
     h('section', { class: 'card' }, h('div', { class: 'sheet' }, view.mount(overlay, player.playhead), veil), sourceLine, h('p', { class: 'muted small' }, it.harmony.hint)),
     h('section', { class: 'card' }, h('div', { class: 'tools' }, up, down, sharp, natural, flat, clearButton, undoButton)),
     h('div', { class: 'chips play' }, playAll, playWritten, pauseButton, stopButton),
     tempoControl(context),
-    h('div', { class: 'actions' }, h('button', { class: 'chip', onclick: newRandomMelody }, it.harmony.newMelody), solutionButton),
+    h('div', { class: 'actions' }, solutionButton),
     h('div', { class: 'actions' }, checkButton),
     solutionNote,
     message,

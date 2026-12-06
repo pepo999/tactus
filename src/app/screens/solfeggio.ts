@@ -1,7 +1,7 @@
 /**
  * Solfeggio (rhythm reading): a rhythm with no pitches is written on one line. After a count-in of four beats the user
- * taps it on a big pad; the taps are drawn on a second line, in another colour. The rhythm goes round again, pass after
- * pass, until the user taps it right or stops. The page scrolls sideways with the playing position (sight reading), with
+ * taps it on a big pad; the taps are drawn on a second line, in another colour. The rhythm is played once: at its end the
+ * playback stops and the taps are judged (owner's decision: no repetition). The page scrolls sideways with the playing position (sight reading), with
  * at least two bars ahead in view. The counting of the taps is `ear/rhythm.ts` (pure); here are only the clock and the page.
  */
 import {
@@ -37,6 +37,9 @@ const BARS_IN_VIEW = 3;
 const MIN_BAR_WIDTH = 120;
 /** Where the playing position stays in the view, as a share of its width. */
 const LOOK_BEHIND = 0.05;
+/** A tap counts for the average lateness if it is within this of a note; the lateness is only shown from this many ms. */
+const MAX_DRIFT_SECONDS = 0.35;
+const MIN_DRIFT_MS = 25;
 const SVG_NS = 'http://www.w3.org/2000/svg';
 
 export const solfeggioScreen: Screen = (context) => {
@@ -46,9 +49,8 @@ export const solfeggioScreen: Screen = (context) => {
   let rhythm: Rhythm;
   let geometry: RhythmGeometry | undefined;
   /** The clock of a run: `performance.now()` at second 0 of the playback, the tempo it was started at, and the grace time. */
-  let run: { startedAt: number; tempo: number; grace: number; passSeconds: number; pass: number; taps: number[]; shown: boolean } | undefined;
+  let run: { startedAt: number; tempo: number; grace: number; passSeconds: number; taps: number[] } | undefined;
   let frame = 0;
-  let attempts = 0;
   /** The first pass of the rhythm on the page has been recorded in the progress log (pressing "Suona" again does not count). */
   let recorded = false;
   let lastMatch: { match: TapMatch; taps: number[]; expected: number[] } | undefined;
@@ -58,6 +60,7 @@ export const solfeggioScreen: Screen = (context) => {
   const playhead = h('div', { class: 'playhead', hidden: '' });
   const status = h('p', { class: 'solfeggio-status' });
   const result = h('p', {});
+  const drift = h('p', { class: 'drift' });
   scroller.append(sheet);
   sheet.append(playhead);
   const svgHost = h('div', {});
@@ -80,11 +83,11 @@ export const solfeggioScreen: Screen = (context) => {
   function newRhythm(): void {
     stop();
     rhythm = generateRhythm({ bars, seed: Math.floor(Math.random() * 1_000_000) });
-    attempts = 0;
     recorded = false;
     lastMatch = undefined;
     scroller.scrollLeft = 0;
     result.textContent = '';
+    drift.replaceChildren();
     status.textContent = text.ready;
     void draw();
   }
@@ -140,9 +143,9 @@ export const solfeggioScreen: Screen = (context) => {
     const beatSeconds = 60 / tempo;
     const passSeconds = rhythmUnits(rhythm) * unitSeconds(tempo);
     const grace = graceSeconds(shortestGap(rhythm, tempo));
-    attempts = 0;
     lastMatch = undefined;
     result.textContent = '';
+    drift.replaceChildren();
     startButton.disabled = true;
     stopButton.disabled = false;
     listenButton.disabled = true;
@@ -154,11 +157,11 @@ export const solfeggioScreen: Screen = (context) => {
         beatsPerBar: BEATS_PER_BAR,
         metronome: true,
         guideTimes: guide ? expectedTaps(rhythm, tempo) : [],
-        loop: true,
+        loop: false,
       },
       context.settings().sound,
     );
-    run = { startedAt, tempo, grace, passSeconds, pass: 0, taps: [], shown: false };
+    run = { startedAt, tempo, grace, passSeconds, taps: [] };
     playhead.hidden = false;
     drawTaps();
     frame = requestAnimationFrame(tick);
@@ -189,25 +192,24 @@ export const solfeggioScreen: Screen = (context) => {
     );
   }
 
-  /** The seconds from the start of the current pass to now (negative during the count-in), and the taps of the pass. */
+  /** The clock: the count-in, then the rhythm; at its end (plus the grace time for the last tap) the taps are judged. */
   function tick(): void {
     if (!run || !geometry) return;
     const now = (performance.now() - run.startedAt) / 1000;
     const countIn = (COUNT_IN_BEATS * 60) / run.tempo;
     const inPass = now - countIn;
-    // the pass a time belongs to: the first note's early taps belong to the pass they lead into
-    const pass = Math.floor((inPass + run.grace) / run.passSeconds);
     if (inPass + run.grace < 0) {
       const beat = Math.min(COUNT_IN_BEATS, Math.floor(now / (60 / run.tempo)) + 1);
       status.textContent = `${text.countIn} ${Math.max(1, beat)}`;
       scroller.scrollLeft = 0;
       placePlayhead(0);
     } else {
-      if (pass > run.pass) endPass();
-      if (!run) return;
-      status.textContent = `${text.attempt} ${run.pass + 1}`;
-      const seconds = inPass - run.pass * run.passSeconds;
-      const x = placePlayhead(seconds / unitSeconds(run.tempo));
+      if (inPass >= run.passSeconds + run.grace) {
+        finish();
+        return;
+      }
+      status.textContent = text.tapNow;
+      const x = placePlayhead(inPass / unitSeconds(run.tempo));
       scroller.scrollLeft = Math.max(0, x - LOOK_BEHIND * scroller.clientWidth);
     }
     frame = requestAnimationFrame(tick);
@@ -219,35 +221,45 @@ export const solfeggioScreen: Screen = (context) => {
     return x;
   }
 
-  /** Called when a pass is over: judges its taps; stops if they were right. */
-  function endPass(): void {
+  /** Called when the rhythm is over: judges the taps, shows the result and stops. */
+  function finish(): void {
     if (!run) return;
     const expected = expectedTaps(rhythm, run.tempo);
     const match = matchTaps(expected, run.taps, run.grace);
-    attempts++;
     lastMatch = { match, taps: run.taps, expected };
-    const done = match.right;
-    if (!recorded) {
-      // only the first pass of a rhythm counts
-      recorded = true;
-      const missedTaps = match.answers.filter((answer) => answer === undefined).length;
-      const hit = expected.length - missedTaps;
-      const score = expected.length === 0 ? 0 : Math.max(0, Math.round((100 * (hit - match.extra.length)) / expected.length));
-      recordAnswer({ skill: 'solfeggio', score, passed: done, errors: [...(missedTaps > 0 ? ['missed'] : []), ...(match.extra.length > 0 ? ['extra'] : [])] });
-    }
-    run.pass += 1;
-    run.taps = [];
-    drawTaps();
-    if (done) {
-      result.textContent = `${text.right} (${text.attempt} ${attempts})`;
-      result.className = 'passed';
-      stop();
-      status.textContent = text.ready;
-      return;
-    }
     const missed = match.answers.filter((answer) => answer === undefined).length;
-    result.className = 'failed';
-    result.textContent = `${text.again}: ${text.missed} ${missed}, ${text.extra} ${match.extra.length}`;
+    if (!recorded) {
+      // only the first time a rhythm is played counts
+      recorded = true;
+      const hit = expected.length - missed;
+      const score = expected.length === 0 ? 0 : Math.max(0, Math.round((100 * (hit - match.extra.length)) / expected.length));
+      recordAnswer({ skill: 'solfeggio', score, passed: match.right, errors: [...(missed > 0 ? ['missed'] : []), ...(match.extra.length > 0 ? ['extra'] : [])] });
+    }
+    stop();
+    drawTaps();
+    status.textContent = text.ready;
+    result.className = match.right ? 'passed' : 'failed';
+    result.textContent = match.right ? text.right : `${text.again}: ${text.missed} ${missed}, ${text.extra} ${match.extra.length}`;
+    showDrift(expected, lastMatch.taps);
+  }
+
+  /** The typical lateness of the taps (the median over the notes, each with the tap nearest to it), and a button to take it away with the tap offset. */
+  function showDrift(expected: readonly number[], taps: readonly number[]): void {
+    drift.replaceChildren();
+    const deltas: number[] = [];
+    for (const time of expected) {
+      const nearest = taps.reduce<number | undefined>((best, tap) => (best === undefined || Math.abs(tap - time) < Math.abs(best - time) ? tap : best), undefined);
+      if (nearest !== undefined && Math.abs(nearest - time) <= MAX_DRIFT_SECONDS) deltas.push(nearest - time);
+    }
+    if (deltas.length < 3) return;
+    deltas.sort((a, b) => a - b);
+    const median = Math.round((deltas[Math.floor(deltas.length / 2)] as number) * 1000);
+    if (Math.abs(median) < MIN_DRIFT_MS) return;
+    const apply = h('button', { class: 'chip', onclick: () => {
+      context.update({ tapOffset: Math.max(-300, Math.min(300, context.settings().tapOffset + median)) });
+      drift.replaceChildren(h('span', { class: 'muted small' }, text.driftApplied));
+    } }, text.driftApply);
+    drift.append(h('span', { class: 'muted small' }, `${median > 0 ? text.driftLate : text.driftEarly} ${Math.abs(median)} ms. `), apply);
   }
 
   // ---- the pad
@@ -258,12 +270,9 @@ export const solfeggioScreen: Screen = (context) => {
     const countIn = (COUNT_IN_BEATS * 60) / run.tempo;
     const inPass = now - countIn;
     if (inPass + run.grace < 0) return; // during the count-in
-    const pass = Math.floor((inPass + run.grace) / run.passSeconds);
-    if (pass < run.pass) return;
-    if (pass > run.pass) endPass();
-    if (!run) return;
-    if (run.taps.length === 0) lastMatch = undefined; // the first tap of a new pass clears the marks of the last one
-    run.taps.push(inPass - run.pass * run.passSeconds);
+    if (inPass > run.passSeconds + run.grace) return; // after the end
+    if (run.taps.length === 0) lastMatch = undefined; // the first tap clears the marks of the last run
+    run.taps.push(inPass);
     drawTaps(run.taps);
   }
 
@@ -315,7 +324,7 @@ export const solfeggioScreen: Screen = (context) => {
     ),
     h('details', { class: 'card' }, h('summary', {}, text.setup), row(text.barsLabel, barsSelect), row(text.guide, guideBox)),
     h('div', { class: 'actions' }, newButton),
-    h('section', { class: 'card' }, scroller, status, result),
+    h('section', { class: 'card' }, scroller, status, result, drift),
     h('div', { class: 'chips play' }, startButton, stopButton, listenButton),
     tempoControl(context),
     h('p', { class: 'muted small' }, text.hint),

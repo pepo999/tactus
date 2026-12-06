@@ -15,7 +15,7 @@ export const it: Strings = language === 'en' ? english : italian;
 
 /** A place in a score as it was written into the melody data ("batt. 1-8") in the language in use ("bb. 1-8"). */
 export function localLocation(location: string): string {
-  return language === 'en' ? location.replace(/^batt\./, 'bb.') : location;
+  return language === 'en' ? location.replace(/^batt\./, 'bb.').replace('semplificata', 'simplified') : location;
 }
 
 /** The few authors of the melody data that are written in Italian ("Canto popolare tedesco"), in the language in use. */

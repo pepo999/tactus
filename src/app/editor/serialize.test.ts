@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { cantusFirmus, exercise, modal, parseEvents, type Exercise, type Species } from '../../core';
-import { solveMulti, solveSpecies1, solveSpecies2, solveSpecies3, solveSpecies4, solveSpecies5 } from '../../generator';
+import { cantusFirmus, duration, durationEquals, exercise, key, metre, modal, parseEvents, parsePitchClass, type Exercise, type Species } from '../../core';
+import { generateMeasuredMelody, melodyExercise, solveHarmony, solveMulti, solveSpecies1, solveSpecies2, solveSpecies3, solveSpecies4, solveSpecies5 } from '../../generator';
 import { counterpointVoices, createEditor, placeNote, placeNoteWithValue, writeVoice, type EditorState } from './model';
 import { parseEditorState, serializeEditor } from './serialize';
 
@@ -73,5 +73,30 @@ describe('saving an editor state', () => {
     expect(bad((c) => (c.tracks[0][1][0].content = { kind: 'note', pitch: { step: 9, alter: 0, octave: 4 }, tiedToNext: false }))).toBeUndefined();
     expect(bad((c) => (c.tracks[0][1][0].duration = { numerator: 1, denominator: 1 }))).toBeUndefined(); // not the species rhythm
     expect(bad((c) => (c.tracks[0][1] = null))).toBeUndefined();
+  });
+});
+
+describe('saving harmony with real measures', () => {
+  it.each([metre(4), metre(3), metre(4, 1)])('comes back identical (%j), with its beats, ties and metre', (m) => {
+    const tonality = key(parsePitchClass('C'), 'major');
+    const melody = generateMeasuredMelody(tonality, 0, 3, { metre: m });
+    expect(melody).toBeDefined();
+    const solved = solveHarmony({ melody: melody!, seed: 1 })!;
+    let state = createEditor(melodyExercise(melody!), 1, { voices: 4, cantusVoice: 0, keepRegister: true });
+    // every cell is a slot: a beat, the last the whole bar
+    expect(state.tracks[0]?.every((bar) => bar.length === 1)).toBe(true);
+    expect(durationEquals(state.tracks[0]!.at(-1)![0]!.duration, duration(m.beats, 4))).toBe(true);
+    expect(roundTrip(state)).toEqual(state);
+    for (const voice of counterpointVoices(state)) state = writeVoice(state, solved.exercise.voices[voice] as never, voice);
+    const back = roundTrip(state);
+    expect(back).toEqual(state);
+    expect(back?.cantus.metre).toEqual(m);
+  });
+
+  it('drops a save whose metre does not fit its melody', () => {
+    const melody = generateMeasuredMelody(key(parsePitchClass('C'), 'major'), 0, 3, { metre: metre(4) })!;
+    const saved = JSON.parse(JSON.stringify(serializeEditor(createEditor(melodyExercise(melody), 1, { voices: 4, cantusVoice: 0, keepRegister: true }))));
+    expect(parseEditorState({ ...saved, metre: { beats: 3, upbeat: 0 } })).toBeUndefined();
+    expect(parseEditorState({ ...saved, metre: { beats: 5 } })).toBeUndefined();
   });
 });

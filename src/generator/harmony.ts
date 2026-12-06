@@ -11,6 +11,10 @@ import {
   exercise,
   key,
   midi,
+  slotCount,
+  slotDuration,
+  slotPosition,
+  type Metre,
   scalePitchClasses,
   seededRandom,
   STEP_SEMITONES,
@@ -25,15 +29,23 @@ import {
   type VoiceEvent,
 } from '../core';
 import { FAMOUS_MELODIES, famousMelody } from '../ear';
-import { cadenceFindings, chordTable, contextOf, harmonyScale, moveFindings, pitchClassOf, slotFindings, checkHarmony, type Bar, type Finding, type HarmonyContext } from '../rules';
+import { analyseChord, cadenceFindings, chordTable, contextOf, harmonyScale, moveFindings, pitchClassOf, slotFindings, checkHarmony, type Bar, type Finding, type HarmonyContext } from '../rules';
 
-/** The given melody of an exercise: one note per bar, already in the register of its voice. */
+/**
+ * The given melody of an exercise, already in the register of its voice. Without a `metre` it is one note per bar (the first
+ * version of Armonia: one semibreve chord per bar). With a `metre` there is one entry per slot (see `core/timeSignature.ts`):
+ * a beat each, the last the whole final bar; a note longer than a beat is several equal entries, `held` marking those that
+ * only continue the note before (so a minim is two entries, the second held), because every beat has a chord of its own.
+ */
 export interface HarmonyMelody {
   readonly tonality: Tonality;
   readonly pitches: readonly Pitch[];
   /** 0 = soprano ... 3 = bass. */
   readonly voice: number;
   readonly source: Source;
+  readonly metre?: Metre;
+  /** With a metre: `held[i]` is true when slot i continues the note of slot i - 1 (the same pitch, not struck again). */
+  readonly held?: readonly boolean[];
 }
 
 // ---------------------------------------------------------------- spelling
@@ -62,11 +74,21 @@ export function pitchInKey(tonality: Tonality, midiNumber: number): Pitch | unde
   return { step: spelled.step, alter: spelled.alter, octave };
 }
 
-const events = (pitches: readonly Pitch[]): VoiceEvent[] => pitches.map((pitch) => ({ kind: 'note', pitch, duration: duration(1, 1), tiedToNext: false }));
+/** The events of a voice that has these pitches, one per slot: a semibreve each without a metre, with one a beat (the last the whole bar), tied where the melody is held. */
+export function slotEvents(pitches: readonly Pitch[], metre?: Metre, held?: readonly boolean[]): VoiceEvent[] {
+  return pitches.map((pitch, index) => ({
+    kind: 'note',
+    pitch,
+    duration: metre ? slotDuration(metre, index, pitches.length) : duration(1, 1),
+    tiedToNext: held?.[index + 1] === true,
+  }));
+}
+
 
 /** The exercise holding only the given melody (what the editor starts from). */
 export function melodyExercise(melody: HarmonyMelody): Exercise {
-  return exercise({ tonality: melody.tonality, voices: [cantusFirmus(events(melody.pitches))], source: melody.source });
+  const voice = cantusFirmus(slotEvents(melody.pitches, melody.metre, melody.held));
+  return exercise({ tonality: melody.tonality, voices: [voice], source: melody.source, ...(melody.metre ? { metre: melody.metre } : {}) });
 }
 
 // ---------------------------------------------------------------- melodies
@@ -85,7 +107,7 @@ function placeInVoice(notes: readonly number[], voice: number): number | undefin
   return best?.octaves;
 }
 
-function toMelody(tonality: Tonality, notes: readonly number[], voice: number, source: Source): HarmonyMelody | undefined {
+function toMelody(tonality: Tonality, notes: readonly number[], voice: number, source: Source, measured?: { metre: Metre; held: readonly boolean[] }): HarmonyMelody | undefined {
   const octaves = placeInVoice(notes, voice);
   if (octaves === undefined) return undefined;
   const pitches: Pitch[] = [];
@@ -94,7 +116,7 @@ function toMelody(tonality: Tonality, notes: readonly number[], voice: number, s
     if (!pitch) return undefined;
     pitches.push(pitch);
   }
-  return { tonality, pitches, voice, source };
+  return measured ? { tonality, pitches, voice, source, metre: measured.metre, held: measured.held } : { tonality, pitches, voice, source };
 }
 
 const SCALE_SEMITONES = { major: [0, 2, 4, 5, 7, 9, 11], minor: [0, 2, 3, 5, 7, 8, 10] } as const;
@@ -126,6 +148,69 @@ export function generateHarmonyMelody(tonality: Tonality, voice: number, seed: n
   return undefined;
 }
 
+/** How a bar of the melody is cut into notes, as lengths in beats (the final bar is always one note). */
+const BAR_PATTERNS: Readonly<Record<3 | 4, readonly (readonly number[])[]>> = {
+  4: [[4], [2, 2], [2, 2], [2, 1, 1], [1, 1, 2], [1, 1, 1, 1], [1, 1, 1, 1], [3, 1]],
+  3: [[3], [2, 1], [1, 2], [1, 1, 1], [1, 1, 1], [2, 1]],
+};
+
+export interface MeasuredMelodyOptions {
+  readonly metre: Metre;
+  /** Full bars, the final one included (default 4 or 5, at random). */
+  readonly bars?: number;
+}
+
+/**
+ * A melody in 4/4 or 3/4 (owner's decision: only these), with real note values: each bar is cut into notes of one or more
+ * beats, there may be an upbeat, and the last bar is one note. The notes are chosen as in `generateHarmonyMelody`: mostly
+ * steps, no repeated note, ending 2-1 or 7-1 so the cadence V-I can harmonize it. Returns the melody with one entry per slot.
+ */
+export function generateMeasuredMelody(tonality: Tonality, voice: number, seed: number, options: MeasuredMelodyOptions): HarmonyMelody | undefined {
+  const scale = harmonyScale(tonality);
+  if (!scale) return undefined;
+  const { metre } = options;
+  const tonic = tonality.kind === 'key' ? tonality.tonic : tonality.final;
+  const tonicMidi = 60 + pitchClassOf(STEP_SEMITONES[tonic.step] + tonic.alter);
+  const random = seededRandom(seed);
+  const semitones = (degree: number) => (degree === -1 ? -1 : (SCALE_SEMITONES[scale][((degree % 7) + 7) % 7] as number) + 12 * Math.floor(degree / 7));
+  for (let attempt = 0; attempt < 200; attempt++) {
+    const bars = options.bars ?? 4 + random.int(2);
+    // the lengths, in beats, of every note except the last (the whole final bar)
+    const lengths: number[] = [];
+    for (let beat = 0; beat < metre.upbeat; beat++) lengths.push(1);
+    for (let bar = 1; bar < bars; bar++) lengths.push(...(BAR_PATTERNS[metre.beats][random.int(BAR_PATTERNS[metre.beats].length)] as readonly number[]));
+    const count = lengths.length + 1;
+    // the degrees: a start on the tonic chord, a walk, then 2 or 7 and the tonic
+    const degrees: number[] = [[0, 2, 4][random.int(3)] as number];
+    for (let index = 1; index < count - 2; index++) {
+      const previous = degrees[index - 1] as number;
+      const move = [1, -1, 1, -1, 2, -2, 3, -3][random.int(8)] as number;
+      const next = previous + move;
+      degrees.push(next < 0 || next > 7 ? previous - move : next);
+    }
+    const penultimate = random.next() < 0.5 ? 1 : -1;
+    const before = degrees[degrees.length - 1] as number;
+    if (degrees.length === 0 || Math.abs(penultimate - before) > 3 || penultimate === before) continue;
+    degrees.push(penultimate, 0);
+    if (degrees.length !== count || degrees.some((degree, index) => index > 0 && degree === degrees[index - 1])) continue;
+    // one entry per slot: a note of n beats is n entries, the later ones held; the final note is one entry (the whole bar)
+    const notes: number[] = [];
+    const held: boolean[] = [];
+    lengths.forEach((length, index) => {
+      for (let beat = 0; beat < length; beat++) {
+        notes.push(tonicMidi + semitones(degrees[index] as number));
+        held.push(beat > 0);
+      }
+    });
+    notes.push(tonicMidi + semitones(0));
+    held.push(false);
+    if (notes.length !== slotCount(metre, bars)) continue;
+    const made = toMelody(tonality, notes, voice, { kind: 'generated', seed }, { metre, held });
+    if (made) return made;
+  }
+  return undefined;
+}
+
 /** Every famous melody that can be turned into a harmony exercise in a voice: major or minor, one note per beat, its notes all in the key's chords, ending on a tonic note after a note of the dominant chord. */
 export function famousHarmonyMelodies(voice: number): HarmonyMelody[] {
   const result: HarmonyMelody[] = [];
@@ -151,6 +236,63 @@ export function famousHarmonyMelodies(voice: number): HarmonyMelody[] {
     if (!tonicChord.tones.includes(pitchClassOf(beats[beats.length - 1] as number)) || !dominant.tones.includes(pitchClassOf(beats[beats.length - 2] as number))) continue;
     const melody = toMelody(tonality, beats, voice, source);
     if (melody) result.push(melody);
+  }
+  return result;
+}
+
+const MIN_FAMOUS_SLOTS = 9;
+const MAX_FAMOUS_SLOTS = 21;
+
+/**
+ * Famous melodies as harmony exercises with real measures (4/4 or 3/4, the metre read from the length of the bars, an upbeat when
+ * the first bar is short). The melody is simplified (owner's decision, labelled "semplificata"): it is reduced to the note
+ * sounding on each beat, a note held across beats stays held, and it is cut at a bar line where a tonic note follows a dominant-chord
+ * note, so the exercise ends on a cadence V-I with the last bar a single chord. Only melodies whose beat notes are all notes of the key's
+ * chords are kept. Longer melodies are cut at the last such bar line that keeps the exercise within 21 slots.
+ */
+export function famousMeasuredMelodies(voice: number): HarmonyMelody[] {
+  const result: HarmonyMelody[] = [];
+  for (const entry of FAMOUS_MELODIES) {
+    if (entry.mode !== 'ionian' && entry.mode !== 'aeolian') continue;
+    const tonality = key(entry.tonic, entry.mode === 'ionian' ? 'major' : 'minor');
+    const melody = famousMelody(entry);
+    const lengths = melody.rhythm.map((bar) => bar.reduce((sum, value) => sum + value, 0));
+    const full = lengths.length > 2 ? (lengths[1] as number) : (lengths[0] as number);
+    const beats = full === 16 ? 4 : full === 12 ? 3 : 0;
+    const first = lengths[0] as number;
+    if (beats === 0 || first % 4 !== 0 || first > full || lengths.slice(1, -1).some((length) => length !== full)) continue;
+    const metre: Metre = { beats, upbeat: first === full ? 0 : first / 4 };
+    // every note with its start (sixteenths) and its end
+    const notes: { start: number; end: number; midi: number }[] = [];
+    let time = 0;
+    melody.pitches.forEach((pitch, index) => {
+      const value = melody.values[index] as number;
+      notes.push({ start: time, end: time + value, midi: midi(pitch) });
+      time += value;
+    });
+    const covering = (at: number): number => notes.findIndex((note) => note.start <= at && at < note.end);
+    const table = chordTable(tonality);
+    const allowed = new Set(table.flatMap((chord) => chord.tones));
+    const tonicChord = table.find((chord) => chord.tonic);
+    const dominant = table.find((chord) => chord.roman === 'V7');
+    if (!tonicChord || !dominant) continue;
+    // bar lines, as beat counts from the start: the upbeat, then every bar
+    let cut: { slots: number; held: boolean[]; notes: number[] } | undefined;
+    for (let barLine = metre.upbeat || beats; barLine * 4 < time; barLine += beats) {
+      const slots = barLine + 1;
+      if (slots > MAX_FAMOUS_SLOTS) break;
+      const finalIndex = notes.findIndex((note) => note.start === barLine * 4);
+      if (finalIndex < 0 || slots < MIN_FAMOUS_SLOTS) continue;
+      const indexes = Array.from({ length: barLine }, (_, beat) => covering(beat * 4));
+      const sounding = [...indexes.map((index) => (notes[index] as { midi: number }).midi), (notes[finalIndex] as { midi: number }).midi];
+      if (sounding.some((note) => !allowed.has(pitchClassOf(note)))) continue;
+      if (!tonicChord.tones.includes(pitchClassOf(sounding[sounding.length - 1] as number)) || !dominant.tones.includes(pitchClassOf(sounding[sounding.length - 2] as number))) continue;
+      cut = { slots, notes: sounding, held: [...indexes.map((index, beat) => beat > 0 && index === indexes[beat - 1]), false] };
+    }
+    if (!cut) continue;
+    const source: Source = { kind: 'published', author: entry.composer, work: entry.title, location: 'semplificata' };
+    const made = toMelody(tonality, cut.notes, voice, source, { metre, held: cut.held });
+    if (made) result.push(made);
   }
   return result;
 }
@@ -189,7 +331,11 @@ function search(melody: HarmonyMelody, context: HarmonyContext, strict: boolean,
   };
   const free = [0, 1, 2, 3].filter((voice) => voice !== given);
   const choices = free.map(pitchesOf);
-  const candidates: Bar[][] = notes.map((fixed) => {
+  // the chords that can go with a melody note depend only on the note, so a note that comes again (a held one, or the tonic at the end) shares its list
+  const byNote = new Map<number, Bar[]>();
+  const candidatesFor = (fixed: number): Bar[] => {
+    const cached = byNote.get(fixed);
+    if (cached) return cached;
     const list: Bar[] = [];
     for (const a of choices[0] as number[]) {
       for (const b of choices[1] as number[]) {
@@ -205,26 +351,47 @@ function search(melody: HarmonyMelody, context: HarmonyContext, strict: boolean,
         }
       }
     }
+    byNote.set(fixed, list);
     return list;
-  });
+  };
+  const candidates: Bar[][] = notes.map(candidatesFor);
+  const metre = melody.metre;
+  const position = (index: number) => (metre ? slotPosition(metre, index, notes.length) : undefined);
   if (candidates.some((list) => list.length === 0)) return undefined;
 
   const path: Bar[] = [];
   /** Chords from which the rest cannot be completed (the rest depends only on the chord), so they are never tried twice. */
   const dead = new Set<string>();
   let nodes = 0;
-  const cost = (from: Bar, to: Bar): number => free.reduce((sum, voice) => sum + Math.abs((to[voice] as number) - (from[voice] as number)), 0) + random.next() * 4;
+  /** How little a chord is wanted (only the order the search tries chords in, never what is allowed): tonic, subdominant and dominant first, the weak degrees last, root position before inversions. */
+  const taste = new Map<string, number>();
+  const tasteOf = (bar: Bar): number => {
+    const id = bar.join(',');
+    let value = taste.get(id);
+    if (value === undefined) {
+      const analysis = analyseChord(context.table, bar, bar[3]);
+      const roman = analysis?.chord.roman ?? '';
+      const degree = /^(I|i)$/.test(roman) ? 0 : /^(V|V7|IV|iv)$/.test(roman) ? 1 : /^(ii|ii°|vi|VI)$/.test(roman) ? 3 : 6;
+      value = degree + (analysis ? [0, 2, 5, 6][analysis.inversion] ?? 6 : 6);
+      taste.set(id, value);
+    }
+    return value;
+  };
+  const cost = (from: Bar, to: Bar): number => free.reduce((sum, voice) => sum + Math.abs((to[voice] as number) - (from[voice] as number)), 0) + tasteOf(to) + random.next() * 4;
   const go = (index: number): boolean => {
     if (index === notes.length) return true;
     if (++nodes > NODE_LIMIT || (deadline !== undefined && nodes % 256 === 0 && Date.now() > deadline)) return false;
     const previous = path[index - 1];
     let options = candidates[index] as Bar[];
     if (previous) {
-      options = options.filter((bar) => !bad(moveFindings(context, previous, bar), strict));
+      const here = position(index);
+      const before = position(index - 1);
+      const positions = here && before ? { from: before, to: here } : undefined;
+      options = options.filter((bar) => !bad(moveFindings(context, previous, bar, positions), strict));
       if (index === notes.length - 1) options = options.filter((bar) => !bad(cadenceFindings(context, previous, bar), strict));
       options = options.map((bar) => ({ bar, key: cost(previous, bar) })).sort((x, y) => x.key - y.key).map((x) => x.bar);
     } else {
-      options = [...options].sort(() => random.next() - 0.5);
+      options = options.map((bar) => ({ bar, key: tasteOf(bar) * 2 + random.next() * 6 })).sort((x, y) => x.key - y.key).map((x) => x.bar);
     }
     for (const bar of options) {
       const id = `${index}:${bar.join(',')}`;
@@ -245,17 +412,17 @@ export function solveHarmony({ melody, seed = 0, deadline, errorsOnly = false }:
   const context = contextOf(melody.tonality, melody.voice);
   const build = (bars: Bar[], strict: boolean): HarmonySolution | undefined => {
     const voices = [0, 1, 2, 3].map((voice) => {
-      if (voice === melody.voice) return cantusFirmus(events(melody.pitches));
+      if (voice === melody.voice) return cantusFirmus(slotEvents(melody.pitches, melody.metre, melody.held));
       const pitches: Pitch[] = [];
       for (const bar of bars) {
         const pitch = pitchInKey(melody.tonality, bar[voice] as number);
         if (!pitch) return undefined;
         pitches.push(pitch);
       }
-      return counterpoint(1, events(pitches));
+      return counterpoint(1, slotEvents(pitches, melody.metre));
     });
     if (voices.some((voice) => voice === undefined)) return undefined;
-    return { exercise: exercise({ tonality: melody.tonality, voices: voices as NonNullable<(typeof voices)[number]>[], source: melody.source }), strict };
+    return { exercise: exercise({ tonality: melody.tonality, voices: voices as NonNullable<(typeof voices)[number]>[], source: melody.source, ...(melody.metre ? { metre: melody.metre } : {}) }), strict };
   };
   for (const strict of errorsOnly ? [false] : [true, false]) {
     const bars = search(melody, context, strict, seed, deadline);

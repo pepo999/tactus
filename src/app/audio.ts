@@ -25,6 +25,8 @@ import {
 /** The oscillators: each a polyphonic synth with its own waveform and envelope, all going through the limiter. */
 interface Instrument {
   readonly synths: Tone.PolySynth[];
+  /** The waveform and envelope each synth was last given: `set` rebuilds the oscillators of every voice, even those still fading out, which is heard as a click. */
+  applied: string[];
   /** Whether each is on and its pitch offset, as last applied (read when a note is played). */
   offsets: { on: boolean; semitones: number; cents: number }[];
 }
@@ -69,7 +71,7 @@ function buildInstrument(settings: SoundSettings): Instrument {
     synth.connect(limiter as Tone.Limiter);
     return synth;
   });
-  return { synths, offsets: [] };
+  return { synths, offsets: [], applied: settings.oscillators.map((o) => JSON.stringify([o.waveform, o.envelope])) };
 }
 
 /** What a player of notes needs: sound one note on every oscillator that is on. */
@@ -84,7 +86,11 @@ export function applySound(settings: SoundSettings): Sound {
   const onCount = settings.oscillators.filter((o) => o.on).length;
   settings.oscillators.forEach((o, index) => {
     const synth = current.synths[index] as Tone.PolySynth;
-    synth.set({ oscillator: oscillatorFor(o.waveform), envelope: o.envelope });
+    const shape = JSON.stringify([o.waveform, o.envelope]);
+    if (current.applied[index] !== shape) {
+      synth.set({ oscillator: oscillatorFor(o.waveform), envelope: o.envelope });
+      current.applied[index] = shape;
+    }
     synth.volume.value = levelOf(o, onCount);
   });
   current.offsets = settings.oscillators.map((o) => ({ on: o.on, semitones: o.semitones, cents: o.cents }));
@@ -168,6 +174,20 @@ export interface RhythmPlayback {
 }
 
 /**
+ * The `performance.now()` time at which something scheduled at context time `contextTime` is heard. The browser's own pairing of
+ * the two clocks (`getOutputTimestamp`) is used when it has one, because it already includes the delay of the output device;
+ * otherwise the current time and the reported output latency. (Before, the look-ahead of Tone was left out, which put every tap
+ * 100 ms late.)
+ */
+function heardAt(contextTime: number): number {
+  const raw = Tone.getContext().rawContext as AudioContext;
+  const stamp = typeof raw.getOutputTimestamp === 'function' ? raw.getOutputTimestamp() : undefined;
+  if (stamp && stamp.contextTime && stamp.performanceTime) return stamp.performanceTime + (contextTime - stamp.contextTime) * 1000;
+  const latency = Number(raw.outputLatency ?? 0) || 0;
+  return performance.now() + (contextTime - raw.currentTime + latency) * 1000;
+}
+
+/**
  * Plays the count-in and the passes of a rhythm: clicks on the beats and, if asked, the notes of the rhythm. Resolves when
  * it has been scheduled, with the `performance.now()` time at which the heard start (second 0 of the playback) happens, so
  * taps can be put on the same clock; the delay of the output device is included.
@@ -197,11 +217,10 @@ export async function playRhythm(rhythm: RhythmPlayback, settings: SoundSettings
     transport.schedule((time) => Tone.getDraw().schedule(() => onEnd?.(), time), countIn + rhythm.passSeconds + 0.5);
   }
   const lead = 0.15;
+  // `Tone.now()` is the context time plus Tone's look-ahead (0.1 s), and an event scheduled at `audioStart` is heard at that context time
   const audioStart = Tone.now() + lead;
-  const latency = Number((Tone.getContext().rawContext as AudioContext).outputLatency ?? 0) || 0;
-  const startedAt = performance.now() + (audioStart - Tone.now() + latency) * 1000;
   transport.start(audioStart);
-  return { startedAt };
+  return { startedAt: heardAt(audioStart) };
 }
 
 // ---------------------------------------------------------------- the metronome

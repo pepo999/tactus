@@ -4,6 +4,8 @@
 import type { Quality } from '../core';
 import type { RuleId, Violation } from './types';
 
+const where = (v: Violation): string => (Number(v.params.beat) > 0 ? `Bar ${v.params.bar}, beat ${v.params.beat}` : `Bar ${v.params.bar}`);
+
 const NUMBER_NAMES: Record<number, string> = {
   1: 'unison',
   2: 'second',
@@ -157,32 +159,33 @@ const MESSAGES: Record<RuleId, (violation: Violation) => string> = {
   voiceSpacing: (v) => `The voices are a ${intervalOf(v)} apart: better to stay within a tenth.`,
   voiceCrossing: () => 'The voices cross: better to avoid it.',
   // harmony
-  unknownChord: (v) => `Bar ${v.params.bar}: the notes do not make a chord of the key (the chords used are the main degrees and the dominant seventh).`,
-  missingThird: (v) => `Bar ${v.params.bar}: the chord has no third, which gives it its major or minor character.`,
-  leadingToneDoubled: (v) => `Bar ${v.params.bar}: the leading tone is doubled; it should rise to the tonic in two voices, and that would give parallel octaves.`,
-  seventhDoubled: (v) => `Bar ${v.params.bar}: the seventh of the chord is doubled; it is a dissonance and should be used only once.`,
-  harmonyParallel: (v) => `Bar ${v.params.bar}: parallel ${v.params.kind === 'fifth' ? 'fifths' : 'octaves'} between ${voiceName(v.params.voice)} and ${voiceName(v.params.voice2)}.`,
+  unknownChord: (v) => `${where(v)}: the notes do not make a chord of the key (the chords used are the main degrees and the dominant seventh).`,
+  missingThird: (v) => `${where(v)}: the chord has no third, which gives it its major or minor character.`,
+  leadingToneDoubled: (v) => `${where(v)}: the leading tone is doubled; it should rise to the tonic in two voices, and that would give parallel octaves.`,
+  seventhDoubled: (v) => `${where(v)}: the seventh of the chord is doubled; it is a dissonance and should be used only once.`,
+  harmonyParallel: (v) => `${where(v)}: parallel ${v.params.kind === 'fifth' ? 'fifths' : 'octaves'} between ${voiceName(v.params.voice)} and ${voiceName(v.params.voice2)}.`,
   harmonyLeap: (v) =>
-    `Bar ${v.params.bar}: ${voiceName(v.params.voice)} makes an unsingable leap (${
+    `${where(v)}: ${voiceName(v.params.voice)} makes an unsingable leap (${
       v.params.reason === 'wide' ? 'wider than an octave' : v.params.reason === 'seventh' ? 'a seventh' : v.params.reason === 'tritone' ? 'a tritone' : 'an augmented second'
     }).`,
-  leadingToneResolution: (v) => `Bar ${v.params.bar}: the leading tone (${voiceName(v.params.voice)}) must rise to the tonic going from the dominant to the tonic.`,
-  seventhResolution: (v) => `Bar ${v.params.bar}: the seventh (${voiceName(v.params.voice)}) must fall by step in the next chord.`,
+  leadingToneResolution: (v) => `${where(v)}: the leading tone (${voiceName(v.params.voice)}) must rise to the tonic going from the dominant to the tonic.`,
+  seventhResolution: (v) => `${where(v)}: the seventh (${voiceName(v.params.voice)}) must fall by step in the next chord.`,
   harmonyCadence: (v) =>
     v.params.reason === 'final'
       ? 'The exercise must end on the tonic chord.'
       : 'The final tonic chord must be preceded by the dominant (V or V7): it is the perfect cadence.',
-  leadingToneFrustrated: (v) => `Bar ${v.params.bar}: the leading tone in an inner voice (${voiceName(v.params.voice)}) falls to the fifth of the tonic: Bach does it often, here it is accepted.`,
-  contraryPerfect: (v) => `Bar ${v.params.bar}: ${v.params.kind === 'fifth' ? 'fifths' : 'octaves'} in contrary motion between ${voiceName(v.params.voice)} and ${voiceName(v.params.voice2)}: some treatises forbid them.`,
-  hiddenPerfect: (v) => `Bar ${v.params.bar}: hidden ${v.params.kind === 'fifth' ? 'fifth' : 'octave'} between the outer voices (similar motion with a leap of the soprano).`,
-  harmonyCrossing: (v) => `Bar ${v.params.bar}: ${voiceName(v.params.voice)} and ${voiceName(v.params.voice2)} cross.`,
-  harmonyOverlap: (v) => `Bar ${v.params.bar}: ${voiceName(v.params.voice)} goes past the previous note of the neighbouring voice.`,
-  harmonySpacing: (v) => `Bar ${v.params.bar}: ${voiceName(v.params.voice)} and ${voiceName(v.params.voice2)} are more than an octave apart.`,
-  outOfRange: (v) => `Bar ${v.params.bar}: the note of ${voiceName(v.params.voice)} is outside the range of the voice.`,
-  doubledThird: (v) => `Bar ${v.params.bar}: the third of a major chord is doubled; better to double the root.`,
-  sixFour: (v) => `Bar ${v.params.bar}: a six-four chord outside the cadence (tonic six-four before the dominant).`,
-  diminishedRoot: (v) => `Bar ${v.params.bar}: a diminished chord in root position; it is usually used in first inversion.`,
-  innerLeap: (v) => `Bar ${v.params.bar}: ${voiceName(v.params.voice)} leaps more than a fifth; inner voices should move gently.`,
+  leadingToneFrustrated: (v) => `${where(v)}: the leading tone in an inner voice (${voiceName(v.params.voice)}) falls to the fifth of the tonic: Bach does it often, here it is accepted.`,
+  contraryPerfect: (v) => `${where(v)}: ${v.params.kind === 'fifth' ? 'fifths' : 'octaves'} in contrary motion between ${voiceName(v.params.voice)} and ${voiceName(v.params.voice2)}: some treatises forbid them.`,
+  hiddenPerfect: (v) => `${where(v)}: hidden ${v.params.kind === 'fifth' ? 'fifth' : 'octave'} between the outer voices (similar motion with a leap of the soprano).`,
+  harmonyCrossing: (v) => `${where(v)}: ${voiceName(v.params.voice)} and ${voiceName(v.params.voice2)} cross.`,
+  harmonyOverlap: (v) => `${where(v)}: ${voiceName(v.params.voice)} goes past the previous note of the neighbouring voice.`,
+  harmonySpacing: (v) => `${where(v)}: ${voiceName(v.params.voice)} and ${voiceName(v.params.voice2)} are more than an octave apart.`,
+  outOfRange: (v) => `${where(v)}: the note of ${voiceName(v.params.voice)} is outside the range of the voice.`,
+  doubledThird: (v) => `${where(v)}: the third of a major chord is doubled; better to double the root.`,
+  sixFour: (v) => `${where(v)}: a six-four chord outside the cadence (tonic six-four before the dominant).`,
+  diminishedRoot: (v) => `${where(v)}: a diminished chord in root position; it is usually used in first inversion.`,
+  innerLeap: (v) => `${where(v)}: ${voiceName(v.params.voice)} leaps more than a fifth; inner voices should move gently.`,
+  harmonyRepeatedOverBar: (v) => `${where(v)}: the same chord on the last beat and on the downbeat of the bar: it sounds like one chord held over the bar line. Change the chord or the position of the notes.`,
   finalInversion: () => 'The final chord is inverted: the final tonic is usually in root position.',
 };
 

@@ -341,6 +341,8 @@ generating cantus firmus.** Never duplicate rules between checker and generator.
   also shows a pupil mistake with the wrong notes in red), and how the score works. First species in three and
   four voices has its own page. The exercise screen is hidden below it, with its notes and scroll position kept.
 
+- The "new" buttons (Nuovo canto fermo, Nuova melodia in the dictation and in Armonia, Nuovo ritmo) sit at the top of the page right under the setup (owner's request, as in the solfeggio), not at the bottom; the solution/answer button stays at the bottom with "Correggi". A refresh icon in the header next to the gear was considered and not done (the owner asked whether it would be clear enough).
+
 ## Playback controls and playhead (owner's request, built)
 - Counterpoint exercise, Armonia and melodic dictation have play / pause / stop as icon buttons (`transportButton` in `src/app/player.ts`;
   `play` = filled triangle for "all", `playPart` = outlined triangle with the lower half filled for "only part": counterpoint, written voices,
@@ -364,6 +366,9 @@ generating cantus firmus.** Never duplicate rules between checker and generator.
   screen) takes the colour chosen for the note heard (twelve colour pickers on the page, "Ripristina i colori"), the text turns black or white for contrast (`textOn`).
 - The tuner needs a secure context for the microphone (https, localhost or the Capacitor app): the installed web app from GitHub Pages is https and works offline after the first
   opening, the microphone itself needs no network.
+
+- Sensitivity (owner's request, the tuner only heard loud notes): the silence gate of `detectPitch` is 0.0012 RMS (it was 0.008), the clarity needed 0.8 (was 0.85), and the microphone uses automatic gain
+  (on; echo cancellation and noise suppression stay off). The YIN measure does not depend on the level, so only the gate mattered.
 
 ## Progress (owner's design, built: "I miei progressi")
 - Home entry "I miei progressi" (`src/app/screens/progress.ts`): a time series for each skill (counterpoint with a dropdown for species and voices;
@@ -404,6 +409,25 @@ generating cantus firmus.** Never duplicate rules between checker and generator.
   ranges (`core/voiceRanges.ts`); only contrary motion in the score; v1 reduces a famous melody to its beat notes and every chord is a semibreve
   (keeping the melody's rhythm, with passing notes, is a next step); a melody in the bass; no secondary dominants, no seventh chords but V7,
   cadential 6/4 only; Lieder need a metre before they can be used; four staves vs a grand staff; the tenor is written in the bass clef.
+
+### Armonia with real measures (owner's request, built; rules to be reviewed)
+- New exercises have real measures, like the Bach chorales (owner's decisions): **4/4 and 3/4 only**; **strictly one chord per beat** (a melody minim spans two chords, and the
+  chord may change while the note is held; the last bar is ONE slot, a single chord: a semibreve in 4/4, a dotted minim in 3/4); an optional **upbeat** ("levare", the incomplete first bar
+  counted as bar 0; the first full bar is bar 1; setup "Levare": none, 1 or 2 beats). Old saves and old famous melodies (one chord per bar, no metre) still load and behave as before.
+- Model: `core/timeSignature.ts` (`Metre {beats, upbeat}`, `slotCount`, `slotPosition` -> bar, beat, strong, final, upbeat; beat 3 of 4/4 is strong; `Exercise.metre?`). Every voice has one
+  event per slot (a crotchet, the last the whole bar); the melody keeps its long notes as tied crotchets (`HarmonyMelody.held`, the user's voices are crotchets with no ties). So event
+  index = slot index in every voice, and the rules/solver work on slots as before. The notation draws the time signature and the short first bar (`metreOptions` in `notation/model.ts`).
+- Rules (`rules/harmony.ts`, `slotFindings(context, bar, {previous, next, position})`, `moveFindings(..., positions)`): new suggestion `harmonyRepeatedOverBar` (same chord on the last beat of a
+  bar and on the next downbeat; not after the upbeat, not into the last chord); the 6/4 is accepted as cadential (tonic 6/4 before the dominant, on a strong beat) and, on a weak beat, as a
+  passing or neighbour chord (bass by step in one direction, or staying); otherwise a suggestion; a held seventh in the same V7 chord is not asked to resolve (V7 -> V with the seventh
+  disappearing stays an error). Findings say "Bar b, beat n" (`params.bar`, `params.beat`; beat 0 = the final bar).
+- Generator: `generateMeasuredMelody` (bars cut into notes of 1-4 beats by `BAR_PATTERNS`, mostly steps, ends 2-1 or 7-1 in a whole bar); `solveHarmony` is the same search over slots (cached
+  candidate lists by melody note, a taste order that tries I, IV, V and root position first: only the order, never what is allowed); measured: all solutions strict (no suggestions) in
+  under 50 ms in a benchmark of 72 melodies. Famous melodies: `famousMeasuredMelodies` reduces the chorales and lieder (4/4 or 3/4 read from the bar length) to the note sounding on each
+  beat, cut at a bar line where a tonic note follows a dominant-chord note, at most 21 slots, shown as "..., semplificata" ("simplified"); 182 of them, about 92% harmonizable. The job
+  `harmonyMelody` takes `metre`; "Nuova melodia" picks a random metre (30% with an upbeat) and a famous one 40% of the time (a famous melody brings its own metre and key).
+- Saved with `SavedEditor.metre` (optional, strict: the durations must fit the metre, ties only in the given melody); the setup has "Misura" and "Levare".
+- Not done: merging the tied crotchets of the melody into minims in the notation; tying repeated notes of the user's voices; the "no secondary dominants" and other doubts below still stand.
 
 ## Languages (owner's request, built)
 - The app has two languages, Italian (first) and English; the settings screen has "Lingua / Language" at the top (`AppSettings.language`, saved;
@@ -448,6 +472,11 @@ generating cantus firmus.** Never duplicate rules between checker and generator.
   they lead into. Latency: the output delay of the audio context is added to the start time, and a setting "Ritardo del tocco"
   (`AppSettings.tapOffset`, ms, -300..300) corrects the rest. Tempo is the general one (with the box on the screen).
   Real phone testing is needed for the grace time, latency and the sight-reading view.
+  Update (owner's requests, supersede the passes/loop described above): the rhythm is played ONCE (`loop: false`): four count-in beats, the rhythm, then at its end (+ the grace time for the last
+  tap) the taps are judged and the playback stops; no repetition, no attempt counter. Timing bug found on the owner's phone (about 90% of the notes judged wrong): the heard start of the playback
+  (`startedAt`) left out Tone's look-ahead (0.1 s) and relied on `outputLatency`, so every tap was about 100 ms late; now `heardAt` in `app/audio.ts` uses `AudioContext.getOutputTimestamp()` (the browser's
+  own pairing of the audio and `performance.now()` clocks, output delay included), with the old way as a fallback. After a run the screen also shows the median lateness of the taps and a button that adds it to
+  the "Ritardo del tocco" setting (`showDrift`). The name stays "Solfeggio ritmico" (reading and playing a written rhythm; a "dettato ritmico" would be hearing and writing it).
 - Exercise types, in this order of implementation:
   1. Melodic intervals (ascending, descending), identify the interval.
   2. Harmonic intervals (two notes together).

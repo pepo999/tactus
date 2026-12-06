@@ -110,6 +110,7 @@ h3 {
 }
 
 .back {
+  flex: none;
   font: inherit;
   font-size: 1.3rem;
   width: 2.5rem;
@@ -774,7 +775,7 @@ details summary {
 .primary.big { min-width: 10rem; padding: 0.9rem 2rem; font-size: 1.2rem; }
 .row.check { grid-template-columns: 1.6rem 1fr; }
 
-.metro-tap { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0.3rem; width: 100%; min-height: 9rem; margin: 0.8rem 0; font-size: 1.5rem; font-family: inherit; color: inherit; background: var(--card, transparent); border: 2px dashed currentColor; border-radius: var(--radius); touch-action: manipulation; user-select: none; -webkit-user-select: none; }
+.metro-tap { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0.3rem; width: 100%; min-height: 9rem; margin: 0.8rem 0; font-size: 1.5rem; font-family: inherit; color: inherit; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); touch-action: manipulation; user-select: none; -webkit-user-select: none; }
 .metro-tap:active { background: var(--accent, currentColor); color: #fff; }
 .metro-tap small { font-size: 0.8rem; opacity: 0.7; }
 

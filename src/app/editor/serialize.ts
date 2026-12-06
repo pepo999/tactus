@@ -8,7 +8,11 @@ import {
   cantusFirmusOf,
   duration,
   exercise,
+  parseMetre,
+  slotDuration,
+  barsOfSlots,
   type Alter,
+  type Metre,
   type Pitch,
   type Source,
   type Species,
@@ -32,6 +36,8 @@ export interface SavedEditor {
   readonly keepRegister?: boolean;
   readonly tonality: Tonality;
   readonly source: Source;
+  /** Harmony with real measures: one chord per beat (see `core/timeSignature.ts`); absent in every other exercise. */
+  readonly metre?: Metre;
   readonly cantus: readonly VoiceEvent[];
   readonly tracks: readonly (readonly (readonly Cell[])[])[];
 }
@@ -46,6 +52,7 @@ export function serializeEditor(state: EditorState): SavedEditor {
     ...(state.keepRegister ? { keepRegister: true } : {}),
     tonality: state.cantus.tonality,
     source: state.cantus.source,
+    ...(state.cantus.metre ? { metre: state.cantus.metre } : {}),
     cantus: cantusFirmusOf(state.cantus).events,
     tracks: state.tracks,
   };
@@ -84,11 +91,11 @@ function sourceOf(value: unknown): Source | undefined {
   return undefined;
 }
 
-/** A length in eighths of a semibreve: 8, 4, 2 or 1. */
+/** A length in eighths of a semibreve: 8, 6 (a dotted minim, the last bar of 3/4), 4, 2 or 1. */
 function unitsOf(value: unknown): number | undefined {
   if (!isObject(value) || !isInt(value.numerator, 1, 8) || !isInt(value.denominator, 1, 8)) return undefined;
   const units = (8 * value.numerator) / value.denominator;
-  return [8, 4, 2, 1].includes(units) ? units : undefined;
+  return [8, 6, 4, 2, 1].includes(units) ? units : undefined;
 }
 
 function contentOf(value: unknown): CellContent | undefined {
@@ -98,13 +105,25 @@ function contentOf(value: unknown): CellContent | undefined {
   return pitch && typeof value.tiedToNext === 'boolean' ? { kind: 'note', pitch, tiedToNext: value.tiedToNext } : undefined;
 }
 
-function cantusOf(value: unknown): VoiceEvent[] | undefined {
-  if (!Array.isArray(value) || value.length < 3 || value.length > 20) return undefined;
+function cantusOf(value: unknown, metre: Metre | undefined): VoiceEvent[] | undefined {
+  if (!Array.isArray(value) || value.length < 3 || value.length > 24) return undefined;
+  // with real measures every event is a beat (the last the whole bar) and the notes the melody holds are tied
+  if (metre && barsOfSlots(metre, value.length) === undefined) return undefined;
   const events: VoiceEvent[] = [];
-  for (const item of value) {
+  for (const [index, item] of value.entries()) {
     const pitch = isObject(item) && item.kind === 'note' ? pitchOf(item.pitch) : undefined;
-    if (!pitch || unitsOf((item as Data).duration) !== 8) return undefined;
-    events.push({ kind: 'note', pitch, duration: duration(1, 1), tiedToNext: false });
+    if (!pitch) return undefined;
+    const units = unitsOf((item as Data).duration);
+    if (metre) {
+      const wanted = slotDuration(metre, index, value.length);
+      if (units === undefined || units !== (8 * wanted.numerator) / wanted.denominator) return undefined;
+      const tied = (item as Data).tiedToNext;
+      if (typeof tied !== 'boolean' || (tied && index === value.length - 1)) return undefined;
+      events.push({ kind: 'note', pitch, duration: wanted, tiedToNext: tied });
+    } else {
+      if (units !== 8) return undefined;
+      events.push({ kind: 'note', pitch, duration: duration(1, 1), tiedToNext: false });
+    }
   }
   return events;
 }
@@ -119,9 +138,11 @@ export function parseEditorState(data: unknown): EditorState | undefined {
     if (active === null) return undefined;
     const tonality = tonalityOf(data.tonality);
     const source = sourceOf(data.source);
-    const events = cantusOf(data.cantus);
+    const metre = data.metre === undefined ? undefined : parseMetre(data.metre);
+    if (data.metre !== undefined && !metre) return undefined;
+    const events = cantusOf(data.cantus, metre);
     if (!tonality || !source || !events) return undefined;
-    const cantus = exercise({ tonality, voices: [cantusFirmus(events)], source });
+    const cantus = exercise({ tonality, voices: [cantusFirmus(events)], source, ...(metre ? { metre } : {}) });
 
     // the cells must be the shape the editor makes for this species, or (species 5) bars of plain values filling the bar
     const template = createEditor(cantus, species as Species, { voices: voices as 2 | 3 | 4, cantusVoice, ...(active === undefined ? {} : { active }), ...(data.keepRegister === true ? { keepRegister: true } : {}) });

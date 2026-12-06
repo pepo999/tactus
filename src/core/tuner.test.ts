@@ -52,7 +52,10 @@ describe('detectPitch', () => {
 
   it('says nothing for silence and for noise', () => {
     expect(detectPitch(new Float32Array(2048), 44100)).toBeUndefined();
-    expect(detectPitch(tone(440, 44100, [1]).map((v) => v * 0.01), 44100)).toBeUndefined();
+    expect(detectPitch(tone(440, 44100, [1]).map((v) => v * 0.0005), 44100)).toBeUndefined(); // far below the level of any instrument
+    // a quiet note is still heard (the gate used to be 0.008, which a phone microphone with a soft instrument does not reach)
+    expect(detectPitch(tone(440, 44100, [1]).map((v) => v * 0.01), 44100)?.frequency).toBeCloseTo(440, 0);
+    expect(detectPitch(tone(440, 44100, [1]).map((v) => v * 0.006), 44100)?.frequency).toBeCloseTo(440, 0);
     const noise = new Float32Array(2048);
     let seed = 7;
     for (let i = 0; i < noise.length; i++) {

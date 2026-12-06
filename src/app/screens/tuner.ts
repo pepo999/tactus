@@ -15,7 +15,7 @@ const SVG_NS = 'http://www.w3.org/2000/svg';
 /** The needle turns this far each side for 50 cents. */
 const NEEDLE_DEGREES = 60;
 /** Readings less clear than this are ignored. */
-const MIN_CLARITY = 0.85;
+const MIN_CLARITY = 0.8;
 
 function svg(name: string, attrs: Record<string, string | number>): SVGElement {
   const element = document.createElementNS(SVG_NS, name);

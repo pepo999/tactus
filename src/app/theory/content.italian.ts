@@ -465,15 +465,15 @@ export const THEORY_MULTI_SPECIES5_IT: SpeciesTheory = {
 export const THEORY_HARMONY_IT: SpeciesTheory = {
   title: 'Armonia a quattro voci',
   summary:
-    'Una voce (soprano, contralto, tenore o basso) è data; le altre tre si scrivono, una nota per battuta. Ogni battuta è un accordo della tonalità (maggiore o minore), riconosciuto dalle note. Le regole comuni a tutti i manuali sono errori; dove i manuali differiscono, la regola è un suggerimento o un’osservazione.',
+    'Una voce (soprano, contralto, tenore o basso) è data; le altre tre si scrivono, con un accordo per ogni movimento (tempo) della battuta, in 4/4 o in 3/4. Ogni accordo è un accordo della tonalità (maggiore o minore), riconosciuto dalle note. Le regole comuni a tutti i manuali sono errori; dove i manuali differiscono, la regola è un suggerimento o un’osservazione.',
   sections: [
     {
       heading: 'Accordi',
       items: [
-        'Le note di ogni battuta devono formare un accordo della tonalità: triadi dei gradi, settima di dominante (V7). Il minore usa la sesta e la settima alzate (V, vii°, IV).',
+        'Le note di ogni movimento devono formare un accordo della tonalità: triadi dei gradi, settima di dominante (V7). Il minore usa la sesta e la settima alzate (V, vii°, IV).',
         'La terza non si omette mai. Si raddoppia di preferenza la fondamentale; la terza raddoppiata in un accordo maggiore è un suggerimento.',
         'La sensibile non si raddoppia (nell’accordo di dominante e in vii°); la settima dell’accordo non si raddoppia.',
-        'Si ammettono i rivolti (6, 6/4); il 6/4 è accettato solo come cadenzale (I 6/4 prima di V), altrimenti è un suggerimento.',
+        'Si ammettono i rivolti (6, 6/4); il 6/4 è accettato come cadenzale (I 6/4 prima di V, su un tempo forte) e, su un tempo debole, come accordo di passaggio o di volta (il basso passa per grado o resta fermo); altrimenti è un suggerimento.',
       ],
     },
     {
@@ -486,8 +486,16 @@ export const THEORY_HARMONY_IT: SpeciesTheory = {
       ],
     },
     {
+      heading: 'Battute e tempi',
+      items: [
+        'Si scrive un accordo per ogni movimento: in 4/4 il primo e il terzo tempo sono forti, in 3/4 solo il primo. L’esercizio può cominciare con un levare (una battuta incompleta, che vale 0; la prima battuta intera è la 1).',
+        'Una nota lunga della melodia data (una minima, per esempio) vale due movimenti: l’accordo può cambiare mentre la nota resta ferma. Una settima che resta ferma nello stesso accordo di settima non deve ancora risolvere.',
+        'Le melodie dei corali e dei lieder sono semplificate: si tiene la nota che suona su ogni movimento.',
+      ],
+    },
+    {
       heading: 'Cadenza',
-      items: ['L’ultimo accordo è la tonica, preceduto dalla dominante; la tonica in stato fondamentale (altrimenti è un suggerimento).'],
+      items: ['L’ultimo accordo è la tonica, preceduto dalla dominante; la tonica in stato fondamentale (altrimenti è un suggerimento). L’ultima battuta è un solo accordo.'],
     },
     {
       heading: 'Suggerimenti',
@@ -495,6 +503,7 @@ export const THEORY_HARMONY_IT: SpeciesTheory = {
         'Quinte e ottave per moto contrario; quinta o ottava tra le voci estreme per moto retto con un salto del soprano.',
         'Voci incrociate o che superano la nota precedente della voce vicina; voci superiori a più di un’ottava di distanza; salti larghi nelle voci interne; voci fuori dalla loro estensione.',
         'La fondamentale al basso nell’accordo di settimo grado diminuito.',
+        'Lo stesso accordo sull’ultimo movimento di una battuta e sul primo della successiva (non dopo il levare): sembra un accordo solo, tenuto oltre la stanghetta.',
       ],
     },
     {

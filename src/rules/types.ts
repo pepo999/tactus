@@ -79,7 +79,8 @@ export type RuleId =
   | 'sixFour'
   | 'diminishedRoot'
   | 'innerLeap'
-  | 'finalInversion';
+  | 'finalInversion'
+  | 'harmonyRepeatedOverBar';
 
 /** A note in the exercise: the event at `eventIndex` in the voice at `voiceIndex`. */
 export interface NoteRef {

@@ -1,6 +1,6 @@
 /**
  * The microphone, for the tuner: asks for it (only after a tap), and calls back with a window of samples about 30 times a second.
- * The browser's echo cancellation, noise suppression and automatic gain are turned off: they change the pitch and the level.
+ * Echo cancellation and noise suppression are turned off (they change the pitch); automatic gain is on, so a quiet instrument is still heard.
  * Nothing is recorded or kept; the samples go straight to the pitch detector.
  */
 export type MicrophoneError = 'unsupported' | 'denied' | 'failed';
@@ -16,7 +16,7 @@ export async function startMicrophone(onFrame: (samples: Float32Array, sampleRat
   if (!navigator.mediaDevices?.getUserMedia) throw 'unsupported' satisfies MicrophoneError;
   let stream: MediaStream;
   try {
-    stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false } });
+    stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: true } });
   } catch (error) {
     const name = (error as DOMException).name;
     throw (name === 'NotAllowedError' || name === 'SecurityError' ? 'denied' : 'failed') satisfies MicrophoneError;

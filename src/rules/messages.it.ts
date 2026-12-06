@@ -5,6 +5,8 @@
 import type { Quality } from '../core';
 import type { RuleId, Violation } from './types';
 
+const where = (v: Violation): string => (Number(v.params.beat) > 0 ? `Battuta ${v.params.bar}, movimento ${v.params.beat}` : `Battuta ${v.params.bar}`);
+
 const NUMBER_NAMES: Record<number, string> = {
   1: 'unisono',
   2: 'seconda',
@@ -152,32 +154,33 @@ const MESSAGES: Record<RuleId, (violation: Violation) => string> = {
   voiceSpacing: (v) => `Le voci sono a distanza di ${intervalOf(v)}: meglio restare entro la decima.`,
   voiceCrossing: () => 'Le voci si incrociano: meglio evitarlo.',
   // harmony
-  unknownChord: (v) => `Battuta ${v.params.bar}: le note non formano un accordo della tonalità (accordi usati: gradi principali e settima di dominante).`,
-  missingThird: (v) => `Battuta ${v.params.bar}: all’accordo manca la terza, che gli dà il carattere maggiore o minore.`,
-  leadingToneDoubled: (v) => `Battuta ${v.params.bar}: la sensibile è raddoppiata; dovrebbe salire alla tonica in due voci, e si avrebbero ottave parallele.`,
-  seventhDoubled: (v) => `Battuta ${v.params.bar}: la settima dell’accordo è raddoppiata; è una dissonanza e va usata una volta sola.`,
-  harmonyParallel: (v) => `Battuta ${v.params.bar}: ${v.params.kind === 'fifth' ? 'quinte' : 'ottave'} parallele tra ${voiceName(v.params.voice)} e ${voiceName(v.params.voice2)}.`,
+  unknownChord: (v) => `${where(v)}: le note non formano un accordo della tonalità (accordi usati: gradi principali e settima di dominante).`,
+  missingThird: (v) => `${where(v)}: all’accordo manca la terza, che gli dà il carattere maggiore o minore.`,
+  leadingToneDoubled: (v) => `${where(v)}: la sensibile è raddoppiata; dovrebbe salire alla tonica in due voci, e si avrebbero ottave parallele.`,
+  seventhDoubled: (v) => `${where(v)}: la settima dell’accordo è raddoppiata; è una dissonanza e va usata una volta sola.`,
+  harmonyParallel: (v) => `${where(v)}: ${v.params.kind === 'fifth' ? 'quinte' : 'ottave'} parallele tra ${voiceName(v.params.voice)} e ${voiceName(v.params.voice2)}.`,
   harmonyLeap: (v) =>
-    `Battuta ${v.params.bar}: ${voiceName(v.params.voice)} fa un salto non cantabile (${
+    `${where(v)}: ${voiceName(v.params.voice)} fa un salto non cantabile (${
       v.params.reason === 'wide' ? 'oltre l’ottava' : v.params.reason === 'seventh' ? 'di settima' : v.params.reason === 'tritone' ? 'di tritono' : 'di seconda aumentata'
     }).`,
-  leadingToneResolution: (v) => `Battuta ${v.params.bar}: la sensibile (${voiceName(v.params.voice)}) deve salire alla tonica nel passaggio dalla dominante alla tonica.`,
-  seventhResolution: (v) => `Battuta ${v.params.bar}: la settima (${voiceName(v.params.voice)}) deve scendere di grado nell’accordo seguente.`,
+  leadingToneResolution: (v) => `${where(v)}: la sensibile (${voiceName(v.params.voice)}) deve salire alla tonica nel passaggio dalla dominante alla tonica.`,
+  seventhResolution: (v) => `${where(v)}: la settima (${voiceName(v.params.voice)}) deve scendere di grado nell’accordo seguente.`,
   harmonyCadence: (v) =>
     v.params.reason === 'final'
       ? 'L’esercizio deve finire sull’accordo di tonica.'
       : 'L’accordo di tonica finale deve essere preceduto dalla dominante (V o V7): è la cadenza perfetta.',
-  leadingToneFrustrated: (v) => `Battuta ${v.params.bar}: la sensibile in una voce interna (${voiceName(v.params.voice)}) scende alla quinta della tonica: Bach lo fa spesso, qui è accettato.`,
-  contraryPerfect: (v) => `Battuta ${v.params.bar}: ${v.params.kind === 'fifth' ? 'quinte' : 'ottave'} per moto contrario tra ${voiceName(v.params.voice)} e ${voiceName(v.params.voice2)}: alcuni trattati le vietano.`,
-  hiddenPerfect: (v) => `Battuta ${v.params.bar}: ${v.params.kind === 'fifth' ? 'quinta' : 'ottava'} nascosta tra le voci esterne (moto retto con salto del soprano).`,
-  harmonyCrossing: (v) => `Battuta ${v.params.bar}: ${voiceName(v.params.voice)} e ${voiceName(v.params.voice2)} si incrociano.`,
-  harmonyOverlap: (v) => `Battuta ${v.params.bar}: ${voiceName(v.params.voice)} supera la nota precedente della voce vicina.`,
-  harmonySpacing: (v) => `Battuta ${v.params.bar}: ${voiceName(v.params.voice)} e ${voiceName(v.params.voice2)} distano più di un’ottava.`,
-  outOfRange: (v) => `Battuta ${v.params.bar}: la nota di ${voiceName(v.params.voice)} è fuori dall’estensione della voce.`,
-  doubledThird: (v) => `Battuta ${v.params.bar}: la terza di un accordo maggiore è raddoppiata; meglio raddoppiare la fondamentale.`,
-  sixFour: (v) => `Battuta ${v.params.bar}: accordo di quarta e sesta fuori dalla cadenza (tonica di quarta e sesta prima della dominante).`,
-  diminishedRoot: (v) => `Battuta ${v.params.bar}: accordo diminuito in stato fondamentale; di solito si usa in primo rivolto.`,
-  innerLeap: (v) => `Battuta ${v.params.bar}: ${voiceName(v.params.voice)} salta più di una quinta; le voci interne dovrebbero muoversi con dolcezza.`,
+  leadingToneFrustrated: (v) => `${where(v)}: la sensibile in una voce interna (${voiceName(v.params.voice)}) scende alla quinta della tonica: Bach lo fa spesso, qui è accettato.`,
+  contraryPerfect: (v) => `${where(v)}: ${v.params.kind === 'fifth' ? 'quinte' : 'ottave'} per moto contrario tra ${voiceName(v.params.voice)} e ${voiceName(v.params.voice2)}: alcuni trattati le vietano.`,
+  hiddenPerfect: (v) => `${where(v)}: ${v.params.kind === 'fifth' ? 'quinta' : 'ottava'} nascosta tra le voci esterne (moto retto con salto del soprano).`,
+  harmonyCrossing: (v) => `${where(v)}: ${voiceName(v.params.voice)} e ${voiceName(v.params.voice2)} si incrociano.`,
+  harmonyOverlap: (v) => `${where(v)}: ${voiceName(v.params.voice)} supera la nota precedente della voce vicina.`,
+  harmonySpacing: (v) => `${where(v)}: ${voiceName(v.params.voice)} e ${voiceName(v.params.voice2)} distano più di un’ottava.`,
+  outOfRange: (v) => `${where(v)}: la nota di ${voiceName(v.params.voice)} è fuori dall’estensione della voce.`,
+  doubledThird: (v) => `${where(v)}: la terza di un accordo maggiore è raddoppiata; meglio raddoppiare la fondamentale.`,
+  sixFour: (v) => `${where(v)}: accordo di quarta e sesta fuori dalla cadenza (tonica di quarta e sesta prima della dominante).`,
+  diminishedRoot: (v) => `${where(v)}: accordo diminuito in stato fondamentale; di solito si usa in primo rivolto.`,
+  innerLeap: (v) => `${where(v)}: ${voiceName(v.params.voice)} salta più di una quinta; le voci interne dovrebbero muoversi con dolcezza.`,
+  harmonyRepeatedOverBar: (v) => `${where(v)}: lo stesso accordo sull’ultimo movimento e sul primo della battuta sembra un solo accordo tenuto oltre la stanghetta. Cambia accordo o posizione delle note.`,
   finalInversion: () => 'L’accordo finale è rivoltato: la tonica finale è di solito in stato fondamentale.',
 };
 

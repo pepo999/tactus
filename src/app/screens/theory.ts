@@ -8,7 +8,7 @@ import type { HarmonyMelody } from '../../generator';
 import type { Screen } from '../context';
 import { h } from '../dom';
 import { icon } from '../icons';
-import { buildNotation } from '../notation/model';
+import { buildNotation, metreOptions } from '../notation/model';
 import { createNotationView } from '../notation/view';
 import { SCORE_RULES, THEORY_IT, THEORY_LABELS, THEORY_MULTI_IT, THEORY_MULTI_SPECIES2_IT, THEORY_MULTI_SPECIES3_IT, THEORY_MULTI_SPECIES4_IT, THEORY_MULTI_SPECIES5_IT, THEORY_HARMONY_IT } from '../theory/content.it';
 import { examplesFor, type TheoryExample } from '../theory/examples';
@@ -68,7 +68,7 @@ export function harmonyTheoryScreen(melody: HarmonyMelody): Screen {
       (found) => {
         if (!found) return pending.replaceWith(h('p', { class: 'muted small' }, THEORY_LABELS.noExample));
         const view = createNotationView(undefined, () => 'full');
-        view.show(buildNotation(found.exercise.voices, found.exercise.tonality), undefined);
+        view.show(buildNotation(found.exercise.voices, found.exercise.tonality, found.exercise.metre ? metreOptions(found.exercise.metre) : undefined), undefined);
         pending.replaceWith(h('section', { class: 'card' }, view.element, h('p', { class: 'muted small' }, THEORY_LABELS.generated)));
       },
       () => pending.replaceWith(h('p', { class: 'muted small' }, THEORY_LABELS.noExample)),

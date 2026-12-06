@@ -8,7 +8,7 @@
  * doubts for the owner in CLAUDE.md. Each local rule works on one chord or one move between two chords (`slotFindings`,
  * `moveFindings`), so the solver can test a candidate chord with the very same functions (rules are never copied).
  */
-import { midi, STEP_SEMITONES, tonicOf, VOICE_RANGES, type Exercise, type Tonality } from '../core';
+import { barsOfSlots, midi, slotPosition, STEP_SEMITONES, tonicOf, VOICE_RANGES, type Exercise, type SlotPosition, type Tonality } from '../core';
 import { violation } from './helpers';
 import { scoreExercise, SCORING, type Score } from './score';
 import type { NoteRef, Violation } from './types';
@@ -159,8 +159,28 @@ const finding = (ruleId: Violation['ruleId'], severity: Violation['severity'], v
 
 const analyseBar = (context: HarmonyContext, bar: Bar): ChordAnalysis | undefined => analyseChord(context.table, bar, bar[3]);
 
-/** What is wrong with one chord, on its own (`next` is the chord after it, when there is one: a 6/4 before the dominant is cadential). */
-export function slotFindings(context: HarmonyContext, bar: Bar, next?: Bar): Finding[] {
+/** What a chord is judged against besides its own notes: its neighbours and, with real measures, where it falls in the bar. */
+export interface SlotSurroundings {
+  readonly previous?: Bar;
+  readonly next?: Bar;
+  readonly position?: SlotPosition;
+}
+
+/** The bass goes to this chord and on from it by step in one direction (a passing chord), or stays (a neighbour or pedal). */
+function bassPassesOrStays(previous: Bar, bar: Bar, next: Bar): boolean {
+  const toHere = bar[3] - previous[3];
+  const fromHere = next[3] - bar[3];
+  if (toHere === 0 && fromHere === 0) return true;
+  return Math.abs(toHere) <= 2 && Math.abs(fromHere) <= 2 && toHere !== 0 && Math.sign(toHere) === Math.sign(fromHere);
+}
+
+/**
+ * What is wrong with one chord, on its own (`around` has the chords before and after it and, with real measures, its place in
+ * the bar). A six-four chord is accepted as cadential (the tonic six-four before the dominant; with measures on a strong beat),
+ * and, with measures, as a passing or neighbour chord on a weak beat (owner's decision); any other is a suggestion.
+ */
+export function slotFindings(context: HarmonyContext, bar: Bar, around: SlotSurroundings | Bar = {}): Finding[] {
+  const { previous, next, position }: SlotSurroundings = Array.isArray(around) ? { next: around as unknown as Bar } : (around as SlotSurroundings);
   const found: Finding[] = [];
   const analysis = analyseBar(context, bar);
   const all = [0, 1, 2, 3];
@@ -177,7 +197,9 @@ export function slotFindings(context: HarmonyContext, bar: Bar, next?: Bar): Fin
   if (chord.diminished && analysis.inversion === 0) found.push(finding('diminishedRoot', 'suggestion', [3]));
   if (!chord.seventh && analysis.inversion === 2) {
     const nextAnalysis = next ? analyseBar(context, next) : undefined;
-    if (!(chord.tonic && nextAnalysis?.chord.dominant)) found.push(finding('sixFour', 'suggestion', [3]));
+    const cadential = chord.tonic && nextAnalysis?.chord.dominant === true && (!position || position.strong);
+    const passing = position !== undefined && !position.strong && previous !== undefined && next !== undefined && bassPassesOrStays(previous, bar, next);
+    if (!cadential && !passing) found.push(finding('sixFour', 'suggestion', [3]));
   }
   for (let voice = 0; voice < 4; voice++) {
     const [low, high] = VOICE_RANGES[voice] as readonly [number, number];
@@ -207,10 +229,14 @@ function badLeap(context: HarmonyContext, from: number, to: number): string | un
 }
 
 /** What is wrong with the move from one chord to the next (every rule that needs two chords). */
-export function moveFindings(context: HarmonyContext, from: Bar, to: Bar): Finding[] {
+export function moveFindings(context: HarmonyContext, from: Bar, to: Bar, positions?: { readonly from: SlotPosition; readonly to: SlotPosition }): Finding[] {
   const found: Finding[] = [];
   const before = analyseBar(context, from);
   const after = analyseBar(context, to);
+  // the same chord from a weak beat into the next bar's downbeat sounds like one chord stretched over the bar line (not after an upbeat, not into the last chord)
+  if (positions && before && after && positions.to.beat === 1 && positions.to.bar >= 1 && !positions.to.final && !positions.from.upbeat && before.chord.roman === after.chord.roman && before.inversion === after.inversion) {
+    found.push(finding('harmonyRepeatedOverBar', 'suggestion', [3]));
+  }
   for (let upper = 0; upper < 4; upper++) {
     for (let lower = upper + 1; lower < 4; lower++) {
       const first = pitchClassOf((from[upper] as number) - (from[lower] as number));
@@ -258,6 +284,8 @@ export function moveFindings(context: HarmonyContext, from: Bar, to: Bar): Findi
       for (let voice = 0; voice < 4; voice++) {
         if (pitchClassOf(from[voice] as number) !== seventh) continue;
         const step = (from[voice] as number) - (to[voice] as number);
+        // the same seventh chord on the next beat with the seventh held is still the same chord: it has not had to resolve yet
+        if (after?.chord.roman === before.chord.roman && step === 0) continue;
         if (step !== 1 && step !== 2) found.push(finding('seventhResolution', 'error', [voice]));
       }
     }
@@ -289,9 +317,11 @@ export function givenVoiceOf(exercise: Exercise): number {
   return Math.max(0, exercise.voices.findIndex((voice) => voice.role === 'cantusFirmus'));
 }
 
-function place(found: Finding, bar: number): Violation {
-  const notes: NoteRef[] = found.voices.map((voiceIndex) => ({ voiceIndex, eventIndex: bar }));
-  return violation(found.ruleId, found.severity, notes, { ...found.params, bar: bar + 1, voice: found.voices[0] ?? 0, voice2: found.voices[1] ?? -1 });
+/** The finding as a violation on slot `index`; with a position (real measures) `bar` is the bar number and `beat` the beat (0 when the slot is a whole bar). */
+function place(found: Finding, index: number, position?: SlotPosition): Violation {
+  const notes: NoteRef[] = found.voices.map((voiceIndex) => ({ voiceIndex, eventIndex: index }));
+  const where = position ? { bar: position.bar, beat: position.final ? 0 : position.beat } : { bar: index + 1 };
+  return violation(found.ruleId, found.severity, notes, { ...found.params, ...where, voice: found.voices[0] ?? 0, voice2: found.voices[1] ?? -1 });
 }
 
 /** Findings about the cadence: the last chord is the tonic, after the dominant; the tonic in root position. */
@@ -306,19 +336,27 @@ export function cadenceFindings(context: HarmonyContext, penultimate: Bar, last:
   return found;
 }
 
-/** The findings of the whole exercise: chords, moves and the cadence. */
+/** The findings of the whole exercise: chords, moves and the cadence. With a metre every slot is a beat (the last the whole final bar). */
 export function checkHarmony(exercise: Exercise): Violation[] {
   const bars = barsOf(exercise);
   if (!bars || !harmonyScale(exercise.tonality)) return [];
   const context = contextOf(exercise.tonality, givenVoiceOf(exercise));
+  const metre = exercise.metre && barsOfSlots(exercise.metre, bars.length) !== undefined ? exercise.metre : undefined;
+  const at = (index: number): SlotPosition | undefined => (metre ? slotPosition(metre, index, bars.length) : undefined);
   const result: Violation[] = [];
   bars.forEach((bar, index) => {
-    for (const found of slotFindings(context, bar, bars[index + 1])) result.push(place(found, index));
+    const position = at(index);
+    const around: SlotSurroundings = { ...(bars[index - 1] ? { previous: bars[index - 1] as Bar } : {}), ...(bars[index + 1] ? { next: bars[index + 1] as Bar } : {}), ...(position ? { position } : {}) };
+    for (const found of slotFindings(context, bar, around)) result.push(place(found, index, position));
     const next = bars[index + 1];
-    if (next) for (const found of moveFindings(context, bar, next)) result.push(place(found, index + 1));
+    if (next) {
+      const nextPosition = at(index + 1);
+      const positions = position && nextPosition ? { from: position, to: nextPosition } : undefined;
+      for (const found of moveFindings(context, bar, next, positions)) result.push(place(found, index + 1, nextPosition));
+    }
   });
   const last = bars.length - 1;
-  if (last >= 1) for (const found of cadenceFindings(context, bars[last - 1] as Bar, bars[last] as Bar)) result.push(place(found, last));
+  if (last >= 1) for (const found of cadenceFindings(context, bars[last - 1] as Bar, bars[last] as Bar)) result.push(place(found, last, at(last)));
   return result;
 }
 

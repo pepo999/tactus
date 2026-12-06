@@ -1,5 +1,6 @@
 import { durationEquals, formatDuration } from './duration';
 import type { Tonality } from './tonality';
+import type { Metre } from './timeSignature';
 import { totalDuration, type Voice } from './voice';
 
 /**
@@ -16,6 +17,8 @@ export interface Exercise {
   /** Ordered from the highest voice to the lowest. */
   readonly voices: readonly Voice[];
   readonly source: Source;
+  /** The metre of a harmony exercise with one chord per beat; absent in every other exercise (and in harmony with one chord per bar). */
+  readonly metre?: Metre;
 }
 
 /**

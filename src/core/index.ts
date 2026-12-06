@@ -15,3 +15,4 @@ export * from './metronome';
 export * from './voiceRanges';
 export * from './progress';
 export * from './tuner';
+export * from './timeSignature';

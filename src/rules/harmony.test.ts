@@ -93,3 +93,70 @@ describe('four-part harmony', () => {
     expect(checkHarmony(ex)).toEqual([]);
   });
 });
+
+// ---------------------------------------------------------------- real measures: one chord per beat
+
+/** Four voices with a metre: every slot is a beat (a crotchet), the last the whole final bar; a slot is "S A T B" as four notes. */
+function measured(slots: readonly string[], beats: 3 | 4 = 4, upbeat = 0): Exercise {
+  const voices = [0, 1, 2, 3].map((voice) => {
+    const events = slots.map((slot, index) => `${slot.split(' ')[voice]}:${index === slots.length - 1 ? '1' : '1/4'}`.replace(':1', beats === 3 && index === slots.length - 1 ? ':3/4' : ':1'));
+    return events.join(' ');
+  });
+  const line = (text: string) => parseEvents(text);
+  return exercise({
+    tonality: key(parsePitchClass('C'), 'major'),
+    voices: [cantusFirmus(line(voices[0] as string)), counterpoint(1, line(voices[1] as string)), counterpoint(1, line(voices[2] as string)), counterpoint(1, line(voices[3] as string))],
+    source: { kind: 'generated', seed: 0 },
+    metre: { beats, upbeat },
+  });
+}
+
+const I = 'C5 G4 E4 C3';
+const I_OTHER = 'G4 E4 C4 C3';
+const V = 'B4 G4 D4 G3';
+const I64 = 'C5 G4 E4 G3';
+const IV = 'C5 A4 F4 F3';
+
+describe('harmony with real measures', () => {
+  it('flags the same chord from the last beat into the next downbeat, but not after an upbeat nor into the last chord', () => {
+    const across = measured([I, I, I, I, I_OTHER, V, V, V, I]);
+    expect(ids(checkHarmony(across))).toContain('harmonyRepeatedOverBar/suggestion');
+    // the upbeat is one beat: the same chord on it and on the first downbeat is not flagged
+    const afterUpbeat = measured([I, I_OTHER, V, V, V, I], 4, 1);
+    expect(ids(checkHarmony(afterUpbeat))).not.toContain('harmonyRepeatedOverBar/suggestion');
+    // the last chord is not a repeat, whatever came before (the cadence rule has its say)
+    const intoLast = measured([I, I, I, I, V, V, V, V, I]);
+    expect(ids(checkHarmony(intoLast))).not.toContain('harmonyRepeatedOverBar/suggestion');
+  });
+
+  it('accepts a six-four on a weak beat as a passing or neighbour chord, and on a strong beat as cadential', () => {
+    // the bass stays on G: V - I6/4 - V on beat 2 (a neighbour chord over a pedal)
+    const neighbour = measured([V, I64, V, V, I]);
+    expect(ids(checkHarmony(neighbour))).not.toContain('sixFour/suggestion');
+    // the same chord reached and left by leaps of the bass: not passing
+    const leaps = measured(['B4 G4 D4 D3', I64, V, V, I]);
+    expect(ids(checkHarmony(leaps))).toContain('sixFour/suggestion');
+    // the tonic six-four on beat 3, before the dominant: cadential
+    expect(ids(checkHarmony(measured([I, I, I64, V, I])))).not.toContain('sixFour/suggestion');
+    // on a strong beat and not before the dominant: not cadential
+    expect(ids(checkHarmony(measured([I, I, I64, IV, I])))).toContain('sixFour/suggestion');
+  });
+
+  it('does not ask a held seventh to resolve while the same seventh chord goes on', () => {
+    const held = measured(['D5 B4 F4 G3', 'D5 G4 F4 B2', 'C5 G4 E4 C3', V, I]);
+    expect(checkHarmony(held).filter((v) => v.ruleId === 'seventhResolution')).toEqual([]);
+  });
+
+  it('says in which bar and beat a finding is, and none for the whole final bar', () => {
+    const ex = measured([I, I, I, I, I, 'C5 F#4 E4 C3', I, I, I]);
+    const unknown = checkHarmony(ex).find((v) => v.ruleId === 'unknownChord');
+    expect(unknown?.params).toMatchObject({ bar: 2, beat: 2 });
+    const last = checkHarmony(measured([I, I, I, I, I, I, I, I, 'C5 F#4 E4 C3'])).find((v) => v.ruleId === 'unknownChord');
+    expect(last?.params).toMatchObject({ bar: 3, beat: 0 });
+  });
+
+  it('keeps one chord per bar as before when the exercise has no metre', () => {
+    expect(ids(checkHarmony(good()))).toEqual(ids(checkHarmony(good())));
+    expect(checkHarmony(good()).every((v) => v.params.beat === undefined)).toBe(true);
+  });
+});

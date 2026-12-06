@@ -129,7 +129,13 @@ export function createEditor(cantus: Exercise, species: Species, where: Counterp
   const active = chosen ?? (written[0] as number);
   if (!written.includes(active)) throw new RangeError('The active voice must be a voice that is written, not the cantus firmus');
   const barCount = cantusFirmusOf(cantus).events.length;
-  const trackIn = (kind: Species): Track => Array.from({ length: barCount }, (_, bar) => cellsOf(defaultPattern(kind, bar, barCount)));
+  // with real measures (harmony) every event of the melody is a slot of its own length: a beat, the last the whole bar
+  const slotUnits = (bar: number): number => {
+    const event = cantusFirmusOf(cantus).events[bar] as VoiceEvent;
+    return (event.duration.numerator * 8) / event.duration.denominator;
+  };
+  const trackIn = (kind: Species): Track =>
+    Array.from({ length: barCount }, (_, bar) => (cantus.metre ? cellsOf([slotUnits(bar)]) : cellsOf(defaultPattern(kind, bar, barCount))));
   return { species, active, voices, cantusVoice, cantus, tracks: written.map((voice) => trackIn(voice === active ? species : 1)), ...(keepRegister ? { keepRegister } : {}) };
 }
 
@@ -528,7 +534,7 @@ function orderVoices(state: EditorState, make: (voice: number) => Voice | undefi
 /** The whole exercise, ready for the rules engine, when it is complete. */
 export function toExercise(state: EditorState): Exercise | undefined {
   const voices = orderVoices(state, (voice) => toVoice(state, voice));
-  return voices ? exercise({ tonality: state.cantus.tonality, voices, source: state.cantus.source }) : undefined;
+  return voices ? exercise({ tonality: state.cantus.tonality, voices, source: state.cantus.source, ...(state.cantus.metre ? { metre: state.cantus.metre } : {}) }) : undefined;
 }
 
 /**

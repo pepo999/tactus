@@ -27,7 +27,7 @@ export interface DetectOptions {
  * periods of the lowest pitch wanted (2048 samples reach down to about 45 Hz at 44.1 kHz).
  */
 export function detectPitch(samples: Float32Array, sampleRate: number, options: DetectOptions = {}): PitchReading | undefined {
-  const { minHz = 50, maxHz = 2000, threshold = 0.15, minLevel = 0.008 } = options;
+  const { minHz = 50, maxHz = 2000, threshold = 0.15, minLevel = 0.0012 } = options;
   const half = samples.length >> 1;
   let energy = 0;
   for (let i = 0; i < samples.length; i++) energy += (samples[i] as number) ** 2;

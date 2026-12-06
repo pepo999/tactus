@@ -3,14 +3,14 @@
  * run them in a Web Worker (the page stays alive and can show a loader) and the tests can run them directly.
  * Nothing here knows about the page.
  */
-import { seededRandom, type Exercise, type Species, type Tonality } from '../core';
+import { seededRandom, type Exercise, type Metre, type Species, type Tonality } from '../core';
 import { GenerationError, generateCantusFirmus } from './cantusFirmus';
 import type { Solution } from './solver';
 import { solveSpecies1 } from './solver';
 import { solveSpecies2, solveSpecies3, solveSpecies4 } from './solver2';
 import { solveSpecies5 } from './solver5';
 import { hasMultiSolution, solveMulti } from './solverMulti';
-import { famousHarmonyMelodies, generateHarmonyMelody, harmonizable, solveHarmony, type HarmonyMelody, type HarmonySolution } from './harmony';
+import { famousHarmonyMelodies, famousMeasuredMelodies, generateHarmonyMelody, generateMeasuredMelody, harmonizable, solveHarmony, type HarmonyMelody, type HarmonySolution } from './harmony';
 import { hasMultiSpeciesSolution, solveMultiSpecies } from './solverMultiSpecies';
 
 /** Where the cantus firmus is and how many voices there are (the part of an editor arrangement that decides what can be solved). */
@@ -55,6 +55,8 @@ export interface HarmonyMelodyJob {
   /** Try a famous melody first (never the one named in `avoid`, the `work` of its source). */
   readonly famous: boolean;
   readonly avoid?: string;
+  /** With a metre the melody has real measures (one chord per beat, 4/4 or 3/4, maybe an upbeat); without, one note per bar as in the first version. */
+  readonly metre?: Metre;
 }
 
 export interface HarmonySolutionJob {
@@ -129,18 +131,20 @@ const HARMONY_ATTEMPTS = 40;
 const HARMONY_CHECK_SECONDS = 8;
 
 /** A melody that can be harmonized, or undefined when none is found (the caller keeps what it has). */
-export function newHarmonyMelody({ tonality, voice, seed, famous, avoid }: HarmonyMelodyJob): HarmonyMelody | undefined {
+export function newHarmonyMelody({ tonality, voice, seed, famous, avoid, metre }: HarmonyMelodyJob): HarmonyMelody | undefined {
   const check = (melody: HarmonyMelody): boolean => harmonizable(melody, Date.now() + HARMONY_CHECK_SECONDS * 1000);
   if (famous) {
     const random = seededRandom(seed);
-    const pool = famousHarmonyMelodies(voice).filter((melody) => melody.source.kind !== 'published' || melody.source.work !== avoid);
+    // with real measures a famous melody brings its own metre; without, the first version's one note per bar
+    const pool = (metre ? famousMeasuredMelodies(voice) : famousHarmonyMelodies(voice)).filter((melody) => melody.source.kind !== 'published' || melody.source.work !== avoid);
     while (pool.length > 0) {
       const [melody] = pool.splice(random.int(pool.length), 1);
       if (melody && check(melody)) return melody;
     }
   }
   for (let attempt = 0; attempt < HARMONY_ATTEMPTS; attempt++) {
-    const melody = generateHarmonyMelody(tonality, voice, seed + 31 * attempt);
+    const made = seed + 31 * attempt;
+    const melody = metre ? generateMeasuredMelody(tonality, voice, made, { metre }) : generateHarmonyMelody(tonality, voice, made);
     if (melody && check(melody)) return melody;
   }
   return undefined;

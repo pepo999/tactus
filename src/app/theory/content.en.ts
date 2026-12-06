@@ -405,15 +405,15 @@ export const THEORY_MULTI_SPECIES5_IT: SpeciesTheory = {
 export const THEORY_HARMONY_IT: SpeciesTheory = {
   title: 'Four-voice harmony',
   summary:
-    'One voice (soprano, alto, tenor or bass) is given; you write the other three, one note per bar. Every bar is a chord of the key (major or minor), recognised from the notes. The rules shared by all textbooks are errors; where textbooks differ, the rule is a suggestion or a remark.',
+    'One voice (soprano, alto, tenor or bass) is given; you write the other three, with one chord for every beat of the bar, in 4/4 or 3/4. Every chord is a chord of the key (major or minor), recognised from the notes. The rules shared by all textbooks are errors; where textbooks differ, the rule is a suggestion or a remark.',
   sections: [
     {
       heading: 'Chords',
       items: [
-        'The notes of every bar must form a chord of the key: the triads of the degrees, the dominant seventh (V7). The minor key uses the raised sixth and seventh (V, vii°, IV).',
+        'The notes of every beat must form a chord of the key: the triads of the degrees, the dominant seventh (V7). The minor key uses the raised sixth and seventh (V, vii°, IV).',
         'The third is never omitted. The root is preferably doubled; a doubled third in a major chord is a suggestion.',
         'The leading tone is not doubled (in the dominant chord and in vii°); the seventh of the chord is not doubled.',
-        'Inversions are allowed (6, 6/4); the 6/4 is accepted only as a cadential one (I 6/4 before V), otherwise it is a suggestion.',
+        'Inversions are allowed (6, 6/4); the 6/4 is accepted as a cadential one (I 6/4 before V, on a strong beat) and, on a weak beat, as a passing or neighbour chord (the bass moves by step or stays); otherwise it is a suggestion.',
       ],
     },
     {
@@ -426,8 +426,16 @@ export const THEORY_HARMONY_IT: SpeciesTheory = {
       ],
     },
     {
+      heading: 'Bars and beats',
+      items: [
+        'One chord is written for every beat: in 4/4 the first and third beats are strong, in 3/4 only the first. The exercise may begin with an upbeat (an incomplete bar, counted as 0; the first full bar is bar 1).',
+        'A long note of the given melody (a minim, for example) lasts two beats: the chord may change while the note stays. A seventh that is held in the same seventh chord does not have to resolve yet.',
+        'The melodies of chorales and songs are simplified: the note sounding on each beat is kept.',
+      ],
+    },
+    {
       heading: 'Cadence',
-      items: ['The last chord is the tonic, preceded by the dominant; the tonic in root position (otherwise it is a suggestion).'],
+      items: ['The last chord is the tonic, preceded by the dominant; the tonic in root position (otherwise it is a suggestion). The last bar is a single chord.'],
     },
     {
       heading: 'Suggestions',
@@ -435,6 +443,7 @@ export const THEORY_HARMONY_IT: SpeciesTheory = {
         'Fifths and octaves in contrary motion; a fifth or octave between the outer voices by similar motion with a leap of the soprano.',
         'Crossed voices, or voices that go past the previous note of the neighbouring voice; upper voices more than an octave apart; wide leaps in the inner voices; voices outside their range.',
         'The root in the bass of the diminished seventh-degree chord.',
+        'The same chord on the last beat of a bar and on the first beat of the next (not after an upbeat): it sounds like one chord held over the bar line.',
       ],
     },
     {
