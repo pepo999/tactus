@@ -68,6 +68,13 @@ export const settingsScreen: Screen = (context: AppContext) => {
     ...SHEET_VIEWS.map((view) => h('option', { value: view }, it.settings.sheet[view])),
   );
 
+  const playheadSelect = h(
+    'select',
+    { onchange: (event) => context.update({ playhead: (event.target as HTMLSelectElement).value === 'on' }) },
+    h('option', { value: 'on' }, it.settings.playhead.on),
+    h('option', { value: 'off' }, it.settings.playhead.off),
+  );
+
   const presetButtons = SOUND_PRESETS.map((preset) =>
     h(
       'button',
@@ -238,6 +245,7 @@ function tuningControls(read: () => Tuning, write: (next: Tuning) => void) {
     themeSelect.value = theme;
     languageSelect.value = context.settings().language;
     sheetSelect.value = context.settings().sheetView;
+    playheadSelect.value = context.settings().playhead ? 'on' : 'off';
     cards.forEach((c) => c.show(current));
     showOscillator();
   }
@@ -250,6 +258,7 @@ function tuningControls(read: () => Tuning, write: (next: Tuning) => void) {
     h('section', { class: 'card' }, h('h2', {}, it.settings.language), languageSelect),
     h('section', { class: 'card' }, h('h2', {}, it.settings.theme), themeSelect),
     h('section', { class: 'card' }, h('label', { class: 'row' }, h('span', {}, `${it.settings.sheet.label}:`), sheetSelect), h('p', { class: 'muted small' }, it.settings.sheet.hint)),
+    h('section', { class: 'card' }, h('label', { class: 'row' }, h('span', {}, `${it.settings.playhead.label}:`), playheadSelect), h('p', { class: 'muted small' }, it.settings.playhead.hint)),
     h('section', { class: 'card' }, h('h2', {}, it.tempo.label), tempoControl(context)),
     h('section', { class: 'card' }, h('h2', {}, it.tempo.intervals), tempoControl(context, 'intervalTempo')),
     h('section', { class: 'card' }, h('h2', {}, it.tapOffset.label), tapOffsetControl(context)),

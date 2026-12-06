@@ -37,7 +37,7 @@ export function transportButton(name: IconName, label: string, action: () => voi
   return h('button', { class: 'chip transport', 'aria-label': label, title: label, onclick: action }, icon(name));
 }
 
-export function createPlayer(view: NotationView, onChange: () => void): Player {
+export function createPlayer(view: NotationView, onChange: () => void, playheadOn: () => boolean = () => true): Player {
   const playhead = h('div', { class: 'playhead', hidden: '' });
   let state: PlayerState = 'stopped';
   /** Where a pause left off, as a share of the whole music (so a change of tempo does not break it). */
@@ -114,7 +114,8 @@ export function createPlayer(view: NotationView, onChange: () => void): Player {
       set('playing');
       void playNotes(next.notes, sound, finish, from);
       cancelAnimationFrame(frame);
-      frame = requestAnimationFrame(tick);
+      // with the line off nothing is drawn or scrolled while the music plays; the end comes from the audio
+      frame = playheadOn() ? requestAnimationFrame(tick) : 0;
     },
     pause() {
       if (state !== 'playing') return;

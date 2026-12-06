@@ -27,13 +27,15 @@ export interface AppSettings {
   readonly language: Language;
   /** The tuner's "colours" mode and the colour of each note. */
   readonly tuner: TunerSettings;
+  /** Whether a line follows the music on the sheet while it plays (off: nothing moves on the page during playback, easier for a slow phone). */
+  readonly playhead: boolean;
 }
 
 export type SheetView = 'scroll' | 'full';
 export const SHEET_VIEWS: readonly SheetView[] = ['scroll', 'full'];
 export const DEFAULT_SHEET_VIEW: SheetView = 'scroll';
 
-export const DEFAULT_APP_SETTINGS: AppSettings = { theme: DEFAULT_THEME, sound: DEFAULT_SOUND_SETTINGS, tempo: DEFAULT_TEMPO, intervalTempo: DEFAULT_INTERVAL_TEMPO, tapOffset: 0, tuning: DEFAULT_TUNING, sheetView: DEFAULT_SHEET_VIEW, metronome: DEFAULT_METRONOME, language: DEFAULT_LANGUAGE, tuner: DEFAULT_TUNER_SETTINGS };
+export const DEFAULT_APP_SETTINGS: AppSettings = { theme: DEFAULT_THEME, sound: DEFAULT_SOUND_SETTINGS, tempo: DEFAULT_TEMPO, intervalTempo: DEFAULT_INTERVAL_TEMPO, tapOffset: 0, tuning: DEFAULT_TUNING, sheetView: DEFAULT_SHEET_VIEW, metronome: DEFAULT_METRONOME, language: DEFAULT_LANGUAGE, tuner: DEFAULT_TUNER_SETTINGS, playhead: true };
 
 export const STORAGE_KEY = 'counterpoint-trainer.settings';
 
@@ -57,6 +59,7 @@ export function parseAppSettings(data: unknown): AppSettings {
     metronome: parseMetronomeSettings(source.metronome),
     language: isLanguage(source.language) ? source.language : detectLanguage(),
     tuner: parseTunerSettings(source.tuner),
+    playhead: source.playhead !== false,
   };
 }
 

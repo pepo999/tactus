@@ -348,6 +348,7 @@ export const italian = {
       pwm: 'PWM',
     },
     sheet: { label: 'Mostra spartito', scroll: 'Scorri', full: 'Mostra intero', hint: 'Scorri: lo spartito è su una riga e si fa scorrere di lato. Mostra intero: va a capo e si vede tutto.' },
+    playhead: { label: 'Linea di riproduzione', on: 'Sì', off: 'No', hint: 'La linea che segue la musica sullo spartito. Su un telefono lento, "No" lascia la pagina ferma mentre suona.' },
     build: 'Versione (data della build)', 
     oscillator: 'Oscillatore',
     on: 'On',

@@ -137,7 +137,7 @@ export function exerciseScreen(initialSpecies: Species = 1, initialVoices: 2 | 3
     const solutionOn = (): boolean => solutionDepth !== undefined && history.length >= solutionDepth;
 
     const view = createNotationView(() => updateOverlay(), () => context.settings().sheetView);
-    const player = createPlayer(view, () => updateControls());
+    const player = createPlayer(view, () => updateControls(), () => context.settings().playhead);
     const veil = createVeil();
     const overlay = h('div', { class: 'overlay' });
     const sourceLine = h('p', { class: 'muted small' });
