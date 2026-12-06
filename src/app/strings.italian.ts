@@ -309,7 +309,7 @@ export const italian = {
     tools: { up: 'Su', down: 'Giù', clear: 'Cancella', undo: 'Annulla' },
   },
   tapOffset: { label: 'Ritardo del tocco (solfeggio)', unit: 'ms', hint: 'Se i tuoi colpi risultano sempre in ritardo (o in anticipo), correggi qui.' },
-  audioInfo: { microphone: 'Ultimo microfono usato', open: 'ancora aperto', inputs: 'Ingressi trovati', label: 'Uscita audio', text: '{rate} Hz, ritardo {ms} ms', hint: 'Con gli auricolari Bluetooth, una frequenza sotto i 32000 Hz indica la modalità chiamata (suono scadente).' },
+  audioInfo: { notUsed: 'non ancora usato (apri l’accordatore e premi Avvia)', microphone: 'Ultimo microfono usato', open: 'ancora aperto', inputs: 'Ingressi trovati', label: 'Uscita audio', text: '{rate} Hz, ritardo {ms} ms', hint: 'Con gli auricolari Bluetooth, una frequenza sotto i 32000 Hz indica la modalità chiamata (suono scadente).' },
   tuning: { label: 'Intonazione', reference: 'La4', unit: 'Hz', reset: 'Ripristina', lower: 'Più bassa', higher: 'Più alta' },
   tempo: { label: 'Tempo', intervals: 'Tempo degli intervalli', slower: 'Più lento', faster: 'Più veloce' },
   metronome: {
@@ -348,6 +348,7 @@ export const italian = {
       pwm: 'PWM',
     },
     sheet: { label: 'Mostra spartito', scroll: 'Scorri', full: 'Mostra intero', hint: 'Scorri: lo spartito è su una riga e si fa scorrere di lato. Mostra intero: va a capo e si vede tutto.' },
+    build: 'Versione (data della build)', 
     oscillator: 'Oscillatore',
     on: 'On',
     off: 'Off',

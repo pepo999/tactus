@@ -133,9 +133,11 @@ export const settingsScreen: Screen = (context: AppContext) => {
 
   function audioInfoCard(): HTMLElement {
   const info = audioInfo();
-  const mic = microphoneInfo.used !== '' || microphoneInfo.inputs.length > 0
-    ? [h('p', { class: 'muted small' }, `${it.audioInfo.microphone}: ${microphoneInfo.used || '?'}${microphoneInfo.released ? '' : ` (${it.audioInfo.open})`}`), h('p', { class: 'muted small' }, `${it.audioInfo.inputs}: ${microphoneInfo.inputs.join(', ') || '?'}`)]
-    : [];
+  const used = microphoneInfo.used !== '' || microphoneInfo.inputs.length > 0;
+  const mic = [
+    h('p', { class: 'muted small' }, `${it.audioInfo.microphone}: ${used ? `${microphoneInfo.used || '?'}${microphoneInfo.released ? '' : ` (${it.audioInfo.open})`}` : it.audioInfo.notUsed}`),
+    h('p', { class: 'muted small' }, `${it.audioInfo.inputs}: ${used ? microphoneInfo.inputs.join(', ') || '?' : it.audioInfo.notUsed}`),
+  ];
   return h('section', { class: 'card' }, h('h2', {}, it.audioInfo.label), h('p', {}, it.audioInfo.text.replace('{rate}', String(info.sampleRate)).replace('{ms}', String(info.latencyMs))), h('p', { class: 'muted small' }, it.audioInfo.hint), ...mic);
 }
 
@@ -263,5 +265,6 @@ function tuningControls(read: () => Tuning, write: (next: Tuning) => void) {
       h('div', { class: 'chips' }, ...presetButtons),
       h('button', { class: 'primary', onclick: () => void playTestNote(sound()) }, it.settings.testNote),
     ),
+    h('p', { class: 'muted small' }, `${it.settings.build}: ${__BUILD_TIME__}`),
   );
 };

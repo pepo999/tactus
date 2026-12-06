@@ -307,7 +307,7 @@ export const english: Strings = {
     tools: { up: 'Up', down: 'Down', clear: 'Clear', undo: 'Undo' },
   },
   tapOffset: { label: 'Tap delay (rhythm reading)', unit: 'ms', hint: 'If your taps always come out late (or early), correct it here.' },
-  audioInfo: { microphone: 'Last microphone used', open: 'still open', inputs: 'Inputs found', label: 'Audio output', text: '{rate} Hz, delay {ms} ms', hint: 'With Bluetooth earphones, a rate under 32000 Hz means call mode (poor sound).' },
+  audioInfo: { notUsed: 'not used yet (open the tuner and press Start)', microphone: 'Last microphone used', open: 'still open', inputs: 'Inputs found', label: 'Audio output', text: '{rate} Hz, delay {ms} ms', hint: 'With Bluetooth earphones, a rate under 32000 Hz means call mode (poor sound).' },
   tuning: { label: 'Tuning', reference: 'A4', unit: 'Hz', reset: 'Reset', lower: 'Lower', higher: 'Higher' },
   tempo: { label: 'Tempo', intervals: 'Interval tempo', slower: 'Slower', faster: 'Faster' },
   metronome: {
@@ -346,6 +346,7 @@ export const english: Strings = {
       pwm: 'PWM',
     },
     sheet: { label: 'Show the score', scroll: 'Scroll', full: 'Show all', hint: 'Scroll: the score is on one row and scrolls sideways. Show all: it wraps and everything is in view.' },
+    build: 'Version (build date)', 
     oscillator: 'Oscillator',
     on: 'On',
     off: 'Off',
