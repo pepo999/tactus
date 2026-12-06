@@ -39,12 +39,32 @@ interface Instrument {
  */
 const SHORT_LOOK_AHEAD = 0.1;
 /**
- * Tone starts every note a little after it is scheduled (the look-ahead) so that a late page cannot make it late. With four voices
- * and several oscillators every chord change is a burst of work for the page, and a delay over the look-ahead makes the note start
- * badly (a crackle at a chord change; owner's tests on harmony). Pieces longer than `LONG_PIECE_SECONDS` use the long one.
+ * Two audio engines, each on its own audio context (owner's tests on the phone, where a small output buffer made harmony and
+ * counterpoint crackle while a large one cured it, but made everything that must answer at once late or crackly):
+ *  - 'music': the playback of a piece (counterpoint, harmony, a dictation melody). A large output buffer (the "Buffer audio"
+ *    setting) and a look-ahead longer than that buffer, so a hold-up of the phone's audio cannot leave a gap.
+ *  - 'live': what must answer at once or keep exact time: the preview of a note, interval questions, the metronome, the solfeggio,
+ *    the test note. The small buffer the app always had (these never crackled).
+ * Every Tone node belongs to the context that was current when it was made, so each engine keeps its own synths, limiter and
+ * transport; `use` makes one of them the current one before anything is built or scheduled.
  */
-const LONG_LOOK_AHEAD = 0.4;
-const LONG_PIECE_SECONDS = 2;
+type EngineKind = 'music' | 'live';
+
+interface Engine {
+  readonly kind: EngineKind;
+  readonly context: Tone.Context;
+  instrument: Instrument | undefined;
+  limiter: Tone.Limiter | undefined;
+  /** Every oscillator goes through this gain, which follows the number of voices of the music being played, and then through the limiter. */
+  master: Tone.Gain | undefined;
+  clickSynth: Tone.MembraneSynth | undefined;
+  clickLimiter: Tone.Limiter | undefined;
+  readonly clickPlayers: Map<MetronomeVoice, ClickPlayer>;
+  /** Where the score clock started: the audio time of the position `from` (seconds in the music). */
+  scoreStart: { audioTime: number; from: number } | undefined;
+  metronomeOn: boolean;
+}
+
 /** The output buffer is the owner's setting (read when the app starts, so a change reloads the app). */
 function chosenLatencyHint(): 'playback' | number {
   try {
@@ -53,38 +73,55 @@ function chosenLatencyHint(): 'playback' | number {
     return 'playback';
   }
 }
-// a time in seconds is accepted by the browser but Tone's types only list the named hints
-const CONTEXT_OPTIONS = { latencyHint: chosenLatencyHint() as 'playback', lookAhead: SHORT_LOOK_AHEAD };
-function makeContext(): Tone.Context {
-  return new Tone.Context(CONTEXT_OPTIONS);
+
+const MUSIC_LOOK_AHEAD = 0.4;
+/** Anything shorter than this (a note preview, an interval) goes to the engine that answers at once. */
+const LONG_PIECE_SECONDS = 2;
+
+/** A time in seconds is accepted by the browser but Tone's types only list the named hints. */
+function makeContext(kind: EngineKind): Tone.Context {
+  if (kind === 'live') return new Tone.Context({ latencyHint: 'playback', lookAhead: SHORT_LOOK_AHEAD });
+  const hint = chosenLatencyHint();
+  // the look-ahead has to be longer than the output buffer
+  return new Tone.Context({ latencyHint: hint as 'playback', lookAhead: typeof hint === 'number' ? hint + 0.15 : MUSIC_LOOK_AHEAD });
 }
 
-/** What the audio output is doing now, for the settings screen: sample rate in Hz and the output delay in ms. */
-/**
- * The browser's own count of the times the output ran out of sound to play (an underrun: heard as a crackle), since the start of
- * the last playback of music. Only some browsers have it (`playoutStats`); undefined elsewhere. This tells a crackle that comes
- * from the device failing to keep up from one that is in the sound itself.
- */
-export function underruns(): { events: number; ms: number } | undefined {
-  const raw = Tone.getContext().rawContext as unknown as { playoutStats?: PlayoutStats; _nativeContext?: { playoutStats?: PlayoutStats } };
-  const stats = raw.playoutStats ?? raw._nativeContext?.playoutStats;
-  if (!stats) return undefined;
-  return { events: stats.fallbackFramesEvents - (statsAtStart?.events ?? 0), ms: Math.round(stats.fallbackFramesDuration - (statsAtStart?.ms ?? 0)) };
+const engines: Partial<Record<EngineKind, Engine>> = {};
+function engine(kind: EngineKind): Engine {
+  let found = engines[kind];
+  if (!found) {
+    found = { kind, context: makeContext(kind), instrument: undefined, limiter: undefined, master: undefined, clickSynth: undefined, clickLimiter: undefined, clickPlayers: new Map(), scoreStart: undefined, metronomeOn: false };
+    engines[kind] = found;
+  }
+  return found;
 }
-interface PlayoutStats {
-  readonly fallbackFramesEvents: number;
-  readonly fallbackFramesDuration: number;
+/** The engine in use: the one whose context Tone has as its current one. */
+let active: Engine | undefined;
+function use(kind: EngineKind): Engine {
+  const wanted = engine(kind);
+  if (active !== wanted) {
+    Tone.setContext(wanted.context);
+    active = wanted;
+  }
+  return wanted;
 }
-let statsAtStart: { events: number; ms: number } | undefined;
+/** Makes an engine current and wakes its context (browsers want a user gesture for that). */
+async function ready(kind: EngineKind): Promise<Engine> {
+  use(kind);
+  await Tone.start();
+  return use(kind);
+}
+const everyEngine = (): Engine[] => Object.values(engines);
 
+/** The output delay of the engine that plays music, for the settings screen: sample rate in Hz and the delay in ms. */
 export function audioInfo(): { sampleRate: number; latencyMs: number } {
-  const raw = Tone.getContext().rawContext as AudioContext;
+  const raw = engine('music').context.rawContext as AudioContext;
   const latency = (raw.baseLatency ?? 0) + (raw.outputLatency ?? 0);
   return { sampleRate: raw.sampleRate, latencyMs: Math.round(latency * 1000) };
 }
 
 try {
-  Tone.setContext(makeContext());
+  use('live');
 } catch {
   // no Web Audio here (a test): the default context stays
 }
@@ -100,7 +137,7 @@ try {
 (Tone.PolySynth.prototype as unknown as { _collectGarbage: () => void })._collectGarbage = () => {};
 
 /** Makes the voices a playback will need, silent (velocity 0), so none has to be built while the music plays. */
-function warmUp(current: Instrument, notes: readonly TimedNote[]): void {
+function warmUp(current: Instrument, notes: readonly TimedNote[], now: number): void {
   const starts = new Map<string, number>();
   for (const timed of notes) {
     const key = timed.startSeconds.toFixed(3);
@@ -110,14 +147,10 @@ function warmUp(current: Instrument, notes: readonly TimedNote[]): void {
   const wanted = Math.min(16, 2 * Math.max(1, ...starts.values()));
   const frequencies = Array.from({ length: wanted }, (_, i) => 100 + i);
   current.offsets.forEach((offset, index) => {
-    if (offset.on) current.synths[index]?.triggerAttackRelease(frequencies, 0.01, Tone.now(), 0);
+    if (offset.on) current.synths[index]?.triggerAttackRelease(frequencies, 0.01, now, 0);
   });
 }
 
-let instrument: Instrument | undefined;
-let limiter: Tone.Limiter | undefined;
-/** Every oscillator goes through this gain, which follows the number of voices of the music being played, and then through the limiter. */
-let master: Tone.Gain | undefined;
 /** The frequency of A4, set from the settings. */
 let tuning = DEFAULT_TUNING;
 
@@ -158,13 +191,13 @@ function levelOf(oscillator: Oscillator, onCount: number): number {
  * Every voice peaks at full level, so without headroom two voices and the tail of
  * the previous notes overlap past the maximum: heard as distortion.
  */
-function buildInstrument(settings: SoundSettings): Instrument {
-  limiter ??= new Tone.Limiter(LIMITER_DB).toDestination();
-  master ??= new Tone.Gain(1).connect(limiter);
+function buildInstrument(settings: SoundSettings, e: Engine): Instrument {
+  e.limiter ??= new Tone.Limiter(LIMITER_DB).toDestination();
+  const master = (e.master ??= new Tone.Gain(1).connect(e.limiter));
   const synths = settings.oscillators.map((o) => {
     const synth = new Tone.PolySynth(Tone.Synth, { oscillator: oscillatorFor(o.waveform), envelope: o.envelope });
     synth.maxPolyphony = 16;
-    synth.connect(master as Tone.Gain);
+    synth.connect(master);
     return synth;
   });
   return { synths, offsets: [], applied: settings.oscillators.map((o) => JSON.stringify([o.waveform, o.envelope])) };
@@ -172,7 +205,7 @@ function buildInstrument(settings: SoundSettings): Instrument {
 
 /** Sets the level for the number of voices of the music about to play (see `voiceDb`); `applySound` leaves it alone, so a change of settings during playback does not make the level jump. */
 export function setVoices(voices: number): void {
-  if (master) master.gain.value = 10 ** (voiceDb(voices) / 20);
+  for (const e of everyEngine()) if (e.master) e.master.gain.value = 10 ** (voiceDb(voices) / 20);
 }
 
 /** What a player of notes needs: sound one note on every oscillator that is on. */
@@ -182,8 +215,14 @@ export interface Sound {
 
 /** Creates the synths on first use, then updates them when the settings change; gives the way to play a note. */
 export function applySound(settings: SoundSettings): Sound {
-  instrument ??= buildInstrument(settings);
-  const current = instrument;
+  // the settings go to every engine that exists; the way to play is the one of the engine in use
+  for (const e of everyEngine()) if (e !== active) applyTo(e, settings);
+  return applyTo(active ?? use('live'), settings);
+}
+
+function applyTo(e: Engine, settings: SoundSettings): Sound {
+  e.instrument ??= buildInstrument(settings, e);
+  const current = e.instrument;
   const onCount = settings.oscillators.filter((o) => o.on).length;
   settings.oscillators.forEach((o, index) => {
     const synth = current.synths[index] as Tone.PolySynth;
@@ -206,10 +245,10 @@ export function applySound(settings: SoundSettings): Sound {
 
 /** Plays a short middle C so the user can hear the current settings. */
 export async function playTestNote(settings: SoundSettings): Promise<void> {
-  await Tone.start();
-  Tone.getContext().lookAhead = SHORT_LOOK_AHEAD;
-  applySound(settings).play(frequencyOf(60, tuning), 1);
+  await ready('live');
+  const sound = applySound(settings);
   setVoices(1);
+  sound.play(frequencyOf(60, tuning), 1);
 }
 
 /** Starts the playback this many seconds after the call, so the first notes are not clipped. */
@@ -221,21 +260,15 @@ const LEAD_IN = 0.1;
  * last note has finished, and not when the playback is stopped.
  */
 export async function playNotes(notes: readonly TimedNote[], settings: SoundSettings, onEnd?: () => void, fromSeconds = 0): Promise<void> {
-  await Tone.start();
-  stopPlayback();
-  // a long piece is scheduled further ahead, so a busy page (the screen follows the music) cannot make a note late; a short one
-  // (a preview of a note, an interval) keeps the small delay
+  // a long piece goes to the engine with the large buffer; a short one (a preview of a note, an interval) must answer at once
   const longPiece = notes.reduce((end, timed) => Math.max(end, timed.startSeconds + timed.durationSeconds), 0) - fromSeconds > LONG_PIECE_SECONDS;
-  Tone.getContext().lookAhead = longPiece ? LONG_LOOK_AHEAD : SHORT_LOOK_AHEAD;
-  if (longPiece) {
-    statsAtStart = undefined;
-    const now = underruns();
-    statsAtStart = now ? { events: now.events, ms: now.ms } : undefined;
-  }
+  const e = await ready(longPiece ? 'music' : 'live');
+  stopPlayback();
   const sound = applySound(settings);
   setVoices(new Set(notes.map((timed) => timed.voiceIndex)).size);
-  if (instrument) warmUp(instrument, notes);
+  if (e.instrument) warmUp(e.instrument, notes, Tone.now());
   const transport = Tone.getTransport();
+  const draw = Tone.getDraw();
   let end = 0;
   for (const timed of notes) {
     const finish = timed.startSeconds + timed.durationSeconds;
@@ -245,30 +278,30 @@ export async function playNotes(notes: readonly TimedNote[], settings: SoundSett
     const frequency = frequencyOf(timed.midi, tuning);
     transport.schedule((time) => sound.play(frequency, finish - start, time), LEAD_IN + start - fromSeconds);
   }
-  transport.schedule((time) => Tone.getDraw().schedule(() => onEnd?.(), time), LEAD_IN + Math.max(0, end - fromSeconds) + 0.8);
-  scoreStart = { audioTime: Tone.now() + LEAD_IN, from: fromSeconds };
+  transport.schedule((time) => draw.schedule(() => onEnd?.(), time), LEAD_IN + Math.max(0, end - fromSeconds) + 0.8);
+  e.scoreStart = { audioTime: Tone.now() + LEAD_IN, from: fromSeconds };
+  playing = e;
   transport.start();
 }
 
-/** Where the score clock started: the audio time of the position `from` (seconds in the music). */
-let scoreStart: { audioTime: number; from: number } | undefined;
+/** The engine that played last, whose clock the playhead follows. */
+let playing: Engine | undefined;
 
 /** The position, in seconds of the music, of the playback in progress (0 before the first note; undefined when nothing plays). */
 export function playbackPosition(): number | undefined {
-  if (!scoreStart || Tone.getTransport().state !== 'started') return undefined;
-  return Math.max(scoreStart.from, scoreStart.from + Tone.immediate() - scoreStart.audioTime);
+  const e = playing;
+  if (!e || !e.scoreStart || e.context.transport.state !== 'started') return undefined;
+  return Math.max(e.scoreStart.from, e.scoreStart.from + e.context.immediate() - e.scoreStart.audioTime);
 }
 
-let clickSynth: Tone.MembraneSynth | undefined;
-
-function clicker(): Tone.MembraneSynth {
-  clickSynth ??= new Tone.MembraneSynth({
+function clicker(e: Engine): Tone.MembraneSynth {
+  e.clickSynth ??= new Tone.MembraneSynth({
     pitchDecay: 0.008,
     octaves: 2,
     envelope: { attack: 0.001, decay: 0.09, sustain: 0, release: 0.05 },
   }).toDestination();
-  clickSynth.volume.value = -6;
-  return clickSynth;
+  e.clickSynth.volume.value = -6;
+  return e.clickSynth;
 }
 
 export interface RhythmPlayback {
@@ -294,7 +327,7 @@ export interface RhythmPlayback {
  * 100 ms late.)
  */
 function heardAt(contextTime: number): number {
-  const raw = Tone.getContext().rawContext as AudioContext;
+  const raw = (active ?? use('live')).context.rawContext as AudioContext;
   const stamp = typeof raw.getOutputTimestamp === 'function' ? raw.getOutputTimestamp() : undefined;
   if (stamp && stamp.contextTime && stamp.performanceTime) return stamp.performanceTime + (contextTime - stamp.contextTime) * 1000;
   const latency = Number(raw.outputLatency ?? 0) || 0;
@@ -307,13 +340,13 @@ function heardAt(contextTime: number): number {
  * taps can be put on the same clock; the delay of the output device is included.
  */
 export async function playRhythm(rhythm: RhythmPlayback, settings: SoundSettings, onEnd?: () => void): Promise<{ startedAt: number }> {
-  await Tone.start();
-  Tone.getContext().lookAhead = SHORT_LOOK_AHEAD;
+  const e = await ready('live');
   stopPlayback();
   const sound = applySound(settings);
   setVoices(1);
-  const click = clicker();
+  const click = clicker(e);
   const transport = Tone.getTransport();
+  const draw = Tone.getDraw();
   const countIn = rhythm.countInBeats * rhythm.beatSeconds;
   const beatsInPass = Math.round(rhythm.passSeconds / rhythm.beatSeconds);
   const clickAt = (time: number, accent: boolean) =>
@@ -330,7 +363,7 @@ export async function playRhythm(rhythm: RhythmPlayback, settings: SoundSettings
     transport.loopStart = countIn;
     transport.loopEnd = countIn + rhythm.passSeconds;
   } else {
-    transport.schedule((time) => Tone.getDraw().schedule(() => onEnd?.(), time), countIn + rhythm.passSeconds + 0.5);
+    transport.schedule((time) => draw.schedule(() => onEnd?.(), time), countIn + rhythm.passSeconds + 0.5);
   }
   const lead = 0.15;
   // `Tone.now()` is the context time plus Tone's look-ahead (0.1 s), and an event scheduled at `audioStart` is heard at that context time
@@ -345,15 +378,13 @@ export async function playRhythm(rhythm: RhythmPlayback, settings: SoundSettings
 const TICK_LEVEL: Readonly<Record<TickKind, number>> = { bar: 1, beat: 0.75, sub: 0.35 };
 
 type ClickPlayer = (time: number, kind: TickKind) => void;
-let clickLimiter: Tone.Limiter | undefined;
-const clickPlayers = new Map<MetronomeVoice, ClickPlayer>();
 
 /** The metronome clicks (synthesized, like everything else): made on first use, kept for the next time. */
-function clickPlayer(voice: MetronomeVoice): ClickPlayer {
-  const known = clickPlayers.get(voice);
+function clickPlayer(e: Engine, voice: MetronomeVoice): ClickPlayer {
+  const known = e.clickPlayers.get(voice);
   if (known) return known;
-  clickLimiter ??= new Tone.Limiter(LIMITER_DB).toDestination();
-  const output = clickLimiter;
+  e.clickLimiter ??= new Tone.Limiter(LIMITER_DB).toDestination();
+  const output = e.clickLimiter;
   let player: ClickPlayer;
   switch (voice) {
     case 'wood': {
@@ -377,14 +408,13 @@ function clickPlayer(voice: MetronomeVoice): ClickPlayer {
       break;
     }
   }
-  clickPlayers.set(voice, player);
+  e.clickPlayers.set(voice, player);
   return player;
 }
 
-let metronomeOn = false;
 /** True while the metronome is sounding (any other playback stops it). */
 export function isMetronomeRunning(): boolean {
-  return metronomeOn;
+  return everyEngine().some((e) => e.metronomeOn);
 }
 
 /** What the page is told at every tick (at the moment it is heard). */
@@ -400,11 +430,11 @@ export interface MetronomeTick extends Tick {
  * is in time with the click (and also when the click is turned off). Needs a user gesture, like any sound.
  */
 export async function startMetronome(read: () => MetronomeSettings, onTick: (tick: MetronomeTick) => void): Promise<void> {
-  await Tone.start();
-  Tone.getContext().lookAhead = SHORT_LOOK_AHEAD;
+  const e = await ready('live');
   stopPlayback();
   const { beatsPerBar, subdivision } = read();
   const transport = Tone.getTransport();
+  const draw = Tone.getDraw();
   // one transport "quarter note" is one tick, so a change of tempo applies at once
   transport.bpm.value = read().bpm * subdivision;
   let counter = 0;
@@ -412,18 +442,17 @@ export async function startMetronome(read: () => MetronomeSettings, onTick: (tic
     const settings = read();
     transport.bpm.value = settings.bpm * subdivision;
     const tick = tickAt(counter++, subdivision, beatsPerBar, settings.accentFirst);
-    if (settings.sound) clickPlayer(settings.voice)(time, tick.kind);
-    Tone.getDraw().schedule(() => onTick({ ...tick, flash: settings.flash && tick.sub === 0 }), time);
+    if (settings.sound) clickPlayer(e, settings.voice)(time, tick.kind);
+    draw.schedule(() => onTick({ ...tick, flash: settings.flash && tick.sub === 0 }), time);
   }, '4n');
   transport.start(Tone.now() + 0.1);
-  metronomeOn = true;
+  e.metronomeOn = true;
 }
 
 /** Plays one click, to hear the sound that was chosen. */
 export async function previewClick(voice: MetronomeVoice): Promise<void> {
-  await Tone.start();
-  Tone.getContext().lookAhead = SHORT_LOOK_AHEAD;
-  clickPlayer(voice)(Tone.now() + 0.02, 'bar');
+  const e = await ready('live');
+  clickPlayer(e, voice)(Tone.now() + 0.02, 'bar');
 }
 
 /**
@@ -433,35 +462,40 @@ export async function previewClick(voice: MetronomeVoice): Promise<void> {
  */
 export async function resetAudio(): Promise<void> {
   stopPlayback();
-  for (const synth of instrument?.synths ?? []) synth.dispose();
-  instrument = undefined;
-  master?.dispose();
-  master = undefined;
-  limiter?.dispose();
-  limiter = undefined;
-  clickSynth?.dispose();
-  clickSynth = undefined;
-  clickLimiter?.dispose();
-  clickLimiter = undefined;
-  clickPlayers.clear();
-  const old = Tone.getContext();
+  const old = everyEngine();
+  for (const e of old) {
+    for (const synth of e.instrument?.synths ?? []) synth.dispose();
+    e.master?.dispose();
+    e.limiter?.dispose();
+    e.clickSynth?.dispose();
+    e.clickLimiter?.dispose();
+  }
+  const kinds = old.map((e) => e.kind);
+  for (const kind of kinds) delete engines[kind];
+  active = undefined;
+  playing = undefined;
   // the earphones need a moment to leave their call mode after the microphone is released
   await new Promise((done) => setTimeout(done, 700));
-  Tone.setContext(makeContext());
-  try {
-    await old.dispose();
-  } catch {
-    // the old context was already closed
+  use('live');
+  for (const kind of kinds) if (kind !== 'live') engine(kind);
+  for (const e of old) {
+    try {
+      await e.context.dispose();
+    } catch {
+      // the old context was already closed
+    }
   }
 }
 
-/** Stops the playback in progress and silences the notes still sounding. */
+/** Stops the playback in progress (on either engine) and silences the notes still sounding. */
 export function stopPlayback(): void {
-  metronomeOn = false;
-  scoreStart = undefined;
-  const transport = Tone.getTransport();
-  transport.stop();
-  transport.cancel();
-  transport.loop = false;
-  instrument?.synths.forEach((synth) => synth.releaseAll());
+  for (const e of everyEngine()) {
+    e.metronomeOn = false;
+    e.scoreStart = undefined;
+    const transport = e.context.transport;
+    transport.stop();
+    transport.cancel();
+    transport.loop = false;
+    e.instrument?.synths.forEach((synth) => synth.releaseAll());
+  }
 }

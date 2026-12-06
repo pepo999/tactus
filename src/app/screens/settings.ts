@@ -10,7 +10,7 @@ import {
   type SoundSettings,
   type Waveform,
 } from '../../core';
-import { audioInfo, playTestNote, underruns } from '../audio';
+import { audioInfo, playTestNote } from '../audio';
 import { microphoneInfo } from '../microphone';
 import type { AppContext, Screen } from '../context';
 import { h } from '../dom';
@@ -153,14 +153,12 @@ export const settingsScreen: Screen = (context: AppContext) => {
 
   function audioInfoCard(): HTMLElement {
   const info = audioInfo();
-  const gaps = underruns();
   const used = microphoneInfo.used !== '' || microphoneInfo.inputs.length > 0;
   const mic = [
     h('p', { class: 'muted small' }, `${it.audioInfo.microphone}: ${used ? `${microphoneInfo.used || '?'}${microphoneInfo.released ? '' : ` (${it.audioInfo.open})`}` : it.audioInfo.notUsed}`),
     h('p', { class: 'muted small' }, `${it.audioInfo.inputs}: ${used ? microphoneInfo.inputs.join(', ') || '?' : it.audioInfo.notUsed}`),
   ];
-  const gapLine = h('p', { class: 'muted small' }, `${it.audioInfo.gaps}: ${gaps ? `${gaps.events} (${gaps.ms} ms)` : it.audioInfo.unavailable}`);
-  return h('section', { class: 'card' }, h('h2', {}, it.audioInfo.label), h('p', {}, it.audioInfo.text.replace('{rate}', String(info.sampleRate)).replace('{ms}', String(info.latencyMs))), h('p', { class: 'muted small' }, it.audioInfo.hint), gapLine, ...mic);
+  return h('section', { class: 'card' }, h('h2', {}, it.audioInfo.label), h('p', {}, it.audioInfo.text.replace('{rate}', String(info.sampleRate)).replace('{ms}', String(info.latencyMs))), h('p', { class: 'muted small' }, it.audioInfo.hint), ...mic);
 }
 
 function tuningControls(read: () => Tuning, write: (next: Tuning) => void) {

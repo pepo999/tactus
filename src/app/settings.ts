@@ -42,7 +42,7 @@ export type SheetView = 'scroll' | 'full';
 export const SHEET_VIEWS: readonly SheetView[] = ['scroll', 'full'];
 export const DEFAULT_SHEET_VIEW: SheetView = 'scroll';
 
-export const DEFAULT_APP_SETTINGS: AppSettings = { theme: DEFAULT_THEME, sound: DEFAULT_SOUND_SETTINGS, tempo: DEFAULT_TEMPO, intervalTempo: DEFAULT_INTERVAL_TEMPO, tapOffset: 0, tuning: DEFAULT_TUNING, sheetView: DEFAULT_SHEET_VIEW, metronome: DEFAULT_METRONOME, language: DEFAULT_LANGUAGE, tuner: DEFAULT_TUNER_SETTINGS, playhead: true, audioBuffer: 'normal' };
+export const DEFAULT_APP_SETTINGS: AppSettings = { theme: DEFAULT_THEME, sound: DEFAULT_SOUND_SETTINGS, tempo: DEFAULT_TEMPO, intervalTempo: DEFAULT_INTERVAL_TEMPO, tapOffset: 0, tuning: DEFAULT_TUNING, sheetView: DEFAULT_SHEET_VIEW, metronome: DEFAULT_METRONOME, language: DEFAULT_LANGUAGE, tuner: DEFAULT_TUNER_SETTINGS, playhead: true, audioBuffer: 'large' };
 
 export const STORAGE_KEY = 'counterpoint-trainer.settings';
 
@@ -67,7 +67,7 @@ export function parseAppSettings(data: unknown): AppSettings {
     language: isLanguage(source.language) ? source.language : detectLanguage(),
     tuner: parseTunerSettings(source.tuner),
     playhead: source.playhead !== false,
-    audioBuffer: AUDIO_BUFFERS.find((size) => size === source.audioBuffer) ?? 'normal',
+    audioBuffer: AUDIO_BUFFERS.find((size) => size === source.audioBuffer) ?? 'large',
   };
 }
 
