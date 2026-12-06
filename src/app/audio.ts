@@ -50,6 +50,23 @@ function makeContext(): Tone.Context {
 }
 
 /** What the audio output is doing now, for the settings screen: sample rate in Hz and the output delay in ms. */
+/**
+ * The browser's own count of the times the output ran out of sound to play (an underrun: heard as a crackle), since the start of
+ * the last playback of music. Only some browsers have it (`playoutStats`); undefined elsewhere. This tells a crackle that comes
+ * from the device failing to keep up from one that is in the sound itself.
+ */
+export function underruns(): { events: number; ms: number } | undefined {
+  const raw = Tone.getContext().rawContext as unknown as { playoutStats?: PlayoutStats; _nativeContext?: { playoutStats?: PlayoutStats } };
+  const stats = raw.playoutStats ?? raw._nativeContext?.playoutStats;
+  if (!stats) return undefined;
+  return { events: stats.fallbackFramesEvents - (statsAtStart?.events ?? 0), ms: Math.round(stats.fallbackFramesDuration - (statsAtStart?.ms ?? 0)) };
+}
+interface PlayoutStats {
+  readonly fallbackFramesEvents: number;
+  readonly fallbackFramesDuration: number;
+}
+let statsAtStart: { events: number; ms: number } | undefined;
+
 export function audioInfo(): { sampleRate: number; latencyMs: number } {
   const raw = Tone.getContext().rawContext as AudioContext;
   const latency = (raw.baseLatency ?? 0) + (raw.outputLatency ?? 0);
@@ -200,6 +217,11 @@ export async function playNotes(notes: readonly TimedNote[], settings: SoundSett
   // (a preview of a note, an interval) keeps the small delay
   const longPiece = notes.reduce((end, timed) => Math.max(end, timed.startSeconds + timed.durationSeconds), 0) - fromSeconds > LONG_PIECE_SECONDS;
   Tone.getContext().lookAhead = longPiece ? LONG_LOOK_AHEAD : SHORT_LOOK_AHEAD;
+  if (longPiece) {
+    statsAtStart = undefined;
+    const now = underruns();
+    statsAtStart = now ? { events: now.events, ms: now.ms } : undefined;
+  }
   const sound = applySound(settings);
   setVoices(new Set(notes.map((timed) => timed.voiceIndex)).size);
   if (instrument) warmUp(instrument, notes);

@@ -307,7 +307,7 @@ export const english: Strings = {
     tools: { up: 'Up', down: 'Down', clear: 'Clear', undo: 'Undo' },
   },
   tapOffset: { label: 'Tap delay (rhythm reading)', unit: 'ms', hint: 'If your taps always come out late (or early), correct it here.' },
-  audioInfo: { notUsed: 'not used yet (open the tuner and press Start)', microphone: 'Last microphone used', open: 'still open', inputs: 'Inputs found', label: 'Audio output', text: '{rate} Hz, delay {ms} ms', hint: 'With Bluetooth earphones, a rate under 32000 Hz means call mode (poor sound).' },
+  audioInfo: { gaps: 'Sound gaps in the last playback (events, length)', unavailable: 'not available in this browser', notUsed: 'not used yet (open the tuner and press Start)', microphone: 'Last microphone used', open: 'still open', inputs: 'Inputs found', label: 'Audio output', text: '{rate} Hz, delay {ms} ms', hint: 'With Bluetooth earphones, a rate under 32000 Hz means call mode (poor sound).' },
   tuning: { label: 'Tuning', reference: 'A4', unit: 'Hz', reset: 'Reset', lower: 'Lower', higher: 'Higher' },
   tempo: { label: 'Tempo', intervals: 'Interval tempo', slower: 'Slower', faster: 'Faster' },
   metronome: {
