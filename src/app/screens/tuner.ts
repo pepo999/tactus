@@ -127,12 +127,8 @@ export const tunerScreen: Screen = (context) => {
     }
   }
 
-  /** Set once the microphone has been open: leaving the page then reloads the app (see the back button). */
-  let usedMicrophone = false;
-
   function stop(): void {
     if (microphone) {
-      usedMicrophone = true;
       microphone.stop();
       // the microphone puts a phone's audio in a call-like mode that the output keeps afterwards: build the output again
       void resetAudio();
@@ -204,13 +200,6 @@ export const tunerScreen: Screen = (context) => {
       h('button', { class: 'back', onclick: () => {
         stop();
         document.removeEventListener('visibilitychange', stopWhenHidden);
-        // Bluetooth earphones stay in their call mode for the app's sound until the app is restarted (owner's tests: a new audio
-        // context, even at a fixed sample rate, did not help), so the app starts again, on the home page.
-        if (usedMicrophone) {
-          history.replaceState(null, '', location.pathname + location.search);
-          location.reload();
-          return;
-        }
         context.back();
       } }, icon('arrowLeft')),
       h('h1', {}, text.title),
