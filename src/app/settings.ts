@@ -3,7 +3,7 @@
  * storage will grow here. Reading is forgiving: damaged or old data falls back
  * to the defaults field by field.
  */
-import { clampTempo, clampTuning, DEFAULT_METRONOME, DEFAULT_SOUND_SETTINGS, DEFAULT_TEMPO, DEFAULT_TUNING, parseMetronomeSettings, parseSoundSettings, type MetronomeSettings, type SoundSettings } from '../core';
+import { clampTempo, clampTuning, DEFAULT_METRONOME, DEFAULT_TUNER_SETTINGS, parseTunerSettings, type TunerSettings, DEFAULT_SOUND_SETTINGS, DEFAULT_TEMPO, DEFAULT_TUNING, parseMetronomeSettings, parseSoundSettings, type MetronomeSettings, type SoundSettings } from '../core';
 import { DEFAULT_INTERVAL_TEMPO } from '../ear';
 import { DEFAULT_LANGUAGE, detectLanguage, isLanguage, type Language } from './language';
 import { DEFAULT_THEME, isThemeId, type ThemeId } from './theme';
@@ -25,13 +25,15 @@ export interface AppSettings {
   readonly metronome: MetronomeSettings;
   /** The language of the texts (changing it reloads the app). */
   readonly language: Language;
+  /** The tuner's "colours" mode and the colour of each note. */
+  readonly tuner: TunerSettings;
 }
 
 export type SheetView = 'scroll' | 'full';
 export const SHEET_VIEWS: readonly SheetView[] = ['scroll', 'full'];
 export const DEFAULT_SHEET_VIEW: SheetView = 'scroll';
 
-export const DEFAULT_APP_SETTINGS: AppSettings = { theme: DEFAULT_THEME, sound: DEFAULT_SOUND_SETTINGS, tempo: DEFAULT_TEMPO, intervalTempo: DEFAULT_INTERVAL_TEMPO, tapOffset: 0, tuning: DEFAULT_TUNING, sheetView: DEFAULT_SHEET_VIEW, metronome: DEFAULT_METRONOME, language: DEFAULT_LANGUAGE };
+export const DEFAULT_APP_SETTINGS: AppSettings = { theme: DEFAULT_THEME, sound: DEFAULT_SOUND_SETTINGS, tempo: DEFAULT_TEMPO, intervalTempo: DEFAULT_INTERVAL_TEMPO, tapOffset: 0, tuning: DEFAULT_TUNING, sheetView: DEFAULT_SHEET_VIEW, metronome: DEFAULT_METRONOME, language: DEFAULT_LANGUAGE, tuner: DEFAULT_TUNER_SETTINGS };
 
 export const STORAGE_KEY = 'counterpoint-trainer.settings';
 
@@ -54,6 +56,7 @@ export function parseAppSettings(data: unknown): AppSettings {
     sheetView: SHEET_VIEWS.find((view) => view === source.sheetView) ?? DEFAULT_SHEET_VIEW,
     metronome: parseMetronomeSettings(source.metronome),
     language: isLanguage(source.language) ? source.language : detectLanguage(),
+    tuner: parseTunerSettings(source.tuner),
   };
 }
 

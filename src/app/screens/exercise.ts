@@ -414,6 +414,7 @@ export function exerciseScreen(initialSpecies: Species = 1, initialVoices: 2 | 3
     stopButton.disabled = status === 'stopped';
 
     veil.hidden = !solutionOn();
+    solutionButton.textContent = solutionOn() ? it.exercise.hideSolution : it.exercise.solution;
     valueRow.hidden = state.species !== 5;
     ([8, 4, 2, 1] as const).forEach((units, index) => {
       const button = valueButtons[index] as HTMLButtonElement;
@@ -489,6 +490,8 @@ export function exerciseScreen(initialSpecies: Species = 1, initialVoices: 2 | 3
     );
   }
 
+  /** "Mostra soluzione"; while a solution is on the page it is "Nascondi soluzione" and gives the user's work back (like Annulla). */
+  const solutionButton = h('button', { class: 'chip', onclick: () => (solutionOn() ? undoButton.click() : showSolution()) }, it.exercise.solution);
   const checkButton = h('button', { class: 'primary', onclick: () => check() }, it.exercise.check);
 
   function check(): void {
@@ -762,7 +765,7 @@ export function exerciseScreen(initialSpecies: Species = 1, initialVoices: 2 | 3
     ),
     h('div', { class: 'chips play' }, playAll, playCounterpoint, pauseButton, stopButton),
     tempoControl(context),
-    h('div', { class: 'actions' }, newCantusButton, h('button', { class: 'chip', onclick: showSolution }, it.exercise.solution)),
+    h('div', { class: 'actions' }, newCantusButton, solutionButton),
     h('div', { class: 'actions' }, checkButton),
     solutionNote,
     message,

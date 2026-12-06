@@ -113,20 +113,29 @@ generating cantus firmus.** Never duplicate rules between checker and generator.
   has per-waveform headroom (`HEADROOM_DB` in `core/soundSettings.ts`) and a limiter before the output
   (`app/audio.ts`); measured offline with two voices at 72 and 200 bpm: peak at most 0.9, no clipped
   samples. Check three and four voices by ear when the editor supports them.
-- Sound settings (owner's request): a settings screen where the user changes the
-  waveform (sine, triangle, square, sawtooth, supersaw) and the envelope (attack, decay,
-  sustain, release) of the synthesized sound, with a few presets and a "play test note"
-  button. The supersaw (owner's request) is 7 slightly detuned sawtooth oscillators
-  (Tone.js "fatsawtooth"; constants in `core/soundSettings.ts`); it costs 7 oscillators per
-  note, so check it on a real phone with 4 voices. The detune is set by a "width" slider
-  from 0 to 1 (0 = no detune, 1 = 25 cents), shown only when the supersaw is selected;
-  default 0.3 because the owner found full width too wide.
+- Sound settings (owner's request): a settings screen where the user changes the sound of two oscillators, with a few presets and a "play test note"
+  button. Each oscillator has a waveform (sine, triangle, square, sawtooth, pulse, PWM; icons in `icons.ts`) and an envelope (attack, decay,
+  sustain, release). The second one (owner's request, "Oscillatore 2") is switched on or off (off by default, so one oscillator is the usual case),
+  has its own waveform and envelope, a pitch offset against the first: whole semitones (-21..+21, a thirteenth above or below, `MAX_SEMITONES`, default 0) plus a fine offset in cents (-100..+100, one semitone, `MAX_CENTS`, default 0; owner asked for a Hz variation, cents are the same idea and keep the interval constant across the range), both as tempo-style number boxes with - / + buttons (`src/app/stepper.ts`)
+  and a volume 0..1; it is a second polyphonic synth triggered at `frequency x 2^(semitones/12)` (`applySound` in `app/audio.ts` gives a `Sound`
+  with `play`), so it costs one more oscillator per note only while on. The supersaw (7 oscillators per note) and the "Organ" preset were
+  removed at the owner's request; old saved settings with the supersaw load as a sawtooth, and settings saved before the second oscillator
+  existed load with it off (`parseSoundSettings`).  In the settings the two oscillators are cards with bookmarks "1" and "2" (owner's request; pressing a bookmark brings that card to the front; a dot on "2" shows it is on).
+  The second oscillator has "On" / "Off" as text buttons; Off leaves its settings on the page, dimmed and locked (`inert`), so the card keeps its size. The presets (soft, pluck, pure) are to be reconsidered now that there are two oscillators
+  (owner: "not amazing"). Headroom: per-waveform `HEADROOM_DB`, minus `TWO_OSCILLATORS_DB` (6 dB) on both when the second is on, plus the
+  second's volume in dB, and the limiter before the output (check by ear with four voices). `pulse` is Tone's pulse with width 0.3, `pwm` its
+  pulse-width modulation at 0.6 Hz.
   Settings are saved with the progress storage and apply to counterpoint playback and
   to ear training (this is the "timbre" option listed there). The settings model and its
   validation (ranges: times in seconds, sustain 0-1) are pure and live outside `app/`,
   so they can be tested; only applying them to the synth is in `app/`.
 
 ## UI specifications (owner's requests)
+  Update (owner's request, supersedes what is said above about "two oscillators"/"the second"): there are FOUR oscillators (`OSCILLATOR_COUNT`, `oscillators` list in `SoundSettings`,
+  `core/soundSettings.ts`), all with the same card: On/Off (at least one stays on; the last one on cannot be switched off), semitones (-21..+21) and cents (-100..+100) as - / + number boxes
+  (`stepper.ts`), volume, waveform as a custom dropdown with the wave icons (a native select cannot show them), and the envelope. Pitch offsets are against the written note.
+  Only the first is on in the presets. Headroom: per-waveform `HEADROOM_DB` plus `overlapDb(count)` (0, -6, -9, -9 dB for 1, 2, 3, 4 oscillators on) plus the oscillator's own volume in dB, and the limiter;
+  check four on at once by ear (CPU: one more polyphonic synth per oscillator, only the ones on are triggered). Old saves (a first oscillator at the top with `second` beside it) load as oscillators 1 and 2.
 - Themes (settings screen, saved with the progress storage; colours as CSS variables so
   a theme is just a set of values):
   - light (default, shown as "Paper"): beige, a gradient from a darker bottom (`#dcc7a0`) to a lighter top
@@ -137,6 +146,10 @@ generating cantus firmus.** Never duplicate rules between checker and generator.
     lighter top (`#070e1c`, very subtle) and small light dots like stars, some of them twinkling, and six bright stars (bigger, with a halo and a very faint blue, red, yellow or pink hue, `brightStarLayout`; owner's request) (`src/app/stars.ts`,
     pure and seeded);
   - The Trippy theme (below) was hidden before the first public upload and is offered again (owner's request; `HIDDEN_THEMES` in `theme.ts` is empty, add a theme there to hide it). It now moves slowly, like a liquid rainbow (owner's request): the colours flow out of the spiral centres (one rainbow cycle in about 25 s, `FLOW_SPEED` in `tiedye.ts`) and the folds sway; 16 "sticks" (`TieDyeDrag`: 4 points of their own, not the spiral centres, with 4 lines each) drag the colour outward along lines of random direction and length, and darken it (`STREAK_DARKNESS`), like a stick through liquid colour (owner's idea), less saturated at the owner's request (`BASE_SATURATION` in `tiedye.ts`, 0.68, was 0.85), the pale pleat lines that radiated from the centres were removed (owner's request), and where the centres' hues cancel (the cause of the little squares) the colour is softened and paled; `decor.ts` paints an 80 x 136 canvas with `tieDyeColor` 12 times a second, stretched by CSS (a shader version at 360 x 612, `tiedyeGl.ts`, was tried and dropped: laggy, and the squares stayed where spirals meet or end; the low resolution looks smoother). Only while the page is visible; one still picture when the system asks for reduced motion.
+  - Wood (shown as "Legno" / "Wood", owner's request): dark oak, one continuous surface of wood grain (no tiles or seams: the owner first saw a parquet and asked for just the
+    grain), the grain running down the page: rings bent by noise into long arches, fibres, pores, a slow change of tone; pure and seeded (`src/app/wood.ts`), painted once by `decor.ts`
+    on a canvas the size of the screen, slightly out of focus (`filter: blur(1.3px)`, owner's request: less than the clouds and the tie-dye, the grain stays readable); warm light text, amber accent.
+  - Dracula (shown as "Dracula", owner's request): near-black with a hint of red (`#140809`), blood red accent (`#c8202f`), a faint red glow low on the page and dark edges (CSS only).
   - dreamy (shown as "Dreamy"; was "special", old saved settings are migrated): light dreamy pink, a gradient from `#d6a9c4` at the bottom to `#ebcade` at the top
     (owner's hues), with small realistic white clouds in the sky (thirteen cloud pictures, `src/app/assets/cloud1.webp` ... `cloud13.webp`, all on one 640 x 400 canvas, drawn by code with `scripts/makeCloud.py` (owner's wish: no outside picture, so the app can be used commercially; the owner's CC BY 4.0 pictures were tried and dropped): eight single cumulus clouds with a random outline and five cloud banks that are sums of three or four of them, picked at random by the layout. Built like a real cumulus: a body of big spheres under a random skyline, each sphere growing smaller ones on its upper and outer side, four levels deep, drawn with a depth buffer so every billow has its own lit face (light from the upper left) and a crease between neighbours (ambient occlusion), the picture bent by noise so it is organic, the underside ragged and not flat (owner's request), the edge eroded into wisps; white tops, lilac-grey undersides; the owner picked this look from two test clouds, rejecting loose separate pieces and the see-through 'diffuse' variant; a flat vector cloud was rejected earlier, the owner wants them realistic). The sky is cut into 3 horizontal sections (owner's idea; first 7 sections, then 3 with sizes not far apart and bigger clouds): clouds high up are a little bigger on average (mean width 46% of the screen) than those near the bottom (34%), each section's mean varied by 10% for every sky, and a section may have no cloud (each cloud picks its section at random; with bigger clouds about 8-9 fit on a screen without touching); within that they are scattered at random
     (new sky at every start, `src/app/clouds.ts`, pure and seeded): random positions, sizes
@@ -149,11 +162,12 @@ generating cantus firmus.** Never duplicate rules between checker and generator.
   be read. A note with a finding keeps its finding colour.
 - Names in the settings screen (owner's request): the waveforms are shown in English (Sine, Triangle, Square,
   Sawtooth, Supersaw) and the themes by one word (Paper, Night, Dreamy), without colours in brackets.
-- Home page: six choices: counterpoint training, harmony (Armonia), ear training, rhythmic solfeggio, metronome, settings. More entries
+- Home page: eight choices: counterpoint training, harmony (Armonia), ear training, rhythmic solfeggio, metronome, tuner (Accordatore), progress, settings. More entries
   may be added later. There is no separate "theory" entry: theory is reached from inside
   an exercise (see below).
 - Counterpoint flow: the user picks "counterpoint training", then the species and the
   number of voices, then enters the exercise.
+- The check button is "Correggi" in Italian (owner's choice, was "Verifica"; "Check" in English). This file still says "Verifica" in older notes: it is the same button.
 - Note editor (counterpoint, two voices, species 1-5; `src/app/editor/`, pure model + tap hit-testing, and
   `src/app/screens/exercise.ts`; decided by Claude on the owner's delegation, to be reviewed). It is
   constrained, not a score editor: the species fixes the rhythm, so each bar is a row of empty **cells**
@@ -247,6 +261,7 @@ generating cantus firmus.** Never duplicate rules between checker and generator.
     While it is on the page the sheet is locked (owner's request; also for the harmony solution and the dictation answer): taps on the staff do nothing,
     the toolbar and the value palette are disabled except "Annulla", a faint layer lies over the sheet (`.sheet-veil`, `src/app/solutionVeil.ts`) and the
     notes of the solution are drawn in the accent colour; undo gives the user's work back.
+    The button reads "Mostra soluzione" (dictation: "Mostra risposta"; owner's request, not "una soluzione") and, while the solution is on the page, "Nascondi soluzione" ("Nascondi risposta"): it does the same as "Annulla".
   - Score explanation: an exercise without errors or suggestions can still score below 100, because the
     shares of imperfect consonances (target 50%) and contrary motion (target 40%) lose points in proportion
     (e.g. 47% and 38% give 98). The result shows these lost points ("Punti persi") when there are any.
@@ -335,6 +350,20 @@ generating cantus firmus.** Never duplicate rules between checker and generator.
 - Playhead: a thin translucent line (`.playhead`, accent colour, opacity 0.55) inside the sheet's overlay, drawn by a `requestAnimationFrame` loop in the
   player; the pure part (time -> x, per system, `systemBox`) is `notation/playhead.ts`. In the scrolling sheet it is followed (`view.follow`). Not
   in the intervals, solfeggio and metronome screens (they have no score of this kind, solfeggio has its own moving position).
+
+## Tuner (owner's request, built: "Accordatore")
+- Home entry "Accordatore" with a tuning-fork icon (`fork`), `src/app/screens/tuner.ts`, `#tuner` deep link. It listens through the microphone (only after a tap on
+  "Avvia"; nothing is recorded, the samples go straight to the detector; the browser's echo cancellation, noise suppression and automatic gain are off because they
+  change the pitch; `src/app/microphone.ts`), finds the note and shows its name and octave, the frequency heard and the exact frequency of the note, and a needle on an
+  arc (-50..+50 cents, a green zone at +-5 cents, "intonata" when inside). The reference is the A4 of the settings ("Intonazione"), so with 432 Hz every note follows it (checked:
+  a 440 Hz tone with A4 = 432 reads A4, +32 cents, sharp). The app's own playback is stopped when the tuner starts, and the microphone is released when the page is left or hidden.
+- Pitch detection is pure, in `src/core/tuner.ts` (tested with synthesized tones from 55 Hz to 1 kHz, 44.1 and 48 kHz, harmonics, noise, silence): the YIN method on 2048
+  samples about 30 times a second (about 1 ms each, so it is light), a median smoother (`createSmoother`) that holds the last note for a moment on silence and follows a real
+  change at once, readings with clarity under 0.85 ignored. Low notes (below about 45 Hz) and noisy rooms are the limits of a phone microphone.
+- "Colori" (owner's idea, off by default; `AppSettings.tuner`: `colors`, `noteColors` as twelve `#rrggbb`, first a hue wheel): the background of the instrument (the box, not the whole
+  screen) takes the colour chosen for the note heard (twelve colour pickers on the page, "Ripristina i colori"), the text turns black or white for contrast (`textOn`).
+- The tuner needs a secure context for the microphone (https, localhost or the Capacitor app): the installed web app from GitHub Pages is https and works offline after the first
+  opening, the microphone itself needs no network.
 
 ## Progress (owner's design, built: "I miei progressi")
 - Home entry "I miei progressi" (`src/app/screens/progress.ts`): a time series for each skill (counterpoint with a dropdown for species and voices;
@@ -498,8 +527,8 @@ generating cantus firmus.** Never duplicate rules between checker and generator.
   self-hosted, SIL OFL, in `src/app/assets/fonts/` (licence file there): Hanken Grotesk for text, Source Serif 4 for
   headings (closest free look to Anthropic's site; a change of font is a CSS-only edit).
 - Trippy colours (owner's request, "like oil on water"): the colour circle is bent at random for every start (`palette` in `TieDyeParams`: an offset plus two sine terms, kept monotonic), so the rainbow is not always the same one.
-- Theme "Trippy" (owner's idea, shown as "Trippy"): a rainbow tie-dye background, generated by code, pure and seeded
-  (`src/app/tiedye.ts`: spiral/pleat centres, bent hue field; painted once on a small canvas by `decor.ts`, new
+- Theme "Trippy" (owner's idea, id `trippy`, shown as "Rainbow" since the owner's rename): a rainbow tie-dye background, generated by code, pure and seeded
+  (blurred like the clouds, `filter: blur(2.4px)` on its canvas, owner's request; text that sits on the page and not in a card, such as "Tempo", is white; `src/app/tiedye.ts`: spiral/pleat centres, bent hue field; painted once on a small canvas by `decor.ts`, new
   pattern at every start); cards are nearly opaque so text stays legible.
 - Layout (second round): action buttons are centred (`.actions`); in the melodic dictation and the counterpoint exercise "Nuova melodia" / "Nuovo canto fermo" and "Mostra la risposta" / "Mostra una soluzione" are side by side at the bottom and "Verifica" is alone below them; the play buttons of a row have the same height; the settings gear is a toothed gear, centred in its button.
 - Layout (first round): in the melodic dictation "Nuova melodia" sat under the sheet; in the interval screens the answers are in

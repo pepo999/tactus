@@ -254,7 +254,8 @@ export const dictationScreen: Screen = (context) => {
   const pauseButton = transportButton('pause', it.exercise.pause, () => player.pause());
   const stopButton = transportButton('stop', it.exercise.stop, () => { stopSound(); updateControls(); });
   const checkButton = h('button', { class: 'primary', onclick: () => check() }, it.dictation.check);
-  const revealButton = h('button', { class: 'chip', onclick: () => reveal() }, it.dictation.reveal);
+  /** "Mostra risposta"; while the answer is on the page it is "Nascondi risposta" and gives the user's work back (like Annulla). */
+  const revealButton = h('button', { class: 'chip', onclick: () => (revealedOn() ? undoButton.click() : reveal()) }, it.dictation.reveal);
 
   function updateControls(): void {
     const note_ = selectedNote();
@@ -264,6 +265,7 @@ export const dictationScreen: Screen = (context) => {
     checkButton.disabled = !complete() || revealedOn();
     revealedNote.hidden = !revealedOn();
     veil.hidden = !revealedOn();
+    revealButton.textContent = revealedOn() ? it.dictation.hideReveal : it.dictation.reveal;
     if (revealedOn()) for (const button of [up, down, sharp, natural, flat, clearButton]) button.disabled = true;
     const status = player.state();
     playing = status === 'playing';

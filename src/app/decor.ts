@@ -15,6 +15,7 @@ import { cloudLayout } from './clouds';
 import { paperLayout } from './paper';
 import { brightStarLayout, starLayout } from './stars';
 import { tieDyeColor, tieDyeParams } from './tiedye';
+import { woodColor, woodParams } from './wood';
 import type { ThemeId } from './theme';
 
 const LAYER_ID = 'decor';
@@ -131,11 +132,38 @@ function paintTieDye(canvas: HTMLCanvasElement, seed: number, animate: boolean):
   stopTieDye = () => window.clearInterval(timer);
 }
 
+/** The wood: painted once, at the size of the screen (at most 1000 x 2000 pixels), and stretched to cover the page. */
+function wood(layer: HTMLElement, seed: number): void {
+  const canvas = document.createElement('canvas');
+  const width = Math.min(1000, Math.max(window.innerWidth, window.screen?.width ?? 0));
+  const height = Math.min(2000, Math.max(window.innerHeight, window.screen?.height ?? 0));
+  canvas.width = width;
+  canvas.height = height;
+  layer.append(canvas);
+  const context = canvas.getContext('2d');
+  if (!context) return;
+  const params = woodParams(seed % 1000);
+  const image = context.createImageData(width, height);
+  for (let y = 0; y < height; y++) {
+    for (let x = 0; x < width; x++) {
+      const [r, g, b] = woodColor(params, x, y);
+      const at = (y * width + x) * 4;
+      image.data[at] = r;
+      image.data[at + 1] = g;
+      image.data[at + 2] = b;
+      image.data[at + 3] = 255;
+    }
+  }
+  context.putImageData(image, 0, 0);
+}
+
 const BUILDERS: Readonly<Record<ThemeId, (layer: HTMLElement, seed: number) => void>> = {
   light: paper,
   dark: stars,
   dreamy: clouds,
   trippy: tieDye,
+  wood,
+  dracula: () => undefined, // only the vignette of the stylesheet
 };
 
 /**

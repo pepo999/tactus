@@ -535,21 +535,55 @@ details summary {
   width: 1.3em;
   height: 1.3em;
 }
-.wave-choice {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.5rem;
+.wave-dropdown {
+  position: relative;
   margin: 0.5rem 0;
 }
-.wave-choice .chip {
+.wave-trigger,
+.wave-option {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  width: 100%;
+  padding: 0.5rem 0.7rem;
+  font: inherit;
+  color: var(--text);
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  cursor: pointer;
+  text-align: left;
+}
+.wave-trigger .wave-current {
   display: inline-flex;
   align-items: center;
-  gap: 0.45rem;
+  gap: 0.5rem;
+  flex: 1;
 }
-.wave-choice .chip[aria-pressed='true'] {
+.wave-menu {
+  position: absolute;
+  z-index: 5;
+  left: 0;
+  right: 0;
+  top: calc(100% + 2px);
+  display: flex;
+  flex-direction: column;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.25);
+}
+.wave-menu[hidden] {
+  display: none;
+}
+.wave-option {
+  border: 0;
+  border-radius: 0;
+  background: none;
+}
+.wave-option[aria-selected='true'] {
   background: var(--accent);
   color: var(--accent-text);
-  border-color: var(--accent);
 }
 
 /* a bar at the bottom of the screen, for the buttons the thumb needs */
@@ -590,6 +624,27 @@ details summary {
   display: block;
   width: 100%;
   height: 100%;
+  /* the same softening as the clouds (owner's request); a little larger, so the blur leaves no pale edge */
+  filter: blur(2.4px);
+  transform: scale(1.04);
+}
+/* wood: the parquet covers the page, darker towards the edges */
+#decor.wood canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  /* slightly out of focus (owner's request): softer than the clouds and the tie-dye, the grain must stay readable; scaled up so the blur leaves no pale edge */
+  filter: blur(1.3px);
+  transform: scale(1.02);
+}
+#decor.wood {
+  box-shadow: inset 0 0 140px 20px rgba(0, 0, 0, 0.55);
+}
+/* dracula: a faint blood-red glow low on the page, and dark edges */
+#decor.dracula {
+  background: radial-gradient(ellipse at 50% 110%, rgba(120, 10, 20, 0.22), transparent 65%);
+  box-shadow: inset 0 0 120px 10px rgba(0, 0, 0, 0.6);
 }
 
 /* centred rows of action buttons; the buttons of a play row are all the same height */
@@ -621,11 +676,11 @@ details summary {
   color: #fff;
   text-shadow: 0 1px 4px rgba(20, 5, 40, 0.8);
 }
-/* ... and so is the text that sits straight on the page (hints, counters, the tempo label) */
-[data-theme='trippy'] .screen > p,
-[data-theme='trippy'] .screen > p.muted,
-[data-theme='trippy'] .screen > .tempo > span,
-[data-theme='trippy'] .screen > .tempo > span.muted {
+/* ... and so is every text that sits straight on the page, not in a card (hints, notes, counters, the "Tempo" label) */
+[data-theme='trippy'] .screen p:not(.card p),
+[data-theme='trippy'] .screen p.muted:not(.card p),
+[data-theme='trippy'] .screen .tempo:not(.card .tempo) > span,
+[data-theme='trippy'] .screen .tempo:not(.card .tempo) > span.muted {
   color: #fff;
   text-shadow: 0 1px 4px rgba(20, 5, 40, 0.8);
 }
@@ -806,4 +861,182 @@ details summary {
 }
 .sheet-veil[hidden] {
   display: none;
+}
+
+/* ---- the tuner */
+.tuner-meter {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.25rem;
+  padding: 1rem 0.5rem 1.25rem;
+  border-radius: var(--radius);
+  text-align: center;
+  transition: background-color 0.18s ease, color 0.18s ease;
+}
+.tuner-note {
+  font-family: 'Source Serif 4', serif;
+  font-size: 4rem;
+  line-height: 1.1;
+}
+.tuner-hz {
+  font-size: 0.95rem;
+  min-height: 1.3em;
+  opacity: 0.85;
+}
+.tuner-cents {
+  font-size: 1.1rem;
+  min-height: 1.4em;
+}
+.tuner-gauge {
+  width: min(100%, 22rem);
+  height: auto;
+  overflow: visible;
+}
+.tuner-arc {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  opacity: 0.45;
+}
+.tuner-zone {
+  fill: none;
+  stroke: #3fae5a;
+  stroke-width: 6;
+  opacity: 0.85;
+}
+.tuner-tick {
+  stroke: currentColor;
+  stroke-width: 1.5;
+  opacity: 0.6;
+}
+.tuner-tick.centre {
+  stroke-width: 2.5;
+  opacity: 0.9;
+}
+.tuner-needle {
+  stroke: currentColor;
+  stroke-width: 2.5;
+  stroke-linecap: round;
+  transition: transform 0.12s linear;
+  transform-origin: 100px 110px;
+}
+.tuner-pivot {
+  fill: currentColor;
+}
+.tuner-meter.in-tune .tuner-cents {
+  font-weight: 600;
+}
+.tuner-palette {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 0.6rem;
+  margin: 0.75rem 0;
+}
+.tuner-swatch {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.25rem;
+}
+.tuner-swatch input {
+  width: 100%;
+  height: 2.2rem;
+  padding: 0;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: none;
+}
+
+/* the two oscillators: cards with bookmarks; the selected card is in front, the other bookmark sits behind it */
+.osc-tabs {
+  display: flex;
+  gap: 0.3rem;
+  margin: 0.75rem 0 0 0.5rem;
+  position: relative;
+  z-index: 1;
+}
+.osc-tab {
+  position: relative;
+  min-width: 3rem;
+  padding: 0.35rem 1rem 0.3rem;
+  font: inherit;
+  font-weight: 600;
+  color: var(--muted);
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-bottom: 0;
+  border-radius: var(--radius) var(--radius) 0 0;
+  cursor: pointer;
+  margin-top: 0.15rem;
+}
+.osc-tab[aria-selected='true'] {
+  color: var(--text);
+  background: var(--surface);
+  padding-top: 0.5rem;
+  margin-top: 0;
+  /* covers the top border of the card, so the bookmark and the card are one piece */
+  margin-bottom: -1px;
+  border-bottom: 1px solid var(--surface);
+}
+.osc-tab.on::after {
+  content: '';
+  position: absolute;
+  top: 0.3rem;
+  right: 0.35rem;
+  width: 0.4rem;
+  height: 0.4rem;
+  border-radius: 50%;
+  background: var(--accent);
+}
+.osc-panel {
+  padding: 0.25rem 0.9rem 0.9rem;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  margin-bottom: 0.75rem;
+}
+.osc-panel[hidden] {
+  display: none;
+}
+
+/* the second oscillator off: its settings stay, dimmed and locked, so the card does not change size */
+.osc-pitch {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  column-gap: 0.75rem;
+}
+.osc-pitch .tempo {
+  gap: 0.25rem;
+  flex-wrap: wrap;
+  width: 45%;
+  margin: 0.5rem 0;
+}
+.osc-pitch .tempo > span:first-child {
+  flex-basis: 100%;
+  text-align: center;
+}
+.osc-pitch .tempo-input {
+  width: 2.9rem;
+}
+.osc-pitch .tool {
+  padding-left: 0.5rem;
+  padding-right: 0.5rem;
+}
+.osc-switch {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+.osc-switch .chip[aria-pressed='true'] {
+  background: var(--accent);
+  color: var(--accent-text);
+  border-color: var(--accent);
+}
+.osc-panel .disabled {
+  opacity: 0.4;
+  filter: grayscale(0.6);
+  pointer-events: none;
 }

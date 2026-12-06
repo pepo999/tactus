@@ -8,18 +8,28 @@ import {
   frequencyOf,
   DEFAULT_TUNING,
   HEADROOM_DB,
-  SUPERSAW_OSCILLATORS,
-  supersawSpreadCents,
+  overlapDb,
+  semitoneRatio,
+  volumeToDb,
   tickAt,
   type MetronomeSettings,
   type MetronomeVoice,
+  type Oscillator,
   type SoundSettings,
   type Tick,
   type TickKind,
   type TimedNote,
+  type Waveform,
 } from '../core';
 
-let synth: Tone.PolySynth | undefined;
+/** The oscillators: each a polyphonic synth with its own waveform and envelope, all going through the limiter. */
+interface Instrument {
+  readonly synths: Tone.PolySynth[];
+  /** Whether each is on and its pitch offset, as last applied (read when a note is played). */
+  offsets: { on: boolean; semitones: number; cents: number }[];
+}
+let instrument: Instrument | undefined;
+let limiter: Tone.Limiter | undefined;
 /** The frequency of A4, set from the settings. */
 let tuning = DEFAULT_TUNING;
 
@@ -30,41 +40,67 @@ export function setTuning(hz: number): void {
 /** Safety net before the speakers: if the voices still add up too high, they are limited, not clipped. */
 const LIMITER_DB = -2;
 
-function oscillatorFor(settings: SoundSettings) {
-  return settings.waveform === 'supersaw'
-    ? ({ type: 'fatsawtooth', count: SUPERSAW_OSCILLATORS, spread: supersawSpreadCents(settings.supersawWidth) } as const)
-    : ({ type: settings.waveform } as const);
+function oscillatorFor(waveform: Waveform): Tone.SynthOptions['oscillator'] {
+  switch (waveform) {
+    case 'pulse':
+      return { type: 'pulse', width: 0.3 } as Tone.SynthOptions['oscillator'];
+    case 'pwm':
+      return { type: 'pwm', modulationFrequency: 0.6 } as Tone.SynthOptions['oscillator'];
+    default:
+      return { type: waveform } as Tone.SynthOptions['oscillator'];
+  }
+}
+
+/** The level of an oscillator in dB: its waveform's headroom, turned down more when several sound, and by its own volume. */
+function levelOf(oscillator: Oscillator, onCount: number): number {
+  return HEADROOM_DB[oscillator.waveform] + overlapDb(onCount) + volumeToDb(oscillator.volume);
 }
 
 /**
- * A polyphonic synth with headroom, going through a limiter to the output.
+ * Polyphonic synths with headroom, going through a limiter to the output.
  * Every voice peaks at full level, so without headroom two voices and the tail of
  * the previous notes overlap past the maximum: heard as distortion.
  */
-export function buildInstrument(settings: SoundSettings): Tone.PolySynth {
-  const limiter = new Tone.Limiter(LIMITER_DB).toDestination();
-  const instrument = new Tone.PolySynth(Tone.Synth, { oscillator: oscillatorFor(settings), envelope: settings.envelope });
-  instrument.maxPolyphony = 16;
-  instrument.volume.value = HEADROOM_DB[settings.waveform];
-  instrument.connect(limiter);
-  return instrument;
+function buildInstrument(settings: SoundSettings): Instrument {
+  limiter ??= new Tone.Limiter(LIMITER_DB).toDestination();
+  const synths = settings.oscillators.map((o) => {
+    const synth = new Tone.PolySynth(Tone.Synth, { oscillator: oscillatorFor(o.waveform), envelope: o.envelope });
+    synth.maxPolyphony = 16;
+    synth.connect(limiter as Tone.Limiter);
+    return synth;
+  });
+  return { synths, offsets: [] };
 }
 
-/** Creates the synth on first use, then updates it when the settings change. */
-export function applySound(settings: SoundSettings): Tone.PolySynth {
-  if (!synth) {
-    synth = buildInstrument(settings);
-  } else {
-    synth.set({ oscillator: oscillatorFor(settings), envelope: settings.envelope });
-    synth.volume.value = HEADROOM_DB[settings.waveform];
-  }
-  return synth;
+/** What a player of notes needs: sound one note on every oscillator that is on. */
+export interface Sound {
+  play(frequency: number, durationSeconds: number, time?: number): void;
+}
+
+/** Creates the synths on first use, then updates them when the settings change; gives the way to play a note. */
+export function applySound(settings: SoundSettings): Sound {
+  instrument ??= buildInstrument(settings);
+  const current = instrument;
+  const onCount = settings.oscillators.filter((o) => o.on).length;
+  settings.oscillators.forEach((o, index) => {
+    const synth = current.synths[index] as Tone.PolySynth;
+    synth.set({ oscillator: oscillatorFor(o.waveform), envelope: o.envelope });
+    synth.volume.value = levelOf(o, onCount);
+  });
+  current.offsets = settings.oscillators.map((o) => ({ on: o.on, semitones: o.semitones, cents: o.cents }));
+  return {
+    play(frequency, durationSeconds, time) {
+      current.offsets.forEach((offset, index) => {
+        if (offset.on) current.synths[index]?.triggerAttackRelease(frequency * semitoneRatio(offset.semitones, offset.cents), durationSeconds, time);
+      });
+    },
+  };
 }
 
 /** Plays a short middle C so the user can hear the current settings. */
 export async function playTestNote(settings: SoundSettings): Promise<void> {
   await Tone.start();
-  applySound(settings).triggerAttackRelease(frequencyOf(60, tuning), 1);
+  applySound(settings).play(frequencyOf(60, tuning), 1);
 }
 
 /** Starts the playback this many seconds after the call, so the first notes are not clipped. */
@@ -78,7 +114,7 @@ const LEAD_IN = 0.1;
 export async function playNotes(notes: readonly TimedNote[], settings: SoundSettings, onEnd?: () => void, fromSeconds = 0): Promise<void> {
   await Tone.start();
   stopPlayback();
-  const instrument = applySound(settings);
+  const sound = applySound(settings);
   const transport = Tone.getTransport();
   let end = 0;
   for (const timed of notes) {
@@ -87,7 +123,7 @@ export async function playNotes(notes: readonly TimedNote[], settings: SoundSett
     if (finish <= fromSeconds) continue; // already played before the point we start from
     const start = Math.max(timed.startSeconds, fromSeconds);
     const frequency = frequencyOf(timed.midi, tuning);
-    transport.schedule((time) => instrument.triggerAttackRelease(frequency, finish - start, time), LEAD_IN + start - fromSeconds);
+    transport.schedule((time) => sound.play(frequency, finish - start, time), LEAD_IN + start - fromSeconds);
   }
   transport.schedule((time) => Tone.getDraw().schedule(() => onEnd?.(), time), LEAD_IN + Math.max(0, end - fromSeconds) + 0.8);
   scoreStart = { audioTime: Tone.now() + LEAD_IN, from: fromSeconds };
@@ -139,7 +175,7 @@ export interface RhythmPlayback {
 export async function playRhythm(rhythm: RhythmPlayback, settings: SoundSettings, onEnd?: () => void): Promise<{ startedAt: number }> {
   await Tone.start();
   stopPlayback();
-  const instrument = applySound(settings);
+  const sound = applySound(settings);
   const click = clicker();
   const transport = Tone.getTransport();
   const countIn = rhythm.countInBeats * rhythm.beatSeconds;
@@ -151,7 +187,7 @@ export async function playRhythm(rhythm: RhythmPlayback, settings: SoundSettings
     for (let beat = 0; beat < beatsInPass; beat++) clickAt(countIn + beat * rhythm.beatSeconds, beat % rhythm.beatsPerBar === 0);
   }
   for (const time of rhythm.guideTimes) {
-    transport.schedule((at) => instrument.triggerAttackRelease(frequencyOf(72, tuning), 0.18, at), countIn + time);
+    transport.schedule((at) => sound.play(frequencyOf(72, tuning), 0.18, at), countIn + time);
   }
   if (rhythm.loop) {
     transport.loop = true;
@@ -261,5 +297,5 @@ export function stopPlayback(): void {
   transport.stop();
   transport.cancel();
   transport.loop = false;
-  synth?.releaseAll();
+  instrument?.synths.forEach((synth) => synth.releaseAll());
 }

@@ -2,7 +2,7 @@
  * Themes: each one is just a set of CSS variable values (owner's request), so a
  * new theme is a new entry here. No DOM access in this file.
  */
-export const THEME_IDS = ['light', 'dark', 'dreamy', 'trippy'] as const;
+export const THEME_IDS = ['light', 'dark', 'dreamy', 'trippy', 'wood', 'dracula'] as const;
 export type ThemeId = (typeof THEME_IDS)[number];
 
 /** Themes that are built but not offered. Trippy was hidden before the first upload and is back (owner's request). To hide one, add it here. */
@@ -109,6 +109,42 @@ export const THEMES: Readonly<Record<ThemeId, Theme>> = {
       '--error': '#b00020',
       '--suggestion': '#8a4b00',
       '--remark': '#00677a',
+    },
+  },
+  // "wood": dark oak parquet drawn by code (see wood.ts); warm light text, amber accent
+  wood: {
+    id: 'wood',
+    variables: {
+      '--bg': '#2b1c12',
+      '--page-bg': '#25170d',
+      '--grain': 'none',
+      '--surface': '#33231a',
+      '--text': '#f0e2cc',
+      '--muted': '#bda98e',
+      '--accent': '#e0a458',
+      '--accent-text': '#241608',
+      '--border': '#523a29',
+      '--error': '#ff8f7a',
+      '--suggestion': '#f0c36a',
+      '--remark': '#8cc4d8',
+    },
+  },
+  // "dracula": a near-black with a hint of red, and blood red as the accent
+  dracula: {
+    id: 'dracula',
+    variables: {
+      '--bg': '#140809',
+      '--page-bg': 'linear-gradient(to top, #070303, #120708)',
+      '--grain': 'none',
+      '--surface': '#1d0d10',
+      '--text': '#efdede',
+      '--muted': '#ac9090',
+      '--accent': '#c8202f',
+      '--accent-text': '#ffffff',
+      '--border': '#3d171c',
+      '--error': '#ff7b7b',
+      '--suggestion': '#e3b45a',
+      '--remark': '#7fb6d4',
     },
   },
 };

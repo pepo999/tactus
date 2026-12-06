@@ -15,6 +15,7 @@ export type IconName =
   | 'arrowUp'
   | 'arrowLeft'
   | 'chart'
+  | 'fork'
   | 'play'
   | 'playPart'
   | 'pause'
@@ -23,12 +24,14 @@ export type IconName =
   | 'noteCrotchet'
   | 'noteQuaver'
   | 'arrowDown'
+  | 'chevronDown'
   | 'undo'
   | 'sine'
   | 'triangle'
   | 'square'
   | 'sawtooth'
-  | 'supersaw';
+  | 'pulse'
+  | 'pwm';
 
 /** The icons that are not square (the default box is 24 x 24). */
 const VIEW_BOXES: Readonly<Partial<Record<IconName, string>>> = {
@@ -75,6 +78,8 @@ const DRAWINGS: Readonly<Record<IconName, () => string>> = {
   noteCrotchet: () => `<ellipse cx="9" cy="18" rx="4.6" ry="3.1" transform="rotate(-22 9 18)" fill="currentColor"/><path d="M13.2 16.6V3"/>`,
   noteQuaver: () =>
     `<ellipse cx="9" cy="18" rx="4.6" ry="3.1" transform="rotate(-22 9 18)" fill="currentColor"/><path d="M13.2 16.6V3c0 4.5 6 5.5 6 11"/>`,
+  // a tuning fork: two prongs joined at the bottom, and the handle
+  fork: () => `<path d="M8 3v9a4 4 0 0 0 8 0V3M12 16v5"/>`,
   chart: () => `<path d="M3.5 20.5h17M5 16.5l4.5-5 4 3.5 6-8"/><circle cx="5" cy="16.5" r="1" fill="currentColor"/><circle cx="9.5" cy="11.5" r="1" fill="currentColor"/><circle cx="13.5" cy="15" r="1" fill="currentColor"/><circle cx="19.5" cy="7" r="1" fill="currentColor"/>`,
   play: () => `<path d="M7 4.5 20 12 7 19.5Z" fill="currentColor"/>`,
   // an outlined triangle with its lower half filled: only part of the music is played
@@ -83,17 +88,17 @@ const DRAWINGS: Readonly<Record<IconName, () => string>> = {
   stop: () => `<rect x="5.5" y="5.5" width="13" height="13" fill="currentColor"/>`,
   arrowLeft: () => `<path d="M20 12H4M10.5 5.5 4 12l6.5 6.5"/>`,
   arrowUp: () => `<path d="M12 20V4M5.5 10.5 12 4l6.5 6.5"/>`,
+  chevronDown: () => `<path d="M6 9.5 12 15.5l6-6"/>`,
   arrowDown: () => `<path d="M12 4v16M5.5 13.5 12 20l6.5-6.5"/>`,
   undo: () => `<path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/>`,
   sine: () => `<path d="M2 12C5 3.5 8.5 3.5 12 12s7 8.5 10 0"/>`,
   triangle: () => `<path d="M2 12 7 4.5 17 19.5 22 12"/>`,
   square: () => `<path d="M2 18V6h7v12h6V6h7"/>`,
   sawtooth: () => `<path d="M2 18 9 6v12l7-12v12l6-9"/>`,
-  // the supersaw: several sawtooth lines a little apart
-  supersaw: () =>
-    `<path d="M2 18 9 6v12l7-12v12l6-9" opacity="0.4" transform="translate(-1 -1.5)"/>
-     <path d="M2 18 9 6v12l7-12v12l6-9" opacity="0.4" transform="translate(1 1.5)"/>
-     <path d="M2 18 9 6v12l7-12v12l6-9"/>`,
+  // a narrow pulse
+  pulse: () => `<path d="M2 18h3V6h3v12h5V6h3v12h6"/>`,
+  // a pulse whose width keeps changing
+  pwm: () => `<path d="M2 18V6h2v12h5V6h5v12h3V6h4v12"/>`,
 };
 
 export function icon(name: IconName): SVGSVGElement {

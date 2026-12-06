@@ -1,26 +1,54 @@
 import { describe, expect, it } from 'vitest';
 import {
   DEFAULT_SOUND_SETTINGS,
-  DEFAULT_SUPERSAW_WIDTH,
+  DEFAULT_EXTRA,
   HEADROOM_DB,
-  WAVEFORMS,
+  MAX_SEMITONES,
+  OSCILLATOR_COUNT,
+  overlapDb,
   parseSoundSettings,
+  semitoneRatio,
   SOUND_PRESETS,
-  SUPERSAW_MAX_SPREAD_CENTS,
-  supersawSpreadCents,
   validateSoundSettings,
+  volumeToDb,
+  WAVEFORMS,
+  type Oscillator,
   type SoundSettings,
 } from './soundSettings';
 
+const first = (settings: SoundSettings): Oscillator => settings.oscillators[0] as Oscillator;
+const withFirst = (change: Partial<Oscillator>, base = DEFAULT_SOUND_SETTINGS): SoundSettings => ({
+  oscillators: base.oscillators.map((o, i) => (i === 0 ? { ...o, ...change } : o)),
+});
+const withSecond = (change: Partial<Oscillator>): SoundSettings => ({
+  oscillators: DEFAULT_SOUND_SETTINGS.oscillators.map((o, i) => (i === 1 ? { ...o, ...change } : o)),
+});
+
 describe('validateSoundSettings', () => {
-  it('accepts the default and every preset', () => {
+  it('accepts the default and every preset, which have four oscillators and only the first on', () => {
     expect(validateSoundSettings(DEFAULT_SOUND_SETTINGS)).toEqual([]);
-    for (const preset of SOUND_PRESETS) expect(validateSoundSettings(preset.settings), preset.id).toEqual([]);
+    for (const preset of SOUND_PRESETS) {
+      expect(validateSoundSettings(preset.settings), preset.id).toEqual([]);
+      expect(preset.settings.oscillators).toHaveLength(OSCILLATOR_COUNT);
+      expect(preset.settings.oscillators.map((o) => o.on)).toEqual([true, false, false, false]);
+    }
   });
 
   it('accepts the limits of the ranges', () => {
-    const edge: SoundSettings = { waveform: 'sine', envelope: { attack: 0.001, decay: 2, sustain: 0, release: 5 }, supersawWidth: 1 };
+    const edge: SoundSettings = {
+      oscillators: [
+        { on: true, waveform: 'sine', envelope: { attack: 0.001, decay: 2, sustain: 0, release: 5 }, semitones: MAX_SEMITONES, cents: 100, volume: 0 },
+        { on: true, waveform: 'pwm', envelope: { attack: 0.001, decay: 2, sustain: 1, release: 5 }, semitones: -MAX_SEMITONES, cents: -100, volume: 1 },
+        DEFAULT_EXTRA,
+        DEFAULT_EXTRA,
+      ],
+    };
     expect(validateSoundSettings(edge)).toEqual([]);
+  });
+
+  it('rejects all oscillators off and a wrong number of them', () => {
+    expect(validateSoundSettings(withFirst({ on: false })).join()).toContain('at least one');
+    expect(validateSoundSettings({ oscillators: [first(DEFAULT_SOUND_SETTINGS)] }).join()).toContain('oscillators');
   });
 
   it.each([
@@ -30,17 +58,25 @@ describe('validateSoundSettings', () => {
     ['sustain', { sustain: -0.1 }],
     ['release', { release: Number.NaN }],
   ])('rejects an out-of-range %s', (field, change) => {
-    const bad = { ...DEFAULT_SOUND_SETTINGS, envelope: { ...DEFAULT_SOUND_SETTINGS.envelope, ...change } };
+    const bad = withSecond({ envelope: { ...DEFAULT_EXTRA.envelope, ...change } });
     expect(validateSoundSettings(bad).join()).toContain(field);
   });
 
-  it.each([-0.1, 1.5, Number.NaN])('rejects a supersaw width of %d', (supersawWidth) => {
-    expect(validateSoundSettings({ ...DEFAULT_SOUND_SETTINGS, supersawWidth }).join()).toContain('supersawWidth');
+  it.each([[22], [-22], [1.5], [Number.NaN]])('rejects %d semitones', (semitones) => {
+    expect(validateSoundSettings(withSecond({ semitones })).join()).toContain('semitones');
+    expect(validateSoundSettings(withFirst({ semitones })).join()).toContain('semitones');
+  });
+
+  it.each([[101], [-101], [0.5], [Number.NaN]])('rejects a fine tuning of %d cents', (cents) => {
+    expect(validateSoundSettings(withSecond({ cents })).join()).toContain('cents');
+  });
+
+  it.each([-0.1, 1.5, Number.NaN])('rejects a volume of %d', (volume) => {
+    expect(validateSoundSettings(withSecond({ volume })).join()).toContain('volume');
   });
 
   it('rejects an unknown waveform', () => {
-    const bad = { ...DEFAULT_SOUND_SETTINGS, waveform: 'noise' } as unknown as SoundSettings;
-    expect(validateSoundSettings(bad).join()).toContain('waveform');
+    expect(validateSoundSettings(withFirst({ waveform: 'noise' as never })).join()).toContain('waveform');
   });
 });
 
@@ -50,29 +86,77 @@ describe('parseSoundSettings', () => {
   });
 
   it('keeps valid saved settings', () => {
-    const saved = SOUND_PRESETS[2]?.settings;
+    const saved = SOUND_PRESETS[1]?.settings;
     expect(parseSoundSettings(JSON.parse(JSON.stringify(saved)))).toEqual(saved);
   });
 
   it('replaces only the invalid fields', () => {
-    const parsed = parseSoundSettings({ waveform: 'square', envelope: { attack: 99, decay: 0.5, sustain: 'loud' } });
-    expect(parsed.waveform).toBe('square');
-    expect(parsed.envelope).toEqual({ ...DEFAULT_SOUND_SETTINGS.envelope, decay: 0.5 });
+    const parsed = parseSoundSettings({ oscillators: [{ on: true, waveform: 'square', envelope: { attack: 99, decay: 0.5, sustain: 'loud' } }] });
+    expect(first(parsed).waveform).toBe('square');
+    expect(first(parsed).envelope).toEqual({ ...first(DEFAULT_SOUND_SETTINGS).envelope, decay: 0.5 });
+    expect(parsed.oscillators).toHaveLength(OSCILLATOR_COUNT);
   });
 
-  it('keeps a valid supersaw width and replaces an invalid one', () => {
-    expect(parseSoundSettings({ supersawWidth: 0.8 }).supersawWidth).toBe(0.8);
-    expect(parseSoundSettings({ supersawWidth: 3 }).supersawWidth).toBe(DEFAULT_SOUND_SETTINGS.supersawWidth);
+  it('turns the removed supersaw into a sawtooth', () => {
+    expect(first(parseSoundSettings({ oscillators: [{ waveform: 'supersaw' }] })).waveform).toBe('sawtooth');
+    expect(first(parseSoundSettings({ waveform: 'supersaw' })).waveform).toBe('sawtooth');
   });
 
-  it('maps the width to a detune spread', () => {
-    expect(supersawSpreadCents(0)).toBe(0);
-    expect(supersawSpreadCents(1)).toBe(SUPERSAW_MAX_SPREAD_CENTS);
-    expect(supersawSpreadCents(DEFAULT_SUPERSAW_WIDTH)).toBeLessThan(SUPERSAW_MAX_SPREAD_CENTS / 2);
+  it('is never silent: with every oscillator off the first is switched on', () => {
+    const parsed = parseSoundSettings({ oscillators: [{ on: false }, { on: false }, { on: false }, { on: false }] });
+    expect(parsed.oscillators.map((o) => o.on)).toEqual([true, false, false, false]);
+  });
+
+  it('loads settings saved with two oscillators (a first at the top and `second`)', () => {
+    const old = {
+      waveform: 'square',
+      envelope: { attack: 0.01, decay: 0.05, sustain: 0.9, release: 0.15 },
+      semitones: 2,
+      volume: 0.8,
+      second: { on: true, waveform: 'pulse', semitones: 12, cents: -30, volume: 0.25, envelope: { attack: 0.1 } },
+    };
+    const parsed = parseSoundSettings(old);
+    expect(first(parsed)).toMatchObject({ on: true, waveform: 'square', semitones: 2, cents: 0, volume: 0.8 });
+    expect(parsed.oscillators[1]).toMatchObject({ on: true, waveform: 'pulse', semitones: 12, cents: -30, volume: 0.25 });
+    expect(parsed.oscillators[1]?.envelope.attack).toBe(0.1);
+    expect(parsed.oscillators.slice(2).map((o) => o.on)).toEqual([false, false]);
+  });
+
+  it('loads settings saved before the second oscillator existed, with it off', () => {
+    const parsed = parseSoundSettings({ waveform: 'square', envelope: { attack: 0.01, decay: 0.05, sustain: 0.9, release: 0.15 }, supersawWidth: 0.3 });
+    expect(parsed.oscillators[1]).toEqual(DEFAULT_EXTRA);
+    expect(first(parsed).waveform).toBe('square');
+  });
+
+  it('replaces invalid fields of an extra oscillator by its defaults', () => {
+    const bad = parseSoundSettings({ second: { on: 'yes', semitones: 40, volume: 3 } });
+    expect(bad.oscillators[1]).toEqual(DEFAULT_EXTRA);
   });
 
   it('always produces valid settings', () => {
     expect(validateSoundSettings(parseSoundSettings({ waveform: 1, envelope: { release: -3 } }))).toEqual([]);
+    expect(validateSoundSettings(parseSoundSettings({ oscillators: 'x' }))).toEqual([]);
+  });
+});
+
+describe('pitch, volume and headroom', () => {
+  it('maps semitones and cents to a frequency ratio and a volume to decibels', () => {
+    expect(semitoneRatio(0)).toBe(1);
+    expect(semitoneRatio(12)).toBeCloseTo(2, 9);
+    expect(semitoneRatio(-12)).toBeCloseTo(0.5, 9);
+    expect(semitoneRatio(MAX_SEMITONES)).toBeCloseTo(2 ** (21 / 12), 9);
+    expect(semitoneRatio(0, 100)).toBeCloseTo(semitoneRatio(1), 9);
+    expect(semitoneRatio(7, -50)).toBeCloseTo(2 ** (6.5 / 12), 9);
+    expect(volumeToDb(1)).toBe(0);
+    expect(volumeToDb(0.5)).toBeCloseTo(-6.02, 1);
+    expect(volumeToDb(0)).toBe(Number.NEGATIVE_INFINITY);
+  });
+
+  it('turns the oscillators down more as more of them sound', () => {
+    expect(overlapDb(1)).toBe(0);
+    expect(overlapDb(2)).toBeLessThan(overlapDb(1));
+    expect(overlapDb(4)).toBeLessThanOrEqual(overlapDb(3));
+    expect(overlapDb(3)).toBeLessThan(overlapDb(2));
   });
 });
 

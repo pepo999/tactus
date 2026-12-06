@@ -316,6 +316,7 @@ export const harmonyScreen: Screen = (context) => {
     checkButton.disabled = !isComplete(state) || solutionOn();
     solutionNote.hidden = !solutionOn();
     veil.hidden = !solutionOn();
+    solutionButton.textContent = solutionOn() ? it.exercise.hideSolution : it.exercise.solution;
     if (solutionOn()) for (const button of [up, down, sharp, natural, flat, clearButton]) button.disabled = true;
     const status = player.state();
     playing = status === 'playing';
@@ -344,6 +345,9 @@ export const harmonyScreen: Screen = (context) => {
   const playWritten = transportButton('playPart', it.harmony.playWritten, () => play(false));
   const pauseButton = transportButton('pause', it.exercise.pause, () => player.pause());
   const stopButton = transportButton('stop', it.exercise.stop, () => player.stop());
+
+  /** "Mostra soluzione"; while a solution is on the page it is "Nascondi soluzione" and gives the user's work back (like Annulla). */
+  const solutionButton = h('button', { class: 'chip', onclick: () => (solutionOn() ? undoButton.click() : showSolution()) }, it.exercise.solution);
 
   // ---- a solution
   function showSolution(): void {
@@ -486,7 +490,7 @@ export const harmonyScreen: Screen = (context) => {
     h('section', { class: 'card' }, h('div', { class: 'tools' }, up, down, sharp, natural, flat, clearButton, undoButton)),
     h('div', { class: 'chips play' }, playAll, playWritten, pauseButton, stopButton),
     tempoControl(context),
-    h('div', { class: 'actions' }, h('button', { class: 'chip', onclick: newRandomMelody }, it.harmony.newMelody), h('button', { class: 'chip', onclick: showSolution }, it.exercise.solution)),
+    h('div', { class: 'actions' }, h('button', { class: 'chip', onclick: newRandomMelody }, it.harmony.newMelody), solutionButton),
     h('div', { class: 'actions' }, checkButton),
     solutionNote,
     message,
