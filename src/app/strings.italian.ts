@@ -296,7 +296,8 @@ export const italian = {
     tools: { up: 'Su', down: 'Giù', clear: 'Cancella', undo: 'Annulla' },
   },
   tapOffset: { label: 'Ritardo del tocco (solfeggio)', unit: 'ms', hint: 'Se i tuoi colpi risultano sempre in ritardo (o in anticipo), correggi qui.' },
-  tuning: { label: 'Intonazione', reference: 'La4', unit: 'Hz', reset: 'Ripristina 440', lower: 'Più bassa', higher: 'Più alta' },
+  audioInfo: { label: 'Uscita audio', text: '{rate} Hz, ritardo {ms} ms', hint: 'Con gli auricolari Bluetooth, una frequenza sotto i 32000 Hz indica la modalità chiamata (suono scadente).' },
+  tuning: { label: 'Intonazione', reference: 'La4', unit: 'Hz', reset: 'Ripristina', lower: 'Più bassa', higher: 'Più alta' },
   tempo: { label: 'Tempo', intervals: 'Tempo degli intervalli', slower: 'Più lento', faster: 'Più veloce' },
   metronome: {
     title: 'Metronomo',

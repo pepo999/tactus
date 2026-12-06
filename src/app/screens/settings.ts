@@ -10,7 +10,7 @@ import {
   type SoundSettings,
   type Waveform,
 } from '../../core';
-import { playTestNote } from '../audio';
+import { audioInfo, playTestNote } from '../audio';
 import type { AppContext, Screen } from '../context';
 import { h } from '../dom';
 import { icon } from '../icons';
@@ -130,8 +130,12 @@ export const settingsScreen: Screen = (context: AppContext) => {
     };
   }
 
-  /** Semitones, cents and volume of one oscillator: the same three controls on every card. */
-  function tuningControls(read: () => Tuning, write: (next: Tuning) => void) {
+  function audioInfoCard(): HTMLElement {
+  const info = audioInfo();
+  return h('section', { class: 'card' }, h('h2', {}, it.audioInfo.label), h('p', {}, it.audioInfo.text.replace('{rate}', String(info.sampleRate)).replace('{ms}', String(info.latencyMs))), h('p', { class: 'muted small' }, it.audioInfo.hint));
+}
+
+function tuningControls(read: () => Tuning, write: (next: Tuning) => void) {
     const field = (name: 'semitones' | 'cents', label: string, range: number) =>
       stepper({
         label,
@@ -244,6 +248,7 @@ export const settingsScreen: Screen = (context: AppContext) => {
     h('section', { class: 'card' }, h('h2', {}, it.tempo.intervals), tempoControl(context, 'intervalTempo')),
     h('section', { class: 'card' }, h('h2', {}, it.tapOffset.label), tapOffsetControl(context)),
     h('section', { class: 'card' }, h('h2', {}, it.tuning.label), tuningControl(context)),
+    audioInfoCard(),
     h(
       'section',
       { class: 'card' },

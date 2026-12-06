@@ -376,6 +376,9 @@ generating cantus firmus.** Never duplicate rules between checker and generator.
   Clicking with four voices and several oscillators (owner's report, a level problem and not CPU): the attenuation only knew the number of oscillators, not of voices; measured offline, four voices with four
   oscillators peaked at 1.23 with 304 clipped samples, and even a single sine peaked at 0.87 with the limiter working hard. Now all oscillators go through a master gain set by `playNotes` from the number of voices
   (`voiceDb`: 0 dB for one voice, -10 log10(voices) from two: -3 dB for two, -6 dB for four), before the limiter; measured: peaks 0.37-0.62 with four voices and four oscillators (sine, triangle, sawtooth), no clipped sample.
+  Popping with one voice and one sine (owner's report, through earphones, like a fire crackling): the rendered signal has no jump between samples at the note changes (checked offline: sine and triangle melody with
+  repeated notes), so the pops are buffer underruns of the phone; the audio context is now created with `latencyHint: 'playback'` (a large output buffer, `CONTEXT_OPTIONS` in `app/audio.ts`, also after `resetAudio`),
+  which delays the sound a little (the solfeggio takes the real output delay from `getOutputTimestamp`, so its timing does not change). If the delay of the note previews bothers, this is the line to revisit.
   Not verified on a phone yet: the reset after the tuner, and whether the held-note stop is really gone.
 
 ## Progress (owner's design, built: "I miei progressi")
@@ -766,3 +769,9 @@ generating cantus firmus.** Never duplicate rules between checker and generator.
 - Small, focused tasks. One module at a time; do not scaffold the whole app at once.
 - Prefer clarity over cleverness. Keep functions small and typed.
 - Ask before adding dependencies.
+
+## Dictation empty cells and Bluetooth audio (owner's reports, latest)
+- Empty cells of the dictation/counterpoint editors are drawn as invisible rests (`makeNote` in `notation/render.ts`), not zero-width ghost notes, so the layout spaces them like notes and they no longer sit on bar lines (owner's report).
+- Bad audio only with Bluetooth earphones (after the tuner, and some crackling on a fresh start; the phone speaker is fine): most likely the headset switching to the call profile (HFP, 8-16 kHz, voice processing) while its microphone is open, and A2DP buffering otherwise. The page cannot choose the Bluetooth profile; it can only avoid opening the earphones' microphone. Not fixed yet; owner to test on the phone. Not verifiable here (no Bluetooth).
+- Solfeggio scoring (pass / not passed for the progress plot) is wanted later; design to be discussed first.
+- Bluetooth follow-up (owner's tests: Spotify fine on the same earphones; after the tuner only restarting the app fixes it, reconnecting the earphones does not, so the app's own audio context keeps the bad state): the context is now made with a fixed `sampleRate` of 48000 (`makeContext` in `app/audio.ts`; a context made while the earphones were still in call mode took the call rate and kept it), `resetAudio` waits 0.7 s for the earphones to leave call mode first; the tuner opens a non-Bluetooth microphone when the browser lists one (`preferPhoneMicrophone` in `app/microphone.ts`, by device label, best effort: the permission prompt cannot choose); the settings screen shows "Uscita audio" (sample rate and delay, `audioInfo()`). Owner did not want a warning text in the tuner. Not verified on a phone.

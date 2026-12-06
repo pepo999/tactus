@@ -187,7 +187,7 @@ export function renderNotation(container: HTMLElement, model: NotationModel, opt
             eventIndex: item.eventIndex,
             measureIndex: measure,
             x: note.getAbsoluteX(),
-            y: note instanceof StaveNote ? (note.getYs()[0] ?? 0) : 0,
+            y: note instanceof StaveNote && item.kind !== 'ghost' ? (note.getYs()[0] ?? 0) : 0,
           });
         });
       }
@@ -215,7 +215,13 @@ export function renderNotation(container: HTMLElement, model: NotationModel, opt
 }
 
 function makeNote(item: NotationItem, clef: Clef, color: string | undefined, ink: string): StaveNote | GhostNote {
-  if (item.kind === 'ghost') return new GhostNote({ duration: item.code, dots: item.dots ?? 0 });
+  if (item.kind === 'ghost') {
+    // an empty cell takes the room of a rest (an invisible one), so the cells are spaced like notes and the last one does not sit on the bar line
+    const hidden = new StaveNote({ keys: [clef === 'treble' ? 'b/4' : 'd/3'], duration: `${item.code}r`, dots: item.dots ?? 0, clef });
+    const none = { fillStyle: 'rgba(0,0,0,0)', strokeStyle: 'rgba(0,0,0,0)' };
+    hidden.setStyle(none);
+    return hidden;
+  }
   const note =
     item.kind === 'rest'
       ? new StaveNote({ keys: [clef === 'treble' ? 'b/4' : 'd/3'], duration: `${item.code}r`, dots: item.dots ?? 0, clef, alignCenter: item.code === 'w' })

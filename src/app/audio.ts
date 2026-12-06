@@ -30,6 +30,41 @@ interface Instrument {
   /** Whether each is on and its pitch offset, as last applied (read when a note is played). */
   offsets: { on: boolean; semitones: number; cents: number }[];
 }
+/**
+ * The audio context asks the phone for a large output buffer ('playback'): on the owner's phone a single sine through the earphones
+ * had popping sounds like a fire crackling, and the synth's own output measured clean (no jump between samples at the note
+ * changes), so the pops came from buffer underruns of the small 'interactive' buffer. The delay this adds is not a problem:
+ * the solfeggio takes the real output delay from the browser (`heardAt`), and the notes are scheduled ahead.
+ */
+const CONTEXT_OPTIONS = { latencyHint: 'playback', lookAhead: 0.1 } as const;
+/**
+ * The sample rate is fixed: a context made while Bluetooth earphones are still in their call mode (after the tuner opened the
+ * microphone) would take the call rate (8-16 kHz) and keep it, which sounds thin and distorted. The browser resamples if the
+ * device runs at another rate.
+ */
+const SAMPLE_RATE = 48000;
+
+function makeContext(): Tone.Context {
+  try {
+    return new Tone.Context({ ...CONTEXT_OPTIONS, context: new AudioContext({ latencyHint: 'playback', sampleRate: SAMPLE_RATE }) });
+  } catch {
+    return new Tone.Context(CONTEXT_OPTIONS);
+  }
+}
+
+/** What the audio output is doing now, for the settings screen: sample rate in Hz and the output delay in ms. */
+export function audioInfo(): { sampleRate: number; latencyMs: number } {
+  const raw = Tone.getContext().rawContext as AudioContext;
+  const latency = (raw.baseLatency ?? 0) + (raw.outputLatency ?? 0);
+  return { sampleRate: raw.sampleRate, latencyMs: Math.round(latency * 1000) };
+}
+
+try {
+  Tone.setContext(makeContext());
+} catch {
+  // no Web Audio here (a test): the default context stays
+}
+
 let instrument: Instrument | undefined;
 let limiter: Tone.Limiter | undefined;
 /** Every oscillator goes through this gain, which follows the number of voices of the music being played, and then through the limiter. */
@@ -347,7 +382,9 @@ export async function resetAudio(): Promise<void> {
   clickLimiter = undefined;
   clickPlayers.clear();
   const old = Tone.getContext();
-  Tone.setContext(new Tone.Context());
+  // the earphones need a moment to leave their call mode after the microphone is released
+  await new Promise((done) => setTimeout(done, 700));
+  Tone.setContext(makeContext());
   try {
     await old.dispose();
   } catch {

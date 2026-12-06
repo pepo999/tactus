@@ -15,6 +15,29 @@ const FRAME_MS = 33;
 /** How long the microphone may give nothing but exact zeros before it is taken to have stopped (a muted or suspended input). */
 const STALL_SECONDS = 1.5;
 
+const BLUETOOTH = /bluetooth|headset|hands-?free|buds|airpods|earphone|earbud|\bbt\b/i;
+
+/**
+ * Bluetooth earphones switch to their low-quality call mode when their microphone is opened, and the app's sound suffers
+ * (owner's report). Where the browser lists the inputs, one that is not a Bluetooth device is opened instead. The names
+ * are only readable after the permission is given, so the first stream is opened, looked at and, if it is Bluetooth, replaced.
+ * A browser that gives no choice keeps the first stream.
+ */
+async function preferPhoneMicrophone(first: MediaStream): Promise<MediaStream> {
+  try {
+    const track = first.getAudioTracks()[0];
+    const inputs = (await navigator.mediaDevices.enumerateDevices()).filter((d) => d.kind === 'audioinput');
+    const current = inputs.find((d) => d.deviceId === track?.getSettings().deviceId) ?? inputs.find((d) => d.label === track?.label);
+    if (!current || !BLUETOOTH.test(current.label)) return first;
+    const phone = inputs.find((d) => d.label !== '' && !BLUETOOTH.test(d.label) && d.deviceId !== 'default' && d.deviceId !== 'communications');
+    if (!phone) return first;
+    first.getTracks().forEach((t) => t.stop());
+    return await navigator.mediaDevices.getUserMedia({ audio: { deviceId: { exact: phone.deviceId }, echoCancellation: false, noiseSuppression: false, autoGainControl: false } });
+  } catch {
+    return first;
+  }
+}
+
 /**
  * `onStalled` is called once if the input goes dead (every sample exactly zero for a while, or the track ends): some phones
  * silence a microphone that has been open for a while, and the caller can open it again.
@@ -28,6 +51,7 @@ export async function startMicrophone(onFrame: (samples: Float32Array, sampleRat
     const name = (error as DOMException).name;
     throw (name === 'NotAllowedError' || name === 'SecurityError' ? 'denied' : 'failed') satisfies MicrophoneError;
   }
+  stream = await preferPhoneMicrophone(stream);
   const context = new AudioContext();
   if (context.state === 'suspended') void context.resume();
   const analyser = context.createAnalyser();
