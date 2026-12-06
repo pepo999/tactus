@@ -348,6 +348,7 @@ export const italian = {
       pwm: 'PWM',
     },
     sheet: { label: 'Mostra spartito', scroll: 'Scorri', full: 'Mostra intero', hint: 'Scorri: lo spartito è su una riga e si fa scorrere di lato. Mostra intero: va a capo e si vede tutto.' },
+    buffer: { label: 'Buffer audio', normal: 'Normale', large: 'Grande', huge: 'Molto grande', hint: 'Se il suono scricchiola, un buffer più grande aiuta ma il suono parte più tardi. L’app si riavvia per applicarlo.' },
     playhead: { label: 'Linea di riproduzione', on: 'Sì', off: 'No', hint: 'La linea che segue la musica sullo spartito. Su un telefono lento, "No" lascia la pagina ferma mentre suona.' },
     build: 'Versione (data della build)', 
     oscillator: 'Oscillatore',

@@ -38,7 +38,7 @@ describe('app settings', () => {
 
   it('save and load back', () => {
     const storage = fakeStorage();
-    const settings = { theme: 'dark' as const, sound: SOUND_PRESETS[2]?.settings ?? DEFAULT_APP_SETTINGS.sound, tempo: 96, intervalTempo: 80, tapOffset: 20, tuning: 442, sheetView: 'full' as const, metronome: { ...DEFAULT_APP_SETTINGS.metronome, bpm: 132, flash: true }, language: 'en' as const, playhead: false, tuner: { colors: true, noteColors: DEFAULT_APP_SETTINGS.tuner.noteColors.map((color, index) => (index === 0 ? '#123456' : color)) } };
+    const settings = { theme: 'dark' as const, sound: SOUND_PRESETS[2]?.settings ?? DEFAULT_APP_SETTINGS.sound, tempo: 96, intervalTempo: 80, tapOffset: 20, tuning: 442, sheetView: 'full' as const, metronome: { ...DEFAULT_APP_SETTINGS.metronome, bpm: 132, flash: true }, language: 'en' as const, playhead: false, audioBuffer: 'large' as const, tuner: { colors: true, noteColors: DEFAULT_APP_SETTINGS.tuner.noteColors.map((color, index) => (index === 0 ? '#123456' : color)) } };
     expect(saveSettings(storage, settings)).toBe(true);
     expect(loadSettings(storage)).toEqual(settings);
   });

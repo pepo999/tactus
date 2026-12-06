@@ -346,6 +346,7 @@ export const english: Strings = {
       pwm: 'PWM',
     },
     sheet: { label: 'Show the score', scroll: 'Scroll', full: 'Show all', hint: 'Scroll: the score is on one row and scrolls sideways. Show all: it wraps and everything is in view.' },
+    buffer: { label: 'Audio buffer', normal: 'Normal', large: 'Large', huge: 'Very large', hint: 'If the sound crackles, a larger buffer helps but the sound starts later. The app restarts to apply it.' },
     playhead: { label: 'Playback line', on: 'Yes', off: 'No', hint: 'The line that follows the music on the sheet. On a slow phone, "No" leaves the page still while it plays.' },
     build: 'Version (build date)', 
     oscillator: 'Oscillator',

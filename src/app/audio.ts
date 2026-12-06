@@ -21,6 +21,7 @@ import {
   type TimedNote,
   type Waveform,
 } from '../core';
+import { LATENCY_HINTS, loadSettings } from './settings';
 
 /** The oscillators: each a polyphonic synth with its own waveform and envelope, all going through the limiter. */
 interface Instrument {
@@ -44,7 +45,16 @@ const SHORT_LOOK_AHEAD = 0.1;
  */
 const LONG_LOOK_AHEAD = 0.4;
 const LONG_PIECE_SECONDS = 2;
-const CONTEXT_OPTIONS = { latencyHint: 'playback', lookAhead: SHORT_LOOK_AHEAD } as const;
+/** The output buffer is the owner's setting (read when the app starts, so a change reloads the app). */
+function chosenLatencyHint(): 'playback' | number {
+  try {
+    return LATENCY_HINTS[loadSettings(localStorage).audioBuffer];
+  } catch {
+    return 'playback';
+  }
+}
+// a time in seconds is accepted by the browser but Tone's types only list the named hints
+const CONTEXT_OPTIONS = { latencyHint: chosenLatencyHint() as 'playback', lookAhead: SHORT_LOOK_AHEAD };
 function makeContext(): Tone.Context {
   return new Tone.Context(CONTEXT_OPTIONS);
 }

@@ -20,7 +20,7 @@ import { tapOffsetControl } from '../tapOffsetControl';
 import { tuningControl } from '../tuningControl';
 import { tempoControl } from '../tempoControl';
 import { it } from '../strings.it';
-import { SHEET_VIEWS, type SheetView } from '../settings';
+import { AUDIO_BUFFERS, SHEET_VIEWS, type OutputBuffer, type SheetView } from '../settings';
 import { LANGUAGES, type Language } from '../language';
 import { SELECTABLE_THEME_IDS, type ThemeId } from '../theme';
 
@@ -73,6 +73,19 @@ export const settingsScreen: Screen = (context: AppContext) => {
     { onchange: (event) => context.update({ playhead: (event.target as HTMLSelectElement).value === 'on' }) },
     h('option', { value: 'on' }, it.settings.playhead.on),
     h('option', { value: 'off' }, it.settings.playhead.off),
+  );
+
+  /** A different buffer is read when the app starts: the app reloads and comes back to this page. */
+  const bufferSelect = h(
+    'select',
+    {
+      onchange: (event) => {
+        context.update({ audioBuffer: (event.target as HTMLSelectElement).value as OutputBuffer });
+        location.hash = 'settings';
+        location.reload();
+      },
+    },
+    ...AUDIO_BUFFERS.map((size) => h('option', { value: size }, it.settings.buffer[size])),
   );
 
   const presetButtons = SOUND_PRESETS.map((preset) =>
@@ -248,6 +261,7 @@ function tuningControls(read: () => Tuning, write: (next: Tuning) => void) {
     languageSelect.value = context.settings().language;
     sheetSelect.value = context.settings().sheetView;
     playheadSelect.value = context.settings().playhead ? 'on' : 'off';
+    bufferSelect.value = context.settings().audioBuffer;
     cards.forEach((c) => c.show(current));
     showOscillator();
   }
@@ -266,6 +280,7 @@ function tuningControls(read: () => Tuning, write: (next: Tuning) => void) {
     h('section', { class: 'card' }, h('h2', {}, it.tapOffset.label), tapOffsetControl(context)),
     h('section', { class: 'card' }, h('h2', {}, it.tuning.label), tuningControl(context)),
     audioInfoCard(),
+    h('section', { class: 'card' }, h('label', { class: 'row' }, h('span', {}, `${it.settings.buffer.label}:`), bufferSelect), h('p', { class: 'muted small' }, it.settings.buffer.hint)),
     h(
       'section',
       { class: 'card' },

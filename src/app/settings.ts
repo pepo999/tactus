@@ -29,13 +29,20 @@ export interface AppSettings {
   readonly tuner: TunerSettings;
   /** Whether a line follows the music on the sheet while it plays (off: nothing moves on the page during playback, easier for a slow phone). */
   readonly playhead: boolean;
+  /** The size of the audio output buffer: a bigger one is safer on a phone that crackles, but sound starts later (the app restarts to apply it). */
+  readonly audioBuffer: OutputBuffer;
 }
+
+export type OutputBuffer = 'normal' | 'large' | 'huge';
+export const AUDIO_BUFFERS: readonly OutputBuffer[] = ['normal', 'large', 'huge'];
+/** The `latencyHint` of the audio context for each size: the browser's own 'playback' choice, or a time in seconds. */
+export const LATENCY_HINTS: Readonly<Record<OutputBuffer, 'playback' | number>> = { normal: 'playback', large: 0.3, huge: 0.8 };
 
 export type SheetView = 'scroll' | 'full';
 export const SHEET_VIEWS: readonly SheetView[] = ['scroll', 'full'];
 export const DEFAULT_SHEET_VIEW: SheetView = 'scroll';
 
-export const DEFAULT_APP_SETTINGS: AppSettings = { theme: DEFAULT_THEME, sound: DEFAULT_SOUND_SETTINGS, tempo: DEFAULT_TEMPO, intervalTempo: DEFAULT_INTERVAL_TEMPO, tapOffset: 0, tuning: DEFAULT_TUNING, sheetView: DEFAULT_SHEET_VIEW, metronome: DEFAULT_METRONOME, language: DEFAULT_LANGUAGE, tuner: DEFAULT_TUNER_SETTINGS, playhead: true };
+export const DEFAULT_APP_SETTINGS: AppSettings = { theme: DEFAULT_THEME, sound: DEFAULT_SOUND_SETTINGS, tempo: DEFAULT_TEMPO, intervalTempo: DEFAULT_INTERVAL_TEMPO, tapOffset: 0, tuning: DEFAULT_TUNING, sheetView: DEFAULT_SHEET_VIEW, metronome: DEFAULT_METRONOME, language: DEFAULT_LANGUAGE, tuner: DEFAULT_TUNER_SETTINGS, playhead: true, audioBuffer: 'normal' };
 
 export const STORAGE_KEY = 'counterpoint-trainer.settings';
 
@@ -60,6 +67,7 @@ export function parseAppSettings(data: unknown): AppSettings {
     language: isLanguage(source.language) ? source.language : detectLanguage(),
     tuner: parseTunerSettings(source.tuner),
     playhead: source.playhead !== false,
+    audioBuffer: AUDIO_BUFFERS.find((size) => size === source.audioBuffer) ?? 'normal',
   };
 }
 
