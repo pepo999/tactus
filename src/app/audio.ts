@@ -36,7 +36,15 @@ interface Instrument {
  * changes), so the pops came from buffer underruns of the small 'interactive' buffer. The delay this adds is not a problem:
  * the solfeggio takes the real output delay from the browser (`heardAt`), and the notes are scheduled ahead.
  */
-const CONTEXT_OPTIONS = { latencyHint: 'playback', lookAhead: 0.1 } as const;
+const SHORT_LOOK_AHEAD = 0.1;
+/**
+ * Tone starts every note a little after it is scheduled (the look-ahead) so that a late page cannot make it late. With four voices
+ * and several oscillators every chord change is a burst of work for the page, and a delay over the look-ahead makes the note start
+ * badly (a crackle at a chord change; owner's tests on harmony). Pieces longer than `LONG_PIECE_SECONDS` use the long one.
+ */
+const LONG_LOOK_AHEAD = 0.4;
+const LONG_PIECE_SECONDS = 2;
+const CONTEXT_OPTIONS = { latencyHint: 'playback', lookAhead: SHORT_LOOK_AHEAD } as const;
 function makeContext(): Tone.Context {
   return new Tone.Context(CONTEXT_OPTIONS);
 }
@@ -172,6 +180,7 @@ export function applySound(settings: SoundSettings): Sound {
 /** Plays a short middle C so the user can hear the current settings. */
 export async function playTestNote(settings: SoundSettings): Promise<void> {
   await Tone.start();
+  Tone.getContext().lookAhead = SHORT_LOOK_AHEAD;
   applySound(settings).play(frequencyOf(60, tuning), 1);
   setVoices(1);
 }
@@ -187,6 +196,10 @@ const LEAD_IN = 0.1;
 export async function playNotes(notes: readonly TimedNote[], settings: SoundSettings, onEnd?: () => void, fromSeconds = 0): Promise<void> {
   await Tone.start();
   stopPlayback();
+  // a long piece is scheduled further ahead, so a busy page (the screen follows the music) cannot make a note late; a short one
+  // (a preview of a note, an interval) keeps the small delay
+  const longPiece = notes.reduce((end, timed) => Math.max(end, timed.startSeconds + timed.durationSeconds), 0) - fromSeconds > LONG_PIECE_SECONDS;
+  Tone.getContext().lookAhead = longPiece ? LONG_LOOK_AHEAD : SHORT_LOOK_AHEAD;
   const sound = applySound(settings);
   setVoices(new Set(notes.map((timed) => timed.voiceIndex)).size);
   if (instrument) warmUp(instrument, notes);
@@ -263,6 +276,7 @@ function heardAt(contextTime: number): number {
  */
 export async function playRhythm(rhythm: RhythmPlayback, settings: SoundSettings, onEnd?: () => void): Promise<{ startedAt: number }> {
   await Tone.start();
+  Tone.getContext().lookAhead = SHORT_LOOK_AHEAD;
   stopPlayback();
   const sound = applySound(settings);
   setVoices(1);
@@ -355,6 +369,7 @@ export interface MetronomeTick extends Tick {
  */
 export async function startMetronome(read: () => MetronomeSettings, onTick: (tick: MetronomeTick) => void): Promise<void> {
   await Tone.start();
+  Tone.getContext().lookAhead = SHORT_LOOK_AHEAD;
   stopPlayback();
   const { beatsPerBar, subdivision } = read();
   const transport = Tone.getTransport();
@@ -375,6 +390,7 @@ export async function startMetronome(read: () => MetronomeSettings, onTick: (tic
 /** Plays one click, to hear the sound that was chosen. */
 export async function previewClick(voice: MetronomeVoice): Promise<void> {
   await Tone.start();
+  Tone.getContext().lookAhead = SHORT_LOOK_AHEAD;
   clickPlayer(voice)(Tone.now() + 0.02, 'bar');
 }
 

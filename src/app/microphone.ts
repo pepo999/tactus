@@ -18,7 +18,10 @@ const FRAME_MS = 33;
 /** How long the microphone may give nothing but exact zeros before it is taken to have stopped (a muted or suspended input). */
 const STALL_SECONDS = 1.5;
 
-const BLUETOOTH = /bluetooth|headset|hands-?free|buds|airpods|earphone|earbud|\bbt\b/i;
+/** Inputs that are the earphones' ("Headset earpiece" is the phone's own earpiece, not Bluetooth). */
+const BLUETOOTH = /bluetooth|hands-?free|buds|airpods|earbud|\bbt\b/i;
+/** The names Android gives to the phone's own microphones, best first (the owner's phone lists "Speakerphone" and "Headset earpiece"). */
+const PHONE_FIRST = [/speakerphone|vivavoce/i, /earpiece|built-?in|interno/i];
 
 /**
  * Bluetooth earphones switch to their low-quality call mode when their microphone is opened, and the app's sound suffers
@@ -33,7 +36,9 @@ async function preferPhoneMicrophone(first: MediaStream): Promise<MediaStream> {
     microphoneInfo.inputs = inputs.map((d) => d.label || '?');
     const current = inputs.find((d) => d.deviceId === track?.getSettings().deviceId) ?? inputs.find((d) => d.label === track?.label);
     microphoneInfo.used = current?.label ?? track?.label ?? '';
-    if (!current || !BLUETOOTH.test(current.label)) return first;
+    // the default input follows the earphones when they are connected: when a Bluetooth input exists, leave the default too
+    const earphones = inputs.some((d) => BLUETOOTH.test(d.label));
+    if (!current || !(BLUETOOTH.test(current.label) || (earphones && (current.deviceId === 'default' || current.deviceId === 'communications' || current.label === 'Default' || current.label === 'Predefinito')))) return first;
     const phone = phoneInput(inputs);
     if (!phone) return first;
     first.getTracks().forEach((t) => t.stop());
@@ -45,8 +50,14 @@ async function preferPhoneMicrophone(first: MediaStream): Promise<MediaStream> {
 }
 
 /** An input that is not Bluetooth and not one of the "default" aliases (those can point to the headset). */
-const phoneInput = (inputs: readonly MediaDeviceInfo[]): MediaDeviceInfo | undefined =>
-  inputs.find((d) => d.label !== '' && !BLUETOOTH.test(d.label) && d.deviceId !== 'default' && d.deviceId !== 'communications');
+const phoneInput = (inputs: readonly MediaDeviceInfo[]): MediaDeviceInfo | undefined => {
+  const usable = inputs.filter((d) => d.label !== '' && !BLUETOOTH.test(d.label) && d.deviceId !== 'default' && d.deviceId !== 'communications');
+  for (const pattern of PHONE_FIRST) {
+    const found = usable.find((d) => pattern.test(d.label));
+    if (found) return found;
+  }
+  return usable[0];
+};
 
 const AUDIO_CONSTRAINTS = { echoCancellation: false, noiseSuppression: false, autoGainControl: false } as const;
 
