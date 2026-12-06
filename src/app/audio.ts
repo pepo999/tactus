@@ -48,7 +48,9 @@ const SHORT_LOOK_AHEAD = 0.1;
  * Every Tone node belongs to the context that was current when it was made, so each engine keeps its own synths, limiter and
  * transport; `use` makes one of them the current one before anything is built or scheduled.
  */
-type EngineKind = 'music' | 'live';
+type EngineKind = 'music' | 'live' | 'preview';
+/** 'preview': the notes the user taps while writing, a test note, an interval question: the smallest buffer and look-ahead there are. */
+const PREVIEW_LOOK_AHEAD = 0.02;
 
 interface Engine {
   readonly kind: EngineKind;
@@ -81,6 +83,7 @@ const LONG_PIECE_SECONDS = 2;
 /** A time in seconds is accepted by the browser but Tone's types only list the named hints. */
 function makeContext(kind: EngineKind): Tone.Context {
   if (kind === 'live') return new Tone.Context({ latencyHint: 'playback', lookAhead: SHORT_LOOK_AHEAD });
+  if (kind === 'preview') return new Tone.Context({ latencyHint: 'interactive', lookAhead: PREVIEW_LOOK_AHEAD });
   const hint = chosenLatencyHint();
   // the look-ahead has to be longer than the output buffer
   return new Tone.Context({ latencyHint: hint as 'playback', lookAhead: typeof hint === 'number' ? hint + 0.15 : MUSIC_LOOK_AHEAD });
@@ -112,13 +115,6 @@ async function ready(kind: EngineKind): Promise<Engine> {
   return use(kind);
 }
 const everyEngine = (): Engine[] => Object.values(engines);
-
-/** The output delay of the engine that plays music, for the settings screen: sample rate in Hz and the delay in ms. */
-export function audioInfo(): { sampleRate: number; latencyMs: number } {
-  const raw = engine('music').context.rawContext as AudioContext;
-  const latency = (raw.baseLatency ?? 0) + (raw.outputLatency ?? 0);
-  return { sampleRate: raw.sampleRate, latencyMs: Math.round(latency * 1000) };
-}
 
 try {
   use('live');
@@ -245,7 +241,7 @@ function applyTo(e: Engine, settings: SoundSettings): Sound {
 
 /** Plays a short middle C so the user can hear the current settings. */
 export async function playTestNote(settings: SoundSettings): Promise<void> {
-  await ready('live');
+  await ready('preview');
   const sound = applySound(settings);
   setVoices(1);
   sound.play(frequencyOf(60, tuning), 1);
@@ -253,6 +249,8 @@ export async function playTestNote(settings: SoundSettings): Promise<void> {
 
 /** Starts the playback this many seconds after the call, so the first notes are not clipped. */
 const LEAD_IN = 0.1;
+/** A preview starts almost at once. */
+const PREVIEW_LEAD_IN = 0.005;
 
 /**
  * Plays timed notes (see `toSeconds` in core/playback.ts) with the current sound
@@ -262,7 +260,8 @@ const LEAD_IN = 0.1;
 export async function playNotes(notes: readonly TimedNote[], settings: SoundSettings, onEnd?: () => void, fromSeconds = 0): Promise<void> {
   // a long piece goes to the engine with the large buffer; a short one (a preview of a note, an interval) must answer at once
   const longPiece = notes.reduce((end, timed) => Math.max(end, timed.startSeconds + timed.durationSeconds), 0) - fromSeconds > LONG_PIECE_SECONDS;
-  const e = await ready(longPiece ? 'music' : 'live');
+  const e = await ready(longPiece ? 'music' : 'preview');
+  const leadIn = longPiece ? LEAD_IN : PREVIEW_LEAD_IN;
   stopPlayback();
   const sound = applySound(settings);
   setVoices(new Set(notes.map((timed) => timed.voiceIndex)).size);
@@ -276,10 +275,10 @@ export async function playNotes(notes: readonly TimedNote[], settings: SoundSett
     if (finish <= fromSeconds) continue; // already played before the point we start from
     const start = Math.max(timed.startSeconds, fromSeconds);
     const frequency = frequencyOf(timed.midi, tuning);
-    transport.schedule((time) => sound.play(frequency, finish - start, time), LEAD_IN + start - fromSeconds);
+    transport.schedule((time) => sound.play(frequency, finish - start, time), leadIn + start - fromSeconds);
   }
-  transport.schedule((time) => draw.schedule(() => onEnd?.(), time), LEAD_IN + Math.max(0, end - fromSeconds) + 0.8);
-  e.scoreStart = { audioTime: Tone.now() + LEAD_IN, from: fromSeconds };
+  transport.schedule((time) => draw.schedule(() => onEnd?.(), time), leadIn + Math.max(0, end - fromSeconds) + 0.8);
+  e.scoreStart = { audioTime: Tone.now() + leadIn, from: fromSeconds };
   playing = e;
   transport.start();
 }
@@ -329,9 +328,15 @@ export interface RhythmPlayback {
 function heardAt(contextTime: number): number {
   const raw = (active ?? use('live')).context.rawContext as AudioContext;
   const stamp = typeof raw.getOutputTimestamp === 'function' ? raw.getOutputTimestamp() : undefined;
-  if (stamp && stamp.contextTime && stamp.performanceTime) return stamp.performanceTime + (contextTime - stamp.contextTime) * 1000;
-  const latency = Number(raw.outputLatency ?? 0) || 0;
-  return performance.now() + (contextTime - raw.currentTime + latency) * 1000;
+  // from the current time and the delays the browser reports (the output buffer is `baseLatency`, the device `outputLatency`)
+  const latency = (Number(raw.baseLatency ?? 0) || 0) + (Number(raw.outputLatency ?? 0) || 0);
+  const fromLatency = performance.now() + (contextTime - raw.currentTime + latency) * 1000;
+  if (stamp && stamp.contextTime && stamp.performanceTime) {
+    const fromStamp = stamp.performanceTime + (contextTime - stamp.contextTime) * 1000;
+    // owner's phone: the line ran ahead of the sound by up to a second, so the stamp left out part of the delay; the later of the two wins
+    return Math.max(fromStamp, fromLatency);
+  }
+  return fromLatency;
 }
 
 /**

@@ -10,8 +10,7 @@ import {
   type SoundSettings,
   type Waveform,
 } from '../../core';
-import { audioInfo, playTestNote } from '../audio';
-import { microphoneInfo } from '../microphone';
+import { playTestNote } from '../audio';
 import type { AppContext, Screen } from '../context';
 import { h } from '../dom';
 import { icon } from '../icons';
@@ -151,15 +150,6 @@ export const settingsScreen: Screen = (context: AppContext) => {
     };
   }
 
-  function audioInfoCard(): HTMLElement {
-  const info = audioInfo();
-  const used = microphoneInfo.used !== '' || microphoneInfo.inputs.length > 0;
-  const mic = [
-    h('p', { class: 'muted small' }, `${it.audioInfo.microphone}: ${used ? `${microphoneInfo.used || '?'}${microphoneInfo.released ? '' : ` (${it.audioInfo.open})`}` : it.audioInfo.notUsed}`),
-    h('p', { class: 'muted small' }, `${it.audioInfo.inputs}: ${used ? microphoneInfo.inputs.join(', ') || '?' : it.audioInfo.notUsed}`),
-  ];
-  return h('section', { class: 'card' }, h('h2', {}, it.audioInfo.label), h('p', {}, it.audioInfo.text.replace('{rate}', String(info.sampleRate)).replace('{ms}', String(info.latencyMs))), h('p', { class: 'muted small' }, it.audioInfo.hint), ...mic);
-}
 
 function tuningControls(read: () => Tuning, write: (next: Tuning) => void) {
     const field = (name: 'semitones' | 'cents', label: string, range: number) =>
@@ -277,7 +267,6 @@ function tuningControls(read: () => Tuning, write: (next: Tuning) => void) {
     h('section', { class: 'card' }, h('h2', {}, it.tempo.intervals), tempoControl(context, 'intervalTempo')),
     h('section', { class: 'card' }, h('h2', {}, it.tapOffset.label), tapOffsetControl(context)),
     h('section', { class: 'card' }, h('h2', {}, it.tuning.label), tuningControl(context)),
-    audioInfoCard(),
     h('section', { class: 'card' }, h('label', { class: 'row' }, h('span', {}, `${it.settings.buffer.label}:`), bufferSelect), h('p', { class: 'muted small' }, it.settings.buffer.hint)),
     h(
       'section',
