@@ -523,11 +523,10 @@ export const harmonyScreen: Screen = (context) => {
   redraw();
   body.append(
     h('details', { class: 'card' }, h('summary', {}, it.harmony.setup), row(it.harmony.givenVoice, voiceSelect), row(it.harmony.scale, scaleSelect), row(it.exercise.tonic, tonicSelect), row(it.harmony.metre, metreSelect), row(it.harmony.upbeat, upbeatSelect)),
-    h('div', { class: 'actions' }, h('button', { class: 'chip', onclick: newRandomMelody }, it.harmony.newMelody)),
     h('section', { class: 'card' }, h('div', { class: 'sheet' }, view.mount(overlay, player.playhead), veil), sourceLine, h('p', { class: 'muted small' }, it.harmony.hint)),
     h('section', { class: 'card' }, h('div', { class: 'tools' }, up, down, sharp, natural, flat, clearButton, undoButton)),
     h('div', { class: 'play-row' }, h('div', { class: 'chips play' }, playAll, playWritten, pauseButton, stopButton), tempoControl(context, 'tempo', false)),
-    h('div', { class: 'actions' }, solutionButton),
+    h('div', { class: 'actions' }, h('button', { class: 'chip', onclick: newRandomMelody }, it.harmony.newMelody), solutionButton),
     h('div', { class: 'actions' }, checkButton),
     solutionNote,
     message,

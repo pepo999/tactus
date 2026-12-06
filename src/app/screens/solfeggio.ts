@@ -324,11 +324,11 @@ export const solfeggioScreen: Screen = (context) => {
       h('button', { class: 'back gear', 'aria-label': it.exercise.openSettings, onclick: () => context.open(settingsScreen) }, icon('gear')),
     ),
     h('details', { class: 'card' }, h('summary', {}, text.setup), row(text.barsLabel, barsSelect), row(text.guide, guideBox)),
-    h('div', { class: 'actions' }, newButton),
     h('section', { class: 'card' }, scroller, status, result, drift),
     h('div', { class: 'chips play' }, startButton, stopButton, listenButton),
     tempoControl(context),
     pad,
+    h('div', { class: 'actions' }, newButton),
   );
 };
 
