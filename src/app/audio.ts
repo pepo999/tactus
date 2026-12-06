@@ -65,6 +65,31 @@ try {
   // no Web Audio here (a test): the default context stays
 }
 
+/**
+ * Tone's polyphonic synth keeps a pool of voices and its garbage collector (every second) throws away the free ones beyond the
+ * number recently in use. Building a voice (an oscillator, an envelope and a gain, connected to the output) while music plays
+ * makes the audio glitch on a phone, and with a release time the old notes are still sounding when the new ones start, so every
+ * change of chord needed new voices, and the first chord of a piece the most (owner's tests: a crackle just after the start of a
+ * bar, most at the last bar of a four-voice piece where all the voices change together, only with many oscillators, and gone
+ * with every release at 0). The voices are kept instead (at most `maxPolyphony` of them) and made before the music starts (`warmUp`).
+ */
+(Tone.PolySynth.prototype as unknown as { _collectGarbage: () => void })._collectGarbage = () => {};
+
+/** Makes the voices a playback will need, silent (velocity 0), so none has to be built while the music plays. */
+function warmUp(current: Instrument, notes: readonly TimedNote[]): void {
+  const starts = new Map<string, number>();
+  for (const timed of notes) {
+    const key = timed.startSeconds.toFixed(3);
+    starts.set(key, (starts.get(key) ?? 0) + 1);
+  }
+  // the notes of a change and the ones still fading out
+  const wanted = Math.min(16, 2 * Math.max(1, ...starts.values()));
+  const frequencies = Array.from({ length: wanted }, (_, i) => 100 + i);
+  current.offsets.forEach((offset, index) => {
+    if (offset.on) current.synths[index]?.triggerAttackRelease(frequencies, 0.01, Tone.now(), 0);
+  });
+}
+
 let instrument: Instrument | undefined;
 let limiter: Tone.Limiter | undefined;
 /** Every oscillator goes through this gain, which follows the number of voices of the music being played, and then through the limiter. */
@@ -175,6 +200,7 @@ export async function playNotes(notes: readonly TimedNote[], settings: SoundSett
   stopPlayback();
   const sound = applySound(settings);
   setVoices(new Set(notes.map((timed) => timed.voiceIndex)).size);
+  if (instrument) warmUp(instrument, notes);
   const transport = Tone.getTransport();
   let end = 0;
   for (const timed of notes) {

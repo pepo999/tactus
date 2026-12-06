@@ -310,7 +310,8 @@ export function exerciseScreen(initialSpecies: Species = 1, initialVoices: 2 | 3
     }
 
     function redraw(): void {
-      work = saveWorkSlot(localStorage, work, { editor: state }).slots;
+      // a solution on the page is not saved as the user's work: what was there before it is kept
+      work = saveWorkSlot(localStorage, work, { editor: solutionOn() ? (history[(solutionDepth as number) - 1] ?? state) : state }).slots;
       const tonality = state.cantus.tonality;
       view.show(buildNotation(sources(), tonality), marks());
       sourceLine.textContent =

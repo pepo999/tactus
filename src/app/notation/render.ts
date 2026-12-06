@@ -125,6 +125,7 @@ export function renderNotation(container: HTMLElement, model: NotationModel, opt
     svg?.style.setProperty('max-width', 'none');
     svg?.style.setProperty('height', `${height}px`);
   } else {
+    svg?.style.removeProperty('max-width');
     svg?.style.setProperty('width', '100%');
     svg?.style.setProperty('height', 'auto');
   }

@@ -262,7 +262,8 @@ export const harmonyScreen: Screen = (context) => {
   }
 
   function redraw(): void {
-    saveHarmonyWork(localStorage, state);
+    // a solution on the page is not saved as the user's work: what was there before it is kept
+    saveHarmonyWork(localStorage, solutionOn() ? (history[(solutionDepth as number) - 1] ?? state) : state);
     view.show(buildNotation(sources(), state.cantus.tonality, notationOptionsOf(state)), marks());
     const source = state.cantus.source;
     sourceLine.textContent =
