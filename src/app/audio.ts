@@ -32,6 +32,8 @@ interface Instrument {
 }
 let instrument: Instrument | undefined;
 let limiter: Tone.Limiter | undefined;
+/** Every oscillator goes through this gain, which follows the number of voices of the music being played, and then through the limiter. */
+let master: Tone.Gain | undefined;
 /** The frequency of A4, set from the settings. */
 let tuning = DEFAULT_TUNING;
 
@@ -53,6 +55,15 @@ function oscillatorFor(waveform: Waveform): Tone.SynthOptions['oscillator'] {
   }
 }
 
+/**
+ * Attenuation for the number of voices sounding together: the oscillators of every voice add up, and so do the tails of the
+ * notes before (owner's report of clicking with four voices; measured offline: four voices with four oscillators peaked at 1.23,
+ * 300 samples clipped). Nothing for one voice, then 10 log10(voices): -3 dB for two, -6 dB for four (two voices with four oscillators still peaked at 0.9 without it).
+ */
+export function voiceDb(voices: number): number {
+  return voices <= 1 ? 0 : -10 * Math.log10(voices);
+}
+
 /** The level of an oscillator in dB: its waveform's headroom, turned down more when several sound, and by its own volume. */
 function levelOf(oscillator: Oscillator, onCount: number): number {
   return HEADROOM_DB[oscillator.waveform] + overlapDb(onCount) + volumeToDb(oscillator.volume);
@@ -65,13 +76,19 @@ function levelOf(oscillator: Oscillator, onCount: number): number {
  */
 function buildInstrument(settings: SoundSettings): Instrument {
   limiter ??= new Tone.Limiter(LIMITER_DB).toDestination();
+  master ??= new Tone.Gain(1).connect(limiter);
   const synths = settings.oscillators.map((o) => {
     const synth = new Tone.PolySynth(Tone.Synth, { oscillator: oscillatorFor(o.waveform), envelope: o.envelope });
     synth.maxPolyphony = 16;
-    synth.connect(limiter as Tone.Limiter);
+    synth.connect(master as Tone.Gain);
     return synth;
   });
   return { synths, offsets: [], applied: settings.oscillators.map((o) => JSON.stringify([o.waveform, o.envelope])) };
+}
+
+/** Sets the level for the number of voices of the music about to play (see `voiceDb`); `applySound` leaves it alone, so a change of settings during playback does not make the level jump. */
+export function setVoices(voices: number): void {
+  if (master) master.gain.value = 10 ** (voiceDb(voices) / 20);
 }
 
 /** What a player of notes needs: sound one note on every oscillator that is on. */
@@ -107,6 +124,7 @@ export function applySound(settings: SoundSettings): Sound {
 export async function playTestNote(settings: SoundSettings): Promise<void> {
   await Tone.start();
   applySound(settings).play(frequencyOf(60, tuning), 1);
+  setVoices(1);
 }
 
 /** Starts the playback this many seconds after the call, so the first notes are not clipped. */
@@ -121,6 +139,7 @@ export async function playNotes(notes: readonly TimedNote[], settings: SoundSett
   await Tone.start();
   stopPlayback();
   const sound = applySound(settings);
+  setVoices(new Set(notes.map((timed) => timed.voiceIndex)).size);
   const transport = Tone.getTransport();
   let end = 0;
   for (const timed of notes) {
@@ -196,6 +215,7 @@ export async function playRhythm(rhythm: RhythmPlayback, settings: SoundSettings
   await Tone.start();
   stopPlayback();
   const sound = applySound(settings);
+  setVoices(1);
   const click = clicker();
   const transport = Tone.getTransport();
   const countIn = rhythm.countInBeats * rhythm.beatSeconds;
@@ -306,6 +326,33 @@ export async function startMetronome(read: () => MetronomeSettings, onTick: (tic
 export async function previewClick(voice: MetronomeVoice): Promise<void> {
   await Tone.start();
   clickPlayer(voice)(Tone.now() + 0.02, 'bar');
+}
+
+/**
+ * Builds the whole audio output again, on a new audio context. Used after the microphone has been used (the tuner): on a phone,
+ * opening the microphone puts the audio in a call-like mode, and the output stream that existed before stays in it afterwards
+ * (owner's report: thin, distorted sound until the app was restarted). A new context gets a normal output stream.
+ */
+export async function resetAudio(): Promise<void> {
+  stopPlayback();
+  for (const synth of instrument?.synths ?? []) synth.dispose();
+  instrument = undefined;
+  master?.dispose();
+  master = undefined;
+  limiter?.dispose();
+  limiter = undefined;
+  clickSynth?.dispose();
+  clickSynth = undefined;
+  clickLimiter?.dispose();
+  clickLimiter = undefined;
+  clickPlayers.clear();
+  const old = Tone.getContext();
+  Tone.setContext(new Tone.Context());
+  try {
+    await old.dispose();
+  } catch {
+    // the old context was already closed
+  }
 }
 
 /** Stops the playback in progress and silences the notes still sounding. */

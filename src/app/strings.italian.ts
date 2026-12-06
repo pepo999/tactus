@@ -32,6 +32,7 @@ export const italian = {
     resetColors: 'Ripristina i colori',
     noMicrophone: 'Questo dispositivo non permette di usare il microfono.',
     denied: 'Il microfono non è stato autorizzato. Consenti l’accesso al microfono per questa app e riprova.',
+    stalled: 'Il microfono ha smesso di rispondere. Premi Avvia per riprovare.',
     failed: 'Non riesco ad avviare il microfono.',
     noteNames: ['Do', 'Do♯', 'Re', 'Re♯', 'Mi', 'Fa', 'Fa♯', 'Sol', 'Sol♯', 'La', 'La♯', 'Si'],
   },

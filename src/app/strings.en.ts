@@ -31,6 +31,7 @@ export const english: Strings = {
     resetColors: 'Reset the colours',
     noMicrophone: 'This device does not let the app use the microphone.',
     denied: 'The microphone was not allowed. Allow microphone access for this app and try again.',
+    stalled: 'The microphone stopped responding. Press Start to try again.',
     failed: 'I cannot start the microphone.',
     noteNames: ['C', 'C♯', 'D', 'D♯', 'E', 'F', 'F♯', 'G', 'G♯', 'A', 'A♯', 'B'],
   },

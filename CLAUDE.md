@@ -367,8 +367,16 @@ generating cantus firmus.** Never duplicate rules between checker and generator.
 - The tuner needs a secure context for the microphone (https, localhost or the Capacitor app): the installed web app from GitHub Pages is https and works offline after the first
   opening, the microphone itself needs no network.
 
-- Sensitivity (owner's request, the tuner only heard loud notes): the silence gate of `detectPitch` is 0.0012 RMS (it was 0.008), the clarity needed 0.8 (was 0.85), and the microphone uses automatic gain
-  (on; echo cancellation and noise suppression stay off). The YIN measure does not depend on the level, so only the gate mattered.
+- Sensitivity (owner's request, the tuner only heard loud notes): the silence gate of `detectPitch` is 0.0012 RMS (it was 0.008) and the clarity needed 0.8 (was 0.85); YIN does not depend on the level, so
+  only the gate mattered. Automatic gain stays OFF (it was tried: on the owner's phone the tuner then stopped hearing a held note after a few seconds).
+- Phone audio bug (owner's report, found on the phone): after the tuner had used the microphone, the app's sound was thin and distorted until the app was restarted (the phone puts the audio in a call-like mode
+  and the output stream that existed keeps it). The tuner now builds the whole output again when it stops (`resetAudio` in `app/audio.ts`: disposes the synths, limiters and click players and makes a new Tone/audio
+  context). Also, a microphone input that gives only exact zeros for 1.5 s (or whose track ends) is opened again, up to three times in a row, then the page says it stopped responding (`onStalled`).
+  Another click source fixed the same day: `applySound` no longer calls `synth.set` when the waveform and envelope are unchanged (it rebuilds the oscillator of every voice, notes still fading out included).
+  Clicking with four voices and several oscillators (owner's report, a level problem and not CPU): the attenuation only knew the number of oscillators, not of voices; measured offline, four voices with four
+  oscillators peaked at 1.23 with 304 clipped samples, and even a single sine peaked at 0.87 with the limiter working hard. Now all oscillators go through a master gain set by `playNotes` from the number of voices
+  (`voiceDb`: 0 dB for one voice, -10 log10(voices) from two: -3 dB for two, -6 dB for four), before the limiter; measured: peaks 0.37-0.62 with four voices and four oscillators (sine, triangle, sawtooth), no clipped sample.
+  Not verified on a phone yet: the reset after the tuner, and whether the held-note stop is really gone.
 
 ## Progress (owner's design, built: "I miei progressi")
 - Home entry "I miei progressi" (`src/app/screens/progress.ts`): a time series for each skill (counterpoint with a dropdown for species and voices;

@@ -4,7 +4,7 @@
  * background of the instrument takes the colour the user chose for the note heard. The pitch work is pure (`core/tuner.ts`).
  */
 import { createSmoother, detectPitch, IN_TUNE_CENTS, noteOfFrequency, textOn, DEFAULT_NOTE_COLORS, type NoteReading, type TunerSettings } from '../../core';
-import { stopPlayback } from '../audio';
+import { resetAudio, stopPlayback } from '../audio';
 import type { Screen } from '../context';
 import { h } from '../dom';
 import { icon } from '../icons';
@@ -16,6 +16,7 @@ const SVG_NS = 'http://www.w3.org/2000/svg';
 const NEEDLE_DEGREES = 60;
 /** Readings less clear than this are ignored. */
 const MIN_CLARITY = 0.8;
+const MAX_RESTARTS = 3;
 
 function svg(name: string, attrs: Record<string, string | number>): SVGElement {
   const element = document.createElementNS(SVG_NS, name);
@@ -91,6 +92,9 @@ export const tunerScreen: Screen = (context) => {
   const message = h('p', { class: 'muted small' });
   const startButton = h('button', { class: 'primary big', onclick: () => (microphone ? stop() : void start()) }, text.start);
 
+  /** How many times in a row the input has been opened again because it went dead. */
+  let restarts = 0;
+
   async function start(): Promise<void> {
     stopPlayback(); // the app's own sound would be heard by the microphone
     startButton.disabled = true;
@@ -99,7 +103,19 @@ export const tunerScreen: Screen = (context) => {
       microphone = await startMicrophone((samples, sampleRate) => {
         const reading = detectPitch(samples, sampleRate);
         const frequency = smoother.push(reading && reading.clarity >= MIN_CLARITY ? reading.frequency : undefined);
+        if (frequency !== undefined) restarts = 0;
         showNote(frequency === undefined ? undefined : noteOfFrequency(frequency, context.settings().tuning), frequency);
+      }, () => {
+        // the phone silenced the input: open it again (a few times), then say so
+        microphone?.stop();
+        microphone = undefined;
+        if (restarts < MAX_RESTARTS) {
+          restarts++;
+          void start();
+        } else {
+          stop();
+          message.textContent = text.stalled;
+        }
       });
       startButton.textContent = text.stop;
       showNote(undefined);
@@ -112,7 +128,11 @@ export const tunerScreen: Screen = (context) => {
   }
 
   function stop(): void {
-    microphone?.stop();
+    if (microphone) {
+      microphone.stop();
+      // the microphone puts a phone's audio in a call-like mode that the output keeps afterwards: build the output again
+      void resetAudio();
+    }
     microphone = undefined;
     startButton.textContent = text.start;
     showNote(undefined);
