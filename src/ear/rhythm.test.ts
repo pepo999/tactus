@@ -8,6 +8,7 @@ import {
   generateRhythm,
   graceSeconds,
   matchTaps,
+  scoreTaps,
   shortestGap,
   unitSeconds,
   type Rhythm,
@@ -122,5 +123,34 @@ describe('matching the taps', () => {
     expect(matchTaps(wanted, [3, 0, 2, 1], 0.1).right).toBe(true);
     expect(matchTaps([], [], 0.1).right).toBe(true);
     expect(matchTaps([], [0.5], 0.1).right).toBe(false);
+  });
+});
+
+describe('scoring a run', () => {
+  const expected = [0, 1, 2, 3];
+  const grace = 0.2;
+  it('gives 100 to taps near their notes', () => {
+    const result = scoreTaps(matchTaps(expected, [0.01, 1.02, 2.0, 2.99], grace), grace);
+    expect(result.score).toBe(100);
+    expect(result.passed).toBe(true);
+  });
+  it('lowers the score for taps far from the notes but inside the grace time', () => {
+    const result = scoreTaps(matchTaps(expected, [0.1, 0.9, 2.1, 2.9], grace), grace);
+    expect(result.score).toBeLessThan(100);
+    expect(result.score).toBeGreaterThan(0);
+  });
+  it('does not hold a steady lateness against the player', () => {
+    const result = scoreTaps(matchTaps(expected, [0.09, 1.09, 2.09, 3.09], grace), grace);
+    expect(result.score).toBe(100);
+    expect(result.driftMs).toBe(90);
+    expect(result.meanErrorMs).toBe(0);
+  });
+  it('counts a missed note as nothing and an extra tap as half a note; passes from 80', () => {
+    const missed = scoreTaps(matchTaps(expected, [0, 1, 2], grace), grace);
+    expect(missed.score).toBe(75);
+    expect(missed.passed).toBe(false);
+    const extra = scoreTaps(matchTaps(expected, [0, 1, 2, 3, 3.5], grace), grace);
+    expect(extra.score).toBe(88);
+    expect(extra.passed).toBe(true);
   });
 });

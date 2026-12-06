@@ -624,7 +624,7 @@ export function exerciseScreen(initialSpecies: Species = 1, initialVoices: 2 | 3
         openSlot(keepOrRegenerate);
       },
     },
-    ...([1, 2, 3, 4, 5] as const).map((s) => option(String(s), `${it.exercise.species} ${s}`)),
+    ...([1, 2, 3, 4, 5] as const).map((s) => option(String(s), it.menu.shortSpecies[s])),
   );
   const positionSelect = h(
     'select',
@@ -647,7 +647,7 @@ export function exerciseScreen(initialSpecies: Species = 1, initialVoices: 2 | 3
         openSlot(regenerate);
       },
     },
-    ...([2, 3, 4] as const).map((n) => option(String(n), it.menu.voices[n])),
+    ...([2, 3, 4] as const).map((n) => option(String(n), it.menu.shortVoices[n])),
   );
   const cantusVoiceSelect = h('select', {
     onchange: (event) => {
@@ -671,7 +671,7 @@ export function exerciseScreen(initialSpecies: Species = 1, initialVoices: 2 | 3
 
   /** Shows what the current choices need: the position with two voices, the voice of the cantus firmus with more. */
   function syncSetup(): void {
-    titleHeading.textContent = `${it.menu.species[species].title} · ${it.menu.voices[voices]}`;
+    titleHeading.textContent = `${it.menu.shortSpecies[species]} - ${it.menu.shortVoices[voices]}`;
     speciesSelect.value = String(species);
     voicesSelect.value = String(voices);
     positionRow.hidden = voices !== 2;
@@ -765,8 +765,7 @@ export function exerciseScreen(initialSpecies: Species = 1, initialVoices: 2 | 3
       h('div', { class: 'tools' }, up, down, sharp, natural, flat, restButton, tieButton, clearButton, undoButton),
       valueRow,
     ),
-    h('div', { class: 'chips play' }, playAll, playCounterpoint, pauseButton, stopButton),
-    tempoControl(context),
+    h('div', { class: 'play-row' }, h('div', { class: 'chips play' }, playAll, playCounterpoint, pauseButton, stopButton), tempoControl(context, 'tempo', false)),
     h('div', { class: 'actions' }, solutionButton),
     h('div', { class: 'actions' }, checkButton),
     solutionNote,

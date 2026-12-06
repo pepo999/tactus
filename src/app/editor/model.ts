@@ -14,6 +14,7 @@ import {
   exercise,
   midi,
   note,
+  placeCantus,
   rest,
   type Alter,
   type Duration,
@@ -100,26 +101,6 @@ function cellsOf(pattern: readonly number[]): Cell[] {
 /** With two voices, the counterpoint above the cantus firmus means the cantus firmus is the lower voice. */
 export function arrangementOf(where: CounterpointPosition | Arrangement): Arrangement {
   return typeof where === 'string' ? { voices: 2, cantusVoice: where === 'above' ? 1 : 0 } : where;
-}
-
-/** The mean pitch the cantus firmus should have in each voice of three or four voices (soprano, alto, tenor, bass): the treble clef for the upper half, the bass clef for the lower. */
-const VOICE_REGISTERS: Readonly<Record<number, readonly number[]>> = { 3: [67, 62, 48], 4: [67, 62, 52, 45] };
-
-/**
- * With more than two voices the cantus firmus is moved by whole octaves to the register of its voice, so a cantus firmus in the
- * bass is low (written in the bass clef, at the bottom) and one in the soprano is high. Only the octave changes: every rule
- * and the solver look at intervals, so nothing else is affected, and doing it again changes nothing.
- */
-export function placeCantus(cantus: Exercise, voices: number, cantusVoice: number): Exercise {
-  const target = VOICE_REGISTERS[voices]?.[cantusVoice];
-  if (target === undefined) return cantus;
-  const voice = cantusFirmusOf(cantus);
-  const pitches = voice.events.flatMap((event) => (event.kind === 'note' ? [midi(event.pitch)] : []));
-  if (pitches.length === 0) return cantus;
-  const octaves = Math.round((target - pitches.reduce((sum, value) => sum + value, 0) / pitches.length) / 12);
-  if (octaves === 0) return cantus;
-  const moved = voice.events.map((event): VoiceEvent => (event.kind === 'note' ? { ...event, pitch: { ...event.pitch, octave: event.pitch.octave + octaves } } : event));
-  return exercise({ ...cantus, voices: cantus.voices.map((v) => (v.role === 'cantusFirmus' ? cantusFirmusVoice(moved) : v)) });
 }
 
 export function createEditor(cantus: Exercise, species: Species, where: CounterpointPosition | Arrangement): EditorState {

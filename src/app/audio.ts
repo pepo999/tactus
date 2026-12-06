@@ -37,19 +37,8 @@ interface Instrument {
  * the solfeggio takes the real output delay from the browser (`heardAt`), and the notes are scheduled ahead.
  */
 const CONTEXT_OPTIONS = { latencyHint: 'playback', lookAhead: 0.1 } as const;
-/**
- * The sample rate is fixed: a context made while Bluetooth earphones are still in their call mode (after the tuner opened the
- * microphone) would take the call rate (8-16 kHz) and keep it, which sounds thin and distorted. The browser resamples if the
- * device runs at another rate.
- */
-const SAMPLE_RATE = 48000;
-
 function makeContext(): Tone.Context {
-  try {
-    return new Tone.Context({ ...CONTEXT_OPTIONS, context: new AudioContext({ latencyHint: 'playback', sampleRate: SAMPLE_RATE }) });
-  } catch {
-    return new Tone.Context(CONTEXT_OPTIONS);
-  }
+  return new Tone.Context(CONTEXT_OPTIONS);
 }
 
 /** What the audio output is doing now, for the settings screen: sample rate in Hz and the output delay in ms. */

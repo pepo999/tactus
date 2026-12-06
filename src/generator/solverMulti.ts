@@ -10,8 +10,11 @@ import {
   exercise,
   formatPitch,
   intervalBetween,
+  midi,
   note,
+  placeCantus,
   seededRandom,
+  voiceRangeOf,
   type Exercise,
   type Note,
   type Pitch,
@@ -46,6 +49,13 @@ const TIERS = [0, 3, 8, Number.POSITIVE_INFINITY] as const;
 const EXHAUSTIVE_NODE_LIMIT = 120_000;
 /** Chords kept per bar before the search (the best by smoothness are tried first). */
 const MAX_CHORDS_PER_BAR = 400;
+/**
+ * A voice may go this many semitones (a major third) beyond the range of its singer, but chords that stay inside are tried first.
+ * Measured on 70 cantus firmi: with the strict range a third of the layouts that used to have a solution had none; with this
+ * tolerance nearly all of them do and the solutions still sit in the voices' registers.
+ */
+const RANGE_TOLERANCE = 4;
+const OUTSIDE_WEIGHT = 0.05;
 
 type Chord = readonly Pitch[]; // one pitch per voice, highest first
 
@@ -64,7 +74,10 @@ function chordsFor(cantus: Exercise, cantusNotes: readonly Note[], bar: number, 
       chords.push(chosen);
       return;
     }
-    const options = voice === cantusVoice ? [cf] : candidates;
+    // each voice written stays in the range of its singer (owner: the solutions were all low)
+    const base = voiceRangeOf(voices, voice);
+    const range = base ? ([base[0] - RANGE_TOLERANCE, base[1] + RANGE_TOLERANCE] as const) : undefined;
+    const options = voice === cantusVoice ? [cf] : range ? candidates.filter((p) => midi(p) >= range[0] && midi(p) <= range[1]) : candidates;
     for (const pitch of options) {
       const above = chosen[voice - 1];
       if (above && (last ? comparePitch(above, pitch) < 0 : comparePitch(above, pitch) <= 0)) continue;
@@ -97,6 +110,14 @@ function cadenceReachable(
   return penultimate.some((before) => closing.some((after) => multiCadence(build([before, after], bars - 2)).length === 0));
 }
 
+/** How many voices of the chord (the cantus firmus excepted) lie outside the range of their singer. */
+function outsideRange(chord: Chord, voices: number, cantusVoice: number): number {
+  return chord.filter((pitch, voice) => {
+    const range = voiceRangeOf(voices, voice);
+    return voice !== cantusVoice && range !== undefined && (midi(pitch) < range[0] || midi(pitch) > range[1]);
+  }).length;
+}
+
 /** Smoothness of a move: steps and small leaps are good, repeated notes and big leaps less so. */
 function smoothness(previous: Chord | undefined, chord: Chord, cantusVoice: number): number {
   if (!previous) return 1;
@@ -118,7 +139,9 @@ function triadWeight(chord: Chord): number {
 }
 
 /** Counterpoint for the other voices without errors (and without suggestions if the budgeted search finds it), or undefined. */
-export function solveMulti({ cantus, voices, cantusVoice, seed = 0, relaxed = false, errorsOnly = false, deadline, accept }: MultiSolveOptions): Solution | undefined {
+export function solveMulti({ cantus: given, voices, cantusVoice, seed = 0, relaxed = false, errorsOnly = false, deadline, accept }: MultiSolveOptions): Solution | undefined {
+  // the cantus firmus lies in the register of its voice (what the app does too: a no-op for one already placed)
+  const cantus = placeCantus(given, voices, cantusVoice);
   const cantusNotes = cantusNotesOf(cantus);
   if (cantusNotes.length < 3) throw new RangeError('The cantus firmus needs at least three notes');
   if (cantusVoice < 0 || cantusVoice >= voices) throw new RangeError('The cantus firmus voice is out of range');
@@ -167,7 +190,7 @@ export function solveMulti({ cantus, voices, cantusVoice, seed = 0, relaxed = fa
         const previous = line.at(-1);
         const ordered = random
           .weightedOrder(chordsByBar[bar] ?? [], (chord) => {
-            let weight = smoothness(previous, chord, cantusVoice) * triadWeight(chord);
+            let weight = smoothness(previous, chord, cantusVoice) * triadWeight(chord) * OUTSIDE_WEIGHT ** outsideRange(chord, voices, cantusVoice);
             if (bar === bars - 2) {
               // the cadence needs a major sixth or a minor third with the bass
               const bass = chord[voices - 1] as Pitch;

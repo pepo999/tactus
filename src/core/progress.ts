@@ -18,6 +18,10 @@ export interface ProgressEntry {
   readonly errors: readonly string[];
   /** A fingerprint of the exercise, so that its later checks are not recorded. */
   readonly exercise: string;
+  /** Solfeggio only: the mean timing error of the taps, in milliseconds. */
+  readonly errorMs?: number;
+  /** Solfeggio only: the shortest note of the rhythm, in sixteenths of a semibreve (its difficulty). */
+  readonly shortest?: number;
 }
 
 export const MAX_ENTRIES = 2000;
@@ -39,11 +43,12 @@ export function parseLog(data: unknown): ProgressEntry[] {
   const entries: ProgressEntry[] = [];
   for (const raw of data) {
     if (typeof raw !== 'object' || raw === null) continue;
-    const { t, skill, score, passed, items, errors, exercise } = raw as Record<string, unknown>;
+    const { t, skill, score, passed, items, errors, exercise, errorMs, shortest } = raw as Record<string, unknown>;
     if (typeof t !== 'number' || !Number.isFinite(t) || typeof skill !== 'string' || skill === '') continue;
     if (typeof score !== 'number' || !Number.isFinite(score) || typeof passed !== 'boolean') continue;
     if (!isStrings(items) || !isStrings(errors) || typeof exercise !== 'string') continue;
-    entries.push({ t, skill, score: Math.min(100, Math.max(0, score)), passed, items, errors, exercise });
+    const finite = (value: unknown): value is number => typeof value === 'number' && Number.isFinite(value) && value >= 0;
+    entries.push({ t, skill, score: Math.min(100, Math.max(0, score)), passed, items, errors, exercise, ...(finite(errorMs) ? { errorMs } : {}), ...(finite(shortest) ? { shortest } : {}) });
   }
   return entries.slice(-MAX_ENTRIES);
 }
@@ -72,13 +77,13 @@ const startOfDay = (t: number): number => {
   return date.getTime();
 };
 
-/** The mean score of each day (days with no entry are left out), oldest first. */
-export function dailyMeans(entries: readonly ProgressEntry[]): DayPoint[] {
+/** The mean score of each day (days with no entry are left out), oldest first. `value` picks what is averaged (the score by default). */
+export function dailyMeans(entries: readonly ProgressEntry[], value: (entry: ProgressEntry) => number = (entry) => entry.score): DayPoint[] {
   const days = new Map<number, { sum: number; count: number }>();
   for (const entry of entries) {
     const day = startOfDay(entry.t);
     const slot = days.get(day) ?? { sum: 0, count: 0 };
-    slot.sum += entry.score;
+    slot.sum += value(entry);
     slot.count += 1;
     days.set(day, slot);
   }

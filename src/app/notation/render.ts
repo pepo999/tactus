@@ -163,7 +163,7 @@ export function renderNotation(container: HTMLElement, model: NotationModel, opt
       model.voices.forEach((voice, voiceIndex) => {
         const items = voice.measures[measure] ?? [];
         if (items.length === 0) return;
-        const notes = items.map((item) => makeNote(item, voice.clef, marks?.get(markKey(voiceIndex, item.eventIndex)), colors.ink));
+        const notes = items.map((item) => makeNote(item, voice.clef, (item.covers ?? [item.eventIndex]).map((index) => marks?.get(markKey(voiceIndex, index))).find((color) => color !== undefined), colors.ink));
         const vexVoice = new Voice(model.timeSignature ?? '4/4').setMode(Voice.Mode.SOFT).addTickables(notes);
         vexVoices.push({ voice: vexVoice, stave: staves[voiceIndex] as Stave, notes, items, voiceIndex });
       });

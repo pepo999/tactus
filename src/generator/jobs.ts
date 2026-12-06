@@ -3,7 +3,7 @@
  * run them in a Web Worker (the page stays alive and can show a loader) and the tests can run them directly.
  * Nothing here knows about the page.
  */
-import { seededRandom, type Exercise, type Metre, type Species, type Tonality } from '../core';
+import { placeCantus, seededRandom, type Exercise, type Metre, type Species, type Tonality } from '../core';
 import { GenerationError, generateCantusFirmus } from './cantusFirmus';
 import type { Solution } from './solver';
 import { solveSpecies1 } from './solver';
@@ -101,6 +101,7 @@ export function completable(cantus: Exercise, layout: VoiceLayout & ExerciseKind
   const { voices, cantusVoice, species, active } = layout;
   if (voices === 2) return true;
   const deadline = Date.now() + CHECK_SECONDS * 1000;
+  cantus = placeCantus(cantus, voices, cantusVoice); // the solver keeps every voice in its range, so where the cantus firmus lies matters
   // the skeleton in semibreves decides for the first species; after it the species has to be writable over the chords as well,
   // which is what the solver's fast search does (it is the same search a solution falls back to, so a solution always exists)
   if (species === 1) return hasMultiSolution({ cantus, voices, cantusVoice, deadline });

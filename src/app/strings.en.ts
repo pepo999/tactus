@@ -9,8 +9,7 @@ export const english: Strings = {
     harmony: 'Harmony',
     ear: 'Ear training',
     solfeggio: 'Rhythm reading',
-    metronome: 'Metronome',
-    tuner: 'Tuner',
+    tools: 'Tools',
     progress: 'My progress',
     settings: 'Settings',
   },
@@ -46,6 +45,10 @@ export const english: Strings = {
     intervalsMelodic: 'Melodic intervals',
     intervalsHarmonic: 'Harmonic intervals',
     solfeggio: 'Rhythmic solfeggio',
+    difficulty: 'Difficulty',
+    levels: { all: 'All', semiquavers: 'With semiquavers', quavers: 'With quavers', crotchets: 'Crotchets and longer' },
+    errorMs: 'Average tap error (ms)',
+    errorHint: 'Lower is better.',
     noData: 'No data yet.',
     average: 'average',
     last: 'Last',
@@ -203,6 +206,9 @@ export const english: Strings = {
     hint: 'Choose the species and the number of voices.',
     soon: 'coming soon',
     voices: { 2: 'Two voices', 3: 'Three voices', 4: 'Four voices' },
+    /** The short forms used in the exercise's title and setup. */
+    shortVoices: { 2: '2 voices', 3: '3 voices', 4: '4 voices' },
+    shortSpecies: { 1: '1st species', 2: '2nd species', 3: '3rd species', 4: '4th species', 5: '5th species' },
     species: {
       1: { title: 'First species', subtitle: 'Note against note' },
       2: { title: 'Second species', subtitle: 'Two notes against one' },
@@ -210,6 +216,13 @@ export const english: Strings = {
       4: { title: 'Fourth species', subtitle: 'Syncopation: tied notes' },
       5: { title: 'Fifth species', subtitle: 'Florid counterpoint' },
     },
+  },
+  tools: {
+    title: 'Tools',
+    hint: 'Choose a tool.',
+    metronome: { title: 'Metronome', subtitle: 'A steady beat' },
+    tuner: { title: 'Tuner', subtitle: 'Listens to a note and shows how well it is in tune' },
+    start: 'Open',
   },
   ear: {
     title: 'Ear training',
@@ -241,8 +254,8 @@ export const english: Strings = {
     right: 'Right!',
     again: 'To review',
     missed: 'missed notes',
+    meanError: 'average error',
     extra: 'extra taps',
-    hint: 'The rhythm plays once: after the four beats it stops at the end and tells you how it went. Filled circles are your taps, red empty ones the notes you missed.',
   },
   intervals: {
     questionUp: 'Which interval do you hear? ↗ ascending',
@@ -294,7 +307,7 @@ export const english: Strings = {
     tools: { up: 'Up', down: 'Down', clear: 'Clear', undo: 'Undo' },
   },
   tapOffset: { label: 'Tap delay (rhythm reading)', unit: 'ms', hint: 'If your taps always come out late (or early), correct it here.' },
-  audioInfo: { label: 'Audio output', text: '{rate} Hz, delay {ms} ms', hint: 'With Bluetooth earphones, a rate under 32000 Hz means call mode (poor sound).' },
+  audioInfo: { microphone: 'Last microphone used', open: 'still open', inputs: 'Inputs found', label: 'Audio output', text: '{rate} Hz, delay {ms} ms', hint: 'With Bluetooth earphones, a rate under 32000 Hz means call mode (poor sound).' },
   tuning: { label: 'Tuning', reference: 'A4', unit: 'Hz', reset: 'Reset', lower: 'Lower', higher: 'Higher' },
   tempo: { label: 'Tempo', intervals: 'Interval tempo', slower: 'Slower', faster: 'Faster' },
   metronome: {

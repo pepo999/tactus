@@ -11,6 +11,7 @@ import {
   type Waveform,
 } from '../../core';
 import { audioInfo, playTestNote } from '../audio';
+import { microphoneInfo } from '../microphone';
 import type { AppContext, Screen } from '../context';
 import { h } from '../dom';
 import { icon } from '../icons';
@@ -132,7 +133,10 @@ export const settingsScreen: Screen = (context: AppContext) => {
 
   function audioInfoCard(): HTMLElement {
   const info = audioInfo();
-  return h('section', { class: 'card' }, h('h2', {}, it.audioInfo.label), h('p', {}, it.audioInfo.text.replace('{rate}', String(info.sampleRate)).replace('{ms}', String(info.latencyMs))), h('p', { class: 'muted small' }, it.audioInfo.hint));
+  const mic = microphoneInfo.used !== '' || microphoneInfo.inputs.length > 0
+    ? [h('p', { class: 'muted small' }, `${it.audioInfo.microphone}: ${microphoneInfo.used || '?'}${microphoneInfo.released ? '' : ` (${it.audioInfo.open})`}`), h('p', { class: 'muted small' }, `${it.audioInfo.inputs}: ${microphoneInfo.inputs.join(', ') || '?'}`)]
+    : [];
+  return h('section', { class: 'card' }, h('h2', {}, it.audioInfo.label), h('p', {}, it.audioInfo.text.replace('{rate}', String(info.sampleRate)).replace('{ms}', String(info.latencyMs))), h('p', { class: 'muted small' }, it.audioInfo.hint), ...mic);
 }
 
 function tuningControls(read: () => Tuning, write: (next: Tuning) => void) {

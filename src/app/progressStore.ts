@@ -32,6 +32,8 @@ export interface ProgressFields {
   readonly passed: boolean;
   readonly items?: readonly string[];
   readonly errors?: readonly string[];
+  readonly errorMs?: number;
+  readonly shortest?: number;
 }
 
 /** Records a check of an exercise, but only the first one of that exercise (`exercise` is its fingerprint). */

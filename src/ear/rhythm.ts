@@ -150,3 +150,40 @@ export function matchTaps(expected: readonly number[], taps: readonly number[], 
   const extra = taps.map((_tap, index) => index).filter((index) => !used.has(index));
   return { answers, extra, right: answers.every((answer) => answer !== undefined) && extra.length === 0 };
 }
+
+/** The score (out of 100) from which a run of the solfeggio counts as passed. */
+export const SOLFEGGIO_PASS_SCORE = 80;
+/** A tap within this share of the grace time of its note is a full hit; farther away it counts less, down to nothing at the grace time. */
+const FULL_HIT_SHARE = 0.25;
+/** What an extra tap costs, in notes. */
+const EXTRA_TAP_COST = 0.5;
+
+export interface SolfeggioScore {
+  /** 0..100. */
+  readonly score: number;
+  readonly passed: boolean;
+  /** The mean distance of the answered taps from their notes, in milliseconds, after taking away the typical lateness. */
+  readonly meanErrorMs: number;
+  /** The typical lateness (+) or earliness (-) of the taps, in milliseconds (the median; it is not held against the player). */
+  readonly driftMs: number;
+}
+
+/**
+ * Scores a run: every note that was answered counts by how close its tap was (full marks near the note, fading to nothing at
+ * the grace time), a missed note counts nothing and an extra tap costs half a note. The typical lateness of the taps (the
+ * median) is taken away first, so a phone that is always late does not count against the player. Passed from 80.
+ */
+export function scoreTaps(match: TapMatch, grace: number): SolfeggioScore {
+  const offsets = match.answers.flatMap((answer) => (answer ? [answer.offset] : []));
+  const sorted = [...offsets].sort((a, b) => a - b);
+  const median = sorted.length === 0 ? 0 : (sorted[Math.floor(sorted.length / 2)] as number);
+  const errors = offsets.map((offset) => Math.abs(offset - median));
+  const quality = (error: number): number => {
+    const full = grace * FULL_HIT_SHARE;
+    return error <= full ? 1 : Math.max(0, 1 - (error - full) / (grace - full));
+  };
+  const points = errors.reduce((sum, error) => sum + quality(error), 0) - EXTRA_TAP_COST * match.extra.length;
+  const score = match.answers.length === 0 ? 0 : Math.min(100, Math.max(0, Math.round((100 * points) / match.answers.length)));
+  const meanErrorMs = errors.length === 0 ? 0 : Math.round((1000 * errors.reduce((sum, error) => sum + error, 0)) / errors.length);
+  return { score, passed: score >= SOLFEGGIO_PASS_SCORE, meanErrorMs, driftMs: Math.round(median * 1000) };
+}

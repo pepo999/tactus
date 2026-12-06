@@ -9,6 +9,9 @@ export interface Microphone {
   stop(): void;
 }
 
+/** What the last opening of the microphone found (shown in the settings, to see which input was used): the names of the inputs and the one opened. */
+export const microphoneInfo: { inputs: string[]; used: string; released: boolean } = { inputs: [], used: '', released: true };
+
 const WINDOW = 2048;
 const FRAME_MS = 33;
 
@@ -27,15 +30,45 @@ async function preferPhoneMicrophone(first: MediaStream): Promise<MediaStream> {
   try {
     const track = first.getAudioTracks()[0];
     const inputs = (await navigator.mediaDevices.enumerateDevices()).filter((d) => d.kind === 'audioinput');
+    microphoneInfo.inputs = inputs.map((d) => d.label || '?');
     const current = inputs.find((d) => d.deviceId === track?.getSettings().deviceId) ?? inputs.find((d) => d.label === track?.label);
+    microphoneInfo.used = current?.label ?? track?.label ?? '';
     if (!current || !BLUETOOTH.test(current.label)) return first;
-    const phone = inputs.find((d) => d.label !== '' && !BLUETOOTH.test(d.label) && d.deviceId !== 'default' && d.deviceId !== 'communications');
+    const phone = phoneInput(inputs);
     if (!phone) return first;
     first.getTracks().forEach((t) => t.stop());
-    return await navigator.mediaDevices.getUserMedia({ audio: { deviceId: { exact: phone.deviceId }, echoCancellation: false, noiseSuppression: false, autoGainControl: false } });
+    microphoneInfo.used = phone.label;
+    return await navigator.mediaDevices.getUserMedia({ audio: { deviceId: { exact: phone.deviceId }, ...AUDIO_CONSTRAINTS } });
   } catch {
     return first;
   }
+}
+
+/** An input that is not Bluetooth and not one of the "default" aliases (those can point to the headset). */
+const phoneInput = (inputs: readonly MediaDeviceInfo[]): MediaDeviceInfo | undefined =>
+  inputs.find((d) => d.label !== '' && !BLUETOOTH.test(d.label) && d.deviceId !== 'default' && d.deviceId !== 'communications');
+
+const AUDIO_CONSTRAINTS = { echoCancellation: false, noiseSuppression: false, autoGainControl: false } as const;
+
+/**
+ * Once the permission has been given the names of the inputs are readable before anything is opened: then the phone's own
+ * microphone is asked for straight away, so the earphones are never switched to their call mode (opening a Bluetooth input
+ * even for a moment does that). Without names (first time) the old way is used: open, look, replace.
+ */
+async function openStream(): Promise<MediaStream> {
+  try {
+    const inputs = (await navigator.mediaDevices.enumerateDevices()).filter((d) => d.kind === 'audioinput');
+    microphoneInfo.inputs = inputs.map((d) => d.label || '?');
+    const phone = phoneInput(inputs);
+    if (phone && inputs.some((d) => BLUETOOTH.test(d.label))) {
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: { deviceId: { exact: phone.deviceId }, ...AUDIO_CONSTRAINTS } });
+      microphoneInfo.used = phone.label;
+      return stream;
+    }
+  } catch {
+    // fall through to the default input
+  }
+  return navigator.mediaDevices.getUserMedia({ audio: AUDIO_CONSTRAINTS });
 }
 
 /**
@@ -46,17 +79,19 @@ export async function startMicrophone(onFrame: (samples: Float32Array, sampleRat
   if (!navigator.mediaDevices?.getUserMedia) throw 'unsupported' satisfies MicrophoneError;
   let stream: MediaStream;
   try {
-    stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false } });
+    stream = await openStream();
   } catch (error) {
     const name = (error as DOMException).name;
     throw (name === 'NotAllowedError' || name === 'SecurityError' ? 'denied' : 'failed') satisfies MicrophoneError;
   }
   stream = await preferPhoneMicrophone(stream);
+  microphoneInfo.released = false;
   const context = new AudioContext();
   if (context.state === 'suspended') void context.resume();
   const analyser = context.createAnalyser();
   analyser.fftSize = WINDOW;
-  context.createMediaStreamSource(stream).connect(analyser); // not connected to the speakers: no feedback
+  const source = context.createMediaStreamSource(stream);
+  source.connect(analyser); // not connected to the speakers: no feedback
   const samples = new Float32Array(WINDOW);
   let last = 0;
   let frame = 0;
@@ -91,7 +126,12 @@ export async function startMicrophone(onFrame: (samples: Float32Array, sampleRat
     stop() {
       stopped = true;
       cancelAnimationFrame(frame);
-      for (const track of stream.getTracks()) track.stop();
+      source.disconnect();
+      for (const track of stream.getTracks()) {
+        track.enabled = false;
+        track.stop();
+      }
+      microphoneInfo.released = true;
       void context.close();
     },
   };

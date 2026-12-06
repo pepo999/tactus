@@ -13,6 +13,7 @@ import {
   generateRhythm,
   graceSeconds,
   matchTaps,
+  scoreTaps,
   rhythmUnits,
   shortestGap,
   unitSeconds,
@@ -227,19 +228,19 @@ export const solfeggioScreen: Screen = (context) => {
     const expected = expectedTaps(rhythm, run.tempo);
     const match = matchTaps(expected, run.taps, run.grace);
     lastMatch = { match, taps: run.taps, expected };
+    const graded = scoreTaps(match, run.grace);
     const missed = match.answers.filter((answer) => answer === undefined).length;
     if (!recorded) {
       // only the first time a rhythm is played counts
       recorded = true;
-      const hit = expected.length - missed;
-      const score = expected.length === 0 ? 0 : Math.max(0, Math.round((100 * (hit - match.extra.length)) / expected.length));
-      recordAnswer({ skill: 'solfeggio', score, passed: match.right, errors: [...(missed > 0 ? ['missed'] : []), ...(match.extra.length > 0 ? ['extra'] : [])] });
+      recordAnswer({ skill: 'solfeggio', score: graded.score, passed: graded.passed, errorMs: graded.meanErrorMs, shortest: Math.min(...rhythm.bars.flat().map((event) => event.units)), errors: [...(missed > 0 ? ['missed'] : []), ...(match.extra.length > 0 ? ['extra'] : [])] });
     }
     stop();
     drawTaps();
     status.textContent = text.ready;
-    result.className = match.right ? 'passed' : 'failed';
-    result.textContent = match.right ? text.right : `${text.again}: ${text.missed} ${missed}, ${text.extra} ${match.extra.length}`;
+    result.className = graded.passed ? 'passed' : 'failed';
+    const detail = `${graded.score}/100 · ${text.meanError} ${graded.meanErrorMs} ms`;
+    result.textContent = graded.passed ? `${text.right} ${detail}` : `${text.again}: ${text.missed} ${missed}, ${text.extra} ${match.extra.length} · ${detail}`;
     showDrift(expected, lastMatch.taps);
   }
 
@@ -327,7 +328,6 @@ export const solfeggioScreen: Screen = (context) => {
     h('section', { class: 'card' }, scroller, status, result, drift),
     h('div', { class: 'chips play' }, startButton, stopButton, listenButton),
     tempoControl(context),
-    h('p', { class: 'muted small' }, text.hint),
     pad,
   );
 };

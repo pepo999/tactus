@@ -10,6 +10,7 @@ import { intervalsScreen } from './screens/intervals';
 import { metronomeScreen } from './screens/metronome';
 import { progressScreen } from './screens/progress';
 import { tunerScreen } from './screens/tuner';
+import { toolsMenuScreen } from './screens/toolsMenu';
 import { solfeggioScreen } from './screens/solfeggio';
 import { exerciseScreen } from './screens/exercise';
 import { theoryScreen } from './screens/theory';
@@ -79,7 +80,7 @@ document.documentElement.lang = language;
 applyTheme();
 context.open(homeScreen);
 // A link like index.html#counterpoint opens that screen straight away (handy for testing).
-const deepLinks: Record<string, Screen> = { counterpoint: counterpointMenuScreen, harmony: harmonyScreen, exercise: exerciseScreen(), theory: theoryScreen(1), settings: settingsScreen, ear: earMenuScreen, dictation: dictationScreen, solfeggio: solfeggioScreen, metronome: metronomeScreen, progress: progressScreen, tuner: tunerScreen, melodic: intervalsScreen('melodic'), harmonic: intervalsScreen('harmonic') };
+const deepLinks: Record<string, Screen> = { counterpoint: counterpointMenuScreen, harmony: harmonyScreen, exercise: exerciseScreen(), theory: theoryScreen(1), settings: settingsScreen, ear: earMenuScreen, dictation: dictationScreen, solfeggio: solfeggioScreen, metronome: metronomeScreen, progress: progressScreen, tuner: tunerScreen, tools: toolsMenuScreen, melodic: intervalsScreen('melodic'), harmonic: intervalsScreen('harmonic') };
 const linked = deepLinks[location.hash.slice(1).split('&')[0] ?? ''];
 if (linked) context.open(linked);
 

@@ -3,6 +3,7 @@
  * and, at the end, the weak spots. The data is the log of `core/progress.ts`; here is only the drawing.
  */
 import { dailyMeans, entriesOf, recentSummary, weakSpots, type ProgressEntry, type WeakSpot } from '../../core';
+import { SOLFEGGIO_PASS_SCORE } from '../../ear';
 import type { Screen } from '../context';
 import { h } from '../dom';
 import { icon } from '../icons';
@@ -25,22 +26,22 @@ function svg(name: string, attrs: Record<string, string | number>, text?: string
 const dateLabel = (t: number): string => new Date(t).toLocaleDateString(language === 'en' ? 'en-GB' : 'it-IT', { day: 'numeric', month: 'short' });
 
 /** The chart of some entries: dots for each one (optional) and a line through the mean of each day. */
-export function chart(entries: readonly ProgressEntry[], dots: boolean): SVGElement {
+export function chart(entries: readonly ProgressEntry[], dots: boolean, scale: { value: (entry: ProgressEntry) => number; ceiling: number; passLine: boolean; passMark?: number } = { value: (entry) => entry.score, ceiling: 100, passLine: true }): SVGElement {
   const root = svg('svg', { viewBox: `0 0 ${W} ${H}`, class: 'chart', role: 'img' });
   const plotW = W - PAD.left - PAD.right;
   const plotH = H - PAD.top - PAD.bottom;
-  const y = (score: number): number => PAD.top + plotH * (1 - score / 100);
-  for (const mark of [0, 50, 100]) {
+  const y = (score: number): number => PAD.top + plotH * (1 - score / scale.ceiling);
+  for (const mark of [0, scale.ceiling / 2, scale.ceiling]) {
     root.append(svg('line', { x1: PAD.left, x2: W - PAD.right, y1: y(mark), y2: y(mark), class: 'chart-grid' }));
     root.append(svg('text', { x: PAD.left - 5, y: y(mark) + 3, class: 'chart-label', 'text-anchor': 'end' }, String(mark)));
   }
-  if (dots) root.append(svg('line', { x1: PAD.left, x2: W - PAD.right, y1: y(PASS_MARK), y2: y(PASS_MARK), class: 'chart-pass' }));
+  if (dots && scale.passLine) root.append(svg('line', { x1: PAD.left, x2: W - PAD.right, y1: y(scale.passMark ?? PASS_MARK), y2: y(scale.passMark ?? PASS_MARK), class: 'chart-pass' }));
   if (entries.length === 0) return root;
   const first = entries[0]!.t;
   const last = entries[entries.length - 1]!.t;
   const x = (t: number): number => (last === first ? PAD.left + plotW / 2 : PAD.left + (plotW * (t - first)) / (last - first));
-  if (dots) for (const entry of entries) root.append(svg('circle', { cx: x(entry.t), cy: y(entry.score), r: 3, class: 'chart-dot' }));
-  const days = dailyMeans(entries);
+  if (dots) for (const entry of entries) root.append(svg('circle', { cx: x(entry.t), cy: y(scale.value(entry)), r: 3, class: 'chart-dot' }));
+  const days = dailyMeans(entries, scale.value);
   // a day is placed at the time of its last entry in the range, so the line stays inside the plot
   const dayX = (day: number): number => x(Math.min(last, Math.max(first, day + 12 * 3600_000)));
   if (days.length > 1) {
@@ -108,14 +109,38 @@ export const progressScreen: Screen = (context) => {
       h(
         'div',
         { class: 'progress-selects' },
-        select(text.species, ['1', '2', '3', '4', '5'], (value) => it.menu.species[Number(value) as 1 | 2 | 3 | 4 | 5].title, species, (value) => { species = value; drawCounterpoint(); }),
-        select(text.voices, ['2', '3', '4'], (value) => it.menu.voices[Number(value) as 2 | 3 | 4], voices, (value) => { voices = value; drawCounterpoint(); }),
+        select(text.species, ['1', '2', '3', '4', '5'], (value) => it.menu.shortSpecies[Number(value) as 1 | 2 | 3 | 4 | 5], species, (value) => { species = value; drawCounterpoint(); }),
+        select(text.voices, ['2', '3', '4'], (value) => it.menu.shortVoices[Number(value) as 2 | 3 | 4], voices, (value) => { voices = value; drawCounterpoint(); }),
       ),
       ...(entries.length > 0 ? [chart(entries, true)] : []),
       summaryLine(entries, 10),
     );
   }
   drawCounterpoint();
+
+  // solfeggio: the score, the timing error and a filter by the difficulty of the rhythm (its shortest note)
+  const LEVELS = ['all', 'semiquavers', 'quavers', 'crotchets'] as const;
+  type Level = (typeof LEVELS)[number];
+  const inLevel = (entry: ProgressEntry, level: Level): boolean =>
+    level === 'all' ||
+    (entry.shortest !== undefined && (level === 'semiquavers' ? entry.shortest <= 1 : level === 'quavers' ? entry.shortest >= 2 && entry.shortest < 4 : entry.shortest >= 4));
+  let level: Level = 'all';
+  const solfeggioBox = h('div', {});
+  function drawSolfeggio(): void {
+    const entries = entriesOf(log, 'solfeggio').filter((entry) => inLevel(entry, level));
+    const timed = entries.filter((entry) => entry.errorMs !== undefined);
+    const ceiling = Math.max(100, Math.ceil(Math.max(0, ...timed.map((entry) => entry.errorMs as number)) / 50) * 50);
+    solfeggioBox.replaceChildren(
+      h('div', { class: 'progress-selects' }, select(text.difficulty, [...LEVELS], (value) => text.levels[value as Level], level, (value) => { level = value as Level; drawSolfeggio(); })),
+      ...(entries.length > 0 ? [chart(entries, true, { value: (entry) => entry.score, ceiling: 100, passLine: true, passMark: SOLFEGGIO_PASS_SCORE })] : []),
+      summaryLine(entries, 10),
+      ...(timed.length > 0
+        ? [h('h3', {}, text.errorMs), chart(timed, true, { value: (entry) => entry.errorMs as number, ceiling, passLine: false }), h('p', { class: 'muted small' }, text.errorHint)]
+        : []),
+    );
+  }
+  drawSolfeggio();
+  const solfeggioCard = h('section', { class: 'card' }, h('h2', {}, text.solfeggio), solfeggioBox);
 
   const weakCard = h('section', { class: 'card' });
   const resetButton = h('button', { class: 'chip' }, text.reset);
@@ -163,7 +188,7 @@ export const progressScreen: Screen = (context) => {
     plotCard(text.dictation, 'dictation', true, 10),
     plotCard(text.intervalsMelodic, 'intervals:melodic', false, 50),
     plotCard(text.intervalsHarmonic, 'intervals:harmonic', false, 50),
-    plotCard(text.solfeggio, 'solfeggio', true, 10),
+    solfeggioCard,
     weakCard,
     h('div', { class: 'actions' }, resetButton),
   );

@@ -3,7 +3,7 @@
  * lets the screen draw the user's taps on a second line below it, at the right place in time.
  * It returns `xOf`, which turns a time in sixteenths from the start into a position (between the notes it is interpolated).
  */
-import { Beam, Dot, Formatter, Renderer, Stave, StaveNote, Voice } from 'vexflow/bravura';
+import { Beam, Dot, Formatter, Fraction, Renderer, Stave, StaveNote, Voice } from 'vexflow/bravura';
 import { duration } from '../../core';
 import { UNITS_PER_SEMIBREVE, type Rhythm } from '../../ear';
 import { durationParts } from './model';
@@ -26,7 +26,34 @@ export interface RhythmGeometry {
   readonly tapsY: number;
 }
 
-export function renderRhythm(container: HTMLElement, rhythm: Rhythm, barWidth: number, ink: string): RhythmGeometry {
+export function renderRhythm(container: HTMLElement, rhythm: Rhythm, requestedBarWidth: number, ink: string): RhythmGeometry {
+  const makeNotes = (bar: Rhythm['bars'][number]): StaveNote[] =>
+    bar.map((event) => {
+      const parts = durationParts(duration(event.units, UNITS_PER_SEMIBREVE));
+      if (!parts) throw new RangeError(`A value of ${event.units} sixteenths cannot be written`);
+      const note = new StaveNote({
+        keys: ['f/5'], // the top line of the treble staff: the one line of this stave
+        duration: event.rest ? `${parts.code}r` : parts.code,
+        dots: parts.dots,
+        stemDirection: -1,
+        clef: 'treble',
+      });
+      if (parts.dots) Dot.buildAndAttach([note], { all: true });
+      note.setStyle({ fillStyle: ink, strokeStyle: ink });
+      note.setStemStyle({ fillStyle: ink, strokeStyle: ink });
+      note.setFlagStyle({ fillStyle: ink, strokeStyle: ink });
+      return note;
+    });
+  // every bar has the same width; if the busiest bar needs more room than the screen gives (small notes would run over the
+  // bar line), all the bars are made wider, so the notes always stay inside their bar
+  const needed = Math.max(
+    0,
+    ...rhythm.bars.map((bar) => {
+      const voice = new Voice('4/4').setMode(Voice.Mode.SOFT).addTickables(makeNotes(bar));
+      return new Formatter().joinVoices([voice]).preCalculateMinTotalWidth([voice]) + 2 * NOTE_PADDING + 8;
+    }),
+  );
+  const barWidth = Math.max(requestedBarWidth, needed);
   const width = LEFT * 2 + rhythm.bars.length * barWidth;
   container.replaceChildren();
   const renderer = new Renderer(container as HTMLDivElement, Renderer.Backends.SVG);
@@ -49,22 +76,7 @@ export function renderRhythm(container: HTMLElement, rhythm: Rhythm, barWidth: n
     const stave = new Stave(x, TOP - 20, barWidth, { numLines: 1 });
     stave.setContext(context).draw();
     rhythmY = stave.getYForLine(0);
-    const notes = bar.map((event) => {
-      const parts = durationParts(duration(event.units, UNITS_PER_SEMIBREVE));
-      if (!parts) throw new RangeError(`A value of ${event.units} sixteenths cannot be written`);
-      const note = new StaveNote({
-        keys: ['f/5'], // the top line of the treble staff: the one line of this stave
-        duration: event.rest ? `${parts.code}r` : parts.code,
-        dots: parts.dots,
-        stemDirection: -1,
-        clef: 'treble',
-      });
-      if (parts.dots) Dot.buildAndAttach([note], { all: true });
-      note.setStyle({ fillStyle: ink, strokeStyle: ink });
-      note.setStemStyle({ fillStyle: ink, strokeStyle: ink });
-      note.setFlagStyle({ fillStyle: ink, strokeStyle: ink });
-      return note;
-    });
+    const notes = makeNotes(bar);
     // barlines (the stave of a single line has none to speak of)
     for (const lineX of barIndex === 0 ? [x, x + barWidth] : [x + barWidth]) {
       const bar = document.createElementNS('http://www.w3.org/2000/svg', 'line');
@@ -78,7 +90,8 @@ export function renderRhythm(container: HTMLElement, rhythm: Rhythm, barWidth: n
     }
     const voice = new Voice('4/4').setMode(Voice.Mode.SOFT).addTickables(notes);
     new Formatter().joinVoices([voice]).format([voice], Math.max(barWidth - 2 * NOTE_PADDING, 20));
-    const beams = Beam.generateBeams(notes.filter((note) => !note.isRest()));
+    // small notes are joined by a beam within each beat, rests inside the beat included
+    const beams = Beam.generateBeams(notes, { groups: [new Fraction(1, 4)], beamRests: true, maintainStemDirections: true });
     voice.draw(context, stave);
     for (const beam of beams) beam.setStyle({ fillStyle: ink, strokeStyle: ink }).setContext(context).draw();
     let units = barIndex * UNITS_PER_SEMIBREVE;
@@ -118,5 +131,5 @@ export function renderRhythm(container: HTMLElement, rhythm: Rhythm, barWidth: n
   line.setAttribute('stroke-dasharray', '4 4');
   container.querySelector('svg')?.append(line);
 
-  return { width, height: HEIGHT, barWidth, xOf, rhythmY, tapsY };
+  return { width, height: HEIGHT, barWidth: requestedBarWidth, xOf, rhythmY, tapsY };
 }

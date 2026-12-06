@@ -64,3 +64,18 @@ describe('weak spots', () => {
     expect(spots).toEqual([{ family: 'intervals', tag: 'melodic:6', count: 3, of: 6 }]);
   });
 });
+
+describe('solfeggio extras', () => {
+  it('reads the optional timing error and shortest note, and drops bad values', () => {
+    const base = { t: 1, skill: 'solfeggio', score: 90, passed: true, items: [], errors: [], exercise: '' };
+    const [good, bad] = parseLog([{ ...base, errorMs: 42, shortest: 2 }, { ...base, errorMs: -5, shortest: 'x' }]);
+    expect(good).toMatchObject({ errorMs: 42, shortest: 2 });
+    expect(bad?.errorMs).toBeUndefined();
+    expect(bad?.shortest).toBeUndefined();
+  });
+  it('averages another value per day', () => {
+    const day = new Date(2026, 5, 1, 10).getTime();
+    const entries = [{ t: day, skill: 's', score: 0, passed: true, items: [], errors: [], exercise: '', errorMs: 40 }, { t: day + 1000, skill: 's', score: 0, passed: true, items: [], errors: [], exercise: '', errorMs: 60 }];
+    expect(dailyMeans(entries, (entry) => entry.errorMs ?? 0)[0]?.mean).toBe(50);
+  });
+});

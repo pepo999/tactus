@@ -137,3 +137,20 @@ describe('dotted notes and an upbeat', () => {
     expect(bars[1]![0]).toMatchObject({ code: 'q', dots: 1 });
   });
 });
+
+describe('mergeTies (tied crotchets written as the real note)', () => {
+  const crotchets = (pitches: string[], tied: boolean[]) =>
+    pitches.map((p, i) => ({ kind: 'note' as const, pitch: parsePitch(p), duration: duration(1, 4), tiedToNext: tied[i] ?? false }));
+  const codes = (events: ReturnType<typeof crotchets>) =>
+    buildNotation([{ events }], dorian, { measureLength: duration(1, 1), mergeTies: true }).voices[0]?.measures[0]?.map((item) => item.code + (item.dots ? '.' : ''));
+
+  it('writes two tied crotchets on beat 1 or 3 as a minim, three as a dotted minim, four as a semibreve', () => {
+    expect(codes(crotchets(['D4', 'D4', 'E4', 'E4'], [true, false, true, false]))).toEqual(['h', 'h']);
+    expect(codes(crotchets(['D4', 'D4', 'D4', 'E4'], [true, true, false, false]))).toEqual(['h.', 'q']);
+    expect(codes(crotchets(['D4', 'D4', 'D4', 'D4'], [true, true, true, false]))).toEqual(['w']);
+  });
+
+  it('leaves a tie that starts on beat 2 as crotchets', () => {
+    expect(codes(crotchets(['D4', 'E4', 'E4', 'F4'], [false, true, false, false]))).toEqual(['q', 'q', 'q', 'q']);
+  });
+});

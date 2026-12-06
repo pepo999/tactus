@@ -1,3 +1,8 @@
+import { cantusFirmusOf, exercise, type Exercise } from './exercise';
+import type { VoiceEvent } from './note';
+import { midi } from './pitch';
+import { cantusFirmus as cantusFirmusVoice } from './voice';
+
 /** The usual ranges of the four voices of a choir (midi numbers, inclusive): soprano C4-G5, alto G3-D5, tenor C3-G4, bass E2-C4. */
 export const VOICE_RANGES: readonly (readonly [low: number, high: number])[] = [
   [60, 79],
@@ -5,3 +10,34 @@ export const VOICE_RANGES: readonly (readonly [low: number, high: number])[] = [
   [48, 67],
   [40, 60],
 ];
+
+/**
+ * The range of voice number `voice` (0 = highest) in an exercise of `voices` voices: soprano, alto, tenor, bass for four; soprano,
+ * alto and bass for three (so the middle voice sings the alto's range).
+ */
+export function voiceRangeOf(voices: number, voice: number): readonly [low: number, high: number] | undefined {
+  const choir = voices === 3 ? [0, 1, 3] : voices === 4 ? [0, 1, 2, 3] : undefined;
+  const index = choir?.[voice];
+  return index === undefined ? undefined : VOICE_RANGES[index];
+}
+
+/** The mean pitch the cantus firmus should have in each voice of three or four voices (soprano, alto, tenor, bass): the treble clef for the upper half, the bass clef for the lower. */
+const VOICE_REGISTERS: Readonly<Record<number, readonly number[]>> = { 3: [67, 62, 48], 4: [67, 62, 52, 45] };
+
+/**
+ * With more than two voices the cantus firmus is moved by whole octaves to the register of its voice, so a cantus firmus in the
+ * bass is low (written in the bass clef, at the bottom) and one in the soprano is high. Only the octave changes: every rule
+ * and the solver look at intervals, so nothing else is affected, and doing it again changes nothing.
+ */
+export function placeCantus(cantus: Exercise, voices: number, cantusVoice: number): Exercise {
+  const target = VOICE_REGISTERS[voices]?.[cantusVoice];
+  if (target === undefined) return cantus;
+  const voice = cantusFirmusOf(cantus);
+  const pitches = voice.events.flatMap((event) => (event.kind === 'note' ? [midi(event.pitch)] : []));
+  if (pitches.length === 0) return cantus;
+  const octaves = Math.round((target - pitches.reduce((sum, value) => sum + value, 0) / pitches.length) / 12);
+  if (octaves === 0) return cantus;
+  const moved = voice.events.map((event): VoiceEvent => (event.kind === 'note' ? { ...event, pitch: { ...event.pitch, octave: event.pitch.octave + octaves } } : event));
+  return exercise({ ...cantus, voices: cantus.voices.map((v) => (v.role === 'cantusFirmus' ? cantusFirmusVoice(moved) : v)) });
+}
+

@@ -38,6 +38,8 @@ export interface NotationItem {
   readonly accidental?: AccidentalSign;
   readonly tiedToNext: boolean;
   readonly tiedFromPrevious: boolean;
+  /** The indexes of the events a merged note stands for (see `mergeTies`), the first being `eventIndex`. */
+  readonly covers?: readonly number[];
 }
 
 export interface NotationVoice {
@@ -79,6 +81,8 @@ export interface BuildOptions {
   readonly firstMeasureLength?: Duration;
   /** The time signature to draw. */
   readonly timeSignature?: string;
+  /** Write a run of tied crotchets as the longer note (minim, dotted minim, semibreve) where it starts on a beat that allows it. */
+  readonly mergeTies?: boolean;
 }
 
 /** The bar lengths and time signature of a harmony exercise with real measures (an upbeat makes the first bar shorter). */
@@ -86,6 +90,7 @@ export function metreOptions(m: Metre): BuildOptions {
   return {
     measureLength: barDuration(m),
     timeSignature: `${m.beats}/4`,
+    mergeTies: true,
     ...(m.upbeat > 0 ? { firstMeasureLength: { numerator: m.upbeat, denominator: 4 } } : {}),
   };
 }
@@ -156,13 +161,15 @@ export function vexKey(pitch: Pitch): string {
 export function buildNotation(
   sources: readonly NotationSource[],
   tonality: Tonality,
-  { measureLength = WHOLE, measureCount = 0, firstMeasureLength = measureLength, timeSignature }: BuildOptions = {},
+  { measureLength = WHOLE, measureCount = 0, firstMeasureLength = measureLength, timeSignature, mergeTies = false }: BuildOptions = {},
 ): NotationModel {
   const keyAlters = keyAlterations(tonality);
   const voices = sources.map((source, voiceIndex) => ({
     voiceIndex,
     clef: source.clef ?? clefFor(source.events),
-    measures: splitIntoMeasures(source.events, keyAlters, measureLength, firstMeasureLength),
+    measures: splitIntoMeasures(source.events, keyAlters, measureLength, firstMeasureLength).map((items, bar) =>
+      mergeTies ? mergeTiedCrotchets(items, bar === 0 ? beatsOf(measureLength) - beatsOf(firstMeasureLength) : 0) : items,
+    ),
   }));
   const count = Math.max(measureCount, ...voices.map((voice) => voice.measures.length));
   return {
@@ -174,6 +181,53 @@ export function buildNotation(
       measures: [...voice.measures, ...Array.from({ length: count - voice.measures.length }, () => [])],
     })),
   };
+}
+
+const beatsOf = (duration: Duration): number => (duration.numerator * 4) / duration.denominator;
+
+/**
+ * A held note of the melody of a harmony exercise is several tied crotchets (every beat has a chord of its own); it is written as
+ * the real note: a run of tied crotchets of the same pitch becomes a minim where it starts on beat 1 or 3 (the length divides the
+ * place), a dotted minim or a semibreve from the first beat. `lead` is the
+ * beats missing before this bar's first beat (the upbeat bar is short). Ties across a barline stay as they are.
+ */
+function mergeTiedCrotchets(items: readonly NotationItem[], lead: number): NotationItem[] {
+  const plain = (item: NotationItem | undefined): boolean => item?.kind === 'note' && item.code === 'q' && !item.dots;
+  const samePitch = (a: NotationItem, b: NotationItem): boolean => a.pitch?.step === b.pitch?.step && a.pitch?.alter === b.pitch?.alter && a.pitch?.octave === b.pitch?.octave;
+  const out: NotationItem[] = [];
+  let beat = lead;
+  for (let i = 0; i < items.length; ) {
+    const first = items[i] as NotationItem;
+    if (!plain(first)) {
+      beat += first.code === 'w' ? 4 : first.code === 'h' ? 2 : first.code === 'q' ? 1 : 0.5;
+      out.push(first);
+      i++;
+      continue;
+    }
+    let run = 1;
+    while (items[i + run - 1]?.tiedToNext && plain(items[i + run]) && samePitch(first, items[i + run] as NotationItem)) run++;
+    // the longest note that starts here and fits the run
+    const allowed = (length: number): boolean => (length === 2 || length === 4 ? beat % length === 0 : length === 3 ? beat === 0 : false);
+    let length = Math.min(run, 4);
+    while (length > 1 && !allowed(length)) length--;
+    const last = items[i + length - 1] as NotationItem;
+    const parts = length === 1 ? { code: 'q', dots: 0 } : length === 2 ? { code: 'h', dots: 0 } : length === 3 ? { code: 'h', dots: 1 } : { code: 'w', dots: 0 };
+    const { dots: _unused, ...rest } = first;
+    out.push(
+      length === 1
+        ? first
+        : {
+            ...rest,
+            code: parts.code,
+            ...(parts.dots ? { dots: parts.dots } : {}),
+            tiedToNext: last.tiedToNext,
+            covers: items.slice(i, i + length).map((item) => item.eventIndex),
+          },
+    );
+    beat += length;
+    i += length;
+  }
+  return out;
 }
 
 function splitIntoMeasures(

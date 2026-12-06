@@ -15,7 +15,7 @@ export interface TempoAccess {
 }
 
 /** `field` says which setting the box changes: the general tempo, or the one of the interval exercises; or give the access yourself. */
-export function tempoControl(context: AppContext, field: 'tempo' | 'intervalTempo' | TempoAccess = 'tempo'): HTMLElement {
+export function tempoControl(context: AppContext, field: 'tempo' | 'intervalTempo' | TempoAccess = 'tempo', withLabel = true): HTMLElement {
   const access: TempoAccess =
     typeof field === 'string' ? { get: () => context.settings()[field], set: (tempo) => context.update({ [field]: tempo }) } : field;
   const input = h('input', {
@@ -45,7 +45,7 @@ export function tempoControl(context: AppContext, field: 'tempo' | 'intervalTemp
   return h(
     'div',
     { class: 'tempo' },
-    h('span', {}, it.tempo.label),
+    ...(withLabel ? [h('span', {}, it.tempo.label)] : []),
     h('button', { class: 'tool', 'aria-label': it.tempo.slower, onclick: () => set(access.get() - STEP) }, '−'),
     input,
     h('button', { class: 'tool', 'aria-label': it.tempo.faster, onclick: () => set(access.get() + STEP) }, '+'),
