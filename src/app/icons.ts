@@ -60,14 +60,14 @@ const DRAWINGS: Readonly<Record<IconName, () => string>> = {
   // a whole note: an oval with the slanted hole of the semibreve
   semibreve: () => {
     const id = `hole-${++masks}`;
-    return `<mask id="${id}"><rect width="24" height="24" fill="white"/><ellipse cx="12" cy="12" rx="2.6" ry="5.2" transform="rotate(-38 12 12)" fill="black"/></mask>
+    return `<mask id="${id}"><rect width="24" height="24" fill="white" stroke="none"/><ellipse cx="12" cy="12" rx="2.6" ry="5.2" transform="rotate(-38 12 12)" fill="black" stroke="none"/></mask>
       <ellipse cx="12" cy="12" rx="9.5" ry="6.3" fill="currentColor" stroke="none" mask="url(#${id})"/>`;
   },
   // a chord of three semibreves, one above the other
   chord: () => {
     const head = (cy: number): string => {
       const id = `hole-${++masks}`;
-      return `<mask id="${id}"><rect width="24" height="24" fill="white"/><ellipse cx="12" cy="${cy}" rx="1.500" ry="2.700" transform="rotate(-38 12 ${cy})" fill="black"/></mask><ellipse cx="12" cy="${cy}" rx="6.600" ry="3.500" fill="currentColor" stroke="none" mask="url(#${id})"/>`;
+      return `<mask id="${id}"><rect width="24" height="24" fill="white" stroke="none"/><ellipse cx="12" cy="${cy}" rx="1.500" ry="2.700" transform="rotate(-38 12 ${cy})" fill="black" stroke="none"/></mask><ellipse cx="12" cy="${cy}" rx="6.600" ry="3.500" fill="currentColor" stroke="none" mask="url(#${id})"/>`;
     };
     return head(5) + head(12) + head(19);
   },
