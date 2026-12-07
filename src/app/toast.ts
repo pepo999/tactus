@@ -15,8 +15,8 @@ export const tierName = (tier: BadgeTier): string => (tier === 'special' ? '' : 
 export function badgeTitle(kind: string, skill: string): string {
   if (kind === 'days') return it.badges.days;
   if (kind === 'fun') return it.badges.fun[skill as keyof typeof it.badges.fun].name;
-  const group = kind === 'perfect' ? it.badges.perfect : kind === 'clean' ? it.badges.clean : '';
-  return group ? `${group}: ${skillName(skill)}` : skillName(skill);
+  // no "Senza errori" / "Perfetto" prefix (owner): the goal line of the badge says it
+  return skillName(skill);
 }
 
 export function toastBadges(earned: readonly Earned[]): void {

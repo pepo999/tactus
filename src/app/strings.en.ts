@@ -322,6 +322,7 @@ export const english: Strings = {
     newMelody: 'New melody',
     startingChord: 'Opening chord',
     soundOnWrite: 'Sound while I write (not counted in progress)',
+    listenMineOption: 'Listen to my notes (not counted in progress)',
     signature: 'Accidentals',
     signatures: { given: 'In the key signature', write: 'To be written' },
     listen: 'Listen to the melody',

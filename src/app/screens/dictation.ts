@@ -67,6 +67,8 @@ export const dictationScreen: Screen = (context) => {
   let soundOnWrite = false;
   /** True once a note written in this melody has sounded ("Suono mentre scrivo"): it makes the dictation too easy, so its result is not recorded in the progress. */
   let assisted = false;
+  /** "Ascolta le mie note" (the written notes played back) is off by default, as it makes the dictation too easy; once played, the result is not recorded, like the sound while writing. */
+  let listenMineOn = false;
   /** Whether the tonic chord is played before the melody (off by default). */
   let startingChord = false;
   /** Id of the famous melody being used, or undefined for a generated one. */
@@ -221,6 +223,7 @@ export const dictationScreen: Screen = (context) => {
   }
 
   function playMine(): void {
+    assisted = true;
     const tempo = context.settings().tempo;
     const events = sequenceEvents(answer(), cellsOf().map(({ cell }) => cell.duration));
     player.play({ mode: 'mine', notes: toSeconds(events, tempo), sequences: sheetSequences(), tempo }, context.settings().sound);
@@ -257,6 +260,7 @@ export const dictationScreen: Screen = (context) => {
   });
   const listen = transportButton('play', it.dictation.listen, playMelody);
   const listenMine = transportButton('playPart', it.dictation.listenMine, playMine);
+  listenMine.hidden = true;
   const pauseButton = transportButton('pause', it.exercise.pause, () => player.pause());
   const stopButton = transportButton('stop', it.exercise.stop, () => { stopSound(); updateControls(); });
   const checkButton = h('button', { class: 'primary', onclick: () => check() }, it.dictation.check);
@@ -403,6 +407,7 @@ export const dictationScreen: Screen = (context) => {
   }
 
   const chordBox = h('input', { type: 'checkbox', onchange: (event) => { startingChord = (event.target as HTMLInputElement).checked; } });
+  const mineBox = h('input', { type: 'checkbox', onchange: (event) => { listenMineOn = (event.target as HTMLInputElement).checked; listenMine.hidden = !listenMineOn; } });
   const soundBox = h('input', { type: 'checkbox', onchange: (event) => { soundOnWrite = (event.target as HTMLInputElement).checked; } });
   const signatureSelect = h(
     'select',
@@ -438,6 +443,7 @@ export const dictationScreen: Screen = (context) => {
       row(it.exercise.tonic, tonicSelect),
       row(it.dictation.signature, signatureSelect),
       row(it.dictation.soundOnWrite, soundBox),
+      row(it.dictation.listenMineOption, mineBox),
       row(it.dictation.startingChord, chordBox),
     ),
     h('section', { class: 'card' }, h('div', { class: 'sheet' }, view.mount(overlay, player.playhead), veil), sourceLine, h('p', { class: 'muted small' }, it.dictation.hint)),

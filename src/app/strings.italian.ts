@@ -328,6 +328,7 @@ export const italian = {
     signatures: { given: 'In armatura', write: 'Da scrivere' },
     listen: 'Ascolta la melodia',
     listenMine: 'Ascolta le mie note',
+    listenMineOption: 'Ascolto delle mie note (non conta nei progressi)',
     plays: 'Ascolti',
     hint: 'Ascolta la melodia e scrivi le altezze: le battute, i valori delle note e la prima nota sono dati. Tocca il pentagramma per mettere una nota nella casella.',
     check: 'Correggi',
