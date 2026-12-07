@@ -175,11 +175,14 @@ function oscillatorFor(waveform: Waveform): Tone.SynthOptions['oscillator'] {
 
 /**
  * Attenuation for the number of voices sounding together: the oscillators of every voice add up, and so do the tails of the
- * notes before (owner's report of clicking with four voices; measured offline: four voices with four oscillators peaked at 1.23,
- * 300 samples clipped). Nothing for one voice, then 10 log10(voices): -3 dB for two, -6 dB for four (two voices with four oscillators still peaked at 0.9 without it).
+ * notes before (owner's report of clicking with four voices; measured offline with the worst sound, four oscillators: with no
+ * attenuation the peak was 0.9 with two voices and 1.23 with four, the limiter's ceiling being 0.79).
+ * It was -10 log10(voices) (-3 dB for two, -6 dB for four); the owner found two voices much quieter than one, so it is now
+ * 1.5 dB less per extra voice (0, -1.5, -3, -4.5 dB for one to four voices). Even for the worst measured sound the peak then stays
+ * at about 0.76 or less, under the ceiling (0.9 x 0.84, and 1.23 x 0.6); sounds with fewer oscillators peak far lower.
  */
 export function voiceDb(voices: number): number {
-  return voices <= 1 ? 0 : -10 * Math.log10(voices);
+  return voices <= 1 ? 0 : -1.5 * (voices - 1);
 }
 
 /** The level of an oscillator in dB: its waveform's headroom, turned down more when several sound, and by its own volume. */
