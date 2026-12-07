@@ -26,6 +26,8 @@ export type IconName =
   | 'arrowDown'
   | 'chevronDown'
   | 'undo'
+  | 'save'
+  | 'trash'
   | 'sine'
   | 'triangle'
   | 'square'
@@ -90,6 +92,9 @@ const DRAWINGS: Readonly<Record<IconName, () => string>> = {
   arrowUp: () => `<path d="M12 20V4M5.5 10.5 12 4l6.5 6.5"/>`,
   chevronDown: () => `<path d="M6 9.5 12 15.5l6-6"/>`,
   arrowDown: () => `<path d="M12 4v16M5.5 13.5 12 20l6.5-6.5"/>`,
+  // a floppy disk: the save button of the sound presets
+  save: () => `<path d="M4.5 3.5h12l3 3v14h-15Z"/><path d="M8 3.5v5h7v-5M7.5 20.5v-6.5h9v6.5"/>`,
+  trash: () => `<path d="M4 6.5h16M9.5 6.5V4h5v2.5M6.5 6.5l1 14h9l1-14M10 10.5v6M14 10.5v6"/>`,
   undo: () => `<path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/>`,
   sine: () => `<path d="M2 12C5 3.5 8.5 3.5 12 12s7 8.5 10 0"/>`,
   triangle: () => `<path d="M2 12 7 4.5 17 19.5 22 12"/>`,

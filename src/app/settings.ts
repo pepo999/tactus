@@ -3,7 +3,7 @@
  * storage will grow here. Reading is forgiving: damaged or old data falls back
  * to the defaults field by field.
  */
-import { clampTempo, clampTuning, DEFAULT_METRONOME, DEFAULT_TUNER_SETTINGS, parseTunerSettings, type TunerSettings, DEFAULT_SOUND_SETTINGS, DEFAULT_TEMPO, DEFAULT_TUNING, parseMetronomeSettings, parseSoundSettings, type MetronomeSettings, type SoundSettings } from '../core';
+import { clampTempo, clampTuning, DEFAULT_METRONOME, DEFAULT_TUNER_SETTINGS, parseTunerSettings, type TunerSettings, DEFAULT_SOUND_SETTINGS, DEFAULT_TEMPO, DEFAULT_TUNING, parseMetronomeSettings, parseSoundSettings, parseUserPresets, type UserPreset, type MetronomeSettings, type SoundSettings } from '../core';
 import { DEFAULT_INTERVAL_TEMPO } from '../ear';
 import { DEFAULT_LANGUAGE, detectLanguage, isLanguage, type Language } from './language';
 import { DEFAULT_THEME, isThemeId, type ThemeId } from './theme';
@@ -31,18 +31,20 @@ export interface AppSettings {
   readonly playhead: boolean;
   /** The size of the audio output buffer: a bigger one is safer on a phone that crackles, but sound starts later (the app restarts to apply it). */
   readonly audioBuffer: OutputBuffer;
+  /** Sounds the user saved under a name (the settings screen's preset list shows them after the built-in ones). */
+  readonly userPresets: readonly UserPreset[];
 }
 
-export type OutputBuffer = 'normal' | 'large' | 'huge';
-export const AUDIO_BUFFERS: readonly OutputBuffer[] = ['normal', 'large', 'huge'];
+export type OutputBuffer = 'normal' | 'large';
+export const AUDIO_BUFFERS: readonly OutputBuffer[] = ['normal', 'large'];
 /** The `latencyHint` of the audio context for each size: the browser's own 'playback' choice, or a time in seconds. */
-export const LATENCY_HINTS: Readonly<Record<OutputBuffer, 'playback' | number>> = { normal: 'playback', large: 0.3, huge: 0.8 };
+export const LATENCY_HINTS: Readonly<Record<OutputBuffer, 'playback' | number>> = { normal: 'playback', large: 0.3 };
 
 export type SheetView = 'scroll' | 'full';
 export const SHEET_VIEWS: readonly SheetView[] = ['scroll', 'full'];
 export const DEFAULT_SHEET_VIEW: SheetView = 'scroll';
 
-export const DEFAULT_APP_SETTINGS: AppSettings = { theme: DEFAULT_THEME, sound: DEFAULT_SOUND_SETTINGS, tempo: DEFAULT_TEMPO, intervalTempo: DEFAULT_INTERVAL_TEMPO, tapOffset: 0, tuning: DEFAULT_TUNING, sheetView: DEFAULT_SHEET_VIEW, metronome: DEFAULT_METRONOME, language: DEFAULT_LANGUAGE, tuner: DEFAULT_TUNER_SETTINGS, playhead: true, audioBuffer: 'large' };
+export const DEFAULT_APP_SETTINGS: AppSettings = { theme: DEFAULT_THEME, sound: DEFAULT_SOUND_SETTINGS, tempo: DEFAULT_TEMPO, intervalTempo: DEFAULT_INTERVAL_TEMPO, tapOffset: 0, tuning: DEFAULT_TUNING, sheetView: DEFAULT_SHEET_VIEW, metronome: DEFAULT_METRONOME, language: DEFAULT_LANGUAGE, tuner: DEFAULT_TUNER_SETTINGS, playhead: true, audioBuffer: 'large', userPresets: [] };
 
 export const STORAGE_KEY = 'counterpoint-trainer.settings';
 
@@ -68,6 +70,7 @@ export function parseAppSettings(data: unknown): AppSettings {
     tuner: parseTunerSettings(source.tuner),
     playhead: source.playhead !== false,
     audioBuffer: AUDIO_BUFFERS.find((size) => size === source.audioBuffer) ?? 'large',
+    userPresets: parseUserPresets(source.userPresets),
   };
 }
 

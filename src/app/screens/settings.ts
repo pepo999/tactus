@@ -4,6 +4,9 @@ import {
   MAX_SEMITONES,
   OSCILLATOR_COUNT,
   SOUND_PRESETS,
+  cleanPresetName,
+  presetNameProblem,
+  sameSound,
   WAVEFORMS,
   type Envelope,
   type Oscillator,
@@ -87,13 +90,66 @@ export const settingsScreen: Screen = (context: AppContext) => {
     ...AUDIO_BUFFERS.map((size) => h('option', { value: size }, it.settings.buffer[size])),
   );
 
-  const presetButtons = SOUND_PRESETS.map((preset) =>
-    h(
-      'button',
-      { class: 'chip', onclick: () => setSound(preset.settings) },
-      it.settings.presetNames[preset.id as keyof typeof it.settings.presetNames] ?? preset.id,
-    ),
+  // the presets: a dropdown (built-in sounds, then the user's own), a save button that asks for a name, and a delete button for the user's own
+  const builtInName = (id: string): string => it.settings.presetNames[id as keyof typeof it.settings.presetNames] ?? id;
+  const userPresets = () => context.settings().userPresets;
+  const presetSelect = h('select', {
+    'aria-label': it.settings.presets,
+    onchange: (event) => {
+      const value = (event.target as HTMLSelectElement).value;
+      const chosen = value.startsWith('b:') ? SOUND_PRESETS.find((p) => p.id === value.slice(2))?.settings : userPresets().find((p) => p.name === value.slice(2))?.settings;
+      if (chosen) setSound(chosen);
+    },
+  });
+  const saveButton = h('button', { class: 'chip icon-button', type: 'button', title: it.settings.savePreset, 'aria-label': it.settings.savePreset, onclick: () => openNameForm() }, icon('save'));
+  const deleteButton = h('button', { class: 'chip icon-button', type: 'button', title: it.settings.deletePreset, 'aria-label': it.settings.deletePreset, onclick: () => deleteCurrent() }, icon('trash'));
+  const nameInput = h('input', { type: 'text', maxlength: '24', autocomplete: 'off', 'aria-label': it.settings.presetNameLabel, placeholder: it.settings.presetNameLabel, onkeydown: (event) => { if ((event as KeyboardEvent).key === 'Enter') confirmName(); } });
+  const nameError = h('p', { class: 'muted small', role: 'alert' });
+  const nameForm = h(
+    'div',
+    { class: 'preset-name' },
+    nameInput,
+    h('span', { class: 'chips' }, h('button', { class: 'chip', type: 'button', onclick: () => confirmName() }, it.settings.presetSaveConfirm), h('button', { class: 'chip', type: 'button', onclick: () => { nameForm.hidden = true; } }, it.settings.presetCancel)),
+    nameError,
   );
+  nameForm.hidden = true;
+  const takenNames = (): string[] => [...SOUND_PRESETS.map((p) => builtInName(p.id)), ...SOUND_PRESETS.map((p) => p.id), ...userPresets().map((p) => p.name)];
+  function openNameForm(): void {
+    nameInput.value = '';
+    nameError.textContent = '';
+    nameForm.hidden = false;
+    nameInput.focus();
+  }
+  function confirmName(): void {
+    const problem = presetNameProblem(nameInput.value, takenNames());
+    if (problem) {
+      nameError.textContent = it.settings.presetProblems[problem];
+      return;
+    }
+    nameForm.hidden = true;
+    context.update({ userPresets: [...userPresets(), { name: cleanPresetName(nameInput.value), settings: sound() }] });
+    refresh();
+  }
+  function deleteCurrent(): void {
+    const current = userPresets().find((p) => sameSound(p.settings, sound()));
+    if (!current || !window.confirm(it.settings.presetDeleteAsk.replace('{name}', current.name))) return;
+    context.update({ userPresets: userPresets().filter((p) => p !== current) });
+    refresh();
+  }
+  /** Fills the dropdown and selects the entry that is the current sound (or "Custom" when it is none of them). */
+  function showPresets(): void {
+    const builtIn = h('optgroup', { label: it.settings.presetBuiltIn }, ...SOUND_PRESETS.map((p) => h('option', { value: `b:${p.id}` }, builtInName(p.id))));
+    const own = userPresets();
+    const groups = [builtIn, ...(own.length ? [h('optgroup', { label: it.settings.presetSaved }, ...own.map((p) => h('option', { value: `u:${p.name}` }, p.name)))] : [])];
+    const custom = h('option', { value: '' }, it.settings.presetCustom);
+    presetSelect.replaceChildren(custom, ...groups);
+    const builtInMatch = SOUND_PRESETS.find((p) => sameSound(p.settings, sound()));
+    const ownMatch = own.find((p) => sameSound(p.settings, sound()));
+    presetSelect.value = builtInMatch ? `b:${builtInMatch.id}` : ownMatch ? `u:${ownMatch.name}` : '';
+    custom.hidden = presetSelect.value !== '';
+    deleteButton.hidden = !ownMatch || Boolean(builtInMatch);
+    saveButton.toggleAttribute('disabled', Boolean(builtInMatch || ownMatch));
+  }
 
   /** The waveform choice and the envelope of one oscillator (the first, or the second): a row of buttons and four sliders. */
   function oscillatorControls(read: () => OscillatorPart, write: (next: OscillatorPart) => void) {
@@ -252,6 +308,7 @@ function tuningControls(read: () => Tuning, write: (next: Tuning) => void) {
     bufferSelect.value = context.settings().audioBuffer;
     cards.forEach((c) => c.show(current));
     showOscillator();
+    showPresets();
   }
   refresh();
 
@@ -275,7 +332,8 @@ function tuningControls(read: () => Tuning, write: (next: Tuning) => void) {
       oscillatorTabs,
       ...cards.map((c) => c.panel),
       h('h3', {}, it.settings.presets),
-      h('div', { class: 'chips' }, ...presetButtons),
+      h('div', { class: 'preset-row' }, presetSelect, saveButton, deleteButton),
+      nameForm,
       h('button', { class: 'primary', onclick: () => void playTestNote(sound()) }, it.settings.testNote),
     ),
     h('p', { class: 'muted small' }, `${it.settings.build}: ${__BUILD_TIME__}`),

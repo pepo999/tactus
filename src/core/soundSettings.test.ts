@@ -9,6 +9,11 @@ import {
   parseSoundSettings,
   semitoneRatio,
   SOUND_PRESETS,
+  cleanPresetName,
+  parseUserPresets,
+  presetNameProblem,
+  sameSound,
+  MAX_PRESET_NAME_LENGTH,
   validateSoundSettings,
   volumeToDb,
   WAVEFORMS,
@@ -25,12 +30,12 @@ const withSecond = (change: Partial<Oscillator>): SoundSettings => ({
 });
 
 describe('validateSoundSettings', () => {
-  it('accepts the default and every preset, which have four oscillators and only the first on', () => {
+  it('accepts the default and every preset, which have four oscillators and at least one on', () => {
     expect(validateSoundSettings(DEFAULT_SOUND_SETTINGS)).toEqual([]);
     for (const preset of SOUND_PRESETS) {
       expect(validateSoundSettings(preset.settings), preset.id).toEqual([]);
       expect(preset.settings.oscillators).toHaveLength(OSCILLATOR_COUNT);
-      expect(preset.settings.oscillators.map((o) => o.on)).toEqual([true, false, false, false]);
+      expect(preset.settings.oscillators.some((o) => o.on)).toBe(true);
     }
   });
 
@@ -62,7 +67,7 @@ describe('validateSoundSettings', () => {
     expect(validateSoundSettings(bad).join()).toContain(field);
   });
 
-  it.each([[22], [-22], [1.5], [Number.NaN]])('rejects %d semitones', (semitones) => {
+  it.each([[37], [-37], [1.5], [Number.NaN]])('rejects %d semitones', (semitones) => {
     expect(validateSoundSettings(withSecond({ semitones })).join()).toContain('semitones');
     expect(validateSoundSettings(withFirst({ semitones })).join()).toContain('semitones');
   });
@@ -144,7 +149,7 @@ describe('pitch, volume and headroom', () => {
     expect(semitoneRatio(0)).toBe(1);
     expect(semitoneRatio(12)).toBeCloseTo(2, 9);
     expect(semitoneRatio(-12)).toBeCloseTo(0.5, 9);
-    expect(semitoneRatio(MAX_SEMITONES)).toBeCloseTo(2 ** (21 / 12), 9);
+    expect(semitoneRatio(MAX_SEMITONES)).toBeCloseTo(2 ** (MAX_SEMITONES / 12), 9);
     expect(semitoneRatio(0, 100)).toBeCloseTo(semitoneRatio(1), 9);
     expect(semitoneRatio(7, -50)).toBeCloseTo(2 ** (6.5 / 12), 9);
     expect(volumeToDb(1)).toBe(0);
@@ -165,5 +170,38 @@ describe('HEADROOM_DB', () => {
     for (const waveform of WAVEFORMS) expect(HEADROOM_DB[waveform], waveform).toBeLessThan(0);
     expect(HEADROOM_DB.square).toBeLessThan(HEADROOM_DB.sine);
     expect(HEADROOM_DB.sawtooth).toBeLessThan(HEADROOM_DB.triangle);
+  });
+});
+
+describe('instrument presets', () => {
+  it('are valid and have the expected names', () => {
+    for (const id of ['piano', 'organ', 'guitar', 'voice']) {
+      const found = SOUND_PRESETS.find((p) => p.id === id);
+      expect(found, id).toBeDefined();
+      expect(validateSoundSettings((found as (typeof SOUND_PRESETS)[number]).settings)).toEqual([]);
+    }
+  });
+});
+
+describe('user preset names', () => {
+  it('accepts letters, digits, spaces, hyphens and underscores', () => {
+    expect(presetNameProblem('Mio suono 2', [])).toBeNull();
+    expect(presetNameProblem('Più-caldo_è', [])).toBeNull();
+  });
+  it('refuses empty, special characters, too long and taken names (capitals and extra spaces do not count)', () => {
+    expect(presetNameProblem('   ', [])).toBe('empty');
+    expect(presetNameProblem('a/b', [])).toBe('specialCharacters');
+    expect(presetNameProblem('<b>x</b>', [])).toBe('specialCharacters');
+    expect(presetNameProblem('x'.repeat(MAX_PRESET_NAME_LENGTH + 1), [])).toBe('tooLong');
+    expect(presetNameProblem('piano', ['Piano'])).toBe('exists');
+    expect(presetNameProblem(' mio   suono ', ['Mio suono'])).toBe('exists');
+    expect(cleanPresetName('  a   b ')).toBe('a b');
+  });
+  it('parseUserPresets drops bad entries and repeated names, and repairs damaged settings', () => {
+    const good = SOUND_PRESETS[3]?.settings ?? DEFAULT_SOUND_SETTINGS;
+    const read = parseUserPresets([{ name: 'A', settings: good }, { name: 'a', settings: good }, { name: 'x$', settings: good }, { settings: good }, { name: 'B', settings: 5 }, 7]);
+    expect(read.map((p) => p.name)).toEqual(['A', 'B']);
+    expect(sameSound(read[0]?.settings as typeof good, good)).toBe(true);
+    expect(parseUserPresets('nope')).toEqual([]);
   });
 });

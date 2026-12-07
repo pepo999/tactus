@@ -20,7 +20,7 @@ export interface Oscillator {
   readonly on: boolean;
   readonly waveform: Waveform;
   readonly envelope: Envelope;
-  /** Whole semitones against the written note: up to a thirteenth (21 semitones) above or below. */
+  /** Whole semitones against the written note: up to three octaves (36 semitones) above or below, enough for the upper partials of an additive preset. */
   readonly semitones: number;
   /** A fine adjustment in whole cents on top of the semitones: up to one semitone (100 cents) either way. */
   readonly cents: number;
@@ -36,8 +36,8 @@ export interface SoundSettings {
   readonly oscillators: readonly Oscillator[];
 }
 
-/** A thirteenth: an octave and a sixth, 21 semitones. */
-export const MAX_SEMITONES = 21;
+/** Three octaves: the 8th partial of a note is 36 semitones up (it was 21; the instrument presets need the higher partials). */
+export const MAX_SEMITONES = 36;
 /** The fine adjustment goes up to one semitone either way. */
 export const MAX_CENTS = 100;
 
@@ -98,10 +98,55 @@ function preset(waveform: Waveform, envelope: Envelope): SoundSettings {
   return { oscillators: [first, ...Array.from({ length: OSCILLATOR_COUNT - 1 }, () => DEFAULT_EXTRA)] };
 }
 
+/** An oscillator of a built preset: a partial `semitones` above the written note, `volume` as loud as the first, with its own envelope. */
+function partial(waveform: Waveform, semitones: number, volume: number, envelope: Envelope, cents = 0): Oscillator {
+  return { on: true, waveform, envelope, semitones, cents, volume };
+}
+
+/**
+ * Presets that imitate an instrument by additive synthesis: up to four oscillators, the upper ones being partials
+ * (12 = the octave, 19 = the twelfth, 24 = two octaves) with their own, usually shorter, envelope, because the upper
+ * partials of a struck or plucked string die away before the fundamental. No filter or noise is available, so these are
+ * approximations by design; the numbers were chosen from the known spectra, not tuned by ear.
+ */
+const PIANO = settingsOf(
+  partial('triangle', 0, 1, { attack: 0.003, decay: 2, sustain: 0.04, release: 0.35 }),
+  partial('sine', 12, 0.55, { attack: 0.003, decay: 1.1, sustain: 0.02, release: 0.3 }),
+  partial('sine', 19, 0.3, { attack: 0.002, decay: 0.55, sustain: 0, release: 0.25 }),
+  partial('sine', 24, 0.2, { attack: 0.002, decay: 0.3, sustain: 0, release: 0.2 }),
+);
+const ORGAN = settingsOf(
+  partial('sine', 0, 1, { attack: 0.012, decay: 0.05, sustain: 1, release: 0.08 }),
+  partial('sine', 12, 0.8, { attack: 0.012, decay: 0.05, sustain: 1, release: 0.08 }),
+  partial('sine', 19, 0.5, { attack: 0.015, decay: 0.05, sustain: 1, release: 0.08 }),
+  partial('sine', 24, 0.4, { attack: 0.015, decay: 0.05, sustain: 1, release: 0.08 }),
+);
+const GUITAR = settingsOf(
+  partial('triangle', 0, 1, { attack: 0.002, decay: 1, sustain: 0.06, release: 0.25 }),
+  partial('sawtooth', 0, 0.3, { attack: 0.002, decay: 0.45, sustain: 0.02, release: 0.15 }, 4),
+  partial('sine', 12, 0.5, { attack: 0.002, decay: 0.5, sustain: 0.04, release: 0.2 }),
+  partial('sine', 19, 0.25, { attack: 0.002, decay: 0.22, sustain: 0, release: 0.12 }),
+);
+// a sung "ah": two slightly detuned sawtooths (the choir's width), a triangle for the body and a quiet pulse for the nasal edge
+const VOICE = settingsOf(
+  partial('sawtooth', 0, 0.7, { attack: 0.12, decay: 0.2, sustain: 0.85, release: 0.3 }, -9),
+  partial('sawtooth', 0, 0.7, { attack: 0.14, decay: 0.2, sustain: 0.85, release: 0.3 }, 9),
+  partial('triangle', 0, 0.7, { attack: 0.1, decay: 0.2, sustain: 0.9, release: 0.3 }),
+  partial('pulse', 12, 0.18, { attack: 0.16, decay: 0.2, sustain: 0.8, release: 0.3 }),
+);
+
+function settingsOf(...oscillators: Oscillator[]): SoundSettings {
+  return { oscillators };
+}
+
 export const SOUND_PRESETS: readonly SoundPreset[] = [
   { id: 'soft', settings: preset('triangle', SOFT_ENVELOPE) },
   { id: 'pluck', settings: preset('sawtooth', { attack: 0.005, decay: 0.3, sustain: 0.1, release: 0.3 }) },
   { id: 'pure', settings: preset('sine', { attack: 0.03, decay: 0.1, sustain: 0.8, release: 0.4 }) },
+  { id: 'piano', settings: PIANO },
+  { id: 'organ', settings: ORGAN },
+  { id: 'guitar', settings: GUITAR },
+  { id: 'voice', settings: VOICE },
 ];
 
 export const DEFAULT_SOUND_SETTINGS: SoundSettings = (SOUND_PRESETS[0] as SoundPreset).settings;
@@ -186,4 +231,53 @@ export function parseSoundSettings(data: unknown): SoundSettings {
   // never silent: with every oscillator off the first one is switched on
   if (!list.some((o) => o.on)) list[0] = { ...(list[0] as Oscillator), on: true };
   return { oscillators: list };
+}
+
+/** A sound the user saved under a name of their own. */
+export interface UserPreset {
+  readonly name: string;
+  readonly settings: SoundSettings;
+}
+
+export const MAX_PRESET_NAME_LENGTH = 24;
+export const MAX_USER_PRESETS = 30;
+/** Letters (any language), digits, spaces, hyphens and underscores: no other character. */
+const PRESET_NAME_PATTERN = /^[\p{L}\p{N} _-]+$/u;
+
+export type PresetNameProblem = 'empty' | 'tooLong' | 'specialCharacters' | 'exists';
+
+/** The name as it is stored: without spaces at the ends and with runs of spaces made one. */
+export function cleanPresetName(name: string): string {
+  return name.trim().replace(/ +/g, ' ');
+}
+
+/** Why a name cannot be used for a new preset (`taken`: every name in use, built-in ones included; capitals do not count), or null when it is fine. */
+export function presetNameProblem(name: string, taken: readonly string[]): PresetNameProblem | null {
+  const clean = cleanPresetName(name);
+  if (clean === '') return 'empty';
+  if (!PRESET_NAME_PATTERN.test(clean)) return 'specialCharacters';
+  if (clean.length > MAX_PRESET_NAME_LENGTH) return 'tooLong';
+  const lower = clean.toLocaleLowerCase();
+  if (taken.some((other) => cleanPresetName(other).toLocaleLowerCase() === lower)) return 'exists';
+  return null;
+}
+
+/** Whether two settings are the same sound. */
+export function sameSound(a: SoundSettings, b: SoundSettings): boolean {
+  return JSON.stringify(a) === JSON.stringify(b);
+}
+
+/** Reads the saved presets of unknown shape: an entry with a bad name is dropped, a repeated name is kept once, damaged settings fall back field by field. */
+export function parseUserPresets(data: unknown): UserPreset[] {
+  if (!Array.isArray(data)) return [];
+  const presets: UserPreset[] = [];
+  for (const entry of data) {
+    const stored = asRecord(entry);
+    if (typeof stored.name !== 'string') continue;
+    const name = cleanPresetName(stored.name);
+    if (presetNameProblem(name, presets.map((p) => p.name)) !== null) continue;
+    presets.push({ name, settings: parseSoundSettings(stored.settings) });
+    if (presets.length >= MAX_USER_PRESETS) break;
+  }
+  return presets;
 }

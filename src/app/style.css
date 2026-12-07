@@ -229,6 +229,10 @@ input[type='range'] {
   border-radius: 50%;
   background: #eef4ff;
 }
+/* night: the stars slightly out of focus (owner's request), like the other themed backgrounds */
+#decor.dark .star {
+  filter: blur(0.7px);
+}
 #decor .star.twinkle {
   animation: twinkle var(--period) ease-in-out var(--delay) infinite;
 }
@@ -1062,4 +1066,30 @@ details[open] > summary {
   opacity: 0.4;
   filter: grayscale(0.6);
   pointer-events: none;
+}
+
+/* sound presets: the dropdown with its save and delete buttons, and the name form */
+.preset-row {
+  display: flex;
+  gap: 0.5rem;
+  align-items: center;
+}
+.preset-row select {
+  flex: 1;
+  min-width: 0;
+}
+.preset-row .icon-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+.preset-row .icon-button[hidden],
+.preset-name[hidden] {
+  display: none;
+}
+.preset-name {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  margin: 0.5rem 0;
 }
