@@ -7,11 +7,11 @@
  * - `clean`: a streak of exercises that passed with no errors at all.
  * - `intervals`: a streak of right answers in melodic or harmonic interval recognition.
  * - `days`: days of practice in a row (any exercise).
- * - `fun`: single medals for something playful: `trippy` (Hippie, Nottambulo: time spent with a theme) and `parnassum` (Ad Parnassum: the
- *   green dot on every species and number of voices of the counterpoint).
+ * - `fun`: single medals for something playful: the theme ones (Hippie, Nottambulo...: time spent with a theme) and `parnassum` (Ad Parnassum:
+ *   points from the counterpoint badges, bronze 1, silver 2, gold 3 each, 40 of the 45 there are).
  * Every other badge has three tiers, bronze, silver and gold, that need longer streaks.
  */
-import { COUNTERPOINT_DOT_RULE, doingWell, type ProgressEntry } from './progress';
+import type { ProgressEntry } from './progress';
 
 export const TIERS = ['bronze', 'silver', 'gold'] as const;
 export type Tier = (typeof TIERS)[number];
@@ -48,12 +48,18 @@ export interface BadgeSlot {
   readonly id: string;
   readonly kind: BadgeKind;
   readonly skill: string;
-  /** The streak each tier asks for (three), or the one goal of a fun badge (seconds with the theme, or the number of dots). */
+  /** The streak each tier asks for (three), or the one goal of a fun badge (seconds with the theme, or the points of Ad Parnassum). */
   readonly thresholds: readonly number[];
 }
 
 /** The 15 counterpoint exercises in the order of the badge page: all the species in two voices, then in three, then in four. */
 const COUNTERPOINT_SKILLS: readonly string[] = [2, 3, 4].flatMap((voices) => [1, 2, 3, 4, 5].map((species) => `counterpoint:${species}:${voices}`));
+
+/** Points of a counterpoint badge tier, for Ad Parnassum (owner's idea: gold 3, silver 2, bronze 1; 15 badges, 45 points at most). */
+const TIER_POINTS: Readonly<Record<Tier, number>> = { bronze: 1, silver: 2, gold: 3 };
+export const COUNTERPOINT_MAX_POINTS = 3 * 15;
+/** The points that earn Ad Parnassum (Claude's choice: the owner suggested about 40 of 45, e.g. all golds but a few silvers). */
+export const PARNASSUM_POINTS = 40;
 
 /** Every badge there is, grouped as the badge screen shows them. */
 export function badgeSlots(): BadgeSlot[] {
@@ -67,7 +73,7 @@ export function badgeSlots(): BadgeSlot[] {
     slot('intervals', 'intervals:harmonic'),
     slot('days', 'days'),
     ...THEME_BADGES.map(({ theme, seconds }): BadgeSlot => ({ id: `fun/${theme}`, kind: 'fun', skill: theme, thresholds: [seconds] })),
-    { id: 'fun/parnassum', kind: 'fun', skill: 'parnassum', thresholds: [COUNTERPOINT_SKILLS.length] },
+    { id: 'fun/parnassum', kind: 'fun', skill: 'parnassum', thresholds: [PARNASSUM_POINTS] },
   ];
 }
 
@@ -138,15 +144,18 @@ export function parseBadgeState(data: unknown): BadgeState {
   return { earned, days, themeSeconds };
 }
 
-/** How many of the 15 counterpoint exercises (species x voices) have the green dot. */
-export function greenCounterpointCount(log: readonly ProgressEntry[]): number {
-  return COUNTERPOINT_SKILLS.filter((skill) => doingWell(log, skill, COUNTERPOINT_DOT_RULE) !== undefined).length;
+/** The points of the counterpoint badges earned so far: the best tier of each of the 15 counts 1 (bronze), 2 (silver) or 3 (gold). */
+export function counterpointPoints(earned: Readonly<Record<string, number>>): number {
+  return COUNTERPOINT_SKILLS.reduce((sum, skill) => {
+    const best = TIERS.filter((tier) => earned[tierKey(`clean/${skill}`, tier)] !== undefined).length;
+    return sum + (best === 0 ? 0 : TIER_POINTS[TIERS[best - 1] as Tier]);
+  }, 0);
 }
 
-/** How far a badge is: the current streak, the seconds with the theme, or the number of dots. What the next tier is counted against. */
+/** How far a badge is: the current streak, the seconds with the theme, or the points of Ad Parnassum. What the next tier is counted against. */
 export function currentStreak(slot: BadgeSlot, log: readonly ProgressEntry[], state: BadgeState, now: number): number {
   if (slot.kind === 'days') return dayStreak(state.days, now);
-  if (slot.kind === 'fun') return slot.skill === 'parnassum' ? greenCounterpointCount(log) : (state.themeSeconds[slot.skill] ?? 0);
+  if (slot.kind === 'fun') return slot.skill === 'parnassum' ? counterpointPoints(state.earned) : (state.themeSeconds[slot.skill] ?? 0);
   const entries = log.filter((entry) => entry.skill === slot.skill);
   return streakAtEnd(entries, slot.kind === 'perfect' ? isPerfect : slot.kind === 'clean' ? isClean : (entry) => entry.passed);
 }
@@ -167,9 +176,9 @@ export function awardBadges(log: readonly ProgressEntry[], entry: ProgressEntry,
   const awarded: Earned[] = [];
   const earned: Record<string, number> = { ...state.earned };
   for (const slot of badgeSlots()) {
-    // the theme time has its own clock (`addThemeTime`); the dots are checked after a counterpoint exercise
+    // the theme time has its own clock (`addThemeTime`); Ad Parnassum is checked after a counterpoint exercise, with the tiers it has just earned
     const relevant = slot.kind === 'days' || (slot.kind === 'fun' ? slot.skill === 'parnassum' && entry.skill.startsWith('counterpoint:') : slot.skill === entry.skill);
-    if (relevant) grant(slot, currentStreak(slot, log, next, now), earned, awarded, now);
+    if (relevant) grant(slot, currentStreak(slot, log, { ...next, earned }, now), earned, awarded, now);
   }
   next = { ...next, earned };
   return { state: next, awarded };

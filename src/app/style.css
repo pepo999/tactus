@@ -1167,6 +1167,64 @@ details[open] > summary {
   min-width: 0;
 }
 
+/* the pop-up for a badge just earned: a card sliding down from the top, like an in-app push notification */
+.toast {
+  position: fixed;
+  top: calc(0.75rem + env(safe-area-inset-top));
+  left: 0.75rem;
+  right: 0.75rem;
+  z-index: 60;
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  max-width: 24rem;
+  margin: 0 auto;
+  padding: 0.7rem 0.9rem;
+  background: var(--surface);
+  color: var(--text);
+  border: 1px solid var(--border);
+  border-radius: calc(var(--radius) * 3);
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.4);
+  animation: toast-in 0.35s ease-out;
+  transition: transform 0.35s ease-in, opacity 0.35s ease-in;
+}
+.toast.leaving {
+  transform: translateY(-140%);
+  opacity: 0;
+}
+.toast-line {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+}
+.toast-line .badge-medal {
+  width: 3.2rem;
+}
+.toast-text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.toast-text small {
+  color: var(--muted);
+}
+.toast-more {
+  text-align: center;
+  color: var(--muted);
+}
+@keyframes toast-in {
+  from {
+    transform: translateY(-140%);
+    opacity: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .toast {
+    animation: none;
+    transition: none;
+  }
+}
+
 /* the name of a group of badges between two wavy lines (~~~~ Ear training ~~~~) */
 .badge-divider {
   display: flex;
@@ -1213,3 +1271,8 @@ details[open] > summary {
 }
 
 /* in the main menu the dot is a part of the row (icon, name, dot), centred on it */
+
+/* the build date at the bottom of the settings, centred */
+.build-line {
+  text-align: center;
+}

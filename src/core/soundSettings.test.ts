@@ -15,6 +15,11 @@ import {
   sameSound,
   MAX_PRESET_NAME_LENGTH,
   validateSoundSettings,
+  vibratoDepth,
+  VIBRATO_MAX_CENTS,
+  VIBRATO_MAX_RATE,
+  VIBRATO_MIN_RATE,
+  DEFAULT_VIBRATO,
   volumeToDb,
   WAVEFORMS,
   type Oscillator,
@@ -23,9 +28,11 @@ import {
 
 const first = (settings: SoundSettings): Oscillator => settings.oscillators[0] as Oscillator;
 const withFirst = (change: Partial<Oscillator>, base = DEFAULT_SOUND_SETTINGS): SoundSettings => ({
+  ...base,
   oscillators: base.oscillators.map((o, i) => (i === 0 ? { ...o, ...change } : o)),
 });
 const withSecond = (change: Partial<Oscillator>): SoundSettings => ({
+  ...DEFAULT_SOUND_SETTINGS,
   oscillators: DEFAULT_SOUND_SETTINGS.oscillators.map((o, i) => (i === 1 ? { ...o, ...change } : o)),
 });
 
@@ -41,6 +48,7 @@ describe('validateSoundSettings', () => {
 
   it('accepts the limits of the ranges', () => {
     const edge: SoundSettings = {
+      vibrato: { depthCents: VIBRATO_MAX_CENTS, rateHz: VIBRATO_MIN_RATE },
       oscillators: [
         { on: true, waveform: 'sine', envelope: { attack: 0.001, decay: 2, sustain: 0, release: 5 }, semitones: MAX_SEMITONES, cents: 100, volume: 0 },
         { on: true, waveform: 'pwm', envelope: { attack: 0.001, decay: 2, sustain: 1, release: 5 }, semitones: -MAX_SEMITONES, cents: -100, volume: 1 },
@@ -53,7 +61,7 @@ describe('validateSoundSettings', () => {
 
   it('rejects all oscillators off and a wrong number of them', () => {
     expect(validateSoundSettings(withFirst({ on: false })).join()).toContain('at least one');
-    expect(validateSoundSettings({ oscillators: [first(DEFAULT_SOUND_SETTINGS)] }).join()).toContain('oscillators');
+    expect(validateSoundSettings({ ...DEFAULT_SOUND_SETTINGS, oscillators: [first(DEFAULT_SOUND_SETTINGS)] }).join()).toContain('oscillators');
   });
 
   it.each([
@@ -173,9 +181,38 @@ describe('HEADROOM_DB', () => {
   });
 });
 
+describe('vibrato', () => {
+  it('is off by default and in every preset except the voice', () => {
+    expect(DEFAULT_SOUND_SETTINGS.vibrato.depthCents).toBe(0);
+    for (const preset of SOUND_PRESETS) expect(preset.settings.vibrato.depthCents > 0, preset.id).toBe(preset.id === 'voice');
+  });
+  it('validates its ranges', () => {
+    const with_ = (depthCents: number, rateHz: number): SoundSettings => ({ ...DEFAULT_SOUND_SETTINGS, vibrato: { depthCents, rateHz } });
+    expect(validateSoundSettings(with_(VIBRATO_MAX_CENTS, VIBRATO_MAX_RATE))).toEqual([]);
+    expect(validateSoundSettings(with_(VIBRATO_MAX_CENTS + 1, 5)).join()).toContain('depthCents');
+    expect(validateSoundSettings(with_(-1, 5)).join()).toContain('depthCents');
+    expect(validateSoundSettings(with_(10, VIBRATO_MIN_RATE - 0.1)).join()).toContain('rateHz');
+    expect(validateSoundSettings(with_(10, Number.NaN)).join()).toContain('rateHz');
+  });
+  it('is read from saved settings, and old settings without it have none', () => {
+    expect(parseSoundSettings({ oscillators: [], vibrato: { depthCents: 20, rateHz: 6 } }).vibrato).toEqual({ depthCents: 20, rateHz: 6 });
+    expect(parseSoundSettings({ oscillators: [] }).vibrato).toEqual(DEFAULT_VIBRATO);
+    expect(parseSoundSettings({ vibrato: { depthCents: 999, rateHz: 'fast' } }).vibrato).toEqual(DEFAULT_VIBRATO);
+  });
+  it('maps cents and speed to the delay line depth: 0 when off, never above 1, and the cents come back from the depth', () => {
+    expect(vibratoDepth(0, 5)).toBe(0);
+    for (let rate = VIBRATO_MIN_RATE; rate <= VIBRATO_MAX_RATE; rate += 0.5) expect(vibratoDepth(VIBRATO_MAX_CENTS, rate)).toBeLessThanOrEqual(1);
+    expect(vibratoDepth(VIBRATO_MAX_CENTS, VIBRATO_MIN_RATE)).toBeLessThan(1);
+    // peak pitch ratio of the delay line = 1 + 2 pi r (depth x 0.005 / 2)
+    const depth = vibratoDepth(20, 5);
+    expect(1200 * Math.log2(1 + 2 * Math.PI * 5 * ((depth * 0.005) / 2))).toBeCloseTo(20, 6);
+    expect(vibratoDepth(20, 8)).toBeLessThan(vibratoDepth(20, 4));
+  });
+});
+
 describe('instrument presets', () => {
   it('are valid and have the expected names', () => {
-    for (const id of ['piano', 'organ', 'guitar']) {
+    for (const id of ['piano', 'organ', 'guitar', 'voice']) {
       const found = SOUND_PRESETS.find((p) => p.id === id);
       expect(found, id).toBeDefined();
       expect(validateSoundSettings((found as (typeof SOUND_PRESETS)[number]).settings)).toEqual([]);

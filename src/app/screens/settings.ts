@@ -4,6 +4,9 @@ import {
   MAX_SEMITONES,
   OSCILLATOR_COUNT,
   SOUND_PRESETS,
+  VIBRATO_MAX_CENTS,
+  VIBRATO_MAX_RATE,
+  VIBRATO_MIN_RATE,
   cleanPresetName,
   presetNameProblem,
   sameSound,
@@ -245,6 +248,7 @@ function tuningControls(read: () => Tuning, write: (next: Tuning) => void) {
 
   /** The settings of oscillator `index` (0-based) with the others as they are. */
   const withOscillator = (index: number, change: Partial<Oscillator>): SoundSettings => ({
+    ...sound(),
     oscillators: sound().oscillators.map((o, i) => (i === index ? { ...o, ...change } : o)),
   });
 
@@ -287,6 +291,48 @@ function tuningControls(read: () => Tuning, write: (next: Tuning) => void) {
     };
   }
 
+  /** The vibrato of the whole sound: its depth (cents, 0 = off) and speed (Hz), two sliders under the oscillator cards. */
+  const depthValue = h('span', { class: 'value' });
+  const depthInput = h('input', {
+    type: 'range',
+    min: '0',
+    max: String(VIBRATO_MAX_CENTS),
+    step: '1',
+    'aria-label': it.settings.vibrato.depth,
+    oninput: (event) => {
+      const depthCents = Number((event.target as HTMLInputElement).value);
+      context.update({ sound: { ...sound(), vibrato: { ...sound().vibrato, depthCents } } });
+      showVibrato();
+    },
+  });
+  const rateValue = h('span', { class: 'value' });
+  const rateInput = h('input', {
+    type: 'range',
+    min: String(VIBRATO_MIN_RATE),
+    max: String(VIBRATO_MAX_RATE),
+    step: '0.1',
+    'aria-label': it.settings.vibrato.rate,
+    oninput: (event) => {
+      const rateHz = Number((event.target as HTMLInputElement).value);
+      context.update({ sound: { ...sound(), vibrato: { ...sound().vibrato, rateHz } } });
+      showVibrato();
+    },
+  });
+  function showVibrato(): void {
+    const { depthCents, rateHz } = sound().vibrato;
+    depthInput.value = String(depthCents);
+    rateInput.value = String(rateHz);
+    depthValue.textContent = depthCents === 0 ? it.settings.vibrato.off : `${depthCents} ${it.settings.cents.toLowerCase()}`;
+    rateValue.textContent = `${rateHz.toFixed(1)} Hz`;
+    rateInput.toggleAttribute('disabled', depthCents === 0);
+  }
+  const vibratoRows = [
+    h('h3', {}, it.settings.vibrato.title),
+    h('label', { class: 'row' }, h('span', {}, it.settings.vibrato.depth), depthInput, depthValue),
+    h('label', { class: 'row' }, h('span', {}, it.settings.vibrato.rate), rateInput, rateValue),
+    h('p', { class: 'muted small' }, it.settings.vibrato.hint),
+  ];
+
   // the oscillators as cards with bookmarks: pressing a bookmark brings that oscillator's settings to the front
   let shownOscillator = 0;
   const cards = Array.from({ length: OSCILLATOR_COUNT }, (_, index) => card(index));
@@ -307,6 +353,7 @@ function tuningControls(read: () => Tuning, write: (next: Tuning) => void) {
     playheadSelect.value = context.settings().playhead ? 'on' : 'off';
     bufferSelect.value = context.settings().audioBuffer;
     cards.forEach((c) => c.show(current));
+    showVibrato();
     showOscillator();
     showPresets();
   }
@@ -331,11 +378,12 @@ function tuningControls(read: () => Tuning, write: (next: Tuning) => void) {
       h('h2', {}, it.settings.sound),
       oscillatorTabs,
       ...cards.map((c) => c.panel),
+      ...vibratoRows,
       h('h3', {}, it.settings.presets),
       h('div', { class: 'preset-row' }, presetSelect, saveButton, deleteButton),
       nameForm,
       h('button', { class: 'primary', onclick: () => void playTestNote(sound()) }, it.settings.testNote),
     ),
-    h('p', { class: 'muted small' }, `${it.settings.build}: ${__BUILD_TIME__}`),
+    h('p', { class: 'muted small build-line' }, `${it.settings.build}: ${__BUILD_TIME__}`),
   );
 };

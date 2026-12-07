@@ -126,7 +126,7 @@ export function symbolOf(kind: BadgeKind, skill: string): IconName {
 export function bannerText(kind: BadgeKind, skill: string): string {
   if (kind === 'perfect' || kind === 'clean') {
     const [family, species, voices] = skill.split(':');
-    return family === 'counterpoint' ? `${species}·${voices}` : family === 'harmony' ? it.badges.short.harmony : it.badges.short.dictation;
+    return family === 'counterpoint' ? `${species}s-${voices}v` : family === 'harmony' ? it.badges.short.harmony : it.badges.short.dictation;
   }
   if (kind === 'intervals') return skill.endsWith('melodic') ? it.badges.short.melodic : it.badges.short.harmonic;
   if (kind === 'days') return it.badges.short.days;

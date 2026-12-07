@@ -1,23 +1,23 @@
 # Counterpoint Trainer
 
-A mobile app for learning species counterpoint following Fux's *Gradus ad Parnassum* (1725). The planned app will cover theory, exercises with automatic correction, cantus firmus (from Fux, chorales or random generation), and ear training.
+A mobile-first web app for learning species counterpoint following Fux's *Gradus ad Parnassum* (1725). The app is called Tactus (display name only: `appName` in `src/app/strings.italian.ts`); the package and storage keys keep the name `counterpoint-trainer`.
 
 ## Status
 
-Work in progress. These layers exist so far:
+Work in progress. The app contains:
 
-- `src/core/`: the music model (pitches, intervals, durations, notes and rests, modes and keys, voices, exercises) and seeded random numbers.
-- `src/rules/`: the rules engine for first species with two voices, including scoring and Italian explanations of the violations, and the rules for a cantus firmus on its own.
-- `src/generator/`: random cantus firmus generation and a first-species solver.
+- counterpoint exercises: species 1 to 5 with two voices, and with three and four voices (species 1 to 5 in the editor; the rules for more than two voices are still under review);
+- Armonia: four-voice harmony exercises;
+- ear training: melodic and harmonic intervals, melodic dictation, rhythmic solfeggio;
+- a metronome, a tuner, progress charts, badges, and a settings screen (sound, themes, Italian or English).
 
-Not started: the `ear/` layer, the `app/` layer (UI, notation editor, audio, storage) and the Capacitor shell. The repository contains no UI yet.
+Planned: a Capacitor native shell (not set up yet). `CLAUDE.md` is the reference for the rules, the decisions and the open points.
 
 ## Requirements
 
-- Node.js (no version is pinned in `package.json`)
+- Node.js 22 (the version used by the deploy workflow; `package.json` does not pin one)
 - npm
-
-The project is TypeScript in strict mode and is tested with Vitest.
+- A browser with Web Audio and Web Worker support. The tuner uses the microphone, which browsers allow only on https or `localhost`.
 
 ## Installation
 
@@ -25,26 +25,59 @@ The project is TypeScript in strict mode and is tested with Vitest.
 npm install
 ```
 
+No environment variables are needed. Settings and progress are stored in the browser's local storage under keys starting with `counterpoint-trainer.`.
+
 ## Commands
 
 ```sh
-npm test            # run the test suite once
-npm run test:watch  # run the tests in watch mode
-npm run typecheck   # type-check with tsc, no output files
+npm run dev         # Vite dev server
+npm run build       # production build into dist/ (typecheck is run before it in CI, not by this script)
+npm run preview     # serve the built app
+npm run typecheck   # tsc --noEmit, strict
+npm test            # Vitest, whole suite once
+npm run test:watch  # Vitest in watch mode
+npx vitest run --pool=vmForks src/rules/species2.test.ts              # one file
+npx vitest run --pool=vmForks -t "unison" src/rules/species2.test.ts  # one test by name
 ```
+
+The solver tests are slow: run a single file while you iterate. The test timeout is set in `vite.config.ts`.
+
+## Deploy
+
+Every push to `main` runs `.github/workflows/deploy.yml` (typecheck, build, publish `dist/` to GitHub Pages). The repository needs Settings > Pages > Source: "GitHub Actions". The build uses relative paths (`base: './'`), so it works under any path. The service worker `public/sw.js` caches the built files; bump its `CACHE` name when its caching strategy changes.
 
 ## Project structure
 
 ```
 src/
-  core/        music model and seeded random numbers: no I/O, no UI
+  core/        music model, seeded random numbers, playback, tuner and progress/badge rules: no I/O, no UI
   rules/       rules engine: pure functions from an exercise to violations
-    fixtures/  Fux's first-species examples used as test data
-  generator/   cantus firmus generation and first-species solver
+    fixtures/  Fux's examples used as test data
+  generator/   cantus firmus generation and the solvers (run in a Web Worker in the app)
+  ear/         ear training: exercise generators, answer checkers and famous melodies
+  app/         UI: screens, notation editor, audio (Tone.js), notation (VexFlow), storage, themes, medals
+    theory/    texts and examples of the "?" help pages
+    assets/    fonts and the cloud pictures
+scripts/       Python scripts that generate src/ear/chorales.ts, src/ear/lieder.ts, the cloud picture and the icons
+public/        web app manifest, service worker, icons
 CLAUDE.md      architecture, decisions and glossary (Italian to code names)
 ```
 
-The layers are kept separate: `core/` does not depend on anything else, `rules/` depends only on `core/`, and `generator/` depends on `core/` and `rules/`.
+The layers are kept separate: `core/` does not depend on anything else, `rules/` depends only on `core/`, `generator/` depends on `core/` and `rules/`, `ear/` depends on `core/` and not on `rules/`, and `app/` uses all of them. `src/ear/chorales.ts` and `src/ear/lieder.ts` are generated: do not edit them by hand.
+
+## Progress and badges
+
+Exercises are recorded at their first check, and corrections are not recorded; interval answers are recorded each time, and a solfeggio rhythm at its first run. The progress screen charts the results (`src/core/progress.ts`, storage in `src/app/progressStore.ts`).
+
+Badges (`src/core/badges.ts`, storage in `src/app/badgeStore.ts`) are earned by streaks: exercises without errors (counterpoint by species and number of voices, Armonia, dictation), intervals answered right in a row, days of practice in a row, and time spent with each theme. The "Ad Parnassum" badge sums the counterpoint badges. Badges are stored under `counterpoint-trainer.badges` and are kept when the progress is deleted. The medals are drawn in code (`src/app/medal.ts`). The screen is at `#badges`; `#badges&preview` shows every badge as earned, for looking at the artwork, and works only in development builds.
+
+## Rules and scoring
+
+Each violation is either an **error** (a hard rule, such as parallel fifths) or a **suggestion** (a stylistic issue). `scoreExercise` turns the violations into a score out of 100 and a pass/fail result (pass mark 60).
+
+The list of rules, the split between errors and suggestions, and the score weights are decided by the project owner. They are described in `CLAUDE.md` and in the comments of `src/rules/score.ts`. The cantus firmus rules (`checkCantusFirmus`, in `src/rules/cantusFirmus.ts`) use the same split.
+
+Test fixtures are transcribed from the Latin first edition of Fux (IMSLP 286170), with page references.
 
 ## Usage
 
@@ -94,14 +127,6 @@ console.log(solution.strict, scoreExercise(solution.exercise, violations)); // s
 
 The same seed always gives the same cantus firmus. The solver's result is typed as possibly `undefined`, although a generated cantus firmus always has a solution above and below.
 
-## Rules and scoring
-
-Each violation is either an **error** (a hard rule, such as parallel fifths) or a **suggestion** (a stylistic issue). `scoreExercise` turns the violations into a score out of 100 and a pass/fail result (pass mark 60).
-
-The list of rules, the split between errors and suggestions, and the score weights are decided by the project owner. They are described in `CLAUDE.md` and in the comments of `src/rules/score.ts`. The cantus firmus rules (`checkCantusFirmus`, in `src/rules/cantusFirmus.ts`) use the same split.
-
-Test fixtures are transcribed from the Latin first edition of Fux (IMSLP 286170), with page references.
-
 ## Language
 
-Code, comments and documentation are in English. The app UI and theory content will be in Italian first, so the rule explanations are in Italian (`src/rules/messages.it.ts`) and the catalog is kept separate for later translation.
+Code, comments and documentation are in English. The app has two languages, Italian (the reference) and English, chosen in the settings. Its texts are in `src/app/strings.italian.ts` and `src/app/strings.en.ts`, which must have the same shape. Rule explanations are in `src/rules/messages.it.ts` and `src/rules/messages.en.ts`, and theory texts in `src/app/theory/`.

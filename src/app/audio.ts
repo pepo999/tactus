@@ -11,6 +11,8 @@ import {
   overlapDb,
   semitoneRatio,
   volumeToDb,
+  VIBRATO_MAX_DELAY,
+  vibratoDepth,
   tickAt,
   type MetronomeSettings,
   type MetronomeVoice,
@@ -19,6 +21,7 @@ import {
   type Tick,
   type TickKind,
   type TimedNote,
+  type Vibrato,
   type Waveform,
 } from '../core';
 import { LATENCY_HINTS, loadSettings } from './settings';
@@ -59,6 +62,8 @@ interface Engine {
   limiter: Tone.Limiter | undefined;
   /** Every oscillator goes through this gain, which follows the number of voices of the music being played, and then through the limiter. */
   master: Tone.Gain | undefined;
+  /** The vibrato of the whole sound, between the master gain and the limiter; it exists only while the sound has one (depth above 0). */
+  vibrato: Tone.Vibrato | undefined;
   clickSynth: Tone.MembraneSynth | undefined;
   clickLimiter: Tone.Limiter | undefined;
   readonly clickPlayers: Map<MetronomeVoice, ClickPlayer>;
@@ -93,7 +98,7 @@ const engines: Partial<Record<EngineKind, Engine>> = {};
 function engine(kind: EngineKind): Engine {
   let found = engines[kind];
   if (!found) {
-    found = { kind, context: makeContext(kind), instrument: undefined, limiter: undefined, master: undefined, clickSynth: undefined, clickLimiter: undefined, clickPlayers: new Map(), scoreStart: undefined, metronomeOn: false };
+    found = { kind, context: makeContext(kind), instrument: undefined, limiter: undefined, master: undefined, vibrato: undefined, clickSynth: undefined, clickLimiter: undefined, clickPlayers: new Map(), scoreStart: undefined, metronomeOn: false };
     engines[kind] = found;
   }
   return found;
@@ -216,8 +221,40 @@ export function applySound(settings: SoundSettings): Sound {
   return applyTo(active ?? use('live'), settings);
 }
 
+/**
+ * The vibrato (owner's request): one Tone.Vibrato (a delay line swung by an LFO) between the master gain and the limiter, so it costs
+ * the same however many voices sound. Only built while the depth is above 0 (nothing in the signal path otherwise, as before);
+ * switching it on or off re-joins the chain, which can click once, so it is done only when the settings change.
+ */
+function applyVibrato(e: Engine, vibrato: Vibrato): void {
+  const master = e.master;
+  const limiter = e.limiter;
+  if (!master || !limiter) return;
+  const depth = vibratoDepth(vibrato.depthCents, vibrato.rateHz);
+  if (depth <= 0) {
+    if (e.vibrato) {
+      master.disconnect();
+      e.vibrato.dispose();
+      e.vibrato = undefined;
+      master.connect(limiter);
+    }
+    return;
+  }
+  if (e.vibrato) {
+    e.vibrato.frequency.value = vibrato.rateHz;
+    e.vibrato.depth.value = depth;
+    return;
+  }
+  // made on the context of the nodes it joins (the master gain's), which is not always the engine's own: an engine that is not the current one gets its instrument built under the current context
+  e.vibrato = new Tone.Vibrato({ context: master.context, frequency: vibrato.rateHz, depth, maxDelay: VIBRATO_MAX_DELAY });
+  master.disconnect();
+  master.connect(e.vibrato);
+  e.vibrato.connect(limiter);
+}
+
 function applyTo(e: Engine, settings: SoundSettings): Sound {
   e.instrument ??= buildInstrument(settings, e);
+  applyVibrato(e, settings.vibrato);
   const current = e.instrument;
   const onCount = settings.oscillators.filter((o) => o.on).length;
   settings.oscillators.forEach((o, index) => {
@@ -470,6 +507,7 @@ export async function resetAudio(): Promise<void> {
   const old = everyEngine();
   for (const e of old) {
     for (const synth of e.instrument?.synths ?? []) synth.dispose();
+    e.vibrato?.dispose();
     e.master?.dispose();
     e.limiter?.dispose();
     e.clickSynth?.dispose();

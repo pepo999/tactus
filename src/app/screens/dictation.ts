@@ -65,6 +65,8 @@ function answerFor(melody: Melody, tonality: Tonality): EditorState {
 export const dictationScreen: Screen = (context) => {
   /** Whether a note sounds when it is written (off by default: the ear has to do the work). */
   let soundOnWrite = false;
+  /** True once a note written in this melody has sounded ("Suono mentre scrivo"): it makes the dictation too easy, so its result is not recorded in the progress. */
+  let assisted = false;
   /** Whether the tonic chord is played before the melody (off by default). */
   let startingChord = false;
   /** Id of the famous melody being used, or undefined for a generated one. */
@@ -118,6 +120,7 @@ export const dictationScreen: Screen = (context) => {
     history = [];
     selected = refOfEventIndex(state, 1, 0);
     result = undefined;
+    assisted = false;
     plays = 0;
     revealedDepth = undefined;
     syncSetup();
@@ -200,6 +203,7 @@ export const dictationScreen: Screen = (context) => {
 
   function sound(pitch: Pitch, always = false): void {
     if (!soundOnWrite && !always) return;
+    if (!always) assisted = true;
     void playNotes([{ voiceIndex: 0, midi: midi(pitch), startSeconds: 0, durationSeconds: PREVIEW_SECONDS }], context.settings().sound);
   }
 
@@ -280,7 +284,7 @@ export const dictationScreen: Screen = (context) => {
   function check(): void {
     if (revealedOn() || !complete()) return;
     result = checkDictation(melody.pitches, answer());
-    recordFirstCheck({ skill: 'dictation', score: result.score, passed: result.passed }, fingerprintOf(state));
+    if (!assisted) recordFirstCheck({ skill: 'dictation', score: result.score, passed: result.passed }, fingerprintOf(state));
     redraw();
   }
 

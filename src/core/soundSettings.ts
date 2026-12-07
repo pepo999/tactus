@@ -31,9 +31,39 @@ export interface Oscillator {
 /** How many oscillators the sound has (the settings screen has one card for each). */
 export const OSCILLATOR_COUNT = 4;
 
+/**
+ * The vibrato of the whole sound (owner's request, for a voice-like sound): one slow, small pitch wobble applied to the mixed output
+ * of the oscillators, so it costs one delay line and one LFO however many voices and oscillators sound. `depthCents` is the peak
+ * deviation (0 = off); the same wobble runs through every note, it does not start with each one.
+ */
+export interface Vibrato {
+  readonly depthCents: number;
+  readonly rateHz: number;
+}
+
 export interface SoundSettings {
   /** Always `OSCILLATOR_COUNT` of them, at least one on. */
   readonly oscillators: readonly Oscillator[];
+  readonly vibrato: Vibrato;
+}
+
+/** The deepest vibrato (cents either way) and the range of its speed (Hz). At 2 Hz the deepest one still fits the delay line (`vibratoDepth` stays under 1). */
+export const VIBRATO_MAX_CENTS = 50;
+export const VIBRATO_MIN_RATE = 2;
+export const VIBRATO_MAX_RATE = 9;
+export const DEFAULT_VIBRATO: Vibrato = { depthCents: 0, rateHz: 5.5 };
+
+/** The longest delay (seconds) the vibrato's delay line swings over: its delay moves by half of this times the depth, either way. */
+export const VIBRATO_MAX_DELAY = 0.005;
+
+/**
+ * The depth (0..1) a delay-line vibrato needs for a peak deviation of `cents` at `rateHz`: the pitch ratio of a delay moving by
+ * +-A sin(2 pi r t) peaks at 1 + 2 pi r A, and A = depth x max delay / 2.
+ */
+export function vibratoDepth(cents: number, rateHz: number): number {
+  if (cents <= 0) return 0;
+  const ratio = 2 ** (cents / 1200) - 1;
+  return Math.min(1, ratio / (2 * Math.PI * rateHz * (VIBRATO_MAX_DELAY / 2)));
 }
 
 /** Three octaves: the 8th partial of a note is 36 semitones up (it was 21; the instrument presets need the higher partials). */
@@ -95,7 +125,7 @@ export const DEFAULT_EXTRA: Oscillator = { on: false, waveform: 'triangle', enve
 /** The oscillators of a preset: the first one as given, the others off. */
 function preset(waveform: Waveform, envelope: Envelope): SoundSettings {
   const first: Oscillator = { on: true, waveform, envelope, semitones: 0, cents: 0, volume: 1 };
-  return { oscillators: [first, ...Array.from({ length: OSCILLATOR_COUNT - 1 }, () => DEFAULT_EXTRA)] };
+  return { oscillators: [first, ...Array.from({ length: OSCILLATOR_COUNT - 1 }, () => DEFAULT_EXTRA)], vibrato: DEFAULT_VIBRATO };
 }
 
 /** An oscillator of a built preset: a partial `semitones` above the written note, `volume` as loud as the first, with its own envelope. */
@@ -128,8 +158,22 @@ const GUITAR = settingsOf(
   partial('sine', 19, 0.25, { attack: 0.002, decay: 0.22, sustain: 0, release: 0.12 }),
 );
 function settingsOf(...oscillators: Oscillator[]): SoundSettings {
-  return { oscillators };
+  return { oscillators, vibrato: DEFAULT_VIBRATO };
 }
+
+/**
+ * A voice-like sound: a soft triangle with a little sawtooth for brightness and a quiet octave, a slow attack and a gentle
+ * vibrato. An approximation (no filter or formants), to be tuned by ear.
+ */
+const VOICE: SoundSettings = {
+  ...settingsOf(
+    partial('triangle', 0, 1, { attack: 0.09, decay: 0.15, sustain: 0.9, release: 0.3 }),
+    partial('sawtooth', 0, 0.18, { attack: 0.12, decay: 0.15, sustain: 0.8, release: 0.3 }),
+    partial('sine', 12, 0.25, { attack: 0.12, decay: 0.2, sustain: 0.7, release: 0.3 }),
+    DEFAULT_EXTRA,
+  ),
+  vibrato: { depthCents: 22, rateHz: 5.5 },
+};
 
 export const SOUND_PRESETS: readonly SoundPreset[] = [
   { id: 'soft', settings: preset('triangle', SOFT_ENVELOPE) },
@@ -138,6 +182,7 @@ export const SOUND_PRESETS: readonly SoundPreset[] = [
   { id: 'piano', settings: PIANO },
   { id: 'organ', settings: ORGAN },
   { id: 'guitar', settings: GUITAR },
+  { id: 'voice', settings: VOICE },
 ];
 
 export const DEFAULT_SOUND_SETTINGS: SoundSettings = (SOUND_PRESETS[0] as SoundPreset).settings;
@@ -158,6 +203,9 @@ function envelopeProblems(envelope: Envelope, prefix: string): string[] {
 export function validateSoundSettings(settings: SoundSettings): string[] {
   const problems: string[] = [];
   if (settings.oscillators.length !== OSCILLATOR_COUNT) return [`oscillators: there must be ${OSCILLATOR_COUNT}`];
+  const { depthCents, rateHz } = settings.vibrato;
+  if (!isNumber(depthCents) || depthCents < 0 || depthCents > VIBRATO_MAX_CENTS) problems.push(`vibrato.depthCents: must be between 0 and ${VIBRATO_MAX_CENTS}`);
+  if (!isNumber(rateHz) || rateHz < VIBRATO_MIN_RATE || rateHz > VIBRATO_MAX_RATE) problems.push(`vibrato.rateHz: must be between ${VIBRATO_MIN_RATE} and ${VIBRATO_MAX_RATE}`);
   if (!settings.oscillators.some((o) => o.on)) problems.push('oscillators: at least one must be on');
   settings.oscillators.forEach((o, index) => {
     const prefix = `oscillators[${index}].`;
@@ -221,7 +269,13 @@ export function parseSoundSettings(data: unknown): SoundSettings {
   }
   // never silent: with every oscillator off the first one is switched on
   if (!list.some((o) => o.on)) list[0] = { ...(list[0] as Oscillator), on: true };
-  return { oscillators: list };
+  const stored = asRecord(source.vibrato);
+  const { depthCents, rateHz } = stored;
+  const vibrato: Vibrato = {
+    depthCents: isNumber(depthCents) && depthCents >= 0 && depthCents <= VIBRATO_MAX_CENTS ? depthCents : DEFAULT_VIBRATO.depthCents,
+    rateHz: isNumber(rateHz) && rateHz >= VIBRATO_MIN_RATE && rateHz <= VIBRATO_MAX_RATE ? rateHz : DEFAULT_VIBRATO.rateHz,
+  };
+  return { oscillators: list, vibrato };
 }
 
 /** A sound the user saved under a name of their own. */

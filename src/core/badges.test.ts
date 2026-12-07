@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { appendEntry, doingWell, type ProgressEntry } from './progress';
-import { addThemeTime, awardBadges, greenCounterpointCount, HIPPIE_SECONDS, badgeSlots, currentStreak, dayStreak, EMPTY_BADGES, isPerfect, parseBadgeState, streakAtEnd, tierKey, type BadgeState } from './badges';
+import { addThemeTime, awardBadges, counterpointPoints, PARNASSUM_POINTS, COUNTERPOINT_MAX_POINTS, HIPPIE_SECONDS, badgeSlots, currentStreak, dayStreak, EMPTY_BADGES, isPerfect, parseBadgeState, streakAtEnd, tierKey, type BadgeState } from './badges';
 
 const DAY = 24 * 3600_000;
 const at = (day: number, hour = 10): number => new Date(2026, 0, 1 + day, hour).getTime();
@@ -134,17 +134,28 @@ describe('fun badges', () => {
     expect(done.awarded.map((a) => tierKey(a.slot.id, a.tier))).toEqual(['fun/dark#special']);
     expect(addThemeTime(EMPTY_BADGES, 'trippy', 5 * 3600, 1).awarded.map((a) => a.slot.id)).toEqual(['fun/trippy']);
   });
-  it('Ad Parnassum: the green dot on all 15 counterpoint exercises', () => {
+  it('Ad Parnassum: points from the counterpoint badges (gold 3, silver 2, bronze 1), 40 of 45', () => {
     const skills = [1, 2, 3, 4, 5].flatMap((s) => [2, 3, 4].map((v) => `counterpoint:${s}:${v}`));
-    const good = (skill: string): ProgressEntry[] => [0, 1, 2].map((i) => entry({ skill, score: 80, t: at(0, 8) + i }));
-    const all = skills.flatMap(good);
-    expect(greenCounterpointCount(all)).toBe(15);
-    const missingOne = skills.slice(1).flatMap(good);
-    expect(greenCounterpointCount(missingOne)).toBe(14);
-    const last = entry({ skill: skills[0] as string, score: 80, t: at(0, 9) });
-    const log = [...missingOne, ...good(skills[0] as string).slice(0, 2), last];
-    const result = awardBadges(log, last, EMPTY_BADGES, at(0, 9));
-    expect(result.awarded.map((a) => tierKey(a.slot.id, a.tier))).toContain('fun/parnassum#special');
-    expect(awardBadges(missingOne, entry({ skill: skills[1] as string }), EMPTY_BADGES, at(0, 9)).awarded.map((a) => a.slot.id)).not.toContain('fun/parnassum');
+    const earnedWith = (tierOf: (index: number) => number): Record<string, number> =>
+      Object.fromEntries(skills.flatMap((skill, i) => (['bronze', 'silver', 'gold'] as const).slice(0, tierOf(i)).map((tier) => [tierKey(`clean/${skill}`, tier), 1])));
+    expect(COUNTERPOINT_MAX_POINTS).toBe(45);
+    expect(counterpointPoints({})).toBe(0);
+    expect(counterpointPoints(earnedWith(() => 1))).toBe(15);
+    expect(counterpointPoints(earnedWith(() => 3))).toBe(45);
+    // thirteen golds and two silvers: 43; ten golds and five silvers: 40; nine golds and six silvers: 39
+    expect(counterpointPoints(earnedWith((i) => (i < 13 ? 3 : 2)))).toBe(43);
+    expect(counterpointPoints(earnedWith((i) => (i < 10 ? 3 : 2)))).toBe(PARNASSUM_POINTS);
+    expect(counterpointPoints(earnedWith((i) => (i < 9 ? 3 : 2)))).toBeLessThan(PARNASSUM_POINTS);
+    // the badge is earned by the entry that brings the points to 40, with the tiers that entry has just earned counted
+    const state: BadgeState = { ...EMPTY_BADGES, earned: earnedWith((i) => (i < 10 ? 3 : 2)) };
+    const first = skills[0] as string;
+    delete (state.earned as Record<string, number>)[tierKey(`clean/${first}`, 'gold')];
+    expect(counterpointPoints(state.earned)).toBe(39);
+    const log = Array.from({ length: 10 }, (_, i) => entry({ skill: first, t: at(0, 8) + i * 1000 }));
+    const result = awardBadges(log, log[log.length - 1] as ProgressEntry, state, at(0, 9));
+    expect(result.awarded.map((a) => tierKey(a.slot.id, a.tier))).toEqual(['clean/counterpoint:1:2#gold', 'fun/parnassum#special']);
+    // 39 points earn nothing
+    const short = awardBadges([entry({ skill: first })], entry({ skill: first }), state, at(0, 9));
+    expect(short.awarded.map((a) => a.slot.id)).not.toContain('fun/parnassum');
   });
 });
