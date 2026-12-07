@@ -7,7 +7,7 @@ import { dictationScreen } from './dictation';
 import { intervalsScreen } from './intervals';
 
 export const earMenuScreen: Screen = (context) => {
-  const entry = (title: string, subtitle: string, action?: () => void) =>
+  const entry = (title: string, subtitle: string, skill: string, action?: () => void) =>
     h(
       'section',
       { class: 'card' },
@@ -23,8 +23,8 @@ export const earMenuScreen: Screen = (context) => {
     { class: 'screen' },
     h('header', { class: 'bar' }, h('button', { class: 'back', onclick: () => context.back() }, icon('arrowLeft')), h('h1', {}, it.ear.title)),
     h('p', { class: 'muted' }, it.ear.hint),
-    entry(it.ear.dictation.title, it.ear.dictation.subtitle, () => context.open(dictationScreen)),
-    entry(it.ear.melodicIntervals.title, it.ear.melodicIntervals.subtitle, () => context.open(intervalsScreen('melodic'))),
-    entry(it.ear.harmonicIntervals.title, it.ear.harmonicIntervals.subtitle, () => context.open(intervalsScreen('harmonic'))),
+    entry(it.ear.dictation.title, it.ear.dictation.subtitle, 'dictation', () => context.open(dictationScreen)),
+    entry(it.ear.melodicIntervals.title, it.ear.melodicIntervals.subtitle, 'intervals:melodic', () => context.open(intervalsScreen('melodic'))),
+    entry(it.ear.harmonicIntervals.title, it.ear.harmonicIntervals.subtitle, 'intervals:harmonic', () => context.open(intervalsScreen('harmonic'))),
   );
 };

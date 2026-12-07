@@ -175,7 +175,7 @@ describe('HEADROOM_DB', () => {
 
 describe('instrument presets', () => {
   it('are valid and have the expected names', () => {
-    for (const id of ['piano', 'organ', 'guitar', 'voice']) {
+    for (const id of ['piano', 'organ', 'guitar']) {
       const found = SOUND_PRESETS.find((p) => p.id === id);
       expect(found, id).toBeDefined();
       expect(validateSoundSettings((found as (typeof SOUND_PRESETS)[number]).settings)).toEqual([]);

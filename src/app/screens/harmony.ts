@@ -8,7 +8,7 @@ import { cantusFirmusOf, key, metre as makeMetre, midi, playbackEvents, toSecond
 import { generateHarmonyMelody, generateMeasuredMelody, melodyExercise, type HarmonyMelody } from '../../generator';
 import { analysisLine, checkHarmony, scoreHarmony, type Severity, type Violation } from '../../rules';
 import { playNotes, stopPlayback } from '../audio';
-import { errorRules, fingerprintOf, recordFirstCheck } from '../progressStore';
+import { errorRules, fingerprintOf, recordFirstCheck, suggestionCount } from '../progressStore';
 import { createPlayer, transportButton } from '../player';
 import { createVeil, solutionColor } from '../solutionVeil';
 import type { Screen } from '../context';
@@ -397,7 +397,7 @@ export const harmonyScreen: Screen = (context) => {
     const lost: string[] = [];
     const { contraryPenalty, contraryShare } = score.breakdown;
     if (contraryPenalty >= 0.5) lost.push(`${it.exercise.lostContrary} ${Math.round(contraryShare * 100)}%: −${Math.round(contraryPenalty)}`);
-    recordFirstCheck({ skill: 'harmony', score: score.score, passed: score.passed, errors: errorRules(violations) }, fingerprintOf(state));
+    recordFirstCheck({ skill: 'harmony', score: score.score, passed: score.passed, errors: errorRules(violations), suggestions: suggestionCount(violations) }, fingerprintOf(state));
     findings = { violations, score: score.score, passed: score.passed, lost, chords: analysisLine(exercise) };
     redraw();
   }

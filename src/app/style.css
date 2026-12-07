@@ -1093,3 +1093,123 @@ details[open] > summary {
   gap: 0.5rem;
   margin: 0.5rem 0;
 }
+
+/* the badges */
+.badge-medal {
+  display: inline-flex;
+  flex-shrink: 0;
+  width: 2.2em;
+}
+.badge-medal svg {
+  display: block;
+  width: 100%;
+  height: auto;
+  filter: drop-shadow(0 1px 1.5px rgba(0, 0, 0, 0.35));
+}
+/* not earned yet: the same medal, dark and without colour */
+.medal-locked svg {
+  filter: grayscale(1) brightness(0.42) contrast(0.9);
+  opacity: 0.8;
+}
+.badge-grid {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.6rem 0.4rem;
+  /* at most three medals in a row, whatever the width of the screen */
+  max-width: 18.2rem;
+  margin: 0.75rem auto;
+}
+.badge-grid .badge-cell {
+  flex: 0 0 5.8rem;
+}
+.badge-cell {
+  padding: 0.2rem;
+  background: none;
+  border: 0;
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
+}
+.badge-cell .badge-medal {
+  width: 5.4rem;
+}
+.badge-cell:active .badge-medal {
+  transform: scale(0.94);
+}
+.badge-detail {
+  position: fixed;
+  left: 0.75rem;
+  right: 0.75rem;
+  bottom: calc(0.75rem + env(safe-area-inset-bottom));
+  z-index: 20;
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  max-width: 34rem;
+  margin: 0 auto;
+  padding: 0.75rem 0.9rem;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.3);
+}
+.badge-detail[hidden] {
+  display: none;
+}
+.badge-detail .badge-medal {
+  width: 3.4rem;
+}
+.badge-detail-text {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+}
+
+/* the name of a group of badges between two wavy lines (~~~~ Ear training ~~~~) */
+.badge-divider {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  margin: 1.2rem 0 0.2rem;
+  color: var(--muted);
+  font-size: 0.85rem;
+  letter-spacing: 0.04em;
+}
+.badge-divider::before,
+.badge-divider::after {
+  content: '';
+  flex: 1;
+  height: 6px;
+  background: currentColor;
+  opacity: 0.55;
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='6'%3E%3Cpath d='M0 3Q3 0 6 3T12 3' fill='none' stroke='black' stroke-width='1.2'/%3E%3C/svg%3E") repeat-x center;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='6'%3E%3Cpath d='M0 3Q3 0 6 3T12 3' fill='none' stroke='black' stroke-width='1.2'/%3E%3C/svg%3E") repeat-x center;
+}
+/* Rainbow: the page is a saturated purple, so the names and the lines are white (like the titles) */
+[data-theme='trippy'] .badge-divider {
+  color: #fff;
+  text-shadow: 0 1px 4px rgba(20, 5, 40, 0.8);
+}
+[data-theme='trippy'] .badge-divider::before,
+[data-theme='trippy'] .badge-divider::after {
+  opacity: 0.95;
+}
+/* the sections where each tier is a medal: one row of three for every badge */
+.badge-rows {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+  margin: 0.75rem 0;
+}
+.badge-tier-row {
+  display: flex;
+  justify-content: center;
+  gap: 0.4rem;
+}
+.badge-tier-row .badge-cell {
+  flex: 0 0 4.6rem;
+}
+
+/* in the main menu the dot is a part of the row (icon, name, dot), centred on it */

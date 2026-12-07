@@ -127,14 +127,6 @@ const GUITAR = settingsOf(
   partial('sine', 12, 0.5, { attack: 0.002, decay: 0.5, sustain: 0.04, release: 0.2 }),
   partial('sine', 19, 0.25, { attack: 0.002, decay: 0.22, sustain: 0, release: 0.12 }),
 );
-// a sung "ah": two slightly detuned sawtooths (the choir's width), a triangle for the body and a quiet pulse for the nasal edge
-const VOICE = settingsOf(
-  partial('sawtooth', 0, 0.7, { attack: 0.12, decay: 0.2, sustain: 0.85, release: 0.3 }, -9),
-  partial('sawtooth', 0, 0.7, { attack: 0.14, decay: 0.2, sustain: 0.85, release: 0.3 }, 9),
-  partial('triangle', 0, 0.7, { attack: 0.1, decay: 0.2, sustain: 0.9, release: 0.3 }),
-  partial('pulse', 12, 0.18, { attack: 0.16, decay: 0.2, sustain: 0.8, release: 0.3 }),
-);
-
 function settingsOf(...oscillators: Oscillator[]): SoundSettings {
   return { oscillators };
 }
@@ -146,7 +138,6 @@ export const SOUND_PRESETS: readonly SoundPreset[] = [
   { id: 'piano', settings: PIANO },
   { id: 'organ', settings: ORGAN },
   { id: 'guitar', settings: GUITAR },
-  { id: 'voice', settings: VOICE },
 ];
 
 export const DEFAULT_SOUND_SETTINGS: SoundSettings = (SOUND_PRESETS[0] as SoundPreset).settings;

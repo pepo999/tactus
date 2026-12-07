@@ -16,6 +16,8 @@ export interface ProgressEntry {
   readonly items: readonly string[];
   /** What went wrong: rule ids with an error, the interval missed, `missed` / `extra` taps. */
   readonly errors: readonly string[];
+  /** How many suggestions the check had (not recorded before the badges: then undefined). */
+  readonly suggestions?: number;
   /** A fingerprint of the exercise, so that its later checks are not recorded. */
   readonly exercise: string;
   /** Solfeggio only: the mean timing error of the taps, in milliseconds. */
@@ -43,18 +45,35 @@ export function parseLog(data: unknown): ProgressEntry[] {
   const entries: ProgressEntry[] = [];
   for (const raw of data) {
     if (typeof raw !== 'object' || raw === null) continue;
-    const { t, skill, score, passed, items, errors, exercise, errorMs, shortest } = raw as Record<string, unknown>;
+    const { t, skill, score, passed, items, errors, exercise, errorMs, shortest, suggestions } = raw as Record<string, unknown>;
     if (typeof t !== 'number' || !Number.isFinite(t) || typeof skill !== 'string' || skill === '') continue;
     if (typeof score !== 'number' || !Number.isFinite(score) || typeof passed !== 'boolean') continue;
     if (!isStrings(items) || !isStrings(errors) || typeof exercise !== 'string') continue;
     const finite = (value: unknown): value is number => typeof value === 'number' && Number.isFinite(value) && value >= 0;
-    entries.push({ t, skill, score: Math.min(100, Math.max(0, score)), passed, items, errors, exercise, ...(finite(errorMs) ? { errorMs } : {}), ...(finite(shortest) ? { shortest } : {}) });
+    entries.push({ t, skill, score: Math.min(100, Math.max(0, score)), passed, items, errors, exercise, ...(finite(errorMs) ? { errorMs } : {}), ...(Number.isInteger(suggestions) && (suggestions as number) >= 0 ? { suggestions: suggestions as number } : {}), ...(finite(shortest) ? { shortest } : {}) });
   }
   return entries.slice(-MAX_ENTRIES);
 }
 
+/**
+ * Adds an entry. Over the cap, the oldest entry of the family that has the most entries goes first, so a long session of interval
+ * answers (one entry each) never pushes out the counterpoint or harmony history.
+ */
 export function appendEntry(log: readonly ProgressEntry[], entry: ProgressEntry): ProgressEntry[] {
-  return [...log, entry].slice(-MAX_ENTRIES);
+  const result = [...log, entry];
+  if (result.length <= MAX_ENTRIES) return result;
+  const counts = new Map<string, number>();
+  for (const e of result) counts.set(familyOf(e.skill), (counts.get(familyOf(e.skill)) ?? 0) + 1);
+  let biggest = '';
+  for (const [family, count] of counts) if (count > (counts.get(biggest) ?? 0)) biggest = family;
+  let excess = result.length - MAX_ENTRIES;
+  return result.filter((e) => {
+    if (excess > 0 && familyOf(e.skill) === biggest) {
+      excess -= 1;
+      return false;
+    }
+    return true;
+  });
 }
 
 /** Whether this exercise has been checked before (only the first check counts). An empty fingerprint is never "recorded". */
@@ -151,4 +170,26 @@ export function weakSpots(log: readonly ProgressEntry[], options: WeakSpotOption
     result.push(...spots.slice(0, perFamily));
   }
   return result;
+}
+
+// ---------------------------------------------------------------- the dot on the menus
+
+export interface DotRule {
+  /** How many of the latest entries are averaged. */
+  readonly window: number;
+  /** The least number of entries before a dot can show. */
+  readonly min: number;
+  /** The mean has to be above this. */
+  readonly pass: number;
+}
+
+/** The rule of the dot for the counterpoint exercises (and, by default, harmony and dictation). */
+export const COUNTERPOINT_DOT_RULE: DotRule = { window: 10, min: 3, pass: 60 };
+
+/** Whether the mean of the latest entries of a skill is above the pass mark (a dot of encouragement; there is no sign for the opposite). */
+export function doingWell(log: readonly ProgressEntry[], skill: string, rule: DotRule): { readonly mean: number } | undefined {
+  const last = log.filter((entry) => entry.skill === skill).slice(-rule.window);
+  if (last.length < rule.min) return undefined;
+  const mean = last.reduce((sum, entry) => sum + entry.score, 0) / last.length;
+  return mean > rule.pass ? { mean } : undefined;
 }

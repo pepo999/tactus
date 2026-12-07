@@ -27,6 +27,18 @@ export type IconName =
   | 'chevronDown'
   | 'undo'
   | 'save'
+  | 'medal'
+  | 'peace'
+  | 'mountain'
+  | 'moon'
+  | 'earRight'
+  | 'star'
+  | 'check'
+  | 'calendar'
+  | 'nib'
+  | 'cloud'
+  | 'fholes'
+  | 'drop'
   | 'trash'
   | 'sine'
   | 'triangle'
@@ -51,9 +63,14 @@ const DRAWINGS: Readonly<Record<IconName, () => string>> = {
     return `<mask id="${id}"><rect width="24" height="24" fill="white"/><ellipse cx="12" cy="12" rx="2.6" ry="5.2" transform="rotate(-38 12 12)" fill="black"/></mask>
       <ellipse cx="12" cy="12" rx="9.5" ry="6.3" fill="currentColor" stroke="none" mask="url(#${id})"/>`;
   },
-  // a chord: three note heads one above the other on a stem
-  chord: () =>
-    `<ellipse cx="9" cy="18" rx="3.6" ry="2.6" fill="currentColor" stroke="none"/><ellipse cx="9" cy="12" rx="3.6" ry="2.6" fill="currentColor" stroke="none"/><ellipse cx="9" cy="6" rx="3.6" ry="2.6" fill="currentColor" stroke="none"/><path d="M12.6 18V3.5"/>`,
+  // a chord of three semibreves, one above the other
+  chord: () => {
+    const head = (cy: number): string => {
+      const id = `hole-${++masks}`;
+      return `<mask id="${id}"><rect width="24" height="24" fill="white"/><ellipse cx="12" cy="${cy}" rx="1.500" ry="2.700" transform="rotate(-38 12 ${cy})" fill="black"/></mask><ellipse cx="12" cy="${cy}" rx="6.600" ry="3.500" fill="currentColor" stroke="none" mask="url(#${id})"/>`;
+    };
+    return head(5) + head(12) + head(19);
+  },
   // an ear: the outer rim, and the curl inside
   ear: () =>
     `<path d="M6.5 10.5a5.5 5.5 0 0 1 11 0c0 3.2-2.2 4.2-3.3 6.3-.9 1.8-.7 3.7-2.7 3.7-1.9 0-3-1.3-3-3"/>
@@ -93,6 +110,24 @@ const DRAWINGS: Readonly<Record<IconName, () => string>> = {
   chevronDown: () => `<path d="M6 9.5 12 15.5l6-6"/>`,
   arrowDown: () => `<path d="M12 4v16M5.5 13.5 12 20l6.5-6.5"/>`,
   // a floppy disk: the save button of the sound presets
+  // a badge: two circles and a star in the middle
+  medal: () => `<circle cx="12" cy="12" r="9.500"/><circle cx="12" cy="12" r="6.400"/><path d="m12 8.300 1.200 2.500 2.700.4-2 1.900.5 2.700-2.400-1.300-2.400 1.300.5-2.700-2-1.900 2.700-.4Z" fill="currentColor" stroke-width="0.8"/>`,
+  peace: () => `<circle cx="12" cy="12" r="9"/><path d="M12 3v18M12 12 5.6 18.4M12 12l6.4 6.4"/>`,
+  star: () => `<path d="m12 3 2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1-4.4-4.3 6.1-.9Z"/>`,
+  check: () => `<path d="m5 12.5 4.5 4.5L19 7.5"/>`,
+  // a calendar page with a tick: days of practice in a row
+  calendar: () => `<rect x="3.500" y="5" width="17" height="15.500" rx="2"/><path d="M3.500 9.500h17M8 3v4M16 3v4M8.500 15l2.600 2.600 4.800-5.200"/>`,
+  // a pen nib: the pointed shape, the slit and the round hole
+  nib: () => `<path d="M12 3 17.200 10.600C17.200 14 15.200 16.800 12 21 8.800 16.800 6.800 14 6.800 10.600Z"/><path d="M12 13V21"/><circle cx="12" cy="10.600" r="1.300"/>`,
+  cloud: () => `<path d="M7 18a4 4 0 0 1-.6-7.9A5.5 5.5 0 0 1 17 9.2 4.4 4.4 0 0 1 17.5 18Z"/>`,
+  // one f-hole of a violin, a cursive f standing upright
+  fholes: () => `<g transform="translate(3.800 0.300)"><path d="M10.800 4.200C8.400 3.400 7.200 5.200 7.800 7.800L9 15C9.500 18 7.600 20.200 5.600 19.600M6.600 10.400H10.400"/></g>`,
+  drop: () => `<path d="M12 3C12 3 5.500 10.500 5.500 15a6.500 6.500 0 0 0 13 0C18.500 10.500 12 3 12 3Z"/><path d="M9 15.500a3 3 0 0 0 2.500 2.800" fill="none"/>`,
+  moon: () => `<path d="M20 14.5A8.5 8.5 0 0 1 9.5 4 8.5 8.5 0 1 0 20 14.5Z"/><path d="M17 5v3M15.5 6.5h3"/>`,
+  // a mountain with two summits and no base line, the higher one in the middle; a yellow halo round its top like a crown, its back part cut where the summit passes in front of it
+  mountain: () => `<path d="M1.500 21 12 6l3.600 9 2.800-2.600L22.500 21Z" fill="currentColor" fill-opacity="0.2" stroke="none"/><path d="M1.500 21 12 6l3.600 9 2.800-2.600 4.100 8.600"/><path d="M8.900 13.400 12 6l2.400 4.300"/><g stroke="#ffd54a" stroke-width="1.100"><path d="M6.600 8.200A5.400 1.900 0 0 1 11.400 6.310M12.600 6.310A5.400 1.900 0 0 1 17.400 8.200"/><path d="M6.600 8.200A5.400 1.900 0 0 0 17.400 8.200"/></g>`,
+  // the same ear turned the other way (the harmonic intervals badge; the melodic one has the plain ear)
+  earRight: () => `<g transform="translate(24 0) scale(-1 1)"><path d="M6.5 10.5a5.5 5.5 0 0 1 11 0c0 3.2-2.2 4.2-3.3 6.3-.9 1.8-.7 3.7-2.7 3.7-1.9 0-3-1.3-3-3"/><path d="M9.8 10.5a2.2 2.2 0 0 1 4.4 0c0 1.5-1.3 1.8-1.9 3"/></g>`,
   save: () => `<path d="M4.5 3.5h12l3 3v14h-15Z"/><path d="M8 3.5v5h7v-5M7.5 20.5v-6.5h9v6.5"/>`,
   trash: () => `<path d="M4 6.5h16M9.5 6.5V4h5v2.5M6.5 6.5l1 14h9l1-14M10 10.5v6M14 10.5v6"/>`,
   undo: () => `<path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/>`,
@@ -105,6 +140,9 @@ const DRAWINGS: Readonly<Record<IconName, () => string>> = {
   // a pulse whose width keeps changing
   pwm: () => `<path d="M2 18V6h2v12h5V6h5v12h3V6h4v12"/>`,
 };
+
+/** The drawing of an icon (a 24 x 24 box, stroked with the current colour), to put inside another SVG. */
+export const iconMarkup = (name: IconName): string => DRAWINGS[name]();
 
 export function icon(name: IconName): SVGSVGElement {
   const svg = document.createElementNS(SVG_NS, 'svg');

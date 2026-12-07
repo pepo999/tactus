@@ -22,6 +22,7 @@ export const THEME_VARIABLES = [
   '--error',
   '--suggestion',
   '--remark',
+  '--good',
 ] as const;
 export type ThemeVariable = (typeof THEME_VARIABLES)[number];
 
@@ -55,6 +56,7 @@ export const THEMES: Readonly<Record<ThemeId, Theme>> = {
       '--error': '#b3261e',
       '--suggestion': '#a86a00',
       '--remark': '#2c6e8f',
+      '--good': '#2f7d3a',
     },
   },
   // an elegant dark blue, with small stars (see decor.ts)
@@ -73,6 +75,7 @@ export const THEMES: Readonly<Record<ThemeId, Theme>> = {
       '--error': '#ff8a80',
       '--suggestion': '#ffc266',
       '--remark': '#8fd0ee',
+      '--good': '#6fcf8a',
     },
   },
   // "dreamy": pink (owner's hue #ebcade, a light dreamy pink); small white clouds are drawn by the stylesheet
@@ -91,6 +94,7 @@ export const THEMES: Readonly<Record<ThemeId, Theme>> = {
       '--error': '#a3150d',
       '--suggestion': '#8a5200',
       '--remark': '#1f5f80',
+      '--good': '#1f7a4d',
     },
   },
   // "trippy": a rainbow tie-dye made by code (see tiedye.ts); the cards are pale and nearly opaque so the text can be read
@@ -109,6 +113,7 @@ export const THEMES: Readonly<Record<ThemeId, Theme>> = {
       '--error': '#b00020',
       '--suggestion': '#8a4b00',
       '--remark': '#00677a',
+      '--good': '#168a4a',
     },
   },
   // "wood": dark oak parquet drawn by code (see wood.ts); warm light text, amber accent
@@ -127,6 +132,7 @@ export const THEMES: Readonly<Record<ThemeId, Theme>> = {
       '--error': '#ff8f7a',
       '--suggestion': '#f0c36a',
       '--remark': '#8cc4d8',
+      '--good': '#8fd18a',
     },
   },
   // "dracula": a near-black with a hint of red, and blood red as the accent
@@ -145,6 +151,7 @@ export const THEMES: Readonly<Record<ThemeId, Theme>> = {
       '--error': '#ff7b7b',
       '--suggestion': '#e3b45a',
       '--remark': '#7fb6d4',
+      '--good': '#5fc27a',
     },
   },
 };

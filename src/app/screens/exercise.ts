@@ -24,7 +24,7 @@ import {
   type Violation,
 } from '../../rules';
 import { playNotes, stopPlayback } from '../audio';
-import { errorRules, fingerprintOf, recordFirstCheck } from '../progressStore';
+import { errorRules, fingerprintOf, recordFirstCheck, suggestionCount } from '../progressStore';
 import { createPlayer, transportButton } from '../player';
 import { createVeil, solutionColor } from '../solutionVeil';
 import type { Screen } from '../context';
@@ -509,7 +509,7 @@ export function exerciseScreen(initialSpecies: Species = 1, initialVoices: 2 | 3
       const lost: string[] = [];
       if (imperfectPenalty >= 0.5) lost.push(`${it.exercise.lostImperfect} ${percent(imperfectShare)} (${it.exercise.lostOf} ${percent(SCORING.imperfectTarget)}): −${Math.round(imperfectPenalty)}`);
       if (contraryPenalty >= 0.5) lost.push(`${it.exercise.lostContrary} ${percent(contraryShare)} (${it.exercise.lostOf} ${percent(SCORING.contraryTarget)}): −${Math.round(contraryPenalty)}`);
-      recordFirstCheck({ skill: `counterpoint:${state.species}:${state.voices}`, score: score.score, passed: score.passed, errors: errorRules(violations) }, fingerprintOf(state));
+      recordFirstCheck({ skill: `counterpoint:${state.species}:${state.voices}`, score: score.score, passed: score.passed, errors: errorRules(violations), suggestions: suggestionCount(violations) }, fingerprintOf(state));
       findings = { violations, score: score.score, passed: score.passed, lost };
     } catch (error) {
       if (!(error instanceof UnsupportedExerciseError)) throw error;

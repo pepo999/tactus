@@ -5,8 +5,8 @@ import { clearProgress, errorRules, fingerprintOf, loadProgress, recordAnswer, r
 import type { KeyValueStorage } from './settings';
 
 function fakeStorage(): KeyValueStorage {
-  let value: string | null = null;
-  return { getItem: () => value, setItem: (_key, next) => { value = next; } };
+  const values = new Map<string, string>();
+  return { getItem: (key) => values.get(key) ?? null, setItem: (key, next) => { values.set(key, next); } };
 }
 
 const cantus = exercise({
@@ -42,5 +42,17 @@ describe('progress store', () => {
   it('lists the broken rules once', () => {
     const violation = (ruleId: string, severity: string) => ({ ruleId, severity, notes: [], params: {} }) as never;
     expect(errorRules([violation('cadence', 'error'), violation('cadence', 'error'), violation('tooManyLeaps', 'suggestion')])).toEqual(['cadence']);
+  });
+});
+
+describe('badges from the store', () => {
+  it('a third check without errors in a row earns the bronze badge, once, and keeps it', async () => {
+    const { loadBadges } = await import('./badgeStore');
+    const storage = fakeStorage();
+    for (let i = 0; i < 4; i++) recordFirstCheck({ skill: 'counterpoint:1:2', score: 100, passed: true }, `ex${i}`, storage);
+    const earned = loadBadges(storage).earned;
+    expect(Object.keys(earned).filter((k) => k.startsWith('clean/counterpoint:1:2'))).toEqual(['clean/counterpoint:1:2#bronze']);
+    clearProgress(storage);
+    expect(loadBadges(storage).earned['clean/counterpoint:1:2#bronze']).toBeDefined();
   });
 });

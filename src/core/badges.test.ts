@@ -1,0 +1,150 @@
+import { describe, expect, it } from 'vitest';
+import { appendEntry, doingWell, type ProgressEntry } from './progress';
+import { addThemeTime, awardBadges, greenCounterpointCount, HIPPIE_SECONDS, badgeSlots, currentStreak, dayStreak, EMPTY_BADGES, isPerfect, parseBadgeState, streakAtEnd, tierKey, type BadgeState } from './badges';
+
+const DAY = 24 * 3600_000;
+const at = (day: number, hour = 10): number => new Date(2026, 0, 1 + day, hour).getTime();
+const entry = (over: Partial<ProgressEntry> = {}): ProgressEntry => ({ t: at(0), skill: 'counterpoint:1:2', score: 100, passed: true, items: [], errors: [], exercise: 'x', ...over });
+
+/** Records entries one by one as the app does, returning the log, the state and what was awarded in total. */
+function play(entries: ProgressEntry[]): { log: ProgressEntry[]; state: BadgeState; awarded: string[] } {
+  let log: ProgressEntry[] = [];
+  let state = EMPTY_BADGES;
+  const awarded: string[] = [];
+  for (const e of entries) {
+    log = appendEntry(log, e);
+    const result = awardBadges(log, e, state, e.t);
+    state = result.state;
+    awarded.push(...result.awarded.map((a) => tierKey(a.slot.id, a.tier)));
+  }
+  return { log, state, awarded };
+}
+
+describe('perfect', () => {
+  it('is a score of 100, or no errors and no suggestions', () => {
+    expect(isPerfect(entry())).toBe(true);
+    expect(isPerfect(entry({ score: 98, suggestions: 0 }))).toBe(true);
+    expect(isPerfect(entry({ score: 98 }))).toBe(false); // old entry: suggestions unknown
+    expect(isPerfect(entry({ score: 98, suggestions: 1 }))).toBe(false);
+    expect(isPerfect(entry({ score: 98, suggestions: 0, errors: ['dissonance'] }))).toBe(false);
+  });
+});
+
+describe('streaks', () => {
+  it('counts the run at the end', () => {
+    const list = [entry(), entry({ score: 50 }), entry(), entry()];
+    expect(streakAtEnd(list, isPerfect)).toBe(2);
+    expect(streakAtEnd([], isPerfect)).toBe(0);
+  });
+  it('awards bronze, silver and gold at 3, 5 and 10 perfect exercises in a row, each once', () => {
+    const run = Array.from({ length: 12 }, (_, i) => entry({ skill: 'dictation', t: at(0, 8) + i * 1000 }));
+    const { awarded } = play(run);
+    const perfect = awarded.filter((k) => k.startsWith('perfect/dictation'));
+    expect(perfect).toEqual(['perfect/dictation#bronze', 'perfect/dictation#silver', 'perfect/dictation#gold']);
+  });
+  it('a break starts the count again, and a streak of another kind does not mix in', () => {
+    const run = [...Array.from({ length: 2 }, () => entry({ skill: 'dictation' })), entry({ skill: 'dictation', score: 40, passed: false, errors: ['dissonance'] }), entry({ skill: 'dictation' }), entry({ skill: 'dictation' }), entry({ skill: 'harmony' })];
+    const { awarded } = play(run.map((e, i) => ({ ...e, t: at(0, 8) + i * 1000 })));
+    expect(awarded.filter((k) => k.startsWith('perfect/'))).toEqual([]);
+  });
+  it('clean: passed with no errors, even with a score below 100', () => {
+    const run = Array.from({ length: 3 }, (_, i) => entry({ score: 90, t: at(0, 8) + i * 1000 }));
+    expect(play(run).awarded).toContain('clean/counterpoint:1:2#bronze');
+  });
+  it('intervals: right answers in a row', () => {
+    const run = Array.from({ length: 10 }, (_, i) => entry({ skill: 'intervals:melodic', t: at(0, 8) + i * 1000, score: 100 }));
+    expect(play(run).awarded).toContain('intervals/intervals:melodic#bronze');
+    const withMiss = [...run.slice(0, 9), entry({ skill: 'intervals:melodic', score: 0, passed: false, t: at(0, 12) }), ...run.slice(0, 9).map((e, i) => ({ ...e, t: at(0, 13) + i }))];
+    expect(play(withMiss).awarded.filter((k) => k.startsWith('intervals/'))).toEqual([]);
+  });
+  it('an earned badge is kept when the log forgets the entries', () => {
+    const { state } = play(Array.from({ length: 3 }, (_, i) => entry({ t: at(0, 8) + i * 1000 })));
+    const again = awardBadges([], entry(), state, at(1));
+    expect(again.state.earned[tierKey('clean/counterpoint:1:2', 'bronze')]).toBeDefined();
+    expect(again.awarded).toEqual([]);
+  });
+});
+
+describe('days in a row', () => {
+  it('counts consecutive days, alive until the end of the next day', () => {
+    const days = [0, 1, 2].map((d) => new Date(2026, 0, 1 + d).getTime());
+    expect(dayStreak(days, at(2))).toBe(3);
+    expect(dayStreak(days, at(3))).toBe(3); // today not yet practised
+    expect(dayStreak(days, at(4))).toBe(0);
+    expect(dayStreak([days[0] as number, days[2] as number], at(2))).toBe(1);
+  });
+  it('awards the days badge at 3 days, from any exercise', () => {
+    const { awarded, state } = play([0, 1, 2].map((d) => entry({ t: at(d), skill: d === 1 ? 'solfeggio' : 'harmony', score: 10, passed: false, errors: ['x'] })));
+    expect(awarded).toEqual(['days/days#bronze']);
+    expect(state.days).toHaveLength(3);
+    expect(DAY).toBeGreaterThan(0);
+  });
+});
+
+describe('storage', () => {
+  it('reads a state and drops what is damaged', () => {
+    const key = tierKey('perfect/dictation', 'gold');
+    const state = parseBadgeState({ earned: { [key]: 9, 'nonsense#gold': 3, [tierKey('days/days', 'bronze')]: 'x', [tierKey('fun/trippy', 'special')]: 4 }, days: [3, 'a', 1], themeSeconds: { trippy: 7, bad: 'x', neg: -1 } });
+    expect(state).toEqual({ earned: { [key]: 9, [tierKey('fun/trippy', 'special')]: 4 }, days: [1, 3], themeSeconds: { trippy: 7 } });
+    expect(parseBadgeState('nope')).toEqual(EMPTY_BADGES);
+  });
+  it('counterpoint has only the no-errors badges, ordered by voices and then species', () => {
+    const counterpoint = badgeSlots().filter((slot) => slot.skill.startsWith('counterpoint'));
+    expect(counterpoint.every((slot) => slot.kind === 'clean')).toBe(true);
+    expect(counterpoint.map((slot) => slot.skill).slice(0, 7)).toEqual(['counterpoint:1:2', 'counterpoint:2:2', 'counterpoint:3:2', 'counterpoint:4:2', 'counterpoint:5:2', 'counterpoint:1:3', 'counterpoint:2:3']);
+    expect(counterpoint).toHaveLength(15);
+  });
+  it('lists every badge once', () => {
+    const ids = badgeSlots().map((s) => s.id);
+    expect(new Set(ids).size).toBe(ids.length);
+    expect(currentStreak(badgeSlots()[0]!, [], EMPTY_BADGES, 0)).toBe(0);
+  });
+});
+
+describe('the log cap and the dot', () => {
+  it('a long run of interval answers does not push out counterpoint entries', () => {
+    let log: ProgressEntry[] = [entry({ t: 1 }), entry({ t: 2 })];
+    for (let i = 0; i < 2100; i++) log = appendEntry(log, entry({ skill: 'intervals:melodic', t: 10 + i }));
+    expect(log.filter((e) => e.skill === 'counterpoint:1:2')).toHaveLength(2);
+    expect(log).toHaveLength(2000);
+  });
+  it('shows only when the mean of the latest entries is above the pass mark, with enough entries', () => {
+    const rule = { window: 10, min: 3, pass: 60 };
+    const scores = (list: number[]): ProgressEntry[] => list.map((score, i) => entry({ score, t: i }));
+    expect(doingWell(scores([90, 90]), 'counterpoint:1:2', rule)).toBeUndefined();
+    expect(doingWell(scores([90, 70, 80]), 'counterpoint:1:2', rule)).toBeDefined();
+    expect(doingWell(scores([60, 60, 60]), 'counterpoint:1:2', rule)).toBeUndefined();
+    expect(doingWell(scores([...Array(10).fill(10), 100, 100, 100, 100, 100, 100, 100, 100, 100, 100]), 'counterpoint:1:2', rule)).toBeDefined();
+  });
+});
+
+describe('fun badges', () => {
+  it('Hippie: time with the Trippy theme adds up, only that theme counts, and it is earned once', () => {
+    let state = EMPTY_BADGES;
+    state = addThemeTime(state, 'no-badge-theme', HIPPIE_SECONDS * 2, 1).state;
+    expect(Object.keys(state.earned)).toEqual([]);
+    const almost = addThemeTime(state, 'trippy', HIPPIE_SECONDS - 30, 2);
+    expect(almost.awarded).toEqual([]);
+    const done = addThemeTime(almost.state, 'trippy', 30, 3);
+    expect(done.awarded.map((a) => tierKey(a.slot.id, a.tier))).toEqual(['fun/trippy#special']);
+    expect(addThemeTime(done.state, 'trippy', 30, 4).awarded).toEqual([]);
+  });
+  it('Nottambulo: the Night theme (id dark) has its own clock', () => {
+    const done = addThemeTime(EMPTY_BADGES, 'dark', 5 * 3600, 1);
+    expect(done.awarded.map((a) => tierKey(a.slot.id, a.tier))).toEqual(['fun/dark#special']);
+    expect(addThemeTime(EMPTY_BADGES, 'trippy', 5 * 3600, 1).awarded.map((a) => a.slot.id)).toEqual(['fun/trippy']);
+  });
+  it('Ad Parnassum: the green dot on all 15 counterpoint exercises', () => {
+    const skills = [1, 2, 3, 4, 5].flatMap((s) => [2, 3, 4].map((v) => `counterpoint:${s}:${v}`));
+    const good = (skill: string): ProgressEntry[] => [0, 1, 2].map((i) => entry({ skill, score: 80, t: at(0, 8) + i }));
+    const all = skills.flatMap(good);
+    expect(greenCounterpointCount(all)).toBe(15);
+    const missingOne = skills.slice(1).flatMap(good);
+    expect(greenCounterpointCount(missingOne)).toBe(14);
+    const last = entry({ skill: skills[0] as string, score: 80, t: at(0, 9) });
+    const log = [...missingOne, ...good(skills[0] as string).slice(0, 2), last];
+    const result = awardBadges(log, last, EMPTY_BADGES, at(0, 9));
+    expect(result.awarded.map((a) => tierKey(a.slot.id, a.tier))).toContain('fun/parnassum#special');
+    expect(awardBadges(missingOne, entry({ skill: skills[1] as string }), EMPTY_BADGES, at(0, 9)).awarded.map((a) => a.slot.id)).not.toContain('fun/parnassum');
+  });
+});

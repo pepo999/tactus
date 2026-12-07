@@ -9,6 +9,7 @@ import { harmonyScreen } from './screens/harmony';
 import { intervalsScreen } from './screens/intervals';
 import { metronomeScreen } from './screens/metronome';
 import { progressScreen } from './screens/progress';
+import { badgesScreen } from './screens/badges';
 import { tunerScreen } from './screens/tuner';
 import { toolsMenuScreen } from './screens/toolsMenu';
 import { solfeggioScreen } from './screens/solfeggio';
@@ -18,6 +19,8 @@ import { settingsScreen } from './screens/settings';
 import { language } from './strings.it';
 import { THEMES } from './theme';
 import { renderDecor } from './decor';
+import { startThemeClock } from './badgeStore';
+import { toastBadges } from './toast';
 import { THEME_CHANGED } from './notation/view';
 import './style.css';
 
@@ -76,11 +79,12 @@ const context: AppContext = {
   },
 };
 
+startThemeClock(() => settings.theme, toastBadges);
 document.documentElement.lang = language;
 applyTheme();
 context.open(homeScreen);
 // A link like index.html#counterpoint opens that screen straight away (handy for testing).
-const deepLinks: Record<string, Screen> = { counterpoint: counterpointMenuScreen, harmony: harmonyScreen, exercise: exerciseScreen(), theory: theoryScreen(1), settings: settingsScreen, ear: earMenuScreen, dictation: dictationScreen, solfeggio: solfeggioScreen, metronome: metronomeScreen, progress: progressScreen, tuner: tunerScreen, tools: toolsMenuScreen, melodic: intervalsScreen('melodic'), harmonic: intervalsScreen('harmonic') };
+const deepLinks: Record<string, Screen> = { counterpoint: counterpointMenuScreen, harmony: harmonyScreen, exercise: exerciseScreen(), theory: theoryScreen(1), settings: settingsScreen, ear: earMenuScreen, dictation: dictationScreen, solfeggio: solfeggioScreen, metronome: metronomeScreen, progress: progressScreen, badges: badgesScreen, tuner: tunerScreen, tools: toolsMenuScreen, melodic: intervalsScreen('melodic'), harmonic: intervalsScreen('harmonic') };
 const linked = deepLinks[location.hash.slice(1).split('&')[0] ?? ''];
 if (linked) context.open(linked);
 
