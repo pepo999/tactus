@@ -33,7 +33,7 @@ export const english: Strings = {
     denied: 'The microphone was not allowed. Allow microphone access for this app and try again.',
     stalled: 'The microphone stopped responding. Press Start to try again.',
     failed: 'I cannot start the microphone.',
-    noteNames: ['C', 'C♯', 'D', 'D♯', 'E', 'F', 'F♯', 'G', 'G♯', 'A', 'A♯', 'B'],
+    noteNames: ['C', 'C♯', 'D', 'E♭', 'E', 'F', 'F♯', 'G', 'A♭', 'A', 'B♭', 'B'],
   },
   badges: {
     title: 'My badges',
@@ -344,7 +344,7 @@ export const english: Strings = {
   },
   tapOffset: { label: 'Tap delay (rhythm reading)', unit: 'ms', hint: 'If your taps always come out late (or early), correct it here.' },
   tuning: { label: 'Tuning', reference: 'A4', unit: 'Hz', reset: 'Reset', lower: 'Lower', higher: 'Higher' },
-  tempo: { label: 'Tempo', intervals: 'Interval tempo', slower: 'Slower', faster: 'Faster' },
+  tempo: { label: 'Tempo', intervals: 'Interval tempo', slower: 'Slower', faster: 'Faster', unit: 'Note that gets one beat', units: { semibreve: 'Semibreve', minim: 'Minim', crotchet: 'Crotchet' } },
   metronome: {
     title: 'Metronome',
     start: 'Start',

@@ -66,7 +66,7 @@ import {
 } from '../editor/model';
 import { hitTest, locateCell } from '../editor/hit';
 import { cancelJobs, runInWorker } from '../solverClient';
-import { tempoControl } from '../tempoControl';
+import { playbackTempo, TEMPO_UNIT_REFRESH, tempoControl, tempoUnitAccess } from '../tempoControl';
 import { THEORY_LABELS } from '../theory/content.it';
 import { settingsScreen } from './settings';
 import { theoryScreen } from './theory';
@@ -95,6 +95,8 @@ export function exerciseScreen(initialSpecies: Species = 1, initialVoices: 2 | 3
   return (context) => {
     // ---- what the user is working on
     let species: Species = initialSpecies;
+    /** The tempo box, built with the page; it shows the unit of the species on the page. */
+    let tempoBox: HTMLElement | undefined;
     let position: 'above' | 'below' = 'above';
     let voices: 2 | 3 | 4 = initialVoices;
     /** With three or four voices: which one sings the cantus firmus (0 = highest). */
@@ -408,6 +410,7 @@ export function exerciseScreen(initialSpecies: Species = 1, initialVoices: 2 | 3
     clearButton.disabled = !selected || cellAt(state, selected)?.content.kind === 'empty';
     undoButton.disabled = history.length === 0;
     checkButton.disabled = !isComplete(state) || solutionOn();
+    tempoBox?.dispatchEvent(new Event(TEMPO_UNIT_REFRESH));
     solutionNote.hidden = !solutionOn();
     const status = player.state();
     playing = status === 'playing';
@@ -444,7 +447,7 @@ export function exerciseScreen(initialSpecies: Species = 1, initialVoices: 2 | 3
 
   function play(withCantus: boolean): void {
     const { voices, indexes } = playbackVoices(state, withCantus);
-    const tempo = context.settings().tempo;
+    const tempo = playbackTempo(context, `species${species}`);
     player.play(
       { mode: withCantus ? 'all' : 'counterpoint', notes: toSeconds(playbackEvents(voices, indexes), tempo), sequences: voices, tempo },
       context.settings().sound,
@@ -616,6 +619,7 @@ export function exerciseScreen(initialSpecies: Species = 1, initialVoices: 2 | 3
   });
 
   // ---- the page
+  tempoBox = tempoControl(context, 'tempo', false, tempoUnitAccess(context, () => `species${species}`));
   const titleHeading = h('h1', {}, it.exercise.title);
   const speciesSelect = h(
     'select',
@@ -766,7 +770,7 @@ export function exerciseScreen(initialSpecies: Species = 1, initialVoices: 2 | 3
       h('div', { class: 'tools' }, up, down, sharp, natural, flat, restButton, tieButton, clearButton, undoButton),
       valueRow,
     ),
-    h('div', { class: 'play-row' }, h('div', { class: 'chips play' }, playAll, playCounterpoint, pauseButton, stopButton), tempoControl(context, 'tempo', false)),
+    h('div', { class: 'play-row' }, h('div', { class: 'chips play' }, playAll, playCounterpoint, pauseButton, stopButton), tempoBox),
     h('div', { class: 'actions' }, newCantusButton, solutionButton),
     h('div', { class: 'actions' }, checkButton),
     solutionNote,

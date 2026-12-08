@@ -34,7 +34,7 @@ export const italian = {
     denied: 'Il microfono non è stato autorizzato. Consenti l’accesso al microfono per questa app e riprova.',
     stalled: 'Il microfono ha smesso di rispondere. Premi Avvia per riprovare.',
     failed: 'Non riesco ad avviare il microfono.',
-    noteNames: ['Do', 'Do♯', 'Re', 'Re♯', 'Mi', 'Fa', 'Fa♯', 'Sol', 'Sol♯', 'La', 'La♯', 'Si'],
+    noteNames: ['Do', 'Do♯', 'Re', 'Mi♭', 'Mi', 'Fa', 'Fa♯', 'Sol', 'La♭', 'La', 'Si♭', 'Si'],
   },
   badges: {
     title: 'I miei badge',
@@ -346,7 +346,7 @@ export const italian = {
   },
   tapOffset: { label: 'Ritardo del tocco (solfeggio)', unit: 'ms', hint: 'Se i tuoi colpi risultano sempre in ritardo (o in anticipo), correggi qui.' },
   tuning: { label: 'Intonazione', reference: 'La4', unit: 'Hz', reset: 'Ripristina', lower: 'Più bassa', higher: 'Più alta' },
-  tempo: { label: 'Tempo', intervals: 'Tempo degli intervalli', slower: 'Più lento', faster: 'Più veloce' },
+  tempo: { label: 'Tempo', intervals: 'Tempo degli intervalli', slower: 'Più lento', faster: 'Più veloce', unit: 'Figura che vale un colpo', units: { semibreve: 'Semibreve', minim: 'Minima', crotchet: 'Semiminima' } },
   metronome: {
     title: 'Metronomo',
     start: 'Avvia',

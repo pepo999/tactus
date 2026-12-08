@@ -129,6 +129,16 @@ describe('fun badges', () => {
     expect(done.awarded.map((a) => tierKey(a.slot.id, a.tier))).toEqual(['fun/trippy#special']);
     expect(addThemeTime(done.state, 'trippy', 30, 4).awarded).toEqual([]);
   });
+  it('changing the theme starts the hours again (they must be in a row with one theme)', () => {
+    const almost = addThemeTime(EMPTY_BADGES, 'trippy', HIPPIE_SECONDS - 30, 1).state;
+    const away = addThemeTime(almost, 'dark', 60, 2).state; // changed theme: the Trippy count is lost
+    expect(away.themeSeconds).toEqual({ dark: 60 });
+    const back = addThemeTime(away, 'trippy', 30, 3);
+    expect(back.awarded).toEqual([]);
+    expect(back.state.themeSeconds).toEqual({ trippy: 30 });
+    // the same theme keeps counting
+    expect(addThemeTime(back.state, 'trippy', 30, 4).state.themeSeconds).toEqual({ trippy: 60 });
+  });
   it('Nottambulo: the Night theme (id dark) has its own clock', () => {
     const done = addThemeTime(EMPTY_BADGES, 'dark', 5 * 3600, 1);
     expect(done.awarded.map((a) => tierKey(a.slot.id, a.tier))).toEqual(['fun/dark#special']);

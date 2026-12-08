@@ -42,7 +42,7 @@ import { cancelJobs, runInWorker } from '../solverClient';
 import { it, localAuthor, localLocation } from '../strings.it';
 import { violationMessage } from '../violationText';
 import { samePitchClass, tonicsFor } from '../tonalityChoice';
-import { tempoControl } from '../tempoControl';
+import { playbackTempo, tempoControl, tempoUnitAccess } from '../tempoControl';
 import { THEORY_LABELS } from '../theory/content.it';
 import { loadHarmonyWork, saveHarmonyWork } from '../work';
 import { settingsScreen } from './settings';
@@ -349,7 +349,7 @@ export const harmonyScreen: Screen = (context) => {
 
   function play(withGiven: boolean): void {
     const { voices, indexes } = playbackVoices(state, withGiven);
-    const tempo = context.settings().tempo;
+    const tempo = playbackTempo(context, 'harmony');
     player.play(
       { mode: withGiven ? 'all' : 'written', notes: toSeconds(playbackEvents(voices, indexes), tempo), sequences: voices, tempo },
       context.settings().sound,
@@ -527,7 +527,7 @@ export const harmonyScreen: Screen = (context) => {
     h('details', { class: 'card' }, h('summary', {}, it.harmony.setup), row(it.harmony.givenVoice, voiceSelect), row(it.harmony.scale, scaleSelect), row(it.exercise.tonic, tonicSelect), row(it.harmony.metre, metreSelect), row(it.harmony.upbeat, upbeatSelect)),
     h('section', { class: 'card' }, h('div', { class: 'sheet' }, view.mount(overlay, player.playhead), veil), sourceLine, h('p', { class: 'muted small' }, it.harmony.hint)),
     h('section', { class: 'card' }, h('div', { class: 'tools' }, up, down, sharp, natural, flat, clearButton, undoButton)),
-    h('div', { class: 'play-row' }, h('div', { class: 'chips play' }, playAll, playWritten, pauseButton, stopButton), tempoControl(context, 'tempo', false)),
+    h('div', { class: 'play-row' }, h('div', { class: 'chips play' }, playAll, playWritten, pauseButton, stopButton), tempoControl(context, 'tempo', false, tempoUnitAccess(context, () => 'harmony'))),
     h('div', { class: 'actions' }, h('button', { class: 'chip', onclick: newRandomMelody }, it.harmony.newMelody), solutionButton),
     h('div', { class: 'actions' }, checkButton),
     solutionNote,

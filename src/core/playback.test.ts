@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { duration, formatDuration, ZERO } from './duration';
-import { clampTempo, DEFAULT_TEMPO, MAX_TEMPO, MIN_TEMPO, playbackEvents, REPEAT_GAP_SECONDS, toSeconds } from './playback';
+import { maxTempoFor, quarterTempo, clampTempo, DEFAULT_TEMPO, MAX_TEMPO, MIN_TEMPO, playbackEvents, REPEAT_GAP_SECONDS, toSeconds } from './playback';
 import { cantusFirmus, counterpoint, parseEvents } from './voice';
 
 const cf = cantusFirmus(parseEvents('D4:1 F4:1 E4:1 D4:1'));
@@ -115,5 +115,29 @@ describe('toSeconds, repeated notes', () => {
   it('keeps the gap small for a very short note', () => {
     const [first] = toSeconds([ev(0, 60, 0, 1), ev(0, 60, 1, 4)], 240);
     expect(first!.durationSeconds).toBeCloseTo(0.7 * 0.0625, 6);
+  });
+});
+
+describe('quarterTempo', () => {
+  it('counts the tempo number on the chosen note', () => {
+    expect(quarterTempo(60, 'crotchet')).toBe(60);
+    expect(quarterTempo(60, 'minim')).toBe(120);
+    expect(quarterTempo(60, 'semibreve')).toBe(240);
+  });
+  it('stays inside what the player allows', () => {
+    expect(quarterTempo(100, 'semibreve')).toBe(MAX_TEMPO);
+    expect(quarterTempo(MIN_TEMPO, 'crotchet')).toBe(MIN_TEMPO);
+  });
+});
+
+describe('maxTempoFor', () => {
+  it('is the highest number that still plays as written', () => {
+    expect(maxTempoFor('crotchet')).toBe(240);
+    expect(maxTempoFor('minim')).toBe(120);
+    expect(maxTempoFor('semibreve')).toBe(60);
+    for (const unit of ['crotchet', 'minim', 'semibreve'] as const) {
+      expect(quarterTempo(maxTempoFor(unit), unit)).toBe(MAX_TEMPO);
+      expect(quarterTempo(maxTempoFor(unit) - 1, unit)).toBeLessThan(MAX_TEMPO);
+    }
   });
 });

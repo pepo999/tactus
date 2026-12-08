@@ -3,7 +3,7 @@
  * storage will grow here. Reading is forgiving: damaged or old data falls back
  * to the defaults field by field.
  */
-import { clampTempo, clampTuning, DEFAULT_METRONOME, DEFAULT_TUNER_SETTINGS, parseTunerSettings, type TunerSettings, DEFAULT_SOUND_SETTINGS, DEFAULT_TEMPO, DEFAULT_TUNING, parseMetronomeSettings, parseSoundSettings, parseUserPresets, type UserPreset, type MetronomeSettings, type SoundSettings } from '../core';
+import { clampTempo, clampTuning, isTempoUnit, type TempoUnit, DEFAULT_METRONOME, DEFAULT_TUNER_SETTINGS, parseTunerSettings, type TunerSettings, DEFAULT_SOUND_SETTINGS, DEFAULT_TEMPO, DEFAULT_TUNING, parseMetronomeSettings, parseSoundSettings, parseUserPresets, type UserPreset, type MetronomeSettings, type SoundSettings } from '../core';
 import { DEFAULT_INTERVAL_TEMPO } from '../ear';
 import { DEFAULT_LANGUAGE, detectLanguage, isLanguage, type Language } from './language';
 import { DEFAULT_THEME, isThemeId, type ThemeId } from './theme';
@@ -13,6 +13,8 @@ export interface AppSettings {
   readonly sound: SoundSettings;
   /** Quarter notes per minute, for every playback. */
   readonly tempo: number;
+  /** The note each kind of exercise counts the tempo on ("species1".."species5", "harmony"); a missing one counts crotchets. */
+  readonly tempoUnits: Readonly<Record<string, TempoUnit>>;
   /** Quarter notes per minute of the two notes of the interval exercises. */
   readonly intervalTempo: number;
   /** Milliseconds to take off the time of a tap (the delay of the phone's touch and sound), for the solfeggio. */
@@ -44,7 +46,7 @@ export type SheetView = 'scroll' | 'full';
 export const SHEET_VIEWS: readonly SheetView[] = ['scroll', 'full'];
 export const DEFAULT_SHEET_VIEW: SheetView = 'scroll';
 
-export const DEFAULT_APP_SETTINGS: AppSettings = { theme: DEFAULT_THEME, sound: DEFAULT_SOUND_SETTINGS, tempo: DEFAULT_TEMPO, intervalTempo: DEFAULT_INTERVAL_TEMPO, tapOffset: 0, tuning: DEFAULT_TUNING, sheetView: DEFAULT_SHEET_VIEW, metronome: DEFAULT_METRONOME, language: DEFAULT_LANGUAGE, tuner: DEFAULT_TUNER_SETTINGS, playhead: true, audioBuffer: 'large', userPresets: [] };
+export const DEFAULT_APP_SETTINGS: AppSettings = { theme: DEFAULT_THEME, sound: DEFAULT_SOUND_SETTINGS, tempo: DEFAULT_TEMPO, tempoUnits: {}, intervalTempo: DEFAULT_INTERVAL_TEMPO, tapOffset: 0, tuning: DEFAULT_TUNING, sheetView: DEFAULT_SHEET_VIEW, metronome: DEFAULT_METRONOME, language: DEFAULT_LANGUAGE, tuner: DEFAULT_TUNER_SETTINGS, playhead: true, audioBuffer: 'large', userPresets: [] };
 
 export const STORAGE_KEY = 'counterpoint-trainer.settings';
 
@@ -61,6 +63,7 @@ export function parseAppSettings(data: unknown): AppSettings {
     theme: isThemeId(source.theme) ? source.theme : source.theme === 'special' ? 'dreamy' : DEFAULT_THEME,
     sound: parseSoundSettings(source.sound),
     tempo: source.tempo === undefined ? DEFAULT_TEMPO : clampTempo(source.tempo),
+    tempoUnits: parseTempoUnits(source.tempoUnits),
     intervalTempo: typeof source.intervalTempo === 'number' ? clampTempo(source.intervalTempo) : DEFAULT_INTERVAL_TEMPO,
     tapOffset: typeof source.tapOffset === 'number' && Number.isFinite(source.tapOffset) ? Math.min(300, Math.max(-300, Math.round(source.tapOffset))) : 0,
     tuning: clampTuning(source.tuning),
@@ -72,6 +75,14 @@ export function parseAppSettings(data: unknown): AppSettings {
     audioBuffer: AUDIO_BUFFERS.find((size) => size === source.audioBuffer) ?? 'large',
     userPresets: parseUserPresets(source.userPresets),
   };
+}
+
+function parseTempoUnits(data: unknown): Record<string, TempoUnit> {
+  const units: Record<string, TempoUnit> = {};
+  if (typeof data === 'object' && data !== null) {
+    for (const [key, unit] of Object.entries(data)) if (isTempoUnit(unit)) units[key] = unit;
+  }
+  return units;
 }
 
 export function loadSettings(storage: KeyValueStorage): AppSettings {

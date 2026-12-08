@@ -101,8 +101,10 @@ export interface BadgeState {
   readonly earned: Readonly<Record<string, number>>;
   /** The latest days of practice, as the local midnight of each (ms), oldest first. */
   readonly days: readonly number[];
-  /** Seconds the app was in view with each theme (theme id -> seconds). */
+  /** Seconds the app was in view with the theme in use, since it was last changed (theme id -> seconds; a change of theme starts it again from 0). */
   readonly themeSeconds: Readonly<Record<string, number>>;
+  /** The theme the clock last counted for (absent in saves from before the clock restarted on a change). */
+  readonly theme?: string;
 }
 
 export const EMPTY_BADGES: BadgeState = { earned: {}, days: [], themeSeconds: {} };
@@ -141,7 +143,7 @@ export function parseBadgeState(data: unknown): BadgeState {
   if (typeof source.themeSeconds === 'object' && source.themeSeconds !== null) {
     for (const [theme, seconds] of Object.entries(source.themeSeconds)) if (typeof seconds === 'number' && Number.isFinite(seconds) && seconds >= 0) themeSeconds[theme] = seconds;
   }
-  return { earned, days, themeSeconds };
+  return typeof source.theme === 'string' ? { earned, days, themeSeconds, theme: source.theme } : { earned, days, themeSeconds };
 }
 
 /** The points of the counterpoint badges earned so far: the best tier of each of the 15 counts 1 (bronze), 2 (silver) or 3 (gold). */
@@ -196,10 +198,12 @@ function grant(slot: BadgeSlot, progress: number, earned: Record<string, number>
 
 /** Adds seconds spent with a theme; the Hippie badge is earned when the Trippy theme has had enough. */
 export function addThemeTime(state: BadgeState, theme: string, seconds: number, now: number): { state: BadgeState; awarded: Earned[] } {
-  const themeSeconds = { ...state.themeSeconds, [theme]: (state.themeSeconds[theme] ?? 0) + seconds };
+  // owner's rule: the hours must be in a row with one theme, so changing the theme starts the count again
+  const kept = state.theme !== undefined && state.theme !== theme ? {} : state.themeSeconds;
+  const themeSeconds = { ...kept, [theme]: (kept[theme] ?? 0) + seconds };
   const earned: Record<string, number> = { ...state.earned };
   const awarded: Earned[] = [];
   const slot = badgeSlots().find((candidate) => candidate.kind === 'fun' && candidate.skill === theme);
   if (slot) grant(slot, themeSeconds[theme] as number, earned, awarded, now);
-  return { state: { ...state, themeSeconds, earned }, awarded };
+  return { state: { ...state, themeSeconds, earned, theme }, awarded };
 }

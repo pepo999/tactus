@@ -98,7 +98,7 @@ export function noteOfFrequency(frequency: number, a4: number = DEFAULT_TUNING):
 /** The names of the twelve notes with sharps, by letter. */
 export const NOTE_LETTERS = ['C', 'C♯', 'D', 'D♯', 'E', 'F', 'F♯', 'G', 'G♯', 'A', 'A♯', 'B'] as const;
 /** The same in Italian (fixed-do names). */
-export const NOTE_SOLFEGE = ['Do', 'Do♯', 'Re', 'Re♯', 'Mi', 'Fa', 'Fa♯', 'Sol', 'Sol♯', 'La', 'La♯', 'Si'] as const;
+export const NOTE_SOLFEGE = ['Do', 'Do♯', 'Re', 'Mi♭', 'Mi', 'Fa', 'Fa♯', 'Sol', 'La♭', 'La', 'Si♭', 'Si'] as const;
 
 /** How close (in cents) counts as in tune. */
 export const IN_TUNE_CENTS = 5;

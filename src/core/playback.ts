@@ -92,6 +92,29 @@ export const MIN_TEMPO = 30;
 export const MAX_TEMPO = 240;
 export const DEFAULT_TEMPO = 72;
 
+/**
+ * The note that the tempo number counts (owner's request: 60 can be kept while the first species counts it on the semibreve, the second on
+ * the minim, the third on the crotchet). The stored tempo stays "a number per minute"; the unit says how many quarter notes each one is.
+ */
+export const TEMPO_UNITS = ['semibreve', 'minim', 'crotchet'] as const;
+export type TempoUnit = (typeof TEMPO_UNITS)[number];
+export const DEFAULT_TEMPO_UNIT: TempoUnit = 'crotchet';
+const UNIT_QUARTERS: Readonly<Record<TempoUnit, number>> = { semibreve: 4, minim: 2, crotchet: 1 };
+
+export function isTempoUnit(value: unknown): value is TempoUnit {
+  return TEMPO_UNITS.includes(value as TempoUnit);
+}
+
+/** The highest tempo number that still plays as written when counted on `unit` (a semibreve: 60, a minim: 120, a crotchet: 240). */
+export function maxTempoFor(unit: TempoUnit): number {
+  return Math.floor(MAX_TEMPO / UNIT_QUARTERS[unit]);
+}
+
+/** Quarter notes per minute for a tempo counted on `unit`, kept inside what the player allows (`MAX_TEMPO`). */
+export function quarterTempo(tempo: number, unit: TempoUnit): number {
+  return Math.min(MAX_TEMPO, Math.max(MIN_TEMPO, Math.round(tempo * UNIT_QUARTERS[unit])));
+}
+
 /** A tempo the user typed, made valid: a whole number within the range (anything else gives the default). */
 export function clampTempo(value: unknown): number {
   if (typeof value !== 'number' || !Number.isFinite(value)) return DEFAULT_TEMPO;
