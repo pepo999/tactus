@@ -2,7 +2,7 @@
  * "I miei progressi": a time series for each skill (the score of the first check of each exercise, with the mean of each day),
  * and, at the end, the weak spots. The data is the log of `core/progress.ts`; here is only the drawing.
  */
-import { dailyMeans, entriesOf, recentSummary, weakSpots, type ProgressEntry, type WeakSpot } from '../../core';
+import { dailyMeans, entriesOf, initialCounterpointChoice, recentSummary, weakSpots, type ProgressEntry, type WeakSpot } from '../../core';
 import { SOLFEGGIO_PASS_SCORE } from '../../ear';
 import type { Screen } from '../context';
 import { h } from '../dom';
@@ -98,9 +98,12 @@ export const progressScreen: Screen = (context) => {
 
   // counterpoint: the species and the number of voices are chosen
   // modal and tonal entries live in the same log, under the skills `counterpoint:s:v` and `tonal:s:v`; the card shows one style at a time
-  let family: 'counterpoint' | 'tonal' = context.settings().counterpointStyle === 'tonal' ? 'tonal' : 'counterpoint';
-  const lastCounterpoint = [...log].reverse().find((entry) => entry.skill.startsWith(`${family}:`));
-  let [, species = '1', voices = '2'] = (lastCounterpoint?.skill ?? `${family}:1:2`).split(':');
+  // the combination last chosen here is shown again, unless an exercise was made after it
+  const start = initialCounterpointChoice(log, context.settings().progressChoice, context.settings().counterpointStyle === 'tonal' ? 'tonal' : 'counterpoint');
+  let family = start.family;
+  let species = start.species;
+  let voices = start.voices;
+  const remember = (): void => context.update({ progressChoice: { family, species, voices, t: Date.now() } });
   const counterpointBox = h('div', {});
   const select = (label: string, values: readonly string[], names: (value: string) => string, current: string, change: (value: string) => void) => {
     const element = h('select', {}, ...values.map((value) => h('option', { value, ...(value === current ? { selected: '' } : {}) }, names(value))));
@@ -113,9 +116,9 @@ export const progressScreen: Screen = (context) => {
       h(
         'div',
         { class: 'progress-selects' },
-        select(it.settings.style.label, ['counterpoint', 'tonal'], (value) => (value === 'tonal' ? it.settings.style.tonal : it.settings.style.modal), family, (value) => { family = value as 'counterpoint' | 'tonal'; drawCounterpoint(); }),
-        select(text.species, ['1', '2', '3', '4', '5'], (value) => it.menu.shortSpecies[Number(value) as 1 | 2 | 3 | 4 | 5], species, (value) => { species = value; drawCounterpoint(); }),
-        select(text.voices, ['2', '3', '4'], (value) => it.menu.shortVoices[Number(value) as 2 | 3 | 4], voices, (value) => { voices = value; drawCounterpoint(); }),
+        select(it.settings.style.label, ['counterpoint', 'tonal'], (value) => (value === 'tonal' ? it.settings.style.tonal : it.settings.style.modal), family, (value) => { family = value as 'counterpoint' | 'tonal'; remember(); drawCounterpoint(); }),
+        select(text.species, ['1', '2', '3', '4', '5'], (value) => it.menu.shortSpecies[Number(value) as 1 | 2 | 3 | 4 | 5], species, (value) => { species = value; remember(); drawCounterpoint(); }),
+        select(text.voices, ['2', '3', '4'], (value) => it.menu.shortVoices[Number(value) as 2 | 3 | 4], voices, (value) => { voices = value; remember(); drawCounterpoint(); }),
       ),
       ...(entries.length > 0 ? [chart(entries, true)] : []),
       summaryLine(entries, 10),

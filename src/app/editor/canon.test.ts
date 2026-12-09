@@ -13,11 +13,8 @@ import {
   clearCell,
   eventIndexOf,
   filledCount,
-  fromGenerated,
-  generateFollower,
   isComplete,
   isWritable,
-  leaderFrom,
   newCanonState,
   nextEmptyCell,
   placeNote,
@@ -105,7 +102,7 @@ describe('creating', () => {
     expect(regionOf(s, L(7))).toBe('canonic');
     expect(regionOf(s, L(8))).toBe('free');
     expect(regionOf(s, L(30))).toBeUndefined();
-    expect(s.generated).toBe(false);
+    expect(s.overrides).toEqual([]);
     expect(canCheck(s)).toBe(false);
   });
 
@@ -173,180 +170,167 @@ describe('writing the leader (whole notes)', () => {
   });
 });
 
-describe('Genera', () => {
-  it('needs the leader canonic part written', () => {
+describe('the live follower', () => {
+  it('shows only the answers whose leader notes exist', () => {
     const half = writeWhole(make(), LINE.slice(0, 5));
-    const result = generateFollower(half);
-    expect(result.ok).toBe(false);
-    if (!result.ok) {
-      expect(result.error).toBe('incomplete');
-      expect(result.cells).toEqual([L(5), L(6), L(7)]);
-    }
+    expect(LINE.slice(0, 5).map((_, i) => cellAt(half, F(i + 1))?.content.kind)).toEqual(['note', 'note', 'note', 'note', 'note']);
+    expect(cellAt(half, F(6))?.content.kind).toBe('empty');
+    expect(half.issue).toBeUndefined();
+    expect(canCheck(half)).toBe(false);
+    // an answer follows its note as soon as it is written, whatever the order
+    const gap = placeNote(make(), L(3), 31);
+    expect(cellAt(gap, F(4))?.content.kind).toBe('note');
+    expect(cellAt(gap, F(1))?.content.kind).toBe('empty');
+    expect(cellAt(clearCell(gap, L(3)), F(4))?.content.kind).toBe('empty');
   });
 
   it('writes the follower an octave below, one bar later; the free stretch stays empty', () => {
-    const result = generateFollower(writeWhole(make()));
-    expect(result.ok).toBe(true);
-    if (!result.ok) return;
-    const s = result.state;
-    expect(s.generated).toBe(true);
-    expect(s.stale).toBe(false);
+    const s = writeWhole(make());
     expect(LINE.map((_, i) => diatonicIndex(pitchOf(s, F(i + 1)) as Pitch))).toEqual(LINE.map((d) => d - 7));
     expect(cellAt(s, F(9))?.content.kind).toBe('empty');
     expect(cellAt(s, F(0))?.content.kind).toBe('rest');
     expect(isComplete(s)).toBe(false);
   });
 
+  it('follows a change of the leader, also a moved or cleared note', () => {
+    let s = writeWhole(make());
+    s = shiftNote(s, L(2), 1);
+    expect(diatonicIndex(pitchOf(s, F(3)) as Pitch)).toBe(31 - 7);
+    s = clearCell(s, L(2));
+    expect(cellAt(s, F(3))?.content.kind).toBe('empty');
+  });
+
   it('answers by contrary motion (inversion on the fifth axis, below)', () => {
-    const s = writeWhole(make({ interval: 0, inversion: { axis: 5, register: 'below' } }), [28, 29, 30, 31, 32, 31, 30, 29]);
-    const result = generateFollower(s);
-    expect(result.ok).toBe(true);
-    if (!result.ok) return;
+    const s = writeWhole(make({ interval: 0, inversion: { axis: 5, register: 'below' } }));
     // the tonic is answered by the fifth below (G3); the line goes the other way
-    const answers = LINE.map((_, i) => diatonicIndex(pitchOf(result.state, F(i + 1)) as Pitch));
+    const answers = LINE.map((_, i) => diatonicIndex(pitchOf(s, F(i + 1)) as Pitch));
     expect(answers[0]).toBe(25);
     expect(answers[1]).toBe(24);
     expect(answers[4]).toBe(21);
   });
 
+  it('shows nothing of an inversion until its first note is written', () => {
+    const s = make({ interval: 0, inversion: { axis: 5, register: 'below' } });
+    const later = placeNote(s, L(1), 29);
+    expect(cellAt(later, F(2))?.content.kind).toBe('empty');
+    expect(cellAt(placeNote(later, L(0), 28), F(2))?.content.kind).toBe('note');
+  });
+
   it('answers in doubled values (augmentation) over fewer bars', () => {
     const base = make({ scale: 2 });
     expect(canonLayout(base.spec)?.leaderCanonic).toBe(32);
-    const result = generateFollower(writeWhole(base, [28, 29, 30, 31]));
-    expect(result.ok).toBe(true);
-    if (!result.ok) return;
+    const s = writeWhole(base, [28, 29, 30, 31]);
     // each answer note is two semibreves, tied across the bar line
-    expect(cellAt(result.state, F(1))?.content).toMatchObject({ kind: 'note', tiedToNext: true });
-    expect(cellAt(result.state, F(2))?.content).toMatchObject({ kind: 'note', tiedToNext: false });
+    expect(cellAt(s, F(1))?.content).toMatchObject({ kind: 'note', tiedToNext: true });
+    expect(cellAt(s, F(2))?.content).toMatchObject({ kind: 'note', tiedToNext: false });
   });
 
   it('answers a half-bar delay with tied minims', () => {
-    const result = generateFollower(writeWhole(make({ delay: 4 })));
-    expect(result.ok).toBe(true);
-    if (!result.ok) return;
-    expect(result.state.follower[0]?.map((c) => c.content.kind)).toEqual(['rest', 'note']);
-    expect(cellAt(result.state, F(0, 1))?.content).toMatchObject({ kind: 'note', tiedToNext: true });
+    const s = writeWhole(make({ delay: 4 }));
+    expect(s.follower[0]?.map((c) => c.content.kind)).toEqual(['rest', 'note']);
+    expect(cellAt(s, F(0, 1))?.content).toMatchObject({ kind: 'note', tiedToNext: true });
   });
 
-  it('answers a retrograde canon with the leader reversed in time, the leader\'s last stretch free', () => {
-    const s = writeWhole(make({ retrograde: true, delay: 8 }));
+  it('answers a florid leader with the same values', () => {
+    let s = make({ level: 'florid' });
+    s = writeBar(s, 1, [[28, 4], [30, 4]]);
+    expect(s.follower[2]?.map((c) => [c.duration.numerator * 8 / c.duration.denominator, c.content.kind])).toEqual([[4, 'note'], [4, 'note']]);
+  });
+
+  it('shows a retrograde answer only when the leader canonic part is complete', () => {
+    const s = writeWhole(make({ retrograde: true, delay: 8 }), LINE.slice(0, 7));
     expect(regionOf(s, L(7))).toBe('canonic');
     expect(regionOf(s, L(8))).toBe('free');
-    const result = generateFollower(s);
-    expect(result.ok).toBe(true);
-    if (!result.ok) return;
+    expect(s.follower.flat().some((c) => c.content.kind === 'note')).toBe(false);
+    const full = placeNote(s, L(7), LINE[7] as number);
     const line = [...LINE].reverse().map((d) => d - 7);
-    line.forEach((diatonic, index) => expect(pitchOf(result.state, F(index + 1))).toEqual({ step: diatonic % 7, alter: 0, octave: Math.floor(diatonic / 7) }));
-    expect(result.state.generated).toBe(true);
-    expect(regionOf(result.state, F(9))).toBe('free');
+    line.forEach((diatonic, index) => expect(pitchOf(full, F(index + 1))).toEqual({ step: diatonic % 7, alter: 0, octave: Math.floor(diatonic / 7) }));
+    expect(regionOf(full, F(9))).toBe('free');
+    expect(cellAt(clearCell(full, L(4)), F(1))?.content.kind).toBe('empty');
   });
 
-  it('retrograde with no delay needs one more canonic note and is incomplete until it is written', () => {
+  it('retrograde with no delay needs one more canonic note', () => {
     const s = writeWhole(make({ retrograde: true, delay: 0 }));
-    expect(generateFollower(s)).toMatchObject({ ok: false, error: 'incomplete' });
+    expect(s.follower.flat().some((c) => c.content.kind === 'note')).toBe(false);
     const full = placeNote(s, L(8), 28);
-    const result = generateFollower(full);
-    expect(result.ok).toBe(true);
-    if (!result.ok) return;
-    expect(pitchOf(result.state, F(0))).toEqual(pitchOf(full, L(8)) && { ...(pitchOf(full, L(8)) as Pitch), octave: (pitchOf(full, L(8)) as Pitch).octave - 1 });
-    // a change in the leader's canonic part makes the answer stale; a change in its free tail does not
-    expect(placeNote(result.state, L(3), 33).stale).toBe(true);
-    expect(placeNote(result.state, L(9), 30).stale).toBe(false);
+    expect(pitchOf(full, F(0))).toEqual({ ...(pitchOf(full, L(8)) as Pitch), octave: (pitchOf(full, L(8)) as Pitch).octave - 1 });
   });
 
-  it('reports a note whose answer needs a double accidental, and leaves the state alone', () => {
+  it('leaves a note whose answer needs a double accidental without answer, and says so', () => {
     let s = writeWhole(make({ interval: 4, transposition: 'real' }), [35, 36, 37, 38, 39, 38, 37, 36]); // C5 D5 E5 F5 G5 ...
+    expect(s.issue).toBeUndefined();
     s = placeNote(s, L(2), 34); // B4
     s = setAccidental(s, L(2), 'sharp'); // B sharp: a real fifth above needs F double sharp
-    const result = generateFollower(s);
-    expect(result.ok).toBe(false);
-    if (!result.ok) {
-      expect(result.error).toBe('unrepresentable');
-      expect(result.cells).toEqual([L(2)]);
-    }
-    expect(s.generated).toBe(false);
+    expect(s.issue).toEqual({ error: 'unrepresentable', cells: [L(2)] });
+    expect(cellAt(s, F(3))?.content.kind).toBe('empty');
+    expect(cellAt(s, F(1))?.content.kind).toBe('note');
+    expect(canCheck(s)).toBe(false);
+    s = setAccidental(s, L(2), 'sharp'); // the key's own note again
+    expect(s.issue).toBeUndefined();
+    expect(cellAt(s, F(3))?.content.kind).toBe('note');
   });
 
-  it('reports a diminution that a quaver cannot answer', () => {
+  it('leaves a quaver of a diminution without answer, and says so', () => {
     let s = make({ level: 'florid', scale: 0.5, delay: 40 });
     for (let bar = 0; bar < 8; bar++) if (bar !== 3) s = writeBar(s, bar, [[28 + (bar % 3), 4], [29, 4]]);
+    expect(s.issue).toBeUndefined();
     s = writeBar(s, 3, [[30, 4], [31, 2], [32, 1], [31, 1]]);
-    const result = generateFollower(s);
-    expect(result.ok).toBe(false);
-    if (!result.ok) expect(result.error).toBe('off-grid');
+    expect(s.issue?.error).toBe('off-grid');
+    expect(s.issue?.cells.length).toBeGreaterThan(0);
+  });
+
+  it('keeps the follower free cells while the leader changes', () => {
+    let s = placeNote(writeWhole(make()), F(9), 25);
+    s = shiftNote(s, L(7), 1);
+    expect(pitchOf(s, F(9))).toEqual({ step: 4, alter: 0, octave: 3 });
   });
 });
 
-describe('the follower out of date', () => {
-  const generated = (): CanonEditorState => {
-    const result = generateFollower(writeWhole(make()));
-    if (!result.ok) throw new Error('no follower');
-    return result.state;
-  };
+describe('the accidentals of the follower', () => {
+  const written = (): CanonEditorState => writeWhole(make());
 
-  it('is stale after any change of the leader canonic part, and cannot be checked', () => {
-    const s = generated();
-    for (const changed of [placeNote(s, L(3), 33), shiftNote(s, L(2), 1), setAccidental(s, L(1), 'flat'), clearCell(s, L(4))]) {
-      expect(changed.stale).toBe(true);
-      expect(canCheck(changed)).toBe(false);
-    }
-  });
-
-  it('is not stale for a change in the free tail, or a no-op', () => {
-    const s = generated();
-    expect(placeNote(s, L(8), 28).stale).toBe(false);
-    expect(placeNote(s, L(9), 28).stale).toBe(false);
-    expect(clearCell(s, L(30))).toBe(s);
-  });
-
-  it('is up to date again after Genera, which resets the accidentals', () => {
-    let s = generated();
-    s = setAccidental(s, F(2), 'sharp');
-    expect(pitchOf(s, F(2))?.alter).toBe(1);
-    s = shiftNote(s, L(7), 1);
-    expect(s.stale).toBe(true);
-    const again = generateFollower(s);
-    expect(again.ok).toBe(true);
-    if (!again.ok) return;
-    expect(again.state.stale).toBe(false);
-    expect(pitchOf(again.state, F(2))?.alter).toBe(0);
-  });
-
-  it('keeps the follower free cells through Genera', () => {
-    let s = placeNote(generated(), F(9), 25);
-    s = shiftNote(s, L(7), 1);
-    const again = generateFollower(s);
-    expect(again.ok && pitchOf(again.state, F(9))).toEqual({ step: 4, alter: 0, octave: 3 });
-  });
-
-  it('lets the accidental of a canonic follower note change only after Genera, and nothing else', () => {
-    const before = writeWhole(make());
-    expect(setAccidental(before, F(1), 'sharp')).toBe(before);
-    let s = generated();
+  it('can be changed on a canonic note only, and nothing else of it', () => {
+    expect(setAccidental(make(), F(1), 'sharp')).toEqual(make());
+    const s = written();
     expect(toolbarFor(s, F(2))).toEqual({ pitch: false, accidental: true, tie: false, value: false, clear: false });
     expect(setAccidental(s, F(2), 'flat')).not.toBe(s);
     expect(shiftNote(s, F(2), 1)).toBe(s);
     expect(clearCell(s, F(2))).toBe(s);
     expect(placeNote(s, F(2), 30)).toBe(s);
-    s = shiftNote(s, L(0), 1); // stale: no more accidentals on the old answer
-    expect(setAccidental(s, F(2), 'flat')).toBe(s);
-    expect(toolbarFor(s, F(2)).accidental).toBe(false);
   });
 
-  it('changes the whole tied note when its accidental changes', () => {
-    const result = generateFollower(writeWhole(make({ delay: 4 })));
-    if (!result.ok) throw new Error('no follower');
-    const s = setAccidental(result.state, F(0, 1), 'sharp');
+  it('stay when the leader changes elsewhere, and go back with the note they were set on', () => {
+    let s = setAccidental(written(), F(2), 'sharp');
+    expect(pitchOf(s, F(2))?.alter).toBe(1);
+    s = placeNote(s, L(8), 28); // the free tail
+    s = shiftNote(s, L(6), 1); // another note of the leader
+    expect(pitchOf(s, F(2))?.alter).toBe(1);
+    expect(s.overrides).toHaveLength(1);
+    s = shiftNote(s, L(1), 1); // the note this answers: its derived pitch changes
+    expect(pitchOf(s, F(2))?.alter).toBe(0);
+    expect(s.overrides).toHaveLength(0);
+  });
+
+  it('are dropped when set back to the derived pitch, and when the options change the answer', () => {
+    let s = setAccidental(written(), F(2), 'sharp');
+    s = setAccidental(s, F(2), 'sharp');
+    expect(s.overrides).toHaveLength(0);
+    s = setAccidental(s, F(2), 'sharp');
+    const changed = setSpec(s, { interval: 4 }) as CanonEditorState;
+    expect(changed.overrides).toHaveLength(0);
+  });
+
+  it('change the whole tied note', () => {
+    const s = setAccidental(writeWhole(make({ delay: 4 })), F(0, 1), 'sharp');
     expect(pitchOf(s, F(0, 1))?.alter).toBe(1);
     expect(pitchOf(s, F(1, 0))?.alter).toBe(1);
+    expect(s.overrides).toHaveLength(1);
   });
 });
 
 describe('checking', () => {
   it('builds the exercise when complete, keeping the accidentals the user changed (they are remarks)', () => {
-    const result = generateFollower(writeWhole(make()));
-    if (!result.ok) throw new Error('no follower');
-    let s = fillFree(result.state, [28, 27], [21]);
+    let s = fillFree(writeWhole(make()), [28, 27], [21]);
     expect(isComplete(s)).toBe(true);
     s = setAccidental(s, F(3), 'sharp');
     expect(canCheck(s)).toBe(true);
@@ -358,12 +342,12 @@ describe('checking', () => {
     expect(found.some((v) => v.ruleId === 'canonStructure')).toBe(false);
   });
 
-  it('has no exercise while the follower is missing or stale', () => {
+  it('has no exercise while a cell is empty or a leader note has no answer', () => {
     expect(toExercise(make())).toBeUndefined();
-    const result = generateFollower(writeWhole(make()));
-    if (!result.ok) throw new Error('no follower');
-    const stale = shiftNote(fillFree(result.state, [28, 27], [21]), L(0), 1);
-    expect(toExercise(stale)).toBeUndefined();
+    expect(toExercise(writeWhole(make()))).toBeUndefined();
+    const full = fillFree(writeWhole(make({ interval: 4, transposition: 'real' }), [35, 36, 37, 38, 39, 38, 37, 36]), [35, 34], [28]);
+    const broken = setAccidental(placeNote(full, L(2), 34), L(2), 'sharp');
+    expect(toExercise(broken)).toBeUndefined();
   });
 });
 
@@ -449,27 +433,21 @@ describe('the florid level', () => {
 });
 
 describe('the options', () => {
-  it('keeps the leader and marks the follower stale when the answer changes but the layout does not', () => {
-    const result = generateFollower(writeWhole(make()));
-    if (!result.ok) throw new Error('no follower');
-    const changed = setSpec(result.state, { interval: 4 });
-    expect(changed?.stale).toBe(true);
-    expect(changed?.generated).toBe(true);
-    expect(changed?.leader).toEqual(result.state.leader);
-    expect(canCheck(changed!)).toBe(false);
-    expect(setSpec(result.state, { interval: -7 })).toBe(result.state);
+  it('keeps the leader and derives the follower again when the answer changes but the layout does not', () => {
+    const before = writeWhole(make());
+    const changed = setSpec(before, { interval: 4 });
+    expect(changed?.leader).toEqual(before.leader);
+    expect(diatonicIndex(pitchOf(changed!, F(1)) as Pitch)).toBe(28 + 4);
+    expect(setSpec(before, { interval: -7 })).toBe(before);
   });
 
   it('rebuilds the follower and keeps the leader where it still fits when the layout changes', () => {
-    const result = generateFollower(writeWhole(make()));
-    if (!result.ok) throw new Error('no follower');
-    const changed = setSpec(placeNote(result.state, L(8), 27), { delay: 16 });
-    expect(changed?.generated).toBe(false);
-    expect(changed?.stale).toBe(false);
+    const before = writeWhole(make());
+    const changed = setSpec(placeNote(before, L(8), 27), { delay: 16 });
     expect(changed?.follower[1]?.[0]?.content.kind).toBe('rest');
-    expect(changed?.follower[2]?.[0]?.content.kind).toBe('empty');
-    expect(pitchOf(changed!, L(0))).toEqual(pitchOf(result.state, L(0)));
-    expect(pitchOf(changed!, L(8))).toEqual(pitchOf(result.state, L(8)) ?? { step: 6, alter: 0, octave: 3 });
+    expect(changed?.follower[2]?.[0]?.content.kind).toBe('note');
+    expect(pitchOf(changed!, L(0))).toEqual(pitchOf(before, L(0)));
+    expect(pitchOf(changed!, L(8))).toEqual(pitchOf(before, L(8)) ?? { step: 6, alter: 0, octave: 3 });
   });
 
   it('clears the cells that fall outside the new layout', () => {
@@ -485,9 +463,7 @@ describe('the options', () => {
   });
 
   it('keeps the follower free notes that sit in the same place', () => {
-    const result = generateFollower(writeWhole(make()));
-    if (!result.ok) throw new Error('no follower');
-    const s = placeNote(result.state, F(9), 25);
+    const s = placeNote(writeWhole(make()), F(9), 25);
     const changed = setSpec(s, { delay: 16 }) as CanonEditorState; // the follower is free from bar 9 again? no: ends earlier
     const layout = canonLayout(changed.spec);
     expect(layout?.followerEnd).toBe(72);
@@ -559,45 +535,36 @@ describe('for the screen', () => {
   it('picks the clefs by the notes, or by the interval while empty', () => {
     expect(canonClefs(make())).toEqual({ leader: 'treble', follower: 'bass' });
     expect(canonClefs(make({ interval: 4 }))).toEqual({ leader: 'treble', follower: 'treble' });
-    const result = generateFollower(writeWhole(make()));
-    if (!result.ok) throw new Error('no follower');
-    expect(canonClefs(result.state).follower).toBe('bass');
+    expect(canonClefs(writeWhole(make())).follower).toBe('bass');
   });
 });
 
-describe('a generated canon', () => {
-  it('loads as a finished exercise that checks without errors (whole notes)', () => {
+/** Writes the leader of a whole-note solution into an empty sheet, and its free follower cells. */
+function load(solution: NonNullable<ReturnType<typeof generateCanon>>): CanonEditorState {
+  let s = newCanonState(solution.exercise.canon as CanonSpec, solution.exercise.tonality, 3) as CanonEditorState;
+  const write = (state: CanonEditorState, ref: CanonCellRef, event: (typeof solution.leader)[number]): CanonEditorState => {
+    if (event.kind !== 'note') return state;
+    const placed = placeNote(state, ref, diatonicIndex(event.pitch));
+    const alter = pitchOf(placed, ref)?.alter;
+    return alter === event.pitch.alter ? placed : setAccidental(placed, ref, event.pitch.alter === 0 ? 'natural' : event.pitch.alter === 1 ? 'sharp' : 'flat');
+  };
+  solution.leader.forEach((event, bar) => (s = write(s, L(bar), event)));
+  solution.follower.forEach((event, bar) => {
+    if (isWritable(s, F(bar))) s = write(s, F(bar), event);
+  });
+  return s;
+}
+
+describe('a generated canon written into the editor', () => {
+  it('has the follower the generator made and checks without errors (whole notes)', () => {
     const solution = generateCanon({ spec: spec(), tonality: C, seed: 3 });
     expect(solution).toBeDefined();
-    const s = fromGenerated(solution!) as CanonEditorState;
-    expect(s).toBeDefined();
-    expect(s.generated && !s.stale).toBe(true);
+    const s = load(solution!);
     expect(isComplete(s)).toBe(true);
     expect(canCheck(s)).toBe(true);
+    solution!.follower.forEach((event, bar) => {
+      if (event.kind === 'note') expect(pitchOf(s, F(bar))).toEqual(event.pitch);
+    });
     expect(checkExercise(toExercise(s)!, 'tonal').filter((v) => v.severity === 'error')).toEqual([]);
-    // Genera on the loaded leader gives the same follower notes
-    const again = generateFollower(s);
-    expect(again.ok && again.state.follower).toEqual(s.follower);
-  });
-
-  it('loads a florid one as well', () => {
-    const solution = generateCanon({ spec: spec({ level: 'florid' }), tonality: A, seed: 1 });
-    expect(solution).toBeDefined();
-    const s = fromGenerated(solution!) as CanonEditorState;
-    expect(canCheck(s)).toBe(true);
-    expect(checkExercise(toExercise(s)!, 'tonal').filter((v) => v.severity === 'error')).toEqual([]);
-    const again = generateFollower(s);
-    expect(again.ok && again.state.follower).toEqual(s.follower);
-  });
-});
-
-describe('leaderFrom', () => {
-  it('keeps the leader of the canonic part and leaves the rest empty', () => {
-    const solution = generateCanon({ spec: { level: 'whole', interval: -7, transposition: 'tonal', retrograde: false, scale: 1, delay: 8, bars: 8, coda: 1 }, tonality: key({ step: 0, alter: 0 }, 'major'), seed: 3 });
-    expect(solution).toBeDefined();
-    const state = leaderFrom(solution as NonNullable<typeof solution>);
-    expect(state?.generated).toBe(false);
-    expect(state?.leader.flat().filter((cell) => cell.content.kind === 'note').length).toBe(6);
-    expect(state?.follower.flat().every((cell) => cell.content.kind !== 'note')).toBe(true);
   });
 });

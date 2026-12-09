@@ -6,6 +6,7 @@ import {
   diatonicAtY,
   durationCode,
   keySignatureFor,
+  measureNumbersFor,
   vexKey,
   yForDiatonic,
   yForPitch,
@@ -152,5 +153,20 @@ describe('mergeTies (tied crotchets written as the real note)', () => {
 
   it('leaves a tie that starts on beat 2 as crotchets', () => {
     expect(codes(crotchets(['D4', 'E4', 'E4', 'F4'], [false, true, false, false]))).toEqual(['q', 'q', 'q', 'q']);
+  });
+});
+
+describe('measure numbers', () => {
+  it('count from 1, or from 0 with an upbeat that has no number', () => {
+    expect(measureNumbersFor(3, false)).toEqual([1, 2, 3]);
+    expect(measureNumbersFor(3, true)).toEqual([null, 1, 2]);
+  });
+
+  it('are in the model only when asked, and an upbeat bar is not numbered', () => {
+    const events = parseEvents('C4:1/4 D4:1/4 E4:1/4 F4:1/4 G4:1/4 A4:1/4');
+    const sources = [{ events }];
+    expect(buildNotation(sources, modal('ionian')).measureNumbers).toBeUndefined();
+    expect(buildNotation(sources, modal('ionian'), { numberMeasures: true, measureLength: duration(1, 2) }).measureNumbers).toEqual([1, 2, 3]);
+    expect(buildNotation(sources, modal('ionian'), { numberMeasures: true, measureLength: duration(1, 2), firstMeasureLength: duration(1, 4) }).measureNumbers?.[0]).toBeNull();
   });
 });

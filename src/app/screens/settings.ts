@@ -7,6 +7,7 @@ import {
   VIBRATO_MAX_CENTS,
   VIBRATO_MAX_RATE,
   VIBRATO_MIN_RATE,
+  clampMasterVolume,
   cleanPresetName,
   presetNameProblem,
   sameSound,
@@ -303,6 +304,23 @@ function tuningControls(read: () => Tuning, write: (next: Tuning) => void) {
     };
   }
 
+  /** The master volume: a slider, and a test note when it is let go. */
+  const volumeValue = h('span', { class: 'value' });
+  const volumeInput = h('input', {
+    type: 'range',
+    min: '0',
+    max: '1',
+    step: '0.01',
+    'aria-label': it.volume.label,
+    oninput: (event) => {
+      context.update({ masterVolume: clampMasterVolume(Number((event.target as HTMLInputElement).value)) });
+      volumeValue.textContent = `${Math.round(context.settings().masterVolume * 100)}%`;
+    },
+    onchange: () => void playTestNote(sound()),
+  });
+  volumeInput.value = String(context.settings().masterVolume);
+  volumeValue.textContent = `${Math.round(context.settings().masterVolume * 100)}%`;
+
   /** The vibrato of the whole sound: its depth (cents, 0 = off) and speed (Hz), two sliders under the oscillator cards. */
   const depthValue = h('span', { class: 'value' });
   const depthInput = h('input', {
@@ -381,6 +399,7 @@ function tuningControls(read: () => Tuning, write: (next: Tuning) => void) {
     h('section', { class: 'card' }, h('label', { class: 'row' }, h('span', {}, `${it.settings.style.label}:`), styleSelect), h('p', { class: 'muted small' }, it.settings.style.hint)),
     h('section', { class: 'card' }, h('label', { class: 'row' }, h('span', {}, `${it.settings.sheet.label}:`), sheetSelect), h('p', { class: 'muted small' }, it.settings.sheet.hint)),
     h('section', { class: 'card' }, h('label', { class: 'row' }, h('span', {}, `${it.settings.playhead.label}:`), playheadSelect), h('p', { class: 'muted small' }, it.settings.playhead.hint)),
+    h('section', { class: 'card' }, h('h2', {}, it.volume.label), h('label', { class: 'row' }, volumeInput, volumeValue), h('p', { class: 'muted small' }, it.volume.hint)),
     h('section', { class: 'card' }, h('h2', {}, it.tapOffset.label), tapOffsetControl(context)),
     h('section', { class: 'card' }, h('h2', {}, it.tuning.label), tuningControl(context)),
     h('section', { class: 'card' }, h('label', { class: 'row' }, h('span', {}, `${it.settings.buffer.label}:`), bufferSelect), h('p', { class: 'muted small' }, it.settings.buffer.hint)),

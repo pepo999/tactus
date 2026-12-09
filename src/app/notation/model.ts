@@ -56,6 +56,13 @@ export interface NotationModel {
   readonly timeSignature?: string;
   readonly voices: readonly NotationVoice[];
   readonly measureCount: number;
+  /** The number to write above each bar (`null`: none, as for an upbeat bar); absent when the sheet shows no numbers. */
+  readonly measureNumbers?: readonly (number | null)[];
+}
+
+/** The numbers of `count` bars: from 1, or from 0 when the first bar is an upbeat (which is not numbered). */
+export function measureNumbersFor(count: number, upbeat: boolean): (number | null)[] {
+  return Array.from({ length: count }, (_, bar) => (upbeat ? (bar === 0 ? null : bar) : bar + 1));
 }
 
 /** An empty place in a voice that is being written. */
@@ -83,6 +90,8 @@ export interface BuildOptions {
   readonly timeSignature?: string;
   /** Write a run of tied crotchets as the longer note (minim, dotted minim, semibreve) where it starts on a beat that allows it. */
   readonly mergeTies?: boolean;
+  /** Write the number of each bar above the staff (an upbeat bar has none, the first full bar is 1). */
+  readonly numberMeasures?: boolean;
 }
 
 /** The bar lengths and time signature of a harmony exercise with real measures (an upbeat makes the first bar shorter). */
@@ -161,7 +170,7 @@ export function vexKey(pitch: Pitch): string {
 export function buildNotation(
   sources: readonly NotationSource[],
   tonality: Tonality,
-  { measureLength = WHOLE, measureCount = 0, firstMeasureLength = measureLength, timeSignature, mergeTies = false }: BuildOptions = {},
+  { measureLength = WHOLE, measureCount = 0, firstMeasureLength = measureLength, timeSignature, mergeTies = false, numberMeasures = false }: BuildOptions = {},
 ): NotationModel {
   const keyAlters = keyAlterations(tonality);
   const voices = sources.map((source, voiceIndex) => ({
@@ -176,6 +185,7 @@ export function buildNotation(
     keySignature: keySignatureFor(tonality),
     ...(timeSignature ? { timeSignature } : {}),
     measureCount: count,
+    ...(numberMeasures ? { measureNumbers: measureNumbersFor(count, compareDurations(firstMeasureLength, measureLength) < 0) } : {}),
     voices: voices.map((voice) => ({
       ...voice,
       measures: [...voice.measures, ...Array.from({ length: count - voice.measures.length }, () => [])],

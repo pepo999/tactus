@@ -2,9 +2,9 @@
  * The canon editor state as plain data for saving, and the way back. Reading is strict, as in `serialize.ts`: anything that
  * is not exactly what the editor could have produced gives undefined, so a damaged slot is dropped and never a crash.
  */
-import { canonLayout, deriveFollower, diatonicIndex, duration, leaderNotes, note, rest, type CanonSpec, type Tonality, type VoiceEvent } from '../../core';
+import { canonLayout, diatonicIndex, duration, type CanonSpec, type Tonality } from '../../core';
 import { floridTieAllowed } from '../../rules';
-import { generateFollowerCheck, toExercise, type CanonEditorState } from './canon';
+import { adoptFollower, assertUsable, followLeader, toExercise, type CanonEditorState } from './canon';
 import { contentOf, isInt, isObject, tonalityOf, unitsOf, type Data } from './serialize';
 import type { Cell, Track } from './model';
 
@@ -16,9 +16,8 @@ export interface SavedCanon {
   readonly tonality: Tonality;
   readonly seed: number;
   readonly leader: Track;
+  /** The follower as drawn: the derived answer with the user's accidentals, and the free cells. */
   readonly follower: Track;
-  readonly generated: boolean;
-  readonly stale: boolean;
 }
 
 export function serializeCanon(state: CanonEditorState): SavedCanon {
@@ -29,8 +28,6 @@ export function serializeCanon(state: CanonEditorState): SavedCanon {
     seed: state.seed,
     leader: state.leader,
     follower: state.follower,
-    generated: state.generated,
-    stale: state.stale,
   };
 }
 
@@ -97,8 +94,6 @@ function shapeOk(state: CanonEditorState): boolean {
     if (start < layout.followerStart && (cell.content.kind !== 'rest' || end > layout.followerStart)) return false;
     if (start >= layout.followerStart && start < layout.followerEnd) {
       if (end > layout.followerEnd || cell.content.kind === 'rest') return false;
-      if (!state.generated && cell.content.kind !== 'empty') return false;
-      if (state.generated && cell.content.kind === 'empty') return false;
     }
     if (start >= layout.followerEnd && cell.content.kind === 'rest') return false;
     if (start < layout.followerEnd && start + lengthOf(cell) > layout.followerEnd) return false;
@@ -120,26 +115,6 @@ function shapeOk(state: CanonEditorState): boolean {
   return true;
 }
 
-/** A follower that is not stale must be exactly the answer to the leader (only the accidentals may differ). */
-function followerMatches(state: CanonEditorState): boolean {
-  const layout = canonLayout(state.spec);
-  if (!layout) return false;
-  const events = (track: Track): VoiceEvent[] => track.flat().map((cell) => (cell.content.kind === 'note' ? note(cell.content.pitch, cell.duration, cell.content.tiedToNext) : rest(cell.duration)));
-  const leader = leaderNotes(events(state.leader), layout);
-  const derived = deriveFollower(leader, state.spec, state.tonality, layout);
-  if (!derived.ok) return false;
-  const actual = leaderNotes(events(state.follower), { ...layout, leaderCanonic: layout.total });
-  const wanted = derived.notes;
-  const have = actual.filter((n) => n.start < layout.followerEnd);
-  return (
-    have.length === wanted.length &&
-    have.every((n, i) => {
-      const w = wanted[i];
-      return w !== undefined && n.start === w.start && n.length === w.length && diatonicIndex(n.pitch) === diatonicIndex(w.pitch);
-    })
-  );
-}
-
 /** The state from saved data, or undefined if the data is not a state the editor could have made. */
 export function parseCanon(data: unknown): CanonEditorState | undefined {
   try {
@@ -147,15 +122,17 @@ export function parseCanon(data: unknown): CanonEditorState | undefined {
     const spec = specOf(data.spec);
     const tonality = tonalityOf(data.tonality);
     if (!spec || !tonality || tonality.kind !== 'key' || !isInt(data.seed, 0, Number.MAX_SAFE_INTEGER)) return undefined;
-    if (typeof data.generated !== 'boolean' || typeof data.stale !== 'boolean' || (data.stale && !data.generated)) return undefined;
     const leader = trackOf(data.leader, spec.bars);
     const follower = trackOf(data.follower, spec.bars);
     if (!leader || !follower) return undefined;
-    const state: CanonEditorState = { spec, tonality, seed: data.seed, leader, follower, generated: data.generated, stale: data.stale };
-    if (!shapeOk(state)) return undefined;
-    if (state.generated && !state.stale && !followerMatches(state)) return undefined;
+    const base: CanonEditorState = { spec, tonality, seed: data.seed, leader, follower, overrides: [] };
+    if (!shapeOk(base)) return undefined;
+    // saves of the time when a button generated the follower: a follower that was never generated or was out of date is derived again
+    const old = data.generated === false || data.stale === true;
+    const state = old ? followLeader(base) : adoptFollower(base, follower);
+    if (!state) return undefined;
     // the pure functions the screen uses must all work on it
-    generateFollowerCheck(state);
+    assertUsable(state);
     toExercise(state);
     return state;
   } catch {

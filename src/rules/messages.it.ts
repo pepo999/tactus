@@ -326,7 +326,7 @@ const MESSAGES: Record<RuleId, (violation: Violation) => string> = {
       : v.params.reason === 'unrepresentable'
       ? 'Questa nota non si può imitare a questo intervallo (servirebbe un doppio diesis o doppio bemolle).'
       : v.params.reason === 'follower'
-      ? 'La risposta non è la copia fedele della proposta (altezza, durata o posizione diverse). Premi Genera per riscriverla.'
+      ? 'La risposta non è la copia fedele della proposta (altezza, durata o posizione diverse).'
       : 'Il ritmo delle parti libere non rispetta il livello scelto.',
   canonLeaderStart: () => 'La proposta deve cominciare sul primo, sul terzo o sul quinto grado della scala.',
   canonAlteration: (v) => `La risposta è alterata qui (${v.params.from} al posto di ${v.params.to}): è una tua scelta, nessuna penalità.`,

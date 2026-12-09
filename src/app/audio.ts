@@ -11,6 +11,8 @@ import {
   overlapDb,
   semitoneRatio,
   volumeToDb,
+  masterVolumeToDb,
+  DEFAULT_MASTER_VOLUME,
   VIBRATO_MAX_DELAY,
   vibratoDepth,
   tickAt,
@@ -66,6 +68,8 @@ interface Engine {
   vibrato: Tone.Vibrato | undefined;
   clickSynth: Tone.MembraneSynth | undefined;
   clickLimiter: Tone.Limiter | undefined;
+  /** Where the click players and the rhythm clicks join, before `clickLimiter`: it carries the master volume. */
+  clickGain: Tone.Gain | undefined;
   readonly clickPlayers: Map<MetronomeVoice, ClickPlayer>;
   /** Where the score clock started: the audio time of the position `from` (seconds in the music). */
   scoreStart: { audioTime: number; from: number } | undefined;
@@ -98,7 +102,7 @@ const engines: Partial<Record<EngineKind, Engine>> = {};
 function engine(kind: EngineKind): Engine {
   let found = engines[kind];
   if (!found) {
-    found = { kind, context: makeContext(kind), instrument: undefined, limiter: undefined, master: undefined, vibrato: undefined, clickSynth: undefined, clickLimiter: undefined, clickPlayers: new Map(), scoreStart: undefined, metronomeOn: false };
+    found = { kind, context: makeContext(kind), instrument: undefined, limiter: undefined, master: undefined, vibrato: undefined, clickSynth: undefined, clickLimiter: undefined, clickGain: undefined, clickPlayers: new Map(), scoreStart: undefined, metronomeOn: false };
     engines[kind] = found;
   }
   return found;
@@ -197,7 +201,7 @@ function levelOf(oscillator: Oscillator, onCount: number): number {
  */
 function buildInstrument(settings: SoundSettings, e: Engine): Instrument {
   e.limiter ??= new Tone.Limiter(LIMITER_DB).toDestination();
-  const master = (e.master ??= new Tone.Gain(1).connect(e.limiter));
+  const master = (e.master ??= new Tone.Gain(masterLinear()).connect(e.limiter));
   const synths = settings.oscillators.map((o) => {
     const synth = new Tone.PolySynth(Tone.Synth, { oscillator: oscillatorFor(o.waveform), envelope: o.envelope });
     synth.maxPolyphony = 16;
@@ -209,7 +213,29 @@ function buildInstrument(settings: SoundSettings, e: Engine): Instrument {
 
 /** Sets the level for the number of voices of the music about to play (see `voiceDb`); `applySound` leaves it alone, so a change of settings during playback does not make the level jump. */
 export function setVoices(voices: number): void {
-  for (const e of everyEngine()) if (e.master) e.master.gain.value = 10 ** (voiceDb(voices) / 20);
+  voiceLevelDb = voiceDb(voices);
+  for (const e of everyEngine()) if (e.master) e.master.gain.value = masterLinear();
+}
+
+/** The attenuation for the voices of the music last started, and the master volume of the settings (a boost, see `masterVolumeToDb`): both go into the master gain, before the limiter. */
+let voiceLevelDb = 0;
+let masterVolumeDb = masterVolumeToDb(DEFAULT_MASTER_VOLUME);
+const masterLinear = (): number => 10 ** ((voiceLevelDb + masterVolumeDb) / 20);
+
+/** Sets the master volume (0..1, the setting) on every engine: the synth's master gain and the clicks' gain, all before their limiters. */
+export function setMasterVolume(volume: number): void {
+  masterVolumeDb = masterVolumeToDb(volume);
+  for (const e of everyEngine()) {
+    if (e.master) e.master.gain.value = masterLinear();
+    if (e.clickGain) e.clickGain.gain.value = 10 ** (masterVolumeDb / 20);
+  }
+}
+
+/** The input of the clicks' chain: a gain with the master volume, then a limiter, then the output. */
+function clickInput(e: Engine): Tone.Gain {
+  e.clickLimiter ??= new Tone.Limiter(LIMITER_DB).toDestination();
+  e.clickGain ??= new Tone.Gain(10 ** (masterVolumeDb / 20)).connect(e.clickLimiter);
+  return e.clickGain;
 }
 
 /** What a player of notes needs: sound one note on every oscillator that is on. */
@@ -338,7 +364,7 @@ function clicker(e: Engine): Tone.MembraneSynth {
     pitchDecay: 0.008,
     octaves: 2,
     envelope: { attack: 0.001, decay: 0.09, sustain: 0, release: 0.05 },
-  }).toDestination();
+  }).connect(clickInput(e));
   e.clickSynth.volume.value = -6;
   return e.clickSynth;
 }
@@ -428,8 +454,7 @@ type ClickPlayer = (time: number, kind: TickKind) => void;
 function clickPlayer(e: Engine, voice: MetronomeVoice): ClickPlayer {
   const known = e.clickPlayers.get(voice);
   if (known) return known;
-  e.clickLimiter ??= new Tone.Limiter(LIMITER_DB).toDestination();
-  const output = e.clickLimiter;
+  const output = clickInput(e);
   let player: ClickPlayer;
   switch (voice) {
     case 'wood': {
@@ -514,6 +539,7 @@ export async function resetAudio(): Promise<void> {
     e.master?.dispose();
     e.limiter?.dispose();
     e.clickSynth?.dispose();
+    e.clickGain?.dispose();
     e.clickLimiter?.dispose();
   }
   const kinds = old.map((e) => e.kind);

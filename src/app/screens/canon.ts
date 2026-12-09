@@ -1,15 +1,14 @@
 /**
- * The canon screen (design: docs/canon-design.md, sections 6 and 12). The user writes the leader, sets the options and presses
- * "Genera", which writes the follower; then changes its accidentals, writes the free bars and presses "Correggi". The editor
- * logic is `editor/canon.ts` (pure) and the choices of the setup are `editor/canonChoices.ts`; this file connects them to the
- * page, like `harmony.ts` and `exercise.ts`. A new canon and a solution come from the worker (`generator/jobs.ts`).
+ * The canon screen (design: docs/canon-design.md, sections 6 and 12). The user writes the leader and the follower appears by
+ * itself (it is derived at every edit and every change of the options); the user may change the accidentals of its notes,
+ * writes the free bars of both voices and presses "Correggi". The editor logic is `editor/canon.ts` (pure) and the choices of
+ * the setup are `editor/canonChoices.ts`; this file connects them to the page, like `harmony.ts` and `exercise.ts`.
  */
-import { canonKind, hashText, key, midi, playbackEvents, toSeconds, type CanonSpec, type PitchClass, type Tonality } from '../../core';
+import { canonKind, hashText, key, midi, playbackEvents, toSeconds, type PitchClass, type Tonality } from '../../core';
 import { checkExercise, scoreExercise, SCORING, type Severity, type Violation } from '../../rules';
 import { playNotes, stopPlayback } from '../audio';
 import { errorRules, recordFirstCheck, suggestionCount } from '../progressStore';
 import { createPlayer, transportButton } from '../player';
-import { createVeil, solutionColor } from '../solutionVeil';
 import type { Screen } from '../context';
 import { h } from '../dom';
 import { icon, type IconName } from '../icons';
@@ -23,11 +22,8 @@ import {
   clearCell,
   eventIndexOf,
   filledCount,
-  fromGenerated,
-  generateFollower,
   hitCell,
   isWritable,
-  leaderFrom,
   newCanonState,
   nextEmptyCell,
   placeNote,
@@ -46,16 +42,16 @@ import {
   type CanonEditorState,
   type CanonVoice,
 } from '../editor/canon';
-import { applyChoice, DEFAULT_CANON_SPEC, offeredValues, randomOffered, valueOf, type ChoiceField, type ChoiceValue } from '../editor/canonChoices';
+import { applyChoice, DEFAULT_CANON_SPEC, offeredValues, valueOf, type ChoiceField, type ChoiceValue } from '../editor/canonChoices';
 import { locateCell } from '../editor/hit';
+import { canRedo, canUndo, emptyHistory, record, redo, undo, type History } from '../editor/history';
 import { unitsOfCell } from '../editor/model';
 import { buildNotation, type NotationSource } from '../notation/model';
 import { markKey } from '../notation/render';
 import { createNotationView } from '../notation/view';
-import { cancelJobs, runInWorker } from '../solverClient';
 import { it } from '../strings.it';
 import { violationMessage } from '../violationText';
-import { randomChoice, samePitchClass, tonicsFor } from '../tonalityChoice';
+import { samePitchClass, tonicsFor } from '../tonalityChoice';
 import { playbackTempo, tempoControl, tempoUnitAccess } from '../tempoControl';
 import { THEORY_LABELS } from '../theory/content.it';
 import { loadCanonWork, saveCanonWork } from '../work';
@@ -63,11 +59,12 @@ import { settingsScreen } from './settings';
 import { canonTheoryScreen } from './theory';
 
 const PREVIEW_SECONDS = 0.7;
-const LOADER_DELAY_MS = 150;
 
 type Scale = 'major' | 'minor';
 const modeOf = (scale: Scale) => (scale === 'major' ? 'ionian' : 'aeolian');
 const randomSeed = (): number => Math.floor(Math.random() * 1_000_000);
+/** The keys the generator was measured in (C major, A minor, G major, D minor): the screen starts in one of them. */
+const START_KEYS: readonly Tonality[] = [key({ step: 0, alter: 0 }, 'major'), key({ step: 5, alter: 0 }, 'minor'), key({ step: 4, alter: 0 }, 'major'), key({ step: 1, alter: 0 }, 'minor')];
 const option = (value: string, label: string): HTMLOptionElement => h('option', { value }, label);
 
 function tonicName(tonic: PitchClass): string {
@@ -95,29 +92,23 @@ const sortedValues = (values: ChoiceValue[]): ChoiceValue[] => [...values].sort(
 
 export const canonScreen: Screen = (context) => {
   const resumed = loadCanonWork(localStorage);
-  const kept = resumed !== undefined && filledCount(resumed) > 0;
-  const freshTonality = (): Tonality => {
-    const { mode, tonic } = randomChoice(randomSeed(), 'tonal');
-    return key(tonic, mode === 'ionian' ? 'major' : 'minor');
-  };
+  const kept = resumed !== undefined && resumed.leader.flat().some((cell) => cell.content.kind === 'note');
+  const freshTonality = (): Tonality => START_KEYS[Math.floor(Math.random() * START_KEYS.length)] as Tonality;
   let state: CanonEditorState = kept ? resumed : (newCanonState(DEFAULT_CANON_SPEC, freshTonality(), randomSeed()) as CanonEditorState);
-  let history: CanonEditorState[] = [];
+  let history: History<CanonEditorState> = emptyHistory();
   let selected: CanonCellRef | undefined;
   let findings: { violations: Violation[]; score: number; passed: boolean; lost: string[] } | undefined;
   let playing = false;
   /** The value (in eighths: 8, 4, 2, 1) of the next note written in the florid level. */
   let noteValue = 4;
-  let solutionDepth: number | undefined;
-  const solutionOn = (): boolean => solutionDepth !== undefined && history.length >= solutionDepth;
 
   const view = createNotationView(() => updateOverlay(), () => context.settings().sheetView);
   const player = createPlayer(view, () => updateControls(), () => context.settings().playhead);
-  const veil = createVeil();
   const overlay = h('div', { class: 'overlay' });
   const sourceLine = h('p', { class: 'muted small' });
   const result = h('section', { class: 'card', hidden: '' });
-  const solutionNote = h('p', { class: 'muted small', hidden: '' }, it.exercise.solutionShown);
   const statusLine = h('p', { class: 'muted small', role: 'status' });
+  const issueLine = h('p', { class: 'muted small', role: 'status', hidden: '' });
   const message = h('p', { class: 'muted small', role: 'status', hidden: '' });
   const say = (text?: string): void => {
     message.textContent = text ?? '';
@@ -132,88 +123,14 @@ export const canonScreen: Screen = (context) => {
   // ---- changing the state
   function commit(next: CanonEditorState): void {
     if (next === state) return;
-    history = [...history, state];
+    history = record(history, state);
     state = next;
     findings = undefined;
     say();
     redraw();
   }
 
-  function startOver(next: CanonEditorState): void {
-    stopPlayback();
-    player.stop();
-    state = next;
-    history = [];
-    solutionDepth = undefined;
-    selected = undefined;
-    findings = undefined;
-    say();
-    syncSetup();
-    redraw();
-  }
-
-  // ---- slow work (the worker), with the loader on the page
-  let jobToken = 0;
-  const loaderText = h('p', {});
-  const cancelLoading = h('button', { class: 'chip', onclick: () => abandonSlowWork() }, it.exercise.loading.cancel);
-  const loader = h(
-    'div',
-    { class: 'loader', hidden: '', role: 'status' },
-    h('div', { class: 'loader-box' }, h('div', { class: 'spinner' }), loaderText, h('p', { class: 'muted small' }, it.exercise.loading.hint), cancelLoading),
-  );
   const body = h('div', { class: 'exercise-body' });
-  function runSlow<T>(label: string, start: () => Promise<T>, done: (value: T) => void): void {
-    const token = ++jobToken;
-    cancelJobs();
-    body.inert = true;
-    const timer = window.setTimeout(() => {
-      if (token !== jobToken) return;
-      loaderText.textContent = label;
-      loader.hidden = false;
-    }, LOADER_DELAY_MS);
-    const finish = (): void => {
-      window.clearTimeout(timer);
-      loader.hidden = true;
-      body.inert = false;
-    };
-    start().then(
-      (value) => {
-        if (token !== jobToken) return;
-        finish();
-        done(value);
-      },
-      (error: unknown) => {
-        if (token !== jobToken) return;
-        finish();
-        console.error(error);
-        say(it.canon.failed);
-      },
-    );
-  }
-  function abandonSlowWork(): void {
-    jobToken++;
-    cancelJobs();
-    loader.hidden = true;
-    body.inert = false;
-  }
-
-  /** "Nuovo canone": a random offered setup and key, and a generated leader to start from. */
-  function newCanon(): void {
-    const spec = randomOffered(Math.random());
-    const tonality = freshTonality();
-    runSlow(
-      it.canon.loading,
-      () => runInWorker({ kind: 'canon', spec, tonality, seed: randomSeed() }),
-      (solution) => {
-        const next = solution ? leaderFrom(solution) : undefined;
-        if (!next) {
-          say(it.canon.noCanon);
-          return;
-        }
-        startOver(next);
-      },
-    );
-  }
 
   // ---- drawing
   function sources(): NotationSource[] {
@@ -226,11 +143,6 @@ export const canonScreen: Screen = (context) => {
 
   function marks(): Map<string, string> {
     const map = new Map<string, string>();
-    if (solutionOn()) {
-      const color = solutionColor();
-      for (const staff of [0, 1]) canonNotationEvents(state, voiceOfStaff(state.spec, staff)).forEach((event, index) => event.kind === 'note' && map.set(markKey(staff, index), color));
-      return map;
-    }
     if (!findings) return map;
     const style = getComputedStyle(document.documentElement);
     const colors: Record<Severity, string> = {
@@ -253,8 +165,7 @@ export const canonScreen: Screen = (context) => {
 
   function redraw(): void {
     if (selected && !cellAt(state, selected)) selected = undefined;
-    // a solution on the page is not saved as the user's work: what was there before it is kept
-    saveCanonWork(localStorage, solutionOn() ? (history[(solutionDepth as number) - 1] ?? state) : state);
+    saveCanonWork(localStorage, state);
     view.show(buildNotation(sources(), state.tonality), marks());
     const { leader, follower } = it.canon;
     const higher = staffOfVoice(state.spec, 'leader') === 0 ? `${leader} / ${follower}` : `${follower} / ${leader}`;
@@ -312,19 +223,27 @@ export const canonScreen: Screen = (context) => {
   const sharp = iconTool('sharp', it.exercise.tools.sharp, edit((ref) => setAccidental(state, ref, 'sharp')));
   const natural = iconTool('natural', it.exercise.tools.natural, edit((ref) => setAccidental(state, ref, 'natural')));
   const flat = iconTool('flat', it.exercise.tools.flat, edit((ref) => setAccidental(state, ref, 'flat')));
-  const tieButton = tool(it.exercise.tools.tie, () => selected && commit(toggleTie(state, selected)));
-  const clearButton = tool(it.exercise.tools.clear, () => selected && commit(clearCell(state, selected)));
-  const undoButton = iconTool('undo', it.exercise.tools.undo, () => {
-    const previous = history.at(-1);
-    if (!previous) return;
-    history = history.slice(0, -1);
-    state = previous;
-    // undoing back past the solution ends it; otherwise the next edit would bring the history back to its length and the solution would be "on" again
-    if (solutionDepth !== undefined && history.length < solutionDepth) solutionDepth = undefined;
+  const tieButton = iconTool('tie', it.exercise.tools.tie, () => selected && commit(toggleTie(state, selected)));
+  const clearButton = iconTool('clear', it.exercise.tools.clear, () => selected && commit(clearCell(state, selected)));
+  /** Empties the whole sheet (both voices), keeping the options; undo brings it back. */
+  const clearAllButton = iconTool('trash', it.canon.clearAll, () => {
+    const empty = newCanonState(state.spec, state.tonality, state.seed);
+    if (empty) {
+      selected = undefined;
+      commit(empty);
+    }
+  });
+  const goTo = (step: { history: History<CanonEditorState>; state: CanonEditorState } | undefined): void => {
+    if (!step) return;
+    history = step.history;
+    state = step.state;
     findings = undefined;
+    say();
     syncSetup();
     redraw();
-  });
+  };
+  const undoButton = iconTool('undo', it.exercise.tools.undo, () => goTo(undo(history, state)));
+  const redoButton = iconTool('redo', it.exercise.tools.redo, () => goTo(redo(history, state)));
 
   /** The note values as notes, as in the species 5 editor (florid level only). */
   const VALUE_ICONS: Readonly<Record<8 | 4 | 2 | 1, IconName>> = { 8: 'semibreve', 4: 'noteMinim', 2: 'noteCrotchet', 1: 'noteQuaver' };
@@ -350,25 +269,23 @@ export const canonScreen: Screen = (context) => {
   function updateControls(): void {
     const bar = toolbarFor(state, selected);
     const note = selectedNote();
-    const locked = solutionOn();
-    for (const button of [up, down]) button.disabled = !bar.pitch || locked;
-    for (const button of [sharp, natural, flat]) button.disabled = !bar.accidental || !note || locked;
+    for (const button of [up, down]) button.disabled = !bar.pitch;
+    for (const button of [sharp, natural, flat]) button.disabled = !bar.accidental || !note;
     tieButton.hidden = state.spec.level !== 'florid';
-    tieButton.disabled = !bar.tie || locked;
-    clearButton.disabled = !bar.clear || locked;
-    undoButton.disabled = history.length === 0;
+    tieButton.disabled = !bar.tie;
+    clearButton.disabled = !bar.clear;
+    undoButton.disabled = !canUndo(history);
+    redoButton.disabled = !canRedo(history);
     valueRow.hidden = state.spec.level !== 'florid';
     ([8, 4, 2, 1] as const).forEach((units, index) => {
       const button = valueButtons[index] as HTMLButtonElement;
       button.classList.toggle('active', noteValue === units);
-      button.disabled = locked || (selected ? !canSetValue(state, selected, units) : false);
+      button.disabled = selected ? !canSetValue(state, selected, units) : false;
     });
-    generateButton.disabled = locked;
-    checkButton.disabled = !canCheck(state) || locked;
-    statusLine.textContent = locked ? '' : state.stale ? it.canon.stale : state.generated ? it.canon.hintGenerated : it.canon.hint;
-    solutionNote.hidden = !locked;
-    veil.hidden = !locked;
-    solutionButton.textContent = locked ? it.exercise.hideSolution : it.exercise.solution;
+    checkButton.disabled = !canCheck(state);
+    statusLine.textContent = it.canon.hint;
+    issueLine.textContent = state.issue ? it.canon.errors[state.issue.error] : '';
+    issueLine.hidden = !state.issue;
     const status = player.state();
     playing = status === 'playing';
     playAll.disabled = playing;
@@ -394,49 +311,9 @@ export const canonScreen: Screen = (context) => {
   const pauseButton = transportButton('pause', it.exercise.pause, () => player.pause());
   const stopButton = transportButton('stop', it.exercise.stop, () => player.stop());
 
-  // ---- "Genera"
-  const generateButton = h('button', { class: 'primary', onclick: () => generate() }, it.canon.generate);
-  function generate(): void {
-    if (solutionOn()) return;
-    const made = generateFollower(state);
-    if (!made.ok) {
-      selected = made.cells[0] ?? selected;
-      say(it.canon.errors[made.error]);
-      updateOverlay();
-      updateControls();
-      return;
-    }
-    commit(made.state);
-  }
-
-  // ---- a solution
-  /** "Mostra soluzione"; while a solution is on the page it is "Nascondi soluzione" and gives the user's work back (like Annulla). */
-  const solutionButton = h('button', { class: 'chip', onclick: () => (solutionOn() ? undoButton.click() : showSolution()) }, it.exercise.solution);
-  function showSolution(): void {
-    stopPlayback();
-    player.stop();
-    const { spec, tonality } = state;
-    runSlow(
-      it.canon.solutionLoading,
-      () => runInWorker({ kind: 'canon', spec, tonality, seed: randomSeed() }),
-      (solution) => {
-        const next = solution ? fromGenerated(solution) : undefined;
-        if (!next) {
-          say(it.canon.noSolution);
-          return;
-        }
-        selected = undefined;
-        commit(next);
-        solutionDepth = history.length;
-        redraw();
-      },
-    );
-  }
-
   // ---- checking
   const checkButton = h('button', { class: 'primary', onclick: () => check() }, it.exercise.check);
   function check(): void {
-    if (solutionOn()) return;
     const exercise = toExercise(state);
     if (!exercise) return;
     const violations = checkExercise(exercise, 'tonal');
@@ -483,7 +360,6 @@ export const canonScreen: Screen = (context) => {
 
   // ---- tapping the staves
   view.element.addEventListener('click', (event) => {
-    if (solutionOn()) return; // the sheet is locked until the solution is undone
     const geometry = view.geometry();
     const svg = view.element.querySelector('svg');
     if (!geometry || !svg) return;
@@ -613,29 +489,24 @@ export const canonScreen: Screen = (context) => {
   redraw();
   body.append(
     setupCard,
-    h('section', { class: 'card' }, h('div', { class: 'sheet' }, view.mount(overlay, player.playhead), veil), sourceLine, statusLine),
-    h('section', { class: 'card' }, h('div', { class: 'tools' }, up, down, sharp, natural, flat, tieButton, clearButton, undoButton), valueRow),
+    h('section', { class: 'card' }, h('div', { class: 'sheet' }, view.mount(overlay, player.playhead)), sourceLine, statusLine, issueLine),
+    h('section', { class: 'card' }, h('div', { class: 'tools' }, up, down, sharp, natural, flat, tieButton, clearButton, clearAllButton, undoButton, redoButton), valueRow),
     h('div', { class: 'play-row' }, h('div', { class: 'chips play' }, playAll, playLeader, pauseButton, stopButton), tempoControl(context, 'tempo', false, tempoUnitAccess(context, () => 'canon'))),
-    h('div', { class: 'actions' }, generateButton),
-    h('div', { class: 'actions' }, h('button', { class: 'chip', onclick: newCanon }, it.canon.newCanon), solutionButton),
     h('div', { class: 'actions' }, checkButton),
-    solutionNote,
     message,
     result,
   );
-  // a new exercise starts with a leader from the worker; until it comes the sheet is empty
-  if (!kept) newCanon();
   return h(
     'main',
     { class: 'screen' },
     h(
       'header',
       { class: 'bar' },
-      h('button', { class: 'back', onclick: () => { stopPlayback(); player.stop(); abandonSlowWork(); context.back(); } }, icon('arrowLeft')),
+      h('button', { class: 'back', onclick: () => { stopPlayback(); player.stop(); context.back(); } }, icon('arrowLeft')),
       h('h1', {}, it.canon.title),
       h('button', { class: 'back gear', 'aria-label': it.exercise.openSettings, onclick: () => context.open(settingsScreen) }, icon('gear')),
       h('button', { class: 'back help', 'aria-label': THEORY_LABELS.help, onclick: () => context.open(canonTheoryScreen) }, '?'),
     ),
-    h('div', { class: 'exercise-page' }, body, loader),
+    h('div', { class: 'exercise-page' }, body),
   );
 };

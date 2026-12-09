@@ -329,7 +329,7 @@ const MESSAGES: Record<RuleId, (violation: Violation) => string> = {
       : v.params.reason === 'unrepresentable'
       ? 'This note cannot be imitated at this interval (it would need a double sharp or flat).'
       : v.params.reason === 'follower'
-      ? 'The follower is not a faithful copy of the leader (different pitch, length or place). Press Generate to write it again.'
+      ? 'The follower is not a faithful copy of the leader (different pitch, length or place).'
       : 'The rhythm of the free parts does not fit the chosen level.',
   canonLeaderStart: () => 'The leader must begin on the 1st, 3rd or 5th degree of the scale.',
   canonAlteration: (v) => `The answer is altered here (${v.params.from} instead of ${v.params.to}): your own choice, no penalty.`,

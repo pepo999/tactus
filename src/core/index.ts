@@ -19,3 +19,4 @@ export * from './timeSignature';
 export * from './badges';
 export * from './canon';
 export * from './canonOffered';
+export * from './masterVolume';

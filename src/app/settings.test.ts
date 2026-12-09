@@ -38,7 +38,7 @@ describe('app settings', () => {
 
   it('save and load back', () => {
     const storage = fakeStorage();
-    const settings = { theme: 'dark' as const, sound: SOUND_PRESETS[2]?.settings ?? DEFAULT_APP_SETTINGS.sound, tempo: 96, tempoUnits: { species1: 'semibreve' as const, harmony: 'minim' as const }, intervalTempo: 80, tapOffset: 20, tuning: 442, sheetView: 'full' as const, counterpointStyle: 'tonal' as const, metronome: { ...DEFAULT_APP_SETTINGS.metronome, bpm: 132, flash: true }, language: 'en' as const, playhead: false, audioBuffer: 'large' as const, userPresets: [{ name: 'Mio suono', settings: SOUND_PRESETS[3]?.settings ?? DEFAULT_APP_SETTINGS.sound }], tuner: { colors: true, noteColors: DEFAULT_APP_SETTINGS.tuner.noteColors.map((color, index) => (index === 0 ? '#123456' : color)) } };
+    const settings = { theme: 'dark' as const, sound: SOUND_PRESETS[2]?.settings ?? DEFAULT_APP_SETTINGS.sound, tempo: 96, tempoUnits: { species1: 'semibreve' as const, harmony: 'minim' as const }, intervalTempo: 80, tapOffset: 20, tuning: 442, sheetView: 'full' as const, counterpointStyle: 'tonal' as const, metronome: { ...DEFAULT_APP_SETTINGS.metronome, bpm: 132, flash: true }, language: 'en' as const, playhead: false, audioBuffer: 'large' as const, masterVolume: 0.9, userPresets: [{ name: 'Mio suono', settings: SOUND_PRESETS[3]?.settings ?? DEFAULT_APP_SETTINGS.sound }], tuner: { colors: true, noteColors: DEFAULT_APP_SETTINGS.tuner.noteColors.map((color, index) => (index === 0 ? '#123456' : color)) } };
     expect(saveSettings(storage, settings)).toBe(true);
     expect(loadSettings(storage)).toEqual(settings);
   });
@@ -88,6 +88,26 @@ describe('app settings', () => {
 
   it('use one stable storage key', () => {
     expect(STORAGE_KEY).toBe('counterpoint-trainer.settings');
+  });
+});
+
+describe('master volume setting', () => {
+  it('has a louder default and loads old saves with it', () => {
+    expect(DEFAULT_APP_SETTINGS.masterVolume).toBe(0.7);
+    expect(parseAppSettings({ theme: 'dark' }).masterVolume).toBe(0.7);
+  });
+
+  it('is kept within 0..1 and bad values fall back to the default', () => {
+    expect(parseAppSettings({ masterVolume: 0.25 }).masterVolume).toBe(0.25);
+    expect(parseAppSettings({ masterVolume: 5 }).masterVolume).toBe(1);
+    expect(parseAppSettings({ masterVolume: 'loud' }).masterVolume).toBe(0.7);
+  });
+
+  it('keeps the progress page choice only when it is valid', () => {
+    const choice = { family: 'tonal', species: '2', voices: '3', t: 5 };
+    expect(parseAppSettings({ progressChoice: choice }).progressChoice).toEqual(choice);
+    expect(parseAppSettings({ progressChoice: { ...choice, species: '9' } }).progressChoice).toBeUndefined();
+    expect(parseAppSettings({}).progressChoice).toBeUndefined();
   });
 });
 

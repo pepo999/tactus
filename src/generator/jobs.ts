@@ -14,7 +14,7 @@ import { hasSpecies2Solution, hasSpecies3Solution, hasSpecies4Solution, solveSpe
 import { solveSpecies5 } from './solver5';
 import { hasMultiSolution, solveMulti } from './solverMulti';
 import { famousHarmonyMelodies, famousMeasuredMelodies, generateHarmonyMelody, generateMeasuredMelody, harmonizable, solveHarmony, type HarmonyMelody, type HarmonySolution } from './harmony';
-import { hasMultiSpeciesSolution, solveMultiSpecies } from './solverMultiSpecies';
+import { fastSolution, hasMultiSpeciesSolution, solveMultiSpecies } from './solverMultiSpecies';
 import { tonalMultiSpeciesSupported } from '../rules/tonal/multiSpecies';
 
 /** Where the cantus firmus is and how many voices there are (the part of an editor arrangement that decides what can be solved). */
@@ -110,9 +110,15 @@ export function generateCantus(tonality: Tonality, length: number, seed: number,
  */
 const MULTI_ATTEMPTS = 80;
 const CHECK_SECONDS = 20;
+/**
+ * If none of the first attempts passed (a slow device: every check ran into its limit, which counts as a failure), a few more are
+ * made with a much longer limit, so that a cantus firmus that cannot be completed is never offered while one that can exists.
+ */
+const SLOW_ATTEMPTS = 20;
+const SLOW_CHECK_SECONDS = 120;
 
 /** True when the cantus firmus can be completed in this layout, species and active voice (always so with two voices). */
-export function completable(cantus: Exercise, layout: VoiceLayout & ExerciseKind): boolean {
+export function completable(cantus: Exercise, layout: VoiceLayout & ExerciseKind, seconds = CHECK_SECONDS): boolean {
   const { voices, cantusVoice, species, active, style = DEFAULT_STYLE } = layout;
   if (voices === 2) {
     // modal: every generated cantus firmus can be completed; tonal: a first-species solution is checked by the generator, species 2 to 5 here
@@ -120,7 +126,7 @@ export function completable(cantus: Exercise, layout: VoiceLayout & ExerciseKind
     const position = cantusVoice === 1 ? 'above' : 'below';
     return species === 5 ? hasSpecies5Solution(cantus, position, style) : species === 4 ? hasSpecies4Solution(cantus, position, style) : species === 3 ? hasSpecies3Solution(cantus, position, style) : hasSpecies2Solution(cantus, position, style);
   }
-  const deadline = Date.now() + CHECK_SECONDS * 1000;
+  const deadline = Date.now() + seconds * 1000;
   cantus = placeCantus(cantus, voices, cantusVoice); // the solver keeps every voice in its range, so where the cantus firmus lies matters
   // the skeleton in semibreves decides for the first species; after it the species has to be writable over the chords as well,
   // which is what the solver's fast search does (it is the same search a solution falls back to, so a solution always exists)
@@ -130,23 +136,34 @@ export function completable(cantus: Exercise, layout: VoiceLayout & ExerciseKind
 }
 
 /** Every generated cantus firmus can be completed in two voices; with more voices some cannot, so those are skipped. */
-export function newCantus(job: CantusJob): Exercise {
+export function newCantus(job: CantusJob, check: (cantus: Exercise, layout: VoiceLayout & ExerciseKind, seconds: number) => boolean = completable): Exercise {
   const { tonality, length, seed, style } = job;
   let cantus = generateCantus(tonality, length, seed, style);
-  for (let attempt = 1; attempt < MULTI_ATTEMPTS && !completable(cantus, job); attempt++) {
-    cantus = generateCantus(tonality, length, seed + 17 * attempt, style);
+  if (job.voices === 2 && (style ?? DEFAULT_STYLE) === 'modal') return cantus; // always completable, see `completable`
+  for (let attempt = 0; attempt < MULTI_ATTEMPTS + SLOW_ATTEMPTS; attempt++) {
+    const slow = attempt >= MULTI_ATTEMPTS;
+    if (attempt > 0) cantus = generateCantus(tonality, length, seed + 17 * attempt, style);
+    if (check(cantus, job, slow ? SLOW_CHECK_SECONDS : CHECK_SECONDS)) return cantus;
   }
   return cantus;
 }
 
 /** A solution of the exercise, or undefined when the solver finds none. */
-export function solutionFor({ cantus, voices, cantusVoice, species, active, seed, style }: SolutionJob): Solution | undefined {
+export function solutionFor(job: SolutionJob): Solution | undefined {
+  const { cantus, voices, cantusVoice, species, active, seed, style } = job;
   if (voices !== 2) {
-    if (species !== 1) return solveMultiSpecies({ cantus, voices, cantusVoice, active, species, seed, ...(style === 'tonal' ? { style } : {}) });
-    return solveMulti({ cantus, voices, cantusVoice, seed, ...(style ? { style } : {}) });
+    const tonal = style === 'tonal' ? { style } : {};
+    if (species !== 1) {
+      // the last resort is the very search `completable` ran (seed 0), so a cantus firmus that was offered always gets a solution
+      return solveMultiSpecies({ cantus, voices, cantusVoice, active, species, seed, ...tonal }) ?? fastSolution({ cantus, voices, cantusVoice, active, species, ...tonal });
+    }
+    // the exhaustive round has a step limit, so another seed may fail where the seed `completable` used (0) did not
+    return solveMulti({ cantus, voices, cantusVoice, seed, ...(style ? { style } : {}) }) ?? solveMulti({ cantus, voices, cantusVoice, errorsOnly: true, ...(style ? { style } : {}) });
   }
-  const options = { cantus, position: cantusVoice === 1 ? ('above' as const) : ('below' as const), seed, ...(style ? { style } : {}) };
-  return { 1: solveSpecies1, 2: solveSpecies2, 3: solveSpecies3, 4: solveSpecies4, 5: solveSpecies5 }[species](options);
+  const solver = { 1: solveSpecies1, 2: solveSpecies2, 3: solveSpecies3, 4: solveSpecies4, 5: solveSpecies5 }[species];
+  const options = { cantus, position: cantusVoice === 1 ? ('above' as const) : ('below' as const), ...(style ? { style } : {}) };
+  // with a seed that finds nothing, the first seeds are tried: what the generator and `completable` checked was found with those
+  return solver({ ...options, seed }) ?? solver({ ...options, seed: 0 }) ?? solver({ ...options, seed: 1 }) ?? solver({ ...options, seed: 2 });
 }
 
 const HARMONY_ATTEMPTS = 40;
@@ -184,7 +201,8 @@ export function runJob(job: Job): JobResults[Job['kind']] {
     case 'harmonyMelody':
       return newHarmonyMelody(job);
     case 'harmonySolution':
-      return solveHarmony({ melody: job.melody, seed: job.seed, deadline: Date.now() + 20_000 });
+      // the first search (no suggestions if possible) may use up its time; the offer was made with the errors-only search (seed 0), so that is the last resort, with its own time
+      return solveHarmony({ melody: job.melody, seed: job.seed, deadline: Date.now() + 20_000 }) ?? solveHarmony({ melody: job.melody, errorsOnly: true, deadline: Date.now() + 20_000 });
     case 'canon':
       return generateCanon({ spec: job.spec, tonality: job.tonality, seed: job.seed });
   }

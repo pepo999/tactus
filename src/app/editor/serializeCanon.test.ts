@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { key, parsePitchClass, type CanonSpec } from '../../core';
-import { generateCanon } from '../../generator';
-import { cellAt, fromGenerated, generateFollower, newCanonState, placeNote, setAccidental, shiftNote, type CanonEditorState } from './canon';
+import { cellAt, newCanonState, placeNote, setAccidental, shiftNote, type CanonEditorState } from './canon';
 import { parseCanon, serializeCanon } from './serializeCanon';
 import { CANON_STORAGE_KEY, loadCanonWork, saveCanonWork } from '../work';
 import type { KeyValueStorage } from '../settings';
@@ -12,11 +11,7 @@ const make = (changes: Partial<CanonSpec> = {}): CanonEditorState => newCanonSta
 const roundTrip = (state: CanonEditorState) => parseCanon(JSON.parse(JSON.stringify(serializeCanon(state))));
 const written = (state: CanonEditorState): CanonEditorState =>
   [28, 29, 30, 31, 32, 31, 30, 29].reduce((s, d, bar) => placeNote(s, { voice: 'leader', bar, cell: 0 }, d), state);
-const generated = (state: CanonEditorState): CanonEditorState => {
-  const result = generateFollower(written(state));
-  if (!result.ok) throw new Error('no follower');
-  return result.state;
-};
+const generated = (state: CanonEditorState): CanonEditorState => written(state);
 const damaged = (change: (data: any) => void) => {
   const data = JSON.parse(JSON.stringify(serializeCanon(generated(make()))));
   change(data);
@@ -24,7 +19,7 @@ const damaged = (change: (data: any) => void) => {
 };
 
 describe('saving a canon', () => {
-  it('comes back identical: empty, half written, generated, altered and stale', () => {
+  it('comes back identical: empty, half written, complete and altered', () => {
     const empty = make();
     expect(roundTrip(empty)).toEqual(empty);
     const some = placeNote(empty, { voice: 'leader', bar: 3, cell: 0 }, 30);
@@ -33,22 +28,13 @@ describe('saving a canon', () => {
     expect(roundTrip(done)).toEqual(done);
     const altered = setAccidental(done, { voice: 'follower', bar: 2, cell: 0 }, 'sharp');
     expect(roundTrip(altered)).toEqual(altered);
-    const stale = shiftNote(done, { voice: 'leader', bar: 0, cell: 0 }, 1);
-    expect(stale.stale).toBe(true);
-    expect(roundTrip(stale)).toEqual(stale);
+    const moved = shiftNote(altered, { voice: 'leader', bar: 0, cell: 0 }, 1);
+    expect(roundTrip(moved)).toEqual(moved);
   });
 
   it('comes back identical for the other setups', () => {
     for (const changes of [{ delay: 4 }, { scale: 2 as const }, { interval: 0, inversion: { axis: 5 as const, register: 'below' as const } }, { level: 'florid' as const, delay: 4 }, { retrograde: true, delay: 0 }]) {
       const state = make(changes);
-      expect(roundTrip(state)).toEqual(state);
-    }
-  });
-
-  it('comes back identical for generated canons', () => {
-    for (const changes of [{}, { level: 'florid' as const }]) {
-      const solution = generateCanon({ spec: spec(changes), tonality: C, seed: 2 });
-      const state = fromGenerated(solution!) as CanonEditorState;
       expect(roundTrip(state)).toEqual(state);
     }
   });
@@ -69,28 +55,34 @@ describe('saving a canon', () => {
     expect(damaged((d) => (d.leader[0][0].content = { kind: 'rest' }))).toBeUndefined(); // no rests in the leader
     expect(damaged((d) => (d.leader[0][0].content.pitch.alter = 3))).toBeUndefined();
     expect(damaged((d) => (d.leader[0][0].content.tiedToNext = 'no'))).toBeUndefined();
-    expect(damaged((d) => (d.stale = true, d.generated = false))).toBeUndefined();
-    expect(damaged((d) => (d.generated = 1))).toBeUndefined();
   });
 
   it('drops a follower that is not the answer to the leader, or that is not where the layout says', () => {
     expect(damaged((d) => (d.follower[3][0].content.pitch.step = (d.follower[3][0].content.pitch.step + 1) % 7))).toBeUndefined();
     expect(damaged((d) => (d.follower[0][0].content = { kind: 'empty' }))).toBeUndefined(); // the entry rest
-    expect(damaged((d) => (d.follower[2][0].content = { kind: 'empty' }))).toBeUndefined(); // generated, yet a canonic cell is empty
+    expect(damaged((d) => (d.follower[2][0].content = { kind: 'empty' }))).toBeUndefined(); // an answer is missing
     expect(damaged((d) => (d.follower[2][0].content = { kind: 'rest' }))).toBeUndefined();
-    const notYet = JSON.parse(JSON.stringify(serializeCanon(make())));
-    notYet.follower[2][0].content = { kind: 'note', pitch: { step: 0, alter: 0, octave: 3 }, tiedToNext: false };
-    expect(parseCanon(notYet)).toBeUndefined(); // a note before "Genera"
+    const partial = JSON.parse(JSON.stringify(serializeCanon(placeNote(make(), { voice: 'leader', bar: 0, cell: 0 }, 28))));
+    partial.follower[3][0].content = { kind: 'note', pitch: { step: 0, alter: 0, octave: 3 }, tiedToNext: false };
+    expect(parseCanon(partial)).toBeUndefined(); // an answer whose leader note is not written
   });
 
-  it('accepts a changed accidental (a remark), and a stale follower that no longer matches', () => {
-    expect(damaged((d) => (d.follower[3][0].content.pitch.alter = 1))).toBeDefined();
-    expect(damaged((d) => ((d.leader[3][0].content.pitch.step = 5), (d.stale = true)))).toBeDefined();
+  it('accepts a changed accidental (an override), and reads old saves of the "Genera" time', () => {
+    const changed = damaged((d) => (d.follower[3][0].content.pitch.alter = 1));
+    expect(changed?.overrides).toHaveLength(1);
+    // saved when the follower was out of date or never generated: derived again, whatever it held
+    const old = damaged((d) => ((d.leader[3][0].content.pitch.step = 5), (d.stale = true), (d.generated = true)));
+    expect(old).toBeDefined();
+    expect(cellAt(old as CanonEditorState, { voice: 'follower', bar: 4, cell: 0 })?.content).toMatchObject({ kind: 'note', pitch: { step: 5, octave: 3 } });
+    expect(damaged((d) => ((d.generated = false), (d.stale = false), (d.follower[2][0].content = { kind: 'empty' })))).toBeDefined();
+    // up-to-date old saves carry the two flags and still load
+    expect(damaged((d) => ((d.generated = true), (d.stale = false)))).toBeDefined();
   });
 
   it('refuses ties where the editor makes none', () => {
     expect(damaged((d) => (d.leader[1][0].content.tiedToNext = true))).toBeUndefined(); // whole level
     const florid = JSON.parse(JSON.stringify(serializeCanon(make({ level: 'florid' }))));
+    florid.generated = false; // an old save: the follower is derived again, only the ties are in question
     florid.leader[1] = [
       { duration: { numerator: 1, denominator: 2 }, content: { kind: 'note', pitch: { step: 0, alter: 0, octave: 4 }, tiedToNext: false } },
       { duration: { numerator: 1, denominator: 2 }, content: { kind: 'note', pitch: { step: 1, alter: 0, octave: 4 }, tiedToNext: true } },

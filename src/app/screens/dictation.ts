@@ -9,6 +9,7 @@ import { FAMOUS_MELODIES, UNITS_PER_SEMIBREVE, checkDictation, famousMelody, gen
 import type { Screen } from '../context';
 import { h } from '../dom';
 import { icon, type IconName } from '../icons';
+import { canRedo, canUndo, emptyHistory, record, redo, undo, type History } from '../editor/history';
 import { hitTest, locateCell } from '../editor/hit';
 import {
   cellAt,
@@ -79,14 +80,14 @@ export const dictationScreen: Screen = (context) => {
   let setup = randomChoice(Math.floor(Math.random() * 1_000_000_000));
   let melody: Melody;
   let state: EditorState;
-  let history: EditorState[] = [];
+  let hist: History<EditorState> = emptyHistory();
   let selected: CellRef | undefined;
   let result: ReturnType<typeof checkDictation> | undefined;
   let plays = 0;
   let playing = false;
   /** History length just after the answer was shown: while it is at least this long the work is not the user's. */
   let revealedDepth: number | undefined;
-  const revealedOn = (): boolean => revealedDepth !== undefined && history.length >= revealedDepth;
+  const revealedOn = (): boolean => revealedDepth !== undefined && hist.past.length >= revealedDepth;
 
   const view = createNotationView(() => updateOverlay(), () => context.settings().sheetView);
   const player = createPlayer(view, () => updateControls(), () => context.settings().playhead);
@@ -119,7 +120,7 @@ export const dictationScreen: Screen = (context) => {
     melody = famous ? famousMelody(famous) : generateMelody({ tonality: tonalityOf(setup.mode, setup.tonic), seed });
     context.update({ tempo: suggestedTempo(melody.values) });
     state = answerFor(melody, staffTonality());
-    history = [];
+    hist = emptyHistory();
     selected = refOfEventIndex(state, 1, 0);
     result = undefined;
     assisted = false;
@@ -131,7 +132,7 @@ export const dictationScreen: Screen = (context) => {
 
   function commit(next: EditorState): void {
     if (next === state) return;
-    history = [...history, state];
+    hist = record(hist, state);
     state = next;
     result = undefined;
     redraw();
@@ -156,6 +157,7 @@ export const dictationScreen: Screen = (context) => {
     const full = sum(melody.rhythm[1] ?? melody.rhythm[0] ?? [UNITS_PER_SEMIBREVE]);
     view.show(
       buildNotation([{ events: notationOf(), clef: 'treble' }], staffTonality(), {
+        numberMeasures: true,
         measureLength: duration(full, UNITS_PER_SEMIBREVE),
         firstMeasureLength: duration(sum(melody.rhythm[0] ?? [UNITS_PER_SEMIBREVE]), UNITS_PER_SEMIBREVE),
       }),
@@ -230,7 +232,6 @@ export const dictationScreen: Screen = (context) => {
   }
 
   // ---- tools
-  const tool = (label: string, action: () => void) => h('button', { class: 'tool', onclick: action }, label);
   /** A tool drawn as an icon; the name is for screen readers and the tooltip. */
   const iconTool = (name: IconName, label: string, action: () => void) =>
     h('button', { class: 'tool', 'aria-label': label, title: label, onclick: action }, icon(name));
@@ -247,17 +248,21 @@ export const dictationScreen: Screen = (context) => {
   const sharp = iconTool('sharp', '♯', edit((ref) => setAccidental(state, ref, 'sharp')));
   const natural = iconTool('natural', '♮', edit((ref) => setAccidental(state, ref, 'natural')));
   const flat = iconTool('flat', '♭', edit((ref) => setAccidental(state, ref, 'flat')));
-  const clearButton = tool(it.dictation.tools.clear, () => selected && !locked(selected) && commit(clearCell(state, selected)));
-  const undoButton = iconTool('undo', it.dictation.tools.undo, () => {
-    const previous = history.at(-1);
-    if (!previous) return;
-    history = history.slice(0, -1);
-    state = previous;
-    // undoing back past the solution ends it; otherwise the next edit would bring the history back to its length and the solution would be "on" again
-    if (revealedDepth !== undefined && history.length < revealedDepth) revealedDepth = undefined;
+  const clearButton = iconTool('clear', it.dictation.tools.clear, () => selected && !locked(selected) && commit(clearCell(state, selected)));
+  const goTo = (step: { history: History<EditorState>; state: EditorState } | undefined): void => {
+    if (!step) return;
+    hist = step.history;
+    state = step.state;
+    // undoing back past the solution ends it (and it cannot be redone: it would count as the user's work); otherwise the next edit would bring the history back to its length and the solution would be "on" again
+    if (revealedDepth !== undefined && hist.past.length < revealedDepth) {
+      revealedDepth = undefined;
+      hist = { past: hist.past, future: [] };
+    }
     result = undefined;
     redraw();
-  });
+  };
+  const undoButton = iconTool('undo', it.dictation.tools.undo, () => goTo(undo(hist, state)));
+  const redoButton = iconTool('redo', it.dictation.tools.redo, () => goTo(redo(hist, state)));
   const listen = transportButton('play', it.dictation.listen, playMelody);
   const listenMine = transportButton('playPart', it.dictation.listenMine, playMine);
   listenMine.hidden = true;
@@ -271,7 +276,8 @@ export const dictationScreen: Screen = (context) => {
     const note_ = selectedNote();
     for (const button of [up, down, sharp, natural, flat]) button.disabled = !note_;
     clearButton.disabled = !selected || locked(selected) || cellAt(state, selected)?.content.kind === 'empty';
-    undoButton.disabled = history.length === 0;
+    undoButton.disabled = !canUndo(hist);
+    redoButton.disabled = !canRedo(hist) || revealedOn();
     checkButton.disabled = !complete() || revealedOn();
     revealedNote.hidden = !revealedOn();
     veil.hidden = !revealedOn();
@@ -307,7 +313,7 @@ export const dictationScreen: Screen = (context) => {
     });
     selected = undefined;
     commit(next);
-    revealedDepth = history.length;
+    revealedDepth = hist.past.length;
     redraw();
   }
 
@@ -449,7 +455,7 @@ export const dictationScreen: Screen = (context) => {
     h('section', { class: 'card' }, h('div', { class: 'sheet' }, view.mount(overlay, player.playhead), veil), sourceLine, h('p', { class: 'muted small' }, it.dictation.hint)),
     h('div', { class: 'play-row' }, h('div', { class: 'chips play' }, listen, listenMine, pauseButton, stopButton), tempoControl(context, 'tempo', false)),
     playsLine,
-    h('section', { class: 'card' }, h('div', { class: 'tools' }, up, down, sharp, natural, flat, clearButton, undoButton)),
+    h('section', { class: 'card' }, h('div', { class: 'tools' }, up, down, sharp, natural, flat, clearButton, undoButton, redoButton)),
     h('div', { class: 'actions' }, newButton, revealButton),
     h('div', { class: 'actions' }, checkButton),
     revealedNote,

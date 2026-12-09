@@ -4,6 +4,7 @@
  * (four voices, first species, `keepRegister` so the melody stays where the generator put it); the melodies and the solution
  * come from the worker (`generator/jobs.ts`).
  */
+import { canRedo, canUndo, emptyHistory, record, redo, undo, type History } from '../editor/history';
 import { cantusFirmusOf, key, metre as makeMetre, midi, playbackEvents, toSeconds, type Metre, type Pitch, type PitchClass, type Voice } from '../../core';
 import { generateHarmonyMelody, generateMeasuredMelody, melodyExercise, type HarmonyMelody } from '../../generator';
 import { analysisLine, checkHarmony, scoreHarmony, type Severity, type Violation } from '../../rules';
@@ -103,14 +104,14 @@ export const harmonyScreen: Screen = (context) => {
   let metre: Metre = resumed?.cantus.metre ?? makeMetre(4);
   let state: EditorState = resumed && filledCount(resumed) > 0 ? resumed : editorFor(quickMelody(scale, tonic, voice, randomSeed(), metre));
   const kept = resumed !== undefined && filledCount(resumed) > 0;
-  let history: EditorState[] = [];
+  let hist: History<EditorState> = emptyHistory();
   let selected: CellRef | undefined;
   let findings: { violations: Violation[]; score: number; passed: boolean; lost: string[]; chords: string } | undefined;
   let playing = false;
   let solutionDepth: number | undefined;
   /** The famous melody shown last, so it does not come twice in a row. */
   let lastFamous: string | undefined;
-  const solutionOn = (): boolean => solutionDepth !== undefined && history.length >= solutionDepth;
+  const solutionOn = (): boolean => solutionDepth !== undefined && hist.past.length >= solutionDepth;
 
   const view = createNotationView(() => updateOverlay(), () => context.settings().sheetView);
   const player = createPlayer(view, () => updateControls(), () => context.settings().playhead);
@@ -128,7 +129,7 @@ export const harmonyScreen: Screen = (context) => {
   // ---- changing the state
   function commit(next: EditorState): void {
     if (next === state) return;
-    history = [...history, state];
+    hist = record(hist, state);
     state = next;
     findings = undefined;
     say();
@@ -139,7 +140,7 @@ export const harmonyScreen: Screen = (context) => {
     stopPlayback();
     player.stop();
     state = next;
-    history = [];
+    hist = emptyHistory();
     solutionDepth = undefined;
     selected = undefined;
     findings = undefined;
@@ -263,8 +264,8 @@ export const harmonyScreen: Screen = (context) => {
 
   function redraw(): void {
     // a solution on the page is not saved as the user's work: what was there before it is kept
-    saveHarmonyWork(localStorage, solutionOn() ? (history[(solutionDepth as number) - 1] ?? state) : state);
-    view.show(buildNotation(sources(), state.cantus.tonality, notationOptionsOf(state)), marks());
+    saveHarmonyWork(localStorage, solutionOn() ? (hist.past[(solutionDepth as number) - 1] ?? state) : state);
+    view.show(buildNotation(sources(), state.cantus.tonality, { ...notationOptionsOf(state), numberMeasures: true }), marks());
     const source = state.cantus.source;
     sourceLine.textContent =
       source.kind === 'generated' ? `${it.exercise.source}: ${it.exercise.generated}, ${it.exercise.seed} ${source.seed}` : `${it.exercise.source}: ${localAuthor(source.author)}, ${source.work}${source.location ? `, ${localLocation(source.location)}` : ''}`;
@@ -295,7 +296,6 @@ export const harmonyScreen: Screen = (context) => {
   }
 
   // ---- the tools
-  const tool = (label: string, action: () => void) => h('button', { class: 'tool', onclick: action }, label);
   const iconTool = (name: IconName, label: string, action: () => void) => h('button', { class: 'tool', 'aria-label': label, title: label, onclick: action }, icon(name));
   const selectedNote = () => (selected && cellAt(state, selected)?.content.kind === 'note' ? selected : undefined);
   const edit = (change: (ref: CellRef) => EditorState) => () => {
@@ -310,23 +310,28 @@ export const harmonyScreen: Screen = (context) => {
   const sharp = iconTool('sharp', it.exercise.tools.sharp, edit((ref) => setAccidental(state, ref, 'sharp')));
   const natural = iconTool('natural', it.exercise.tools.natural, edit((ref) => setAccidental(state, ref, 'natural')));
   const flat = iconTool('flat', it.exercise.tools.flat, edit((ref) => setAccidental(state, ref, 'flat')));
-  const clearButton = tool(it.exercise.tools.clear, () => selected && commit(clearCell(state, selected)));
-  const undoButton = iconTool('undo', it.exercise.tools.undo, () => {
-    const previous = history.at(-1);
-    if (!previous) return;
-    history = history.slice(0, -1);
-    state = previous;
-    // undoing back past the solution ends it; otherwise the next edit would bring the history back to its length and the solution would be "on" again
-    if (solutionDepth !== undefined && history.length < solutionDepth) solutionDepth = undefined;
+  const clearButton = iconTool('clear', it.exercise.tools.clear, () => selected && commit(clearCell(state, selected)));
+  const goTo = (step: { history: History<EditorState>; state: EditorState } | undefined): void => {
+    if (!step) return;
+    hist = step.history;
+    state = step.state;
+    // undoing back past the solution ends it (and it cannot be redone: it would count as the user's work); otherwise the next edit would bring the history back to its length and the solution would be "on" again
+    if (solutionDepth !== undefined && hist.past.length < solutionDepth) {
+      solutionDepth = undefined;
+      hist = { past: hist.past, future: [] };
+    }
     findings = undefined;
     redraw();
-  });
+  };
+  const undoButton = iconTool('undo', it.exercise.tools.undo, () => goTo(undo(hist, state)));
+  const redoButton = iconTool('redo', it.exercise.tools.redo, () => goTo(redo(hist, state)));
 
   function updateControls(): void {
     const note = selectedNote();
     for (const button of [up, down, sharp, natural, flat]) button.disabled = !note;
     clearButton.disabled = !selected || cellAt(state, selected)?.content.kind === 'empty';
-    undoButton.disabled = history.length === 0;
+    undoButton.disabled = !canUndo(hist);
+    redoButton.disabled = !canRedo(hist) || solutionOn();
     checkButton.disabled = !isComplete(state) || solutionOn();
     solutionNote.hidden = !solutionOn();
     veil.hidden = !solutionOn();
@@ -380,7 +385,7 @@ export const harmonyScreen: Screen = (context) => {
         for (const written of counterpointVoices(next)) next = writeVoice(next, solved.exercise.voices[written] as Voice, written);
         selected = undefined;
         commit(next);
-        solutionDepth = history.length;
+        solutionDepth = hist.past.length;
         redraw();
       },
     );
@@ -526,7 +531,7 @@ export const harmonyScreen: Screen = (context) => {
   body.append(
     h('details', { class: 'card' }, h('summary', {}, it.harmony.setup), row(it.harmony.givenVoice, voiceSelect), row(it.harmony.scale, scaleSelect), row(it.exercise.tonic, tonicSelect), row(it.harmony.metre, metreSelect), row(it.harmony.upbeat, upbeatSelect)),
     h('section', { class: 'card' }, h('div', { class: 'sheet' }, view.mount(overlay, player.playhead), veil), sourceLine, h('p', { class: 'muted small' }, it.harmony.hint)),
-    h('section', { class: 'card' }, h('div', { class: 'tools' }, up, down, sharp, natural, flat, clearButton, undoButton)),
+    h('section', { class: 'card' }, h('div', { class: 'tools' }, up, down, sharp, natural, flat, clearButton, undoButton, redoButton)),
     h('div', { class: 'play-row' }, h('div', { class: 'chips play' }, playAll, playWritten, pauseButton, stopButton), tempoControl(context, 'tempo', false, tempoUnitAccess(context, () => 'harmony'))),
     h('div', { class: 'actions' }, h('button', { class: 'chip', onclick: newRandomMelody }, it.harmony.newMelody), solutionButton),
     h('div', { class: 'actions' }, checkButton),

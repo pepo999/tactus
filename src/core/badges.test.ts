@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { appendEntry, doingWell, type ProgressEntry } from './progress';
-import { addThemeTime, awardBadges, counterpointPoints, PARNASSUM_POINTS, COUNTERPOINT_MAX_POINTS, HIPPIE_SECONDS, badgeSlots, currentStreak, dayStreak, EMPTY_BADGES, isPerfect, parseBadgeState, streakAtEnd, tierKey, type BadgeState } from './badges';
+import { addThemeTime, awardBadges, counterpointPoints, PARNASSUM_POINTS, COUNTERPOINT_MAX_POINTS, HIPPIE_SECONDS, badgeSlots, currentStreak, dayStreak, intervalStreak, EMPTY_BADGES, isPerfect, parseBadgeState, streakAtEnd, tierKey, type BadgeState } from './badges';
 
 const DAY = 24 * 3600_000;
 const at = (day: number, hour = 10): number => new Date(2026, 0, 1 + day, hour).getTime();
@@ -167,5 +167,18 @@ describe('fun badges', () => {
     // 39 points earn nothing
     const short = awardBadges([entry({ skill: first })], entry({ skill: first }), state, at(0, 9));
     expect(short.awarded.map((a) => a.slot.id)).not.toContain('fun/parnassum');
+  });
+});
+
+describe('interval streak', () => {
+  it('is the streak the intervals badge counts, one for each family', () => {
+    const right = (skill: string) => entry({ skill, score: 100, passed: true });
+    const wrong = (skill: string) => entry({ skill, score: 0, passed: false });
+    const log = [right('intervals:melodic'), right('intervals:melodic'), wrong('intervals:melodic'), right('intervals:melodic'), right('intervals:melodic'), right('intervals:melodic'), right('intervals:harmonic')];
+    expect(intervalStreak(log, 'melodic')).toBe(3);
+    expect(intervalStreak(log, 'harmonic')).toBe(1);
+    expect(intervalStreak([], 'melodic')).toBe(0);
+    const slot = badgeSlots().find((s) => s.skill === 'intervals:melodic')!;
+    expect(intervalStreak(log, 'melodic')).toBe(currentStreak(slot, log, EMPTY_BADGES, 0));
   });
 });

@@ -1,4 +1,4 @@
-import { applySound, setTuning } from './audio';
+import { applySound, setMasterVolume, setTuning } from './audio';
 import type { AppContext, Screen } from './context';
 import { loadSettings, saveSettings, type AppSettings } from './settings';
 import { homeScreen } from './screens/home';
@@ -28,6 +28,7 @@ import './style.css';
 const root = document.getElementById('app') as HTMLElement;
 let settings: AppSettings = loadSettings(localStorage);
 setTuning(settings.tuning);
+setMasterVolume(settings.masterVolume);
 
 function applyTheme(): void {
   const { id, variables } = THEMES[settings.theme];
@@ -62,6 +63,7 @@ const context: AppContext = {
     applyTheme();
     if (change.sound) applySound(settings.sound);
     if (change.tuning !== undefined) setTuning(settings.tuning);
+    if (change.masterVolume !== undefined) setMasterVolume(settings.masterVolume);
   },
   open(screen: Screen) {
     const element = screen(context);

@@ -193,3 +193,42 @@ export function doingWell(log: readonly ProgressEntry[], skill: string, rule: Do
   const mean = last.reduce((sum, entry) => sum + entry.score, 0) / last.length;
   return mean > rule.pass ? { mean } : undefined;
 }
+
+// ---------------------------------------------------------------- the counterpoint card of the progress page
+
+export type ProgressFamily = 'counterpoint' | 'tonal';
+
+/** What the counterpoint card of "I miei progressi" shows: the style (the skill's family), the species and the voices. `t` is when the user chose it. */
+export interface CounterpointChoice {
+  readonly family: ProgressFamily;
+  readonly species: string;
+  readonly voices: string;
+  readonly t: number;
+}
+
+/** Reads a saved choice strictly: anything not exactly of this shape is dropped. */
+export function parseCounterpointChoice(data: unknown): CounterpointChoice | undefined {
+  if (typeof data !== 'object' || data === null) return undefined;
+  const { family, species, voices, t } = data as Record<string, unknown>;
+  if (family !== 'counterpoint' && family !== 'tonal') return undefined;
+  if (typeof species !== 'string' || !['1', '2', '3', '4', '5'].includes(species)) return undefined;
+  if (typeof voices !== 'string' || !['2', '3', '4'].includes(voices)) return undefined;
+  if (typeof t !== 'number' || !Number.isFinite(t)) return undefined;
+  return { family, species, voices, t };
+}
+
+/**
+ * What the card shows when the page opens: the combination the user last chose there, unless a counterpoint exercise was
+ * recorded after it (the last exercise made wins), else the last exercise of the style in use, else first species in two voices.
+ */
+export function initialCounterpointChoice(
+  log: readonly ProgressEntry[],
+  chosen: CounterpointChoice | undefined,
+  styleFamily: ProgressFamily,
+): { family: ProgressFamily; species: string; voices: string } {
+  const lastAny = [...log].reverse().find((entry) => entry.skill.startsWith('counterpoint:') || entry.skill.startsWith('tonal:'));
+  if (chosen && (!lastAny || chosen.t >= lastAny.t)) return { family: chosen.family, species: chosen.species, voices: chosen.voices };
+  const lastOfStyle = [...log].reverse().find((entry) => entry.skill.startsWith(`${styleFamily}:`));
+  const [, species = '1', voices = '2'] = (lastOfStyle?.skill ?? `${styleFamily}:1:2`).split(':');
+  return { family: styleFamily, species, voices };
+}

@@ -29,6 +29,13 @@ export type IconName =
   | 'arrowDown'
   | 'chevronDown'
   | 'undo'
+  | 'redo'
+  | 'restSemibreve'
+  | 'restMinim'
+  | 'restCrotchet'
+  | 'restQuaver'
+  | 'tie'
+  | 'clear'
   | 'save'
   | 'medal'
   | 'peace'
@@ -138,6 +145,15 @@ const DRAWINGS: Readonly<Record<IconName, () => string>> = {
   save: () => `<path d="M4.5 3.5h12l3 3v14h-15Z"/><path d="M8 3.5v5h7v-5M7.5 20.5v-6.5h9v6.5"/>`,
   trash: () => `<path d="M4 6.5h16M9.5 6.5V4h5v2.5M6.5 6.5l1 14h9l1-14M10 10.5v6M14 10.5v6"/>`,
   undo: () => `<path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/>`,
+  // the mirror image of undo
+  redo: () => `<path d="M15 14l5-5-5-5"/><path d="M20 9H9.5a5.5 5.5 0 0 0 0 11H13"/>`,
+  // rests: the semibreve rest hangs from a line, the minim rest sits on it (both drawn filled); the crotchet rest is the zigzag; the quaver rest a dot with a flag
+  restSemibreve: () => `<path d="M3.5 9h17"/><rect x="8" y="9" width="8" height="4" fill="currentColor"/>`,
+  restMinim: () => `<path d="M3.5 15h17"/><rect x="8" y="11" width="8" height="4" fill="currentColor"/>`,
+  restCrotchet: () => `<path d="M10.5 3.5 15 9l-4.5 5 4.5 4.5c-3.200-1-5.200 1.200-3 3"/>`,
+  restQuaver: () => `<circle cx="9" cy="8" r="1.800" fill="currentColor"/><path d="M9 9.500c2.500.5 4 0 5-2.500L9.500 21"/>`,
+  tie: () => `<path d="M3.500 10c2 7 15 7 17 0"/>`,
+  clear: () => `<path d="M8 20h12M5.500 14.500l8-8 5 5-8 8H7.500Z"/><path d="M9 11l5 5"/>`,
   sine: () => `<path d="M2 12C5 3.5 8.5 3.5 12 12s7 8.5 10 0"/>`,
   triangle: () => `<path d="M2 12 7 4.5 17 19.5 22 12"/>`,
   square: () => `<path d="M2 18V6h7v12h6V6h7"/>`,

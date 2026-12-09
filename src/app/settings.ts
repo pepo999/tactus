@@ -3,7 +3,7 @@
  * storage will grow here. Reading is forgiving: damaged or old data falls back
  * to the defaults field by field.
  */
-import { clampTempo, clampTuning, isTempoUnit, type TempoUnit, DEFAULT_METRONOME, DEFAULT_TUNER_SETTINGS, parseTunerSettings, type TunerSettings, DEFAULT_SOUND_SETTINGS, DEFAULT_TEMPO, DEFAULT_TUNING, parseMetronomeSettings, parseSoundSettings, parseUserPresets, type UserPreset, type MetronomeSettings, type SoundSettings } from '../core';
+import { clampTempo, clampTuning, isTempoUnit, type TempoUnit, DEFAULT_METRONOME, DEFAULT_TUNER_SETTINGS, parseTunerSettings, type TunerSettings, DEFAULT_SOUND_SETTINGS, DEFAULT_TEMPO, DEFAULT_TUNING, parseMetronomeSettings, parseSoundSettings, parseUserPresets, clampMasterVolume, DEFAULT_MASTER_VOLUME, parseCounterpointChoice, type CounterpointChoice, type UserPreset, type MetronomeSettings, type SoundSettings } from '../core';
 import { DEFAULT_INTERVAL_TEMPO } from '../ear';
 import { DEFAULT_STYLE, isCounterpointStyle, type CounterpointStyle } from '../rules/style';
 import { DEFAULT_LANGUAGE, detectLanguage, isLanguage, type Language } from './language';
@@ -38,6 +38,10 @@ export interface AppSettings {
   readonly audioBuffer: OutputBuffer;
   /** Sounds the user saved under a name (the settings screen's preset list shows them after the built-in ones). */
   readonly userPresets: readonly UserPreset[];
+  /** The master volume, 0..1 (the default is 6 dB louder than the level before the setting existed; see `core/masterVolume.ts`). */
+  readonly masterVolume: number;
+  /** The counterpoint combination last chosen on the progress page (the last exercise made after it wins again). */
+  readonly progressChoice?: CounterpointChoice;
 }
 
 /** Sent on `document` when the counterpoint style is changed (an open exercise moves to the other style's slot). */
@@ -52,7 +56,7 @@ export type SheetView = 'scroll' | 'full';
 export const SHEET_VIEWS: readonly SheetView[] = ['scroll', 'full'];
 export const DEFAULT_SHEET_VIEW: SheetView = 'scroll';
 
-export const DEFAULT_APP_SETTINGS: AppSettings = { theme: DEFAULT_THEME, sound: DEFAULT_SOUND_SETTINGS, tempo: DEFAULT_TEMPO, tempoUnits: {}, intervalTempo: DEFAULT_INTERVAL_TEMPO, tapOffset: 0, tuning: DEFAULT_TUNING, sheetView: DEFAULT_SHEET_VIEW, metronome: DEFAULT_METRONOME, counterpointStyle: DEFAULT_STYLE, language: DEFAULT_LANGUAGE, tuner: DEFAULT_TUNER_SETTINGS, playhead: true, audioBuffer: 'large', userPresets: [] };
+export const DEFAULT_APP_SETTINGS: AppSettings = { theme: DEFAULT_THEME, sound: DEFAULT_SOUND_SETTINGS, tempo: DEFAULT_TEMPO, tempoUnits: {}, intervalTempo: DEFAULT_INTERVAL_TEMPO, tapOffset: 0, tuning: DEFAULT_TUNING, sheetView: DEFAULT_SHEET_VIEW, metronome: DEFAULT_METRONOME, counterpointStyle: DEFAULT_STYLE, language: DEFAULT_LANGUAGE, tuner: DEFAULT_TUNER_SETTINGS, playhead: true, audioBuffer: 'large', userPresets: [], masterVolume: DEFAULT_MASTER_VOLUME };
 
 export const STORAGE_KEY = 'counterpoint-trainer.settings';
 
@@ -81,6 +85,8 @@ export function parseAppSettings(data: unknown): AppSettings {
     playhead: source.playhead !== false,
     audioBuffer: AUDIO_BUFFERS.find((size) => size === source.audioBuffer) ?? 'large',
     userPresets: parseUserPresets(source.userPresets),
+    masterVolume: clampMasterVolume(source.masterVolume),
+    ...(parseCounterpointChoice(source.progressChoice) ? { progressChoice: parseCounterpointChoice(source.progressChoice) as CounterpointChoice } : {}),
   };
 }
 

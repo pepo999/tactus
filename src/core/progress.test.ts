@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { alreadyRecorded, appendEntry, dailyMeans, hashText, MAX_ENTRIES, parseLog, recentSummary, weakSpots, type ProgressEntry } from './progress';
+import { alreadyRecorded, appendEntry, dailyMeans, hashText, initialCounterpointChoice, parseCounterpointChoice, MAX_ENTRIES, parseLog, recentSummary, weakSpots, type ProgressEntry } from './progress';
 
 const entry = (over: Partial<ProgressEntry> = {}): ProgressEntry => ({
   t: new Date(2026, 0, 5, 10).getTime(), skill: 'counterpoint:1:2', score: 80, passed: true, items: [], errors: [], exercise: 'a', ...over,
@@ -77,5 +77,31 @@ describe('solfeggio extras', () => {
     const day = new Date(2026, 5, 1, 10).getTime();
     const entries = [{ t: day, skill: 's', score: 0, passed: true, items: [], errors: [], exercise: '', errorMs: 40 }, { t: day + 1000, skill: 's', score: 0, passed: true, items: [], errors: [], exercise: '', errorMs: 60 }];
     expect(dailyMeans(entries, (entry) => entry.errorMs ?? 0)[0]?.mean).toBe(50);
+  });
+});
+
+describe('the counterpoint card choice', () => {
+  const choice = (t: number) => ({ family: 'tonal' as const, species: '3', voices: '4', t });
+  const log = [entry({ t: 100, skill: 'counterpoint:2:2' }), entry({ t: 200, skill: 'tonal:5:3' })];
+
+  it('shows the last exercise of the style in use when nothing was chosen', () => {
+    expect(initialCounterpointChoice(log, undefined, 'counterpoint')).toEqual({ family: 'counterpoint', species: '2', voices: '2' });
+    expect(initialCounterpointChoice([], undefined, 'tonal')).toEqual({ family: 'tonal', species: '1', voices: '2' });
+  });
+
+  it('shows what the user chose on the page, if no exercise was made after it', () => {
+    expect(initialCounterpointChoice(log, choice(300), 'counterpoint')).toEqual({ family: 'tonal', species: '3', voices: '4' });
+    expect(initialCounterpointChoice([], choice(1), 'counterpoint')).toEqual({ family: 'tonal', species: '3', voices: '4' });
+  });
+
+  it('gives way to an exercise made later', () => {
+    expect(initialCounterpointChoice(log, choice(150), 'counterpoint')).toEqual({ family: 'counterpoint', species: '2', voices: '2' });
+  });
+
+  it('reads a saved choice strictly', () => {
+    expect(parseCounterpointChoice(choice(5))).toEqual(choice(5));
+    for (const bad of [undefined, null, 'x', { ...choice(1), species: '6' }, { ...choice(1), voices: 2 }, { ...choice(1), family: 'canon' }, { ...choice(1), t: 'now' }, { ...choice(1), t: Infinity }]) {
+      expect(parseCounterpointChoice(bad)).toBeUndefined();
+    }
   });
 });

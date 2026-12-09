@@ -162,6 +162,12 @@ export function currentStreak(slot: BadgeSlot, log: readonly ProgressEntry[], st
   return streakAtEnd(entries, slot.kind === 'perfect' ? isPerfect : slot.kind === 'clean' ? isClean : (entry) => entry.passed);
 }
 
+/** The current streak of right answers in melodic or harmonic interval recognition: the very number the `intervals` badge counts (one streak for each family). */
+export function intervalStreak(log: readonly ProgressEntry[], family: 'melodic' | 'harmonic'): number {
+  const slot = badgeSlots().find((candidate) => candidate.kind === 'intervals' && candidate.skill === `intervals:${family}`) as BadgeSlot;
+  return currentStreak(slot, log, EMPTY_BADGES, 0);
+}
+
 export interface Earned {
   readonly slot: BadgeSlot;
   readonly tier: BadgeTier;

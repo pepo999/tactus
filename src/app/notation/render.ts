@@ -151,6 +151,18 @@ export function renderNotation(container: HTMLElement, model: NotationModel, opt
         stave.setContext(context).draw();
         return stave;
       });
+      const number = model.measureNumbers?.[measure];
+      if (number !== undefined && number !== null && staves[0]) {
+        // above the top staff, after the clef and key of the first bar of a system, so it never meets them; muted
+        const stave = staves[0];
+        const group = context.openGroup('measure-number');
+        context.setFont('Hanken Grotesk, sans-serif', 10, 'normal');
+        context.setFillStyle(colors.ink);
+        context.fillText(String(number), (isFirst ? stave.getNoteStartX() : stave.getX()) + 3, stave.getYForLine(0) - 12);
+        context.closeGroup();
+        group.setAttribute('opacity', '0.6');
+        group.setAttribute('pointer-events', 'none');
+      }
       const first = staves[0];
       const last = staves[staves.length - 1];
       if (first && last && staves.length > 1) {

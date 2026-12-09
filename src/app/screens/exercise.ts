@@ -27,6 +27,7 @@ import {
 import { playNotes, stopPlayback } from '../audio';
 import { errorRules, fingerprintOf, recordFirstCheck, suggestionCount } from '../progressStore';
 import { createPlayer, transportButton } from '../player';
+import { canRedo, canUndo, emptyHistory, record, redo, undo, type History } from '../editor/history';
 import { createVeil, solutionColor } from '../solutionVeil';
 import type { Screen } from '../context';
 import { h } from '../dom';
@@ -133,7 +134,7 @@ export function exerciseScreen(initialSpecies: Species = 1, initialVoices: 2 | 3
     // a new exercise starts with a cantus firmus at once (quick to make); with more voices it is replaced, after the check that it
     // can be completed, as soon as the worker has it (see the end of this screen)
     let state: EditorState = resumed?.editor ?? createEditor(generateCantus(tonalityOf(setup.mode, setup.tonic), length, seed, style), species, arrangement());
-    let history: EditorState[] = [];
+    let hist: History<EditorState> = emptyHistory();
     let selected: CellRef | undefined;
     let findings: { violations: Violation[]; score: number; passed: boolean; lost: string[] } | { unsupported: true } | undefined;
     let playing = false; // true while the player plays (kept for the guards below)
@@ -141,7 +142,7 @@ export function exerciseScreen(initialSpecies: Species = 1, initialVoices: 2 | 3
     let noteValue = 4;
     /** Length of the history just after a solution was shown: while it is at least this long, the work is the solver's, not the user's. */
     let solutionDepth: number | undefined;
-    const solutionOn = (): boolean => solutionDepth !== undefined && history.length >= solutionDepth;
+    const solutionOn = (): boolean => solutionDepth !== undefined && hist.past.length >= solutionDepth;
 
     const view = createNotationView(() => updateOverlay(), () => context.settings().sheetView);
     const player = createPlayer(view, () => updateControls(), () => context.settings().playhead);
@@ -160,7 +161,7 @@ export function exerciseScreen(initialSpecies: Species = 1, initialVoices: 2 | 3
     // ---- changing the state
     function commit(next: EditorState): void {
       if (next === state) return;
-      history = [...history, state];
+      hist = record(hist, state);
       state = next;
       findings = undefined;
       say();
@@ -192,7 +193,7 @@ export function exerciseScreen(initialSpecies: Species = 1, initialVoices: 2 | 3
       stopPlayback();
       player.stop();
       state = next;
-      history = [];
+      hist = emptyHistory();
       solutionDepth = undefined;
       selected = undefined;
       findings = undefined;
@@ -318,9 +319,9 @@ export function exerciseScreen(initialSpecies: Species = 1, initialVoices: 2 | 3
 
     function redraw(): void {
       // a solution on the page is not saved as the user's work: what was there before it is kept
-      work = saveWorkSlot(localStorage, work, { editor: solutionOn() ? (history[(solutionDepth as number) - 1] ?? state) : state }, style).slots;
+      work = saveWorkSlot(localStorage, work, { editor: solutionOn() ? (hist.past[(solutionDepth as number) - 1] ?? state) : state }, style).slots;
       const tonality = state.cantus.tonality;
-      view.show(buildNotation(sources(), tonality), marks());
+      view.show(buildNotation(sources(), tonality, { numberMeasures: true }), marks());
       sourceLine.textContent =
         state.cantus.source.kind === 'generated'
           ? `${it.exercise.source}: ${it.exercise.generated}, ${it.exercise.seed} ${state.cantus.source.seed}`
@@ -357,7 +358,6 @@ export function exerciseScreen(initialSpecies: Species = 1, initialVoices: 2 | 3
     }
 
     // ---- the tools
-    const tool = (label: string, action: () => void) => h('button', { class: 'tool', onclick: action }, label);
     /** A tool drawn as an icon; the name is for screen readers and the tooltip. */
     const iconTool = (name: IconName, label: string, action: () => void) =>
       h('button', { class: 'tool', 'aria-label': label, title: label, onclick: action }, icon(name));
@@ -375,19 +375,29 @@ export function exerciseScreen(initialSpecies: Species = 1, initialVoices: 2 | 3
   const sharp = iconTool('sharp', it.exercise.tools.sharp, edit((ref) => setAccidental(state, ref, 'sharp')));
   const natural = iconTool('natural', it.exercise.tools.natural, edit((ref) => setAccidental(state, ref, 'natural')));
   const flat = iconTool('flat', it.exercise.tools.flat, edit((ref) => setAccidental(state, ref, 'flat')));
-  const restButton = tool(it.exercise.tools.rest, () => selected && commit(setRest(state, selected, noteValue)));
-  const tieButton = tool(it.exercise.tools.tie, () => selected && commit(toggleTie(state, selected)));
-  const clearButton = tool(it.exercise.tools.clear, () => selected && commit(clearCell(state, selected)));
-  const undoButton = iconTool('undo', it.exercise.tools.undo, () => {
-    const previous = history.at(-1);
-    if (!previous) return;
-    history = history.slice(0, -1);
-    state = previous;
-    // undoing back past the solution ends it; otherwise the next edit would bring the history back to its length and the solution would be "on" again
-    if (solutionDepth !== undefined && history.length < solutionDepth) solutionDepth = undefined;
+  const restButton = iconTool('restMinim', it.exercise.tools.rest, () => selected && commit(setRest(state, selected, noteValue)));
+  const tieButton = iconTool('tie', it.exercise.tools.tie, () => selected && commit(toggleTie(state, selected)));
+  const clearButton = iconTool('clear', it.exercise.tools.clear, () => selected && commit(clearCell(state, selected)));
+  /** The rest drawn on the button is the one the species writes: a semibreve in species 1, minim in 2 and 4, crotchet in 3; in species 5 the rest of the chosen value (only a minim or a crotchet rest can be written, so the button is disabled for the other two). */
+  const REST_ICONS: Readonly<Record<Species, IconName>> = { 1: 'restSemibreve', 2: 'restMinim', 3: 'restCrotchet', 4: 'restMinim', 5: 'restMinim' };
+  function restIcon(): IconName {
+    const sp = speciesOfVoice(state, selected?.voice);
+    return sp === 5 ? (noteValue === 8 ? 'restSemibreve' : noteValue === 2 ? 'restCrotchet' : noteValue === 1 ? 'restQuaver' : 'restMinim') : REST_ICONS[sp];
+  }
+  const goTo = (step: { history: History<EditorState>; state: EditorState } | undefined): void => {
+    if (!step) return;
+    hist = step.history;
+    state = step.state;
+    // undoing back past the solution ends it (and the solution cannot be redone: it would count as the user's work); otherwise the next edit would bring the history back to its length and the solution would be "on" again
+    if (solutionDepth !== undefined && hist.past.length < solutionDepth) {
+      solutionDepth = undefined;
+      hist = { past: hist.past, future: [] };
+    }
     findings = undefined;
     redraw();
-  });
+  };
+  const undoButton = iconTool('undo', it.exercise.tools.undo, () => goTo(undo(hist, state)));
+  const redoButton = iconTool('redo', it.exercise.tools.redo, () => goTo(redo(hist, state)));
 
   /** Species 5: the user chooses the value of the notes, here, instead of a rhythm for the bar. */
   /** The note values as notes (a semibreve, a minim, a crotchet, a quaver), not as words; the word is the tooltip. */
@@ -410,10 +420,12 @@ export function exerciseScreen(initialSpecies: Species = 1, initialVoices: 2 | 3
   function updateControls(): void {
     const note = selectedNote();
     for (const button of [up, down, sharp, natural, flat]) button.disabled = !note;
-    restButton.disabled = !selected || !canRest(state, selected);
+    restButton.disabled = !selected || !canRest(state, selected) || (speciesOfVoice(state, selected.voice) === 5 && (noteValue === 8 || noteValue === 1));
     tieButton.disabled = !selected || !canTie(state, selected);
     clearButton.disabled = !selected || cellAt(state, selected)?.content.kind === 'empty';
-    undoButton.disabled = history.length === 0;
+    undoButton.disabled = !canUndo(hist);
+    redoButton.disabled = !canRedo(hist) || solutionOn();
+    restButton.replaceChildren(icon(restIcon()));
     checkButton.disabled = !isComplete(state) || solutionOn();
     tempoBox?.dispatchEvent(new Event(TEMPO_UNIT_REFRESH));
     solutionNote.hidden = !solutionOn();
@@ -495,7 +507,7 @@ export function exerciseScreen(initialSpecies: Species = 1, initialVoices: 2 | 3
         for (const voice of counterpointVoices(next)) next = writeVoice(next, solved.exercise.voices[voice] as Voice, voice);
         selected = undefined;
         commit(next);
-        solutionDepth = history.length;
+        solutionDepth = hist.past.length;
         redraw();
       },
       true,
@@ -644,7 +656,8 @@ export function exerciseScreen(initialSpecies: Species = 1, initialVoices: 2 | 3
       onchange: (event) => {
         const value = (event.target as HTMLSelectElement).value as 'above' | 'below';
         position = value;
-        startOver(createEditor(state.cantus, species, arrangement()));
+        // in the tonal setting the cantus firmus may be completable above and not below: keep it only if it can be completed
+        keepOrRegenerate();
       },
     },
     option('above', it.exercise.above),
@@ -808,7 +821,7 @@ export function exerciseScreen(initialSpecies: Species = 1, initialVoices: 2 | 3
     ),
     h('section', { class: 'card' }, h('div', { class: 'sheet' }, view.mount(overlay, player.playhead), veil), sourceLine, h('p', { class: 'muted small' }, it.exercise.hint)),
     h('section', { class: 'card' },
-      h('div', { class: 'tools' }, up, down, sharp, natural, flat, restButton, tieButton, clearButton, undoButton),
+      h('div', { class: 'tools' }, up, down, sharp, natural, flat, restButton, tieButton, clearButton, undoButton, redoButton),
       valueRow,
     ),
     h('div', { class: 'play-row' }, h('div', { class: 'chips play' }, playAll, playCounterpoint, pauseButton, stopButton), tempoBox),

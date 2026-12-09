@@ -2,7 +2,7 @@
  * Interval recognition (melodic, up or down, and harmonic): the app plays two notes and the user picks the interval.
  * The weak intervals (wrongly answered in this session) are asked more often. Progress is not saved yet.
  */
-import { toSeconds } from '../../core';
+import { intervalStreak, toSeconds } from '../../core';
 import {
   INTERVAL_SIZES,
   checkInterval,
@@ -12,7 +12,7 @@ import {
   type IntervalQuestion,
 } from '../../ear';
 import { playNotes, stopPlayback } from '../audio';
-import { recordAnswer } from '../progressStore';
+import { loadProgress, recordAnswer } from '../progressStore';
 import type { Screen } from '../context';
 import { h } from '../dom';
 import { icon } from '../icons';
@@ -81,7 +81,8 @@ export const intervalsScreen = (family: Family): Screen => (context) => {
     feedback.textContent =
       answered === undefined ? '' : checkInterval(question, answered) ? text.right : `${text.wrong}: ${text.names[question.semitones]}`;
     next.hidden = answered === undefined;
-    score.textContent = `${text.score}: ${right}/${asked}`;
+    // the streak is read from the progress log (the one the badge counts), so it survives leaving the page and switching between melodic and harmonic
+    score.textContent = `${text.score}: ${right}/${asked} · ${text.streak}: ${intervalStreak(loadProgress(), family)}`;
   }
 
 
