@@ -316,11 +316,12 @@ input[type='range'] {
 }
 .tools {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(4.2rem, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(3.1rem, 1fr));
   gap: 0.4rem;
 }
 .tool {
   font: inherit;
+  min-height: 2.75rem;
   padding: 0.55rem 0.3rem;
   border: 1px solid var(--border);
   border-radius: var(--radius);
