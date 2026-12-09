@@ -24,10 +24,12 @@ import {
 import {
   cantusFirmusPrefixRules,
   cantusOutlinedTritone,
-  checkCantusFirmus,
   MAX_LEAP_SHARE,
   raisedLeadingTone,
 } from '../rules';
+import { checkCantusFirmusIn } from '../rules/ruleBook';
+import { DEFAULT_STYLE, type CounterpointStyle } from '../rules/style';
+import { MAX_LEAPS, outlinedDissonance, raisedSixth, tonalCantusPrefixRules } from '../rules/tonal/cantusFirmus';
 import { hasSpecies1Solution } from './solver';
 
 export const MIN_CANTUS_LENGTH = 8;
@@ -46,11 +48,13 @@ export interface CantusFirmusOptions {
   /** Number of notes, 8 to 14 (Fux's are 10 to 14). */
   readonly length: number;
   readonly seed: number;
+  /** The rules to follow. Default: modal. */
+  readonly style?: CounterpointStyle;
 }
 
 export class GenerationError extends Error {}
 
-export function generateCantusFirmus({ tonality, length, seed }: CantusFirmusOptions): Exercise {
+export function generateCantusFirmus({ tonality, length, seed, style = DEFAULT_STYLE }: CantusFirmusOptions): Exercise {
   if (!Number.isInteger(length) || length < MIN_CANTUS_LENGTH || length > MAX_CANTUS_LENGTH) {
     throw new RangeError(`Length must be an integer from ${MIN_CANTUS_LENGTH} to ${MAX_CANTUS_LENGTH}, got ${length}`);
   }
@@ -59,36 +63,46 @@ export function generateCantusFirmus({ tonality, length, seed }: CantusFirmusOpt
   const build = (pitches: readonly Pitch[]): Exercise =>
     exercise({ tonality, voices: [cantusFirmus(pitches.map((p) => note(p, WHOLE)))], source });
 
+  const tonal = style === 'tonal';
   const tonic = tonicPitch(tonality);
   const pool = candidatePitches(tonality, tonic);
   const finals = pool.filter((p) => isPitchClass(p, tonicOf(tonality)));
   const penultimates = penultimatePitches(tonality, tonic, pool);
+  // minor: the raised sixth, just before the raised seventh (6-7-1)
+  const raised6 = raisedSixth(tonality);
+  const sixthBelow: Pitch | undefined = tonal && raised6
+    ? { step: raised6.step, alter: raised6.alter, octave: Math.floor((tonic.octave * 7 + tonic.step - 2) / 7) }
+    : undefined;
 
-  const maxLeaps = Math.floor(MAX_LEAP_SHARE * (length - 1));
+  const maxLeaps = tonal ? MAX_LEAPS : Math.floor(MAX_LEAP_SHARE * (length - 1));
+  const prefixRules = tonal ? tonalCantusPrefixRules : cantusFirmusPrefixRules;
+  const outlined = tonal ? outlinedDissonance : cantusOutlinedTritone;
+
   const melody: Pitch[] = [tonic];
   let steps = 0;
 
   function candidatesAt(position: number): readonly Pitch[] {
     if (position === length - 1) return finals;
     if (position === length - 2) return penultimates;
+    if (tonal && position === length - 3 && sixthBelow) return [...pool, sixthBelow];
     return pool;
   }
 
   /** A beginning that can still become a valid cantus firmus. */
   function promising(prefix: Exercise): boolean {
-    if (!cantusFirmusPrefixRules.every((rule) => rule(prefix).length === 0)) return false;
+    if (!prefixRules.every((rule) => rule(prefix).length === 0)) return false;
     if (leapCount(melody) > maxLeaps) return false;
     // An outlined tritone that does not involve the last note can no longer change.
     const lastIndex = melody.length - 1;
-    return cantusOutlinedTritone(prefix).every((v) => v.notes.some((n) => n.eventIndex === lastIndex));
+    return outlined(prefix).every((v) => v.notes.some((n) => n.eventIndex === lastIndex));
   }
 
   /** No errors, no suggestions, and a first-species counterpoint exists above and below. */
   function complete(candidate: Exercise): boolean {
     return (
-      checkCantusFirmus(candidate).length === 0 &&
-      hasSpecies1Solution(candidate, 'above') &&
-      hasSpecies1Solution(candidate, 'below')
+      checkCantusFirmusIn(style, candidate).length === 0 &&
+      hasSpecies1Solution(candidate, 'above', style) &&
+      hasSpecies1Solution(candidate, 'below', style)
     );
   }
 

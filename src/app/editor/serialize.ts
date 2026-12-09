@@ -34,6 +34,8 @@ export interface SavedEditor {
   readonly active?: number;
   /** Harmony: the melody keeps its own register. */
   readonly keepRegister?: boolean;
+  /** Tonal exercises only (it changes what the fifth species allows); absent = modal, as in every older save. */
+  readonly style?: 'tonal';
   readonly tonality: Tonality;
   readonly source: Source;
   /** Harmony with real measures: one chord per beat (see `core/timeSignature.ts`); absent in every other exercise. */
@@ -50,6 +52,7 @@ export function serializeEditor(state: EditorState): SavedEditor {
     cantusVoice: state.cantusVoice,
     active: state.active,
     ...(state.keepRegister ? { keepRegister: true } : {}),
+    ...(state.style === 'tonal' ? { style: 'tonal' as const } : {}),
     tonality: state.cantus.tonality,
     source: state.cantus.source,
     ...(state.cantus.metre ? { metre: state.cantus.metre } : {}),
@@ -60,11 +63,11 @@ export function serializeEditor(state: EditorState): SavedEditor {
 
 // ---------------------------------------------------------------- checking the shape
 
-type Data = Record<string, unknown>;
-const isObject = (value: unknown): value is Data => typeof value === 'object' && value !== null && !Array.isArray(value);
-const isInt = (value: unknown, min: number, max: number): value is number => Number.isInteger(value) && (value as number) >= min && (value as number) <= max;
+export type Data = Record<string, unknown>;
+export const isObject = (value: unknown): value is Data => typeof value === 'object' && value !== null && !Array.isArray(value);
+export const isInt = (value: unknown, min: number, max: number): value is number => Number.isInteger(value) && (value as number) >= min && (value as number) <= max;
 
-function pitchOf(value: unknown): Pitch | undefined {
+export function pitchOf(value: unknown): Pitch | undefined {
   if (!isObject(value) || !isInt(value.step, 0, 6) || !isInt(value.alter, -1, 1) || !isInt(value.octave, 0, 9)) return undefined;
   return { step: value.step as Step, alter: value.alter as Alter, octave: value.octave };
 }
@@ -75,14 +78,14 @@ function pitchClassOk(value: unknown): boolean {
 
 const MODES = ['dorian', 'phrygian', 'lydian', 'mixolydian', 'aeolian', 'ionian'];
 
-function tonalityOf(value: unknown): Tonality | undefined {
+export function tonalityOf(value: unknown): Tonality | undefined {
   if (!isObject(value)) return undefined;
   if (value.kind === 'mode' && typeof value.mode === 'string' && MODES.includes(value.mode) && pitchClassOk(value.final)) return value as unknown as Tonality;
   if (value.kind === 'key' && (value.scale === 'major' || value.scale === 'minor') && pitchClassOk(value.tonic)) return value as unknown as Tonality;
   return undefined;
 }
 
-function sourceOf(value: unknown): Source | undefined {
+export function sourceOf(value: unknown): Source | undefined {
   if (!isObject(value)) return undefined;
   if (value.kind === 'generated' && typeof value.seed === 'number') return { kind: 'generated', seed: value.seed };
   if (value.kind === 'published' && typeof value.author === 'string' && typeof value.work === 'string') {
@@ -92,13 +95,13 @@ function sourceOf(value: unknown): Source | undefined {
 }
 
 /** A length in eighths of a semibreve: 8, 6 (a dotted minim, the last bar of 3/4), 4, 2 or 1. */
-function unitsOf(value: unknown): number | undefined {
+export function unitsOf(value: unknown): number | undefined {
   if (!isObject(value) || !isInt(value.numerator, 1, 8) || !isInt(value.denominator, 1, 8)) return undefined;
   const units = (8 * value.numerator) / value.denominator;
   return [8, 6, 4, 2, 1].includes(units) ? units : undefined;
 }
 
-function contentOf(value: unknown): CellContent | undefined {
+export function contentOf(value: unknown): CellContent | undefined {
   if (!isObject(value)) return undefined;
   if (value.kind === 'empty' || value.kind === 'rest') return { kind: value.kind };
   const pitch = value.kind === 'note' ? pitchOf(value.pitch) : undefined;
@@ -136,6 +139,7 @@ export function parseEditorState(data: unknown): EditorState | undefined {
     if (!isInt(species, 1, 5) || !isInt(voices, 2, 4) || !isInt(cantusVoice, 0, voices - 1)) return undefined;
     const active = data.active === undefined ? undefined : isInt(data.active, 0, voices - 1) && data.active !== cantusVoice ? data.active : null;
     if (active === null) return undefined;
+    if (data.style !== undefined && data.style !== 'tonal') return undefined;
     const tonality = tonalityOf(data.tonality);
     const source = sourceOf(data.source);
     const metre = data.metre === undefined ? undefined : parseMetre(data.metre);
@@ -145,7 +149,7 @@ export function parseEditorState(data: unknown): EditorState | undefined {
     const cantus = exercise({ tonality, voices: [cantusFirmus(events)], source, ...(metre ? { metre } : {}) });
 
     // the cells must be the shape the editor makes for this species, or (species 5) bars of plain values filling the bar
-    const template = createEditor(cantus, species as Species, { voices: voices as 2 | 3 | 4, cantusVoice, ...(active === undefined ? {} : { active }), ...(data.keepRegister === true ? { keepRegister: true } : {}) });
+    const template = createEditor(cantus, species as Species, { voices: voices as 2 | 3 | 4, cantusVoice, ...(active === undefined ? {} : { active }), ...(data.keepRegister === true ? { keepRegister: true } : {}), ...(data.style === 'tonal' ? { style: 'tonal' as const } : {}) });
     if (!Array.isArray(data.tracks) || data.tracks.length !== template.tracks.length) return undefined;
     const tracks = data.tracks.map((track, trackIndex) => {
       if (!Array.isArray(track) || track.length !== events.length) throw new RangeError('bars');

@@ -38,7 +38,7 @@ describe('app settings', () => {
 
   it('save and load back', () => {
     const storage = fakeStorage();
-    const settings = { theme: 'dark' as const, sound: SOUND_PRESETS[2]?.settings ?? DEFAULT_APP_SETTINGS.sound, tempo: 96, tempoUnits: { species1: 'semibreve' as const, harmony: 'minim' as const }, intervalTempo: 80, tapOffset: 20, tuning: 442, sheetView: 'full' as const, metronome: { ...DEFAULT_APP_SETTINGS.metronome, bpm: 132, flash: true }, language: 'en' as const, playhead: false, audioBuffer: 'large' as const, userPresets: [{ name: 'Mio suono', settings: SOUND_PRESETS[3]?.settings ?? DEFAULT_APP_SETTINGS.sound }], tuner: { colors: true, noteColors: DEFAULT_APP_SETTINGS.tuner.noteColors.map((color, index) => (index === 0 ? '#123456' : color)) } };
+    const settings = { theme: 'dark' as const, sound: SOUND_PRESETS[2]?.settings ?? DEFAULT_APP_SETTINGS.sound, tempo: 96, tempoUnits: { species1: 'semibreve' as const, harmony: 'minim' as const }, intervalTempo: 80, tapOffset: 20, tuning: 442, sheetView: 'full' as const, counterpointStyle: 'tonal' as const, metronome: { ...DEFAULT_APP_SETTINGS.metronome, bpm: 132, flash: true }, language: 'en' as const, playhead: false, audioBuffer: 'large' as const, userPresets: [{ name: 'Mio suono', settings: SOUND_PRESETS[3]?.settings ?? DEFAULT_APP_SETTINGS.sound }], tuner: { colors: true, noteColors: DEFAULT_APP_SETTINGS.tuner.noteColors.map((color, index) => (index === 0 ? '#123456' : color)) } };
     expect(saveSettings(storage, settings)).toBe(true);
     expect(loadSettings(storage)).toEqual(settings);
   });
@@ -72,8 +72,8 @@ describe('app settings', () => {
   it('keep the tempo within its range and default to the standard one', () => {
     expect(parseAppSettings({ tempo: 5 }).tempo).toBe(30);
     expect(parseAppSettings({ tempo: 500 }).tempo).toBe(240);
-    expect(parseAppSettings({ tempo: 'fast' }).tempo).toBe(72);
-    expect(parseAppSettings({}).tempo).toBe(72);
+    expect(parseAppSettings({ tempo: 'fast' }).tempo).toBe(60);
+    expect(parseAppSettings({}).tempo).toBe(60);
   });
 
   it('report a storage that refuses to save', () => {

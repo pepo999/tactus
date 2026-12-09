@@ -1,0 +1,116 @@
+/**
+ * The melodic rules of a canon: each voice is judged by the line rules of its level, and a finding of the follower that is
+ * the image of a finding of the leader is reported once, with both places marked (the follower repeats the leader, so a
+ * leader's mistake would be counted twice).
+ */
+import { monotonousRhythmFor, limpingCrotchetsFor } from '../species5';
+import { repeatedNote } from '../species1';
+import { noSubsidiaryClimax } from '../tonal/species2';
+import { eighthMotionFor, valueRunFor } from '../tonal/species5';
+import { fifthLeaps, tonalMultipleClimax3, unbalancedLeap } from '../tonal/species3';
+import {
+  sixthLeaps,
+  tendencyToneLeap,
+  tonalConsecutiveLeaps,
+  tonalForbiddenLeap,
+  tonalLeapNotRecovered,
+  tonalLeapsInRow,
+  tonalMultipleClimax,
+  tonalNonDiatonicLine,
+  tonalRepeatedNote,
+} from '../tonal/species1';
+import type { CanonLevel, Exercise } from '../../core';
+import type { NoteRef, Rule, Violation } from '../types';
+import { eventStarts } from './clock';
+import { canonContext, type CanonContext } from './structure';
+
+const COMMON: readonly Rule[] = [tonalForbiddenLeap, tonalNonDiatonicLine, tonalLeapNotRecovered, tonalConsecutiveLeaps, tonalLeapsInRow, sixthLeaps, tendencyToneLeap];
+
+/** The line rules of the level whole (first species lines). */
+export const canonWholeLineRules: readonly Rule[] = [...COMMON, tonalMultipleClimax, tonalRepeatedNote];
+
+/** Notes written by the user: the whole leader, and the follower after its canonic part. */
+function userWritten(exercise: Exercise, context: CanonContext): (voiceIndex: number, eventIndex: number) => boolean {
+  return (voiceIndex, eventIndex) => voiceIndex === context.leaderIndex || (eventStarts(exercise, voiceIndex)[eventIndex] as number) >= context.layout.followerEnd;
+}
+
+function floridLineRules(exercise: Exercise, context: CanonContext): readonly Rule[] {
+  const written = userWritten(exercise, context);
+  return [
+    ...COMMON,
+    tonalMultipleClimax3,
+    repeatedNote,
+    fifthLeaps,
+    unbalancedLeap,
+    noSubsidiaryClimax,
+    eighthMotionFor(written),
+    limpingCrotchetsFor(written),
+    valueRunFor(() => [context.leaderIndex]),
+    monotonousRhythmFor(() => [context.leaderIndex]),
+  ];
+}
+
+const sameNotes = (a: readonly number[], b: readonly number[]): boolean => a.length === b.length && a.every((value, index) => value === b[index]);
+const keyOf = (notes: readonly NoteRef[]): number[] => [...new Set(notes.map((n) => n.eventIndex))].sort((x, y) => x - y);
+
+/**
+ * Drops the findings of the follower that repeat a finding of the leader, adding their notes to it. A follower finding that
+ * has no twin in the leader (the answer changed an interval, an alteration made a leap) stays as it is.
+ */
+export function mergeEchoes(findings: readonly Violation[], context: CanonContext): Violation[] {
+  const onVoice = (v: Violation, voiceIndex: number): boolean => v.notes.length > 0 && v.notes.every((n) => n.voiceIndex === voiceIndex);
+  const replaced = new Map<Violation, Violation>();
+  const dropped = new Set<Violation>();
+  for (const finding of findings) {
+    if (!onVoice(finding, context.followerIndex)) continue;
+    const images = finding.notes.map((n) => context.leaderOf.get(n.eventIndex));
+    if (images.some((image) => image === undefined)) continue;
+    const wanted = [...new Set(images as number[])].sort((x, y) => x - y);
+    const twin = findings.find((other) => !dropped.has(other) && other.ruleId === finding.ruleId && onVoice(other, context.leaderIndex) && sameNotes(keyOf(other.notes), wanted));
+    if (!twin) continue;
+    const base = replaced.get(twin) ?? twin;
+    replaced.set(twin, { ...base, notes: [...base.notes, ...finding.notes] });
+    dropped.add(finding);
+  }
+  return findings.filter((finding) => !dropped.has(finding)).map((finding) => replaced.get(finding) ?? finding);
+}
+
+/** The accidentals of the follower's canonic notes come from the leader, the real answer or the user: only those the user changed are judged. */
+function withoutDerivedAccidentals(findings: readonly Violation[], context: CanonContext): Violation[] {
+  const altered = new Set(context.alterations.map((a) => a.follower.eventIndex));
+  return findings.filter((finding) => {
+    if (finding.ruleId !== 'tonalNonDiatonic' && finding.ruleId !== 'minorAlterations') return true;
+    const refs = finding.notes.filter((n) => n.voiceIndex === context.followerIndex && context.followerCanonic.has(n.eventIndex));
+    return refs.length === 0 || refs.some((n) => altered.has(n.eventIndex));
+  });
+}
+
+/** Every melodic rule of the level, on both voices, with the echoes merged. */
+export const canonLines: Rule = (exercise) => {
+  const context = canonContext(exercise);
+  if (!context) return [];
+  const rules = context.spec.level === 'whole' ? canonWholeLineRules : floridLineRules(exercise, context);
+  const found = withoutDerivedAccidentals(rules.flatMap((rule) => rule(exercise)), context);
+  return mergeEchoes(found, context);
+};
+
+/**
+ * The line rules of a beginning, for the generator: the same rule functions, without the structure (a prefix is not a whole
+ * canon) and without the ones a later note can still change (the high point). `written` marks the notes the search writes,
+ * `derived` the follower's canonic notes (their accidentals come from the leader and are not judged).
+ */
+export function canonPrefixLines(
+  level: CanonLevel,
+  written: (voiceIndex: number, eventIndex: number) => boolean,
+  derived: (voiceIndex: number, eventIndex: number) => boolean,
+): Rule {
+  const rules: readonly Rule[] = level === 'whole' ? [...COMMON, tonalRepeatedNote] : [...COMMON, repeatedNote, eighthMotionFor(written), limpingCrotchetsFor(written)];
+  return (exercise) =>
+    rules
+      .flatMap((rule) => rule(exercise))
+      .filter((finding) => {
+        if (finding.ruleId !== 'tonalNonDiatonic' && finding.ruleId !== 'minorAlterations') return true;
+        const refs = finding.notes.filter((n) => derived(n.voiceIndex, n.eventIndex));
+        return refs.length === 0;
+      });
+}

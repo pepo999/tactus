@@ -56,7 +56,9 @@ export function chart(entries: readonly ProgressEntry[], dots: boolean, scale: {
 const text = it.progress;
 const FAMILY_LABEL: Readonly<Record<string, string>> = {
   counterpoint: text.counterpoint,
+  tonal: text.tonalCounterpoint,
   harmony: text.harmony,
+  canon: text.canon,
   dictation: text.dictation,
   intervals: `${text.intervalsMelodic} / ${text.intervalsHarmonic}`,
   solfeggio: text.solfeggio,
@@ -95,8 +97,10 @@ export const progressScreen: Screen = (context) => {
   }
 
   // counterpoint: the species and the number of voices are chosen
-  const lastCounterpoint = [...log].reverse().find((entry) => entry.skill.startsWith('counterpoint:'));
-  let [, species = '1', voices = '2'] = (lastCounterpoint?.skill ?? 'counterpoint:1:2').split(':');
+  // modal and tonal entries live in the same log, under the skills `counterpoint:s:v` and `tonal:s:v`; the card shows one style at a time
+  let family: 'counterpoint' | 'tonal' = context.settings().counterpointStyle === 'tonal' ? 'tonal' : 'counterpoint';
+  const lastCounterpoint = [...log].reverse().find((entry) => entry.skill.startsWith(`${family}:`));
+  let [, species = '1', voices = '2'] = (lastCounterpoint?.skill ?? `${family}:1:2`).split(':');
   const counterpointBox = h('div', {});
   const select = (label: string, values: readonly string[], names: (value: string) => string, current: string, change: (value: string) => void) => {
     const element = h('select', {}, ...values.map((value) => h('option', { value, ...(value === current ? { selected: '' } : {}) }, names(value))));
@@ -104,11 +108,12 @@ export const progressScreen: Screen = (context) => {
     return h('label', { class: 'progress-select' }, h('span', { class: 'muted small' }, label), element);
   };
   function drawCounterpoint(): void {
-    const entries = entriesOf(log, `counterpoint:${species}:${voices}`);
+    const entries = entriesOf(log, `${family}:${species}:${voices}`);
     counterpointBox.replaceChildren(
       h(
         'div',
         { class: 'progress-selects' },
+        select(it.settings.style.label, ['counterpoint', 'tonal'], (value) => (value === 'tonal' ? it.settings.style.tonal : it.settings.style.modal), family, (value) => { family = value as 'counterpoint' | 'tonal'; drawCounterpoint(); }),
         select(text.species, ['1', '2', '3', '4', '5'], (value) => it.menu.shortSpecies[Number(value) as 1 | 2 | 3 | 4 | 5], species, (value) => { species = value; drawCounterpoint(); }),
         select(text.voices, ['2', '3', '4'], (value) => it.menu.shortVoices[Number(value) as 2 | 3 | 4], voices, (value) => { voices = value; drawCounterpoint(); }),
       ),
@@ -117,6 +122,20 @@ export const progressScreen: Screen = (context) => {
     );
   }
   drawCounterpoint();
+
+  // canon: all kinds together, or one
+  const CANON_KINDS = ['all', 'simple', 'inversion', 'retrograde', 'augmentation', 'diminution'] as const;
+  let canonKind: (typeof CANON_KINDS)[number] = 'all';
+  const canonBox = h('div', {});
+  function drawCanon(): void {
+    const entries = log.filter((entry) => entry.skill.startsWith('canon:') && (canonKind === 'all' || entry.skill === `canon:${canonKind}`));
+    canonBox.replaceChildren(
+      h('div', { class: 'progress-selects' }, select(text.kind, [...CANON_KINDS], (value) => (value === 'all' ? text.levels.all : text.canonKinds[value as keyof typeof text.canonKinds]), canonKind, (value) => { canonKind = value as typeof canonKind; drawCanon(); })),
+      ...(entries.length > 0 ? [chart(entries, true)] : []),
+      summaryLine(entries, 10),
+    );
+  }
+  drawCanon();
 
   // solfeggio: the score, the timing error and a filter by the difficulty of the rhythm (its shortest note)
   const LEVELS = ['all', 'semiquavers', 'quavers', 'crotchets'] as const;
@@ -185,6 +204,7 @@ export const progressScreen: Screen = (context) => {
     h('p', { class: 'muted' }, text.hint),
     h('section', { class: 'card' }, h('h2', {}, text.counterpoint), counterpointBox),
     plotCard(text.harmony, 'harmony', true, 10),
+    h('section', { class: 'card' }, h('h2', {}, text.canon), canonBox),
     plotCard(text.dictation, 'dictation', true, 10),
     plotCard(text.intervalsMelodic, 'intervals:melodic', false, 50),
     plotCard(text.intervalsHarmonic, 'intervals:harmonic', false, 50),

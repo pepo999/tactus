@@ -18,6 +18,7 @@ import { h } from '../dom';
 import { icon } from '../icons';
 import { it } from '../strings.it';
 import { settingsScreen } from './settings';
+import { tempoControl } from '../tempoControl';
 
 type Family = 'melodic' | 'harmonic';
 
@@ -96,6 +97,7 @@ export const intervalsScreen = (family: Family): Screen => (context) => {
       h('button', { class: 'back gear', 'aria-label': it.exercise.openSettings, onclick: () => context.open(settingsScreen) }, icon('gear')),
     ),
     h('section', { class: 'card' }, questionLine, answers, feedback),
+    h('div', { class: 'play-row' }, tempoControl(context, 'intervalTempo', false)),
     score,
     // at the bottom of the screen, where the thumb reaches
     h('div', { class: 'bottom-bar' }, replay, next),

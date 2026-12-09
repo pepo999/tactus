@@ -4,9 +4,9 @@
  * running (the worker is ended, and a new one starts at the next job): used when the user leaves the screen.
  */
 import { isQuick, type Job, type JobResults } from '../generator';
-import { doJob, type ExampleJob, type ExamplesResult, type WorkerJob, type WorkerReply } from './solverJobs';
+import { doJob, type CanonExampleJob, type ExampleJob, type ExamplesResult, type WorkerJob, type WorkerReply } from './solverJobs';
 
-export type ResultOfJob<J extends WorkerJob> = J extends ExampleJob ? ExamplesResult : J extends Job ? JobResults[J['kind']] : never;
+export type ResultOfJob<J extends WorkerJob> = J extends ExampleJob | CanonExampleJob ? ExamplesResult : J extends Job ? JobResults[J['kind']] : never;
 
 export class CancelledError extends Error {
   constructor() {
@@ -45,7 +45,7 @@ function ensureWorker(): Worker {
 }
 
 export function runInWorker<J extends WorkerJob>(job: J): Promise<ResultOfJob<J>> {
-  const quick = job.kind !== 'examples' && isQuick(job);
+  const quick = job.kind !== 'examples' && job.kind !== 'canonExamples' && isQuick(job);
   if (quick || typeof Worker === 'undefined') {
     try {
       return Promise.resolve(doJob(job) as ResultOfJob<J>);

@@ -307,9 +307,9 @@ export const harmonyScreen: Screen = (context) => {
   };
   const up = iconTool('arrowUp', it.exercise.tools.up, edit((ref) => shiftNote(state, ref, 1)));
   const down = iconTool('arrowDown', it.exercise.tools.down, edit((ref) => shiftNote(state, ref, -1)));
-  const sharp = tool(it.exercise.tools.sharp, edit((ref) => setAccidental(state, ref, 'sharp')));
-  const natural = tool(it.exercise.tools.natural, edit((ref) => setAccidental(state, ref, 'natural')));
-  const flat = tool(it.exercise.tools.flat, edit((ref) => setAccidental(state, ref, 'flat')));
+  const sharp = iconTool('sharp', it.exercise.tools.sharp, edit((ref) => setAccidental(state, ref, 'sharp')));
+  const natural = iconTool('natural', it.exercise.tools.natural, edit((ref) => setAccidental(state, ref, 'natural')));
+  const flat = iconTool('flat', it.exercise.tools.flat, edit((ref) => setAccidental(state, ref, 'flat')));
   const clearButton = tool(it.exercise.tools.clear, () => selected && commit(clearCell(state, selected)));
   const undoButton = iconTool('undo', it.exercise.tools.undo, () => {
     const previous = history.at(-1);

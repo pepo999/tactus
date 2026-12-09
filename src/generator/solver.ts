@@ -20,6 +20,9 @@ import {
   type Random,
   type Step,
 } from '../core';
+import { DEFAULT_STYLE, type CounterpointStyle } from '../rules/style';
+import { tonalSpecies1Prefix } from '../rules/tonal/species1';
+import { raisedSixth } from '../rules/tonal/cantusFirmus';
 import {
   checkExercise,
   consecutiveImperfect,
@@ -49,6 +52,8 @@ export interface SolveOptions {
   readonly position: CounterpointPosition;
   /** Different seeds give different solutions. Default 0. */
   readonly seed?: number;
+  /** The rules to follow. Default: modal. */
+  readonly style?: CounterpointStyle;
 }
 
 export interface Solution {
@@ -94,19 +99,19 @@ const PREFIX_RULES: readonly Rule[] = [
  * among the candidate notes (diatonic, within a twelfth of the cantus firmus,
  * plus the raised leading tone before the final).
  */
-export function solveSpecies1({ cantus, position, seed = 0 }: SolveOptions): Solution | undefined {
+export function solveSpecies1({ cantus, position, seed = 0, style = DEFAULT_STYLE }: SolveOptions): Solution | undefined {
   const cantusNotes = cantusNotesOf(cantus);
   const random = seededRandom(seed);
   for (const strict of [true, false]) {
-    const found = search(cantus, cantusNotes, position, strict, random);
+    const found = search(cantus, cantusNotes, position, strict, random, style);
     if (found) return { exercise: found, strict };
   }
   return undefined;
 }
 
 /** True if a first-species counterpoint without errors exists (exhaustive, fast). */
-export function hasSpecies1Solution(cantus: Exercise, position: CounterpointPosition): boolean {
-  return search(cantus, cantusNotesOf(cantus), position, false, seededRandom(0)) !== undefined;
+export function hasSpecies1Solution(cantus: Exercise, position: CounterpointPosition, style: CounterpointStyle = DEFAULT_STYLE): boolean {
+  return search(cantus, cantusNotesOf(cantus), position, false, seededRandom(0), style) !== undefined;
 }
 
 export function cantusNotesOf(cantus: Exercise): Note[] {
@@ -124,6 +129,7 @@ function search(
   position: CounterpointPosition,
   strict: boolean,
   random: Random,
+  style: CounterpointStyle = DEFAULT_STYLE,
 ): Exercise | undefined {
   const length = cantusNotes.length;
   const build = (pitches: readonly Pitch[]): Exercise => {
@@ -135,7 +141,8 @@ function search(
   const acceptable = (violations: readonly { severity: string }[]) =>
     violations.every((v) => v.severity === 'remark' || (!strict && v.severity === 'suggestion'));
 
-  const candidates = cantusNotes.map((cf, index) => candidatePitches(cantus, cf.pitch, position, index === length - 2));
+  const prefixRules = style === 'tonal' ? tonalSpecies1Prefix : PREFIX_RULES;
+  const candidates = cantusNotes.map((cf, index) => candidatePitches(cantus, cf.pitch, position, index === length - 2, style));
   const line: Pitch[] = [];
   let steps = 0;
 
@@ -143,10 +150,18 @@ function search(
   // last two notes, so "from this note at this position nothing works" holds
   // whatever came before: remembering it makes the search exhaustive and fast.
   const deadEnds = new Set<string>();
-  const stateKey = () => `${line.length}:${line.length > 0 ? formatPitch(line[line.length - 1] as Pitch) : ''}`;
+  // The tonal high-point rule is an error that depends on the whole line, so the key also holds the highest
+  // pitch so far and whether it has been reached twice (otherwise a remembered dead end could be wrong).
+  const stateKey = () => {
+    const last = line.length > 0 ? formatPitch(line[line.length - 1] as Pitch) : '';
+    if (style === 'modal') return `${line.length}:${last}`;
+    const top = Math.max(...line.map((p) => p.octave * 7 + p.step), -99);
+    const twice = line.filter((p) => p.octave * 7 + p.step === top).length > 1 ? 1 : 0;
+    return `${line.length}:${last}:${top}:${twice}`;
+  };
 
   function extend(): boolean {
-    if (line.length === length) return acceptable(checkExercise(build(line)));
+    if (line.length === length) return acceptable(checkExercise(build(line), style));
     if (strict && ++steps > STRICT_STEPS_PER_ATTEMPT) return false;
     if (!strict && deadEnds.has(stateKey())) return false;
     const index = line.length;
@@ -157,7 +172,7 @@ function search(
     for (const pitch of options) {
       line.push(pitch);
       const prefix = build(line);
-      if (PREFIX_RULES.every((rule) => acceptable(rule(prefix))) && extend()) return true;
+      if (prefixRules.every((rule) => acceptable(rule(prefix))) && extend()) return true;
       line.pop();
     }
     if (!strict) deadEnds.add(stateKey());
@@ -180,8 +195,8 @@ function search(
  * the counterpoint's side, up to a fifth across it (crossing). Before the
  * final, the raised leading tone is added (the cadence needs it).
  */
-function candidatePitches(cantus: Exercise, cf: Pitch, position: CounterpointPosition, penultimate: boolean): Pitch[] {
-  return diatonicCandidates(cantus, cf, position, penultimate).filter((p) => isConsonance(intervalBetween(p, cf)));
+function candidatePitches(cantus: Exercise, cf: Pitch, position: CounterpointPosition, penultimate: boolean, style: CounterpointStyle): Pitch[] {
+  return diatonicCandidates(cantus, cf, position, penultimate, style).filter((p) => isConsonance(intervalBetween(p, cf)));
 }
 
 /** Like `candidatePitches`, but dissonant pitches are kept too (second species passing notes). */
@@ -190,6 +205,7 @@ export function diatonicCandidates(
   cf: Pitch,
   position: CounterpointPosition,
   penultimate: boolean,
+  style: CounterpointStyle = DEFAULT_STYLE,
 ): Pitch[] {
   const scale = scalePitchClasses(cantus.tonality);
   const leadingTone = raisedLeadingTone(cantus.tonality);
@@ -201,7 +217,12 @@ export function diatonicCandidates(
     const octave = Math.floor(index / 7);
     const natural = scale.find((pc) => pc.step === step);
     if (natural) pitches.push({ step, alter: natural.alter, octave });
-    if (penultimate && leadingTone && leadingTone.step === step) pitches.push({ step, alter: leadingTone.alter, octave });
+    if (style === 'tonal') {
+      // minor: the raised sixth and seventh may be used anywhere (the rules say where they may go)
+      for (const raised of [leadingTone, raisedSixth(cantus.tonality)]) {
+        if (raised && raised.step === step) pitches.push({ step, alter: raised.alter, octave });
+      }
+    } else if (penultimate && leadingTone && leadingTone.step === step) pitches.push({ step, alter: leadingTone.alter, octave });
   }
   return pitches;
 }

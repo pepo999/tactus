@@ -244,9 +244,9 @@ export const dictationScreen: Screen = (context) => {
   };
   const up = iconTool('arrowUp', it.dictation.tools.up, edit((ref) => shiftNote(state, ref, 1)));
   const down = iconTool('arrowDown', it.dictation.tools.down, edit((ref) => shiftNote(state, ref, -1)));
-  const sharp = tool('♯', edit((ref) => setAccidental(state, ref, 'sharp')));
-  const natural = tool('♮', edit((ref) => setAccidental(state, ref, 'natural')));
-  const flat = tool('♭', edit((ref) => setAccidental(state, ref, 'flat')));
+  const sharp = iconTool('sharp', '♯', edit((ref) => setAccidental(state, ref, 'sharp')));
+  const natural = iconTool('natural', '♮', edit((ref) => setAccidental(state, ref, 'natural')));
+  const flat = iconTool('flat', '♭', edit((ref) => setAccidental(state, ref, 'flat')));
   const clearButton = tool(it.dictation.tools.clear, () => selected && !locked(selected) && commit(clearCell(state, selected)));
   const undoButton = iconTool('undo', it.dictation.tools.undo, () => {
     const previous = history.at(-1);

@@ -297,6 +297,12 @@ input[type='range'] {
   border-radius: 50%;
   opacity: 0.55;
 }
+.canon-mark {
+  position: absolute;
+  width: 0;
+  border-left: 2px dashed var(--accent);
+  opacity: 0.6;
+}
 .cell-cursor {
   position: absolute;
   width: 30px;
@@ -1275,4 +1281,13 @@ details[open] > summary {
 /* the build date at the bottom of the settings, centred */
 .build-line {
   text-align: center;
+}
+
+.menu-style-name {
+  margin: 0.3rem 0 0;
+  font-family: 'Source Serif 4', Georgia, serif;
+  font-size: 1.15rem;
+}
+.menu-choose {
+  margin: 1rem 0 0.8rem;
 }

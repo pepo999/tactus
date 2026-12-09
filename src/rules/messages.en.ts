@@ -64,12 +64,20 @@ const MESSAGES: Record<RuleId, (violation: Violation) => string> = {
       ? 'In first species the counterpoint has one note for every note of the cantus firmus.'
       : 'In first species every note of the counterpoint has the same length as the note of the cantus firmus, with no rests or ties.',
   dissonance: (v) =>
-    v.params.reason === 'bass'
+    v.params.reason === 'together'
+      ? `${capitalize(intervalOf(v))}: both voices strike a dissonance together. When both move at the same moment the sound must be a consonance.`
+      : v.params.reason === 'downbeat'
+      ? `${capitalize(intervalOf(v))} on the strong beat: one voice strikes a dissonant note against the other. Here a dissonance is allowed only as a suspension: the held note was consonant when it was struck and then steps down onto a consonance.`
+      : v.params.reason === 'bass'
       ? `${capitalize(intervalOf(v))} against the bass: every voice must be consonant with the lowest voice (the fourth is a dissonance).`
       : v.params.reason === 'upper'
-      ? `${capitalize(intervalOf(v))} between two upper voices: consonances and the perfect fourth (supported by the bass) are allowed.`
+      ? v.params.tonal === 1
+        ? `${capitalize(intervalOf(v))} between two upper voices: consonances, the perfect fourth (a first-inversion chord) and, only in the diminished 6 chord, the tritone are allowed. Seconds and sevenths between upper voices are not.`
+        : `${capitalize(intervalOf(v))} between two upper voices: consonances and the perfect fourth (supported by the bass) are allowed.`
       : v.params.reason === 'notTied'
-      ? `${capitalize(intervalOf(v))} on the strong beat: in fourth species a dissonance is allowed only if the note is tied from the previous bar (syncopation) and then resolved.`
+      ? v.params.species === 5
+        ? `${capitalize(intervalOf(v))} on the strong beat: in fifth species a dissonance is allowed only on a note tied from the previous bar (a suspension), prepared by a consonance and then resolved.`
+        : `${capitalize(intervalOf(v))} on the strong beat: in fourth species a dissonance is allowed only if the note is tied from the previous bar (syncopation) and then resolved.`
       : `${capitalize(intervalOf(v))}: this is a dissonance. In first species only consonances are allowed (unison, third, fifth, sixth, octave). In two voices the fourth is a dissonance.`,
   openingInterval: (v) =>
     v.params.reason === 'fifthBelow'
@@ -100,31 +108,66 @@ const MESSAGES: Record<RuleId, (violation: Violation) => string> = {
   species4Rhythm: () =>
     'In fourth species every note of the cantus firmus has two minims of counterpoint (the first may be a minim rest); the second minim may be tied to the first of the next bar. The last bar has a semibreve, not tied.',
   species5Rhythm: (v) =>
-    v.params.reason === 'tie'
+    v.params.tonal === 1
+      ? v.params.reason === 'tie'
+        ? 'In fifth species only a minim on the weak half may be tied to the minim (or crotchet) that begins the next bar, or the fourth crotchet to the crotchet that begins the next bar; never in the last bar.'
+        : v.params.reason === 'halfTie'
+        ? 'Two crotchets followed by a minim are allowed only if the minim is tied over the barline.'
+        : v.params.reason === 'quaver'
+        ? 'Only one pair of quavers per bar, in place of the second or the fourth crotchet.'
+        : 'In fifth species every bar but the last is two minims, a minim and two crotchets, two crotchets and a tied minim, or four crotchets (with one pair of quavers in place of the second or the fourth crotchet); a semibreve only in the last bar; the first bar may begin with a rest.'
+      : v.params.reason === 'tie'
       ? 'In fifth species only a minim on the weak half of the bar may be tied to the minim that begins the next bar (never in the last bar).'
       : v.params.reason === 'quaver'
       ? 'The two quavers may replace only the second or the fourth crotchet of the bar.'
       : 'In fifth species every bar is a semibreve, two minims, a minim and two crotchets (in either order) or four crotchets (the second and the fourth may become two quavers); the first bar may begin with a rest; the last bar is a semibreve.',
   limpingCrotchets: () =>
     'Two crotchets at the start of a bar with no tie right after them make the line limp (Fux, p. 80, as advice): better to tie the following minim to the next bar, or to use two more crotchets.',
+  eighthStep: (v) =>
+    v.params.reason === 'leave' ? 'After a quaver the line goes on by step: no leap from a quaver.' : 'The two quavers of a pair are reached by step.',
+  eighthLeapIn: () => 'A leap into the first quaver of a pair is allowed only very occasionally: better to reach it by step.',
+  lateResolution: () => 'Resolving a suspension on the second crotchet is not recommended: better on the second half of the bar, decorated if need be.',
+  valueRun: (v) => `More than two and a half bars with the same prevailing note value (${v.params.count} bars): in fifth species a mixture of values should prevail; the prevailing value should change in the middle of a bar, not at the barline.`,
   monotonousRhythm: () =>
     'The same rhythmic figure for more than three bars in a row: fifth species lives on the variety of its figures (Fux, p. 76).',
   incompleteTriad: (v) =>
     `A chord with no third or no fifth over the bass${v.params.sixth === 1 ? ' (there is a sixth)' : ''}: with more voices the full triad is used wherever nothing prevents it (Fux, p. 82). A sixth in place of the fifth is allowed to avoid parallel fifths or octaves.`,
   syncopation: (v) =>
-    v.params.reason === 'type'
+    v.params.canon === 1
+      ? v.params.reason === 'type'
+        ? `Dissonant suspension of ${intervalOf(v)}: the suspension dissonances are the second, the fourth and the seventh (and their octaves).`
+        : v.params.reason === 'seventhBelow'
+        ? `A 7-8 suspension with the held voice below (${intervalOf(v)}) is excluded; with the held voice below use 2-3, 9-10 and 4-5.`
+        : `The suspension (${intervalOf(v)}) must resolve by the held voice stepping down onto a consonance (never up, never by leap).`
+      : v.params.reason === 'type'
       ? `Dissonance of a ${intervalOf(v)} on a tied note: the dissonances of a tie are the second, the fourth and the seventh (and their octaves).`
+      : v.params.reason === 'seventhBelow'
+      ? `A 7-8 suspension with the counterpoint below the cantus firmus (${intervalOf(v)}) is excluded; below the cantus use 2-3 and 9-10.`
       : `The dissonance of a tie (${intervalOf(v)}) must be resolved by stepping down to the next consonance (never up, never by a leap).`,
   syncopatedSeventhBelow: () =>
     'A seventh in a tie with the counterpoint below the cantus firmus: Fux leaves it out on the authority of the classics (p. 72). A second, a fourth or a ninth is better.',
   missedLigature: () => 'A tie was possible here: Fux recommends that no chance to tie is let pass (p. 74).',
   weakBeatDissonance: (v) =>
-    v.params.reason === 'ligature'
+    v.params.species === 5
+      ? v.params.reason === 'ligature'
+        ? `Dissonance (${intervalOf(v)}) on a note tied to the next bar: the note that prepares a suspension is always consonant.`
+        : v.params.reason === 'adjacent'
+        ? `Dissonance (${intervalOf(v)}) next to another dissonance: a passing or neighbour note must stand between two consonances.`
+        : v.params.reason === 'neighbor'
+        ? `Dissonance (${intervalOf(v)}) of a minim on the weak half, reached and left in opposite directions: on a minim only the passing note is allowed.`
+        : v.params.reason === 'thirdBeat'
+        ? `Dissonance (${intervalOf(v)}) of a minim on the weak half: it must be a passing note between two consonances.`
+        : `Dissonance (${intervalOf(v)}) reached or left by a leap: quavers move by step; crotchets are allowed only as passing notes, neighbour notes, double neighbours or a cambiata; a minim on the weak half only as a passing note.`
+      : v.params.species === 3
+      ? `Dissonance (${intervalOf(v)}) on crotchet ${v.params.beat}: in third species it is allowed only between two consonances, as a passing note, a neighbour note (on the second or fourth crotchet), a double neighbour or a cambiata; it is not reached or left by a leap, except in the cambiata.`
+      : v.params.reason === 'ligature'
       ? `Dissonance (${intervalOf(v)}) on the weak beat of a bar with a tie: the minim that prepares or resolves a syncopation is always consonant.`
       : v.params.reason === 'thirdBeat'
       ? `Dissonance (${intervalOf(v)}) on the third beat: it must be consonant, unless it is a passing note between consonant second and fourth beats (diminution of the leap of a third).`
       : v.params.reason === 'neighbor'
-      ? `Dissonance (${intervalOf(v)}) on the weak beat reached and left by step in opposite directions (neighbour note): Fux allows only the passing note.`
+      ? v.params.tonal === 1
+        ? `Dissonance (${intervalOf(v)}) on the weak beat reached and left by step in opposite directions (neighbour note): in second species only the passing note is allowed, the neighbour note comes with third species.`
+        : `Dissonance (${intervalOf(v)}) on the weak beat reached and left by step in opposite directions (neighbour note): Fux allows only the passing note.`
       : `Dissonance (${intervalOf(v)}) on the weak beat: it is allowed only as a passing note, reached and left by step in the same direction. If it is reached by a leap, the note must be consonant.`,
   penultimateBar: (v) =>
     v.params.diminishedFifth === 1
@@ -139,6 +182,90 @@ const MESSAGES: Record<RuleId, (violation: Violation) => string> = {
   cantusStart: () => 'The cantus firmus begins on the finalis (the tonic).',
   cantusEnding: () => 'The cantus firmus ends on the finalis, reached by step from above (2-1) or with the leading tone from below (7-1, a semitone).',
   nonDiatonic: () => 'A note foreign to the mode or key: in the cantus firmus only the raised leading tone before the final note is allowed.',
+  tonalOpening: () => "The opening: the counterpoint starts on an octave or fifth above the cantus firmus, or on a unison or octave below it. Never a fifth below (it throws the key off) nor an imperfect consonance; a unison above only if the cantus firmus descends next.",
+  tonalCadence: () => "Cadence: the next-to-last bar contains the leading tone (raised in minor) and the second degree, one in each voice, and both go to the tonic by step.",
+  antiparallelPerfects: () => "'Antiparallel' fifths, octaves or unisons: the same perfect interval by contrary motion in another size (for example a fifth then a twelfth) counts as parallel.",
+  unisonOctaveExchange: () => "A unison followed by an octave (or the reverse): it is like repeating the same interval, better avoided.",
+  voiceOverlap: () => "A voice moves beyond the note the other voice has just left (overlap): the voices must stay distinct.",
+  minorAlterations: () => "In minor the raised sixth and seventh go up (the seventh to the tonic, the sixth to the raised seventh); the natural seventh does not go up to the tonic.",
+  simultaneousLeaps: () => "Both voices leap together: at least one of them should move by step, above all in similar motion.",
+  perfectInMiddle: () => "Too many perfect intervals in the middle of the exercise: thirds and sixths should predominate.",
+  sixthLeaps: () => "Too many leaps of a sixth or more: they are changes of register, to be used sparingly.",
+  tendencyToneLeap: () => "A leap away from the leading tone or the raised sixth: these notes need to resolve at once.",
+  multiOpening: (v) =>
+    v.params.reason === 'bassNotTonic'
+      ? 'Begin with the tonic in the bass.'
+      : v.params.reason === 'notTonicChord'
+      ? 'The first chord is the tonic chord (tonic, third and fifth).'
+      : 'In the first chord only the tonic may be doubled: the other notes appear once.',
+  restOpening: () => 'The part in species opens with a rest, so the first sonority has only the other voices: it must be stable (a unison, an octave, a fifth or a third/tenth over the lowest sounding voice; a sixth or a fourth over it is not stable enough).',
+  multiClosing: (v) =>
+    v.params.reason === 'notTonic'
+      ? 'The last chord has the tonic in the bass.'
+      : v.params.reason === 'notTriad'
+      ? 'The last chord is the tonic chord: every voice is a note of the tonic triad (the third may be missing).'
+      : `The outer voices end on a unison or an octave, not on ${articled(intervalOf(v))}.`,
+  multiCadence: (v) =>
+    v.params.reason === 'dominantLeap'
+      ? 'Cadence with the dominant in root position: the bass leaps to the tonic. It is acceptable, but the bass moving by step is preferred (the first inversion of the dominant, or the leading-tone chord).'
+      : v.params.reason === 'leadingTone'
+      ? 'The leading tone rises to the tonic by step (in an inner voice it may fall, but resolving it is better).'
+      : v.params.reason === 'secondDegree'
+      ? 'In the outer voices the second degree falls to the tonic by step.'
+      : v.params.reason === 'incomplete'
+      ? 'Cadence: the next-to-last chord is complete (three different notes), a dominant or a leading-tone chord.'
+      : 'Cadence: the next-to-last chord is the dominant (root position or first inversion) or the leading-tone chord in first inversion, with the leading tone and the second degree.',
+  chordDoubling: (v) =>
+    v.params.reason === 'leadingTone'
+      ? 'The leading tone is never doubled.'
+      : v.params.reason === 'tripled'
+      ? 'A tripled note is allowed only in the first and the last chord.'
+      : 'Doubled fifth: the bass (or the third) is the preferred doubling; the fifth only at the beginning and at the end.',
+  incompleteChords: (v) => `${v.params.count} incomplete chords in a row: they are allowed, but not many.`,
+  outerSpacing: (v) =>
+    v.params.reason === 'close'
+      ? `The outer voices are a ${intervalOf(v)} apart: in the middle they stay at least a fifth apart.`
+      : v.severity === 'error'
+      ? `The outer voices are a ${intervalOf(v)} apart: no more than two octaves.`
+      : `The outer voices are a ${intervalOf(v)} apart: better to stay within a thirteenth.`,
+  middleVoiceLow: () => 'With the outer voices an octave or more apart, the middle voice is better placed closer to the top than to the bottom.',
+  upperSpacing: (v) => `Two neighbouring upper voices are a ${intervalOf(v)} apart: better to stay within an octave.`,
+  crossRelation: () => "Cross relation: a note and its chromatic alteration appear in different voices on neighbouring notes. It can sound fine, but it implies chromaticism, which is not suited to the exercise.",
+  downbeatPerfects: () => "Fifths or octaves on consecutive downbeats in similar motion: better avoided, unless the second is reached by contrary motion or by steps all in one direction.",
+  ottavaBattuta: () => "Octave on the downbeat reached by contrary motion with a leap of the upper voice from the weak beat (ottava battuta): better avoided.",
+  quintaBattuta: () => "Fifth on the downbeat reached by contrary motion with a leap of the upper voice (quinta battuta): less serious than the ottava battuta. No penalty.",
+  sameDownbeatInterval: () => "The same interval on the downbeat for more than three bars in a row: better to vary it.",
+  neighborOnThirdBeat: () => "Neighbour note on the third beat: allowed, but sparingly; it usually sits on the second or fourth beat.",
+  skippedPassingTone: () => "Skipped passing note: the dissonance is reached by a leap of a third and the line goes on by step in the same direction. An accepted variant. No penalty.",
+  perfectDownbeatRun: () => "The same perfect interval (fifth or octave) on the downbeat for more than two bars in a row: better to vary it.",
+  unbalancedLeap: () => "A leap that goes on in the direction of three or more stepwise notes: the line is unbalanced. Better to change direction after the stepwise motion.",
+  climaxBeat: () => "The high point falls on a weak beat: it is better on a strong one (the first or third crotchet). No penalty.",
+  fifthLeaps: () => "Too many leaps of a fifth or more: in third species they must be used even more sparingly.",
+  thirdLeapAcrossBar: () => "A leap of a third from the weak beat to the next downbeat that goes on in the same direction: the line stays unbalanced across the bar line.",
+  noSubsidiaryClimax: () =>
+    'There is no subsidiary high point: besides the main climax the line should have at least one, before or after it, that does not repeat the same note.',
+  unusualSuspension: (v) => `Suspension ${v.params.form}: allowed only occasionally and with a melodic reason; the best forms are 7-6 and 4-3 with the counterpoint above, 2-3 and 9-10 with the counterpoint below.`,
+  suspensionRun: (v) =>
+    v.params.fourthBelow === 1
+      ? 'The 4-5 suspension with the counterpoint below is not repeated in a series: it is allowed only occasionally.'
+      : 'The same suspension form for more than three bars in a row: better to vary it.',
+  consonantSyncopations: () => 'Too many consonant syncopations: they are allowed, but they should not prevail over the dissonant suspensions, which are the heart of fourth species.',
+  interruptedSyncopation: () => 'The syncopation is interrupted in this bar, which follows the rules of second species: this is accepted when a tie is not possible. No penalty.',
+  missedSuspension: () => 'A dissonant suspension was possible here (the held note would have been a suspension resolved by a step down): better not to interrupt the syncopation.',
+  unsyncopatedShare: (v) => `The syncopation is interrupted in ${v.params.count} bars out of ${v.params.total}: more than a third of the bars without a tie loses the character of fourth species.`,
+  perfectsByLeap: () => 'Perfect intervals reached by a leap in more than two consecutive bars: better avoided.',
+  cantusPenultimateLeap: () => "The next-to-last note of the cantus firmus is not reached by a leap larger than a third: the ending would be cut off from the rest.",
+  tonalNonDiatonic: () => "A note foreign to the key: in minor the raised leading tone is allowed only just before the final note, and the raised sixth only in the 6-7-1 progression.",
+  cantusRangeTenth: () => "The range of the cantus firmus is wider than a tenth.",
+  climaxOnLeadingTone: () => "The high point must not be the leading tone: the ear expects the tonic.",
+  leapsInRow: () => "More than two leaps in a row, even with a change of direction: the line loses continuity.",
+  cantusLeapCount: () => "A cantus firmus usually has two to four leaps: some for variety, not too many for continuity.",
+  largeLeaps: () => "More than two leaps larger than a fourth: large leaps interrupt the continuity of the line.",
+  outlinedDissonance: () => "The first and last notes of a motion in one direction form a dissonance (tritone, seventh...): a tension the cantus firmus does not resolve.",
+  longRun: () => "Too many steps in the same direction: beyond five the motion is one-sided and the ending sounds abrupt.",
+  fewDirectionChanges: () => "The line changes direction too few times: it needs several deflections from the main direction.",
+  dominantTone: () => "One note comes back too often and dominates the line.",
+  melodicSequence: () => "A group of three notes returns, unchanged or as a sequence: repetition and sequences break up a cantus firmus.",
   cantusRange: () => 'The range of the cantus firmus is wider than an octave.',
   tooManyLeaps: () => 'Too many leaps: a cantus firmus moves mostly by step (no more than a third of the moves as leaps).',
   repeatedNote: (v) =>
@@ -157,7 +284,7 @@ const MESSAGES: Record<RuleId, (violation: Violation) => string> = {
   outlinedTritone: () => 'The melodic line outlines a tritone (mi contra fa): better to avoid it.',
   multipleClimax: () => 'The highest note is reached more than once: the line is more beautiful with a single climax.',
   voiceSpacing: (v) => `The voices are a ${intervalOf(v)} apart: better to stay within a tenth.`,
-  voiceCrossing: () => 'The voices cross: better to avoid it.',
+  voiceCrossing: (v) => (v.severity === 'error' ? 'The voices must not cross.' : 'The voices cross: better to avoid it.'),
   // harmony
   unknownChord: (v) => `${where(v)}: the notes do not make a chord of the key (the chords used are the main degrees and the dominant seventh).`,
   missingThird: (v) => `${where(v)}: the chord has no third, which gives it its major or minor character.`,
@@ -186,6 +313,26 @@ const MESSAGES: Record<RuleId, (violation: Violation) => string> = {
   diminishedRoot: (v) => `${where(v)}: a diminished chord in root position; it is usually used in first inversion.`,
   innerLeap: (v) => `${where(v)}: ${voiceName(v.params.voice)} leaps more than a fifth; inner voices should move gently.`,
   harmonyRepeatedOverBar: (v) => `${where(v)}: the same chord on the last beat and on the downbeat of the bar: it sounds like one chord held over the bar line. Change the chord or the position of the notes.`,
+  canonStructure: (v) =>
+    v.params.reason === 'layout'
+      ? 'The canon setup is not valid (bars, entry or coda).'
+      : v.params.reason === 'rhythm'
+      ? 'A voice is not on the eighth-note grid, or it is not as long as the piece.'
+      : v.params.reason === 'leaderRest'
+      ? 'The leader has no rests: the only rest of the canon is the wait for the follower.'
+      : v.params.reason === 'leaderRhythm'
+      ? 'The leader’s rhythm does not fit the chosen level (semibreves, or the florid figures).'
+      : v.params.reason === 'boundary'
+      ? 'A leader note crosses the point where the imitated part ends: the note or tie must end there.'
+      : v.params.reason === 'quaverInDiminution'
+      ? 'With diminution the leader cannot have quavers or values that do not halve: the answer would fall off the grid.'
+      : v.params.reason === 'unrepresentable'
+      ? 'This note cannot be imitated at this interval (it would need a double sharp or flat).'
+      : v.params.reason === 'follower'
+      ? 'The follower is not a faithful copy of the leader (different pitch, length or place). Press Generate to write it again.'
+      : 'The rhythm of the free parts does not fit the chosen level.',
+  canonLeaderStart: () => 'The leader must begin on the 1st, 3rd or 5th degree of the scale.',
+  canonAlteration: (v) => `The answer is altered here (${v.params.from} instead of ${v.params.to}): your own choice, no penalty.`,
   finalInversion: () => 'The final chord is inverted: the final tonic is usually in root position.',
 };
 

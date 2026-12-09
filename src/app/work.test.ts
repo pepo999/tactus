@@ -24,6 +24,18 @@ function fakeStorage(initial?: string): KeyValueStorage & { value: string | null
 }
 
 describe('saved work', () => {
+  it('keeps a separate slot for the tonal style', () => {
+    const storage = fakeStorage();
+    const modalWork = createEditor(cantus, 1, 'above');
+    const tonalWork = placeNote(createEditor(cantus, 1, { voices: 2, cantusVoice: 1, style: 'tonal' }), { bar: 1, cell: 0 }, 30);
+    let { slots } = saveWorkSlot(storage, {}, { editor: modalWork });
+    ({ slots } = saveWorkSlot(storage, slots, { editor: tonalWork }, 'tonal'));
+    const loaded = loadWork(storage);
+    expect(Object.keys(loaded).sort()).toEqual([slotKey(1, 2), 'tonal:1:2']);
+    expect(loaded[slotKey(1, 2, 'tonal')]?.editor).toEqual(tonalWork);
+    expect(loaded[slotKey(1, 2)]?.editor).toEqual(modalWork);
+  });
+
   it('starts empty and remembers one slot for each species and number of voices', () => {
     const storage = fakeStorage();
     expect(loadWork(storage)).toEqual({});

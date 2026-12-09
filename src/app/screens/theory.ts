@@ -5,33 +5,35 @@
  */
 import type { Species } from '../../core';
 import type { HarmonyMelody } from '../../generator';
+import type { CounterpointStyle } from '../../rules';
 import type { Screen } from '../context';
 import { h } from '../dom';
 import { icon } from '../icons';
 import { buildNotation, metreOptions } from '../notation/model';
 import { createNotationView } from '../notation/view';
-import { SCORE_RULES, THEORY_IT, THEORY_LABELS, THEORY_MULTI_IT, THEORY_MULTI_SPECIES2_IT, THEORY_MULTI_SPECIES3_IT, THEORY_MULTI_SPECIES4_IT, THEORY_MULTI_SPECIES5_IT, THEORY_HARMONY_IT } from '../theory/content.it';
-import { examplesFor, type TheoryExample } from '../theory/examples';
+import { SCORE_RULES, THEORY_IT, THEORY_LABELS, THEORY_MULTI_IT, THEORY_MULTI_SPECIES2_IT, THEORY_MULTI_SPECIES3_IT, THEORY_MULTI_SPECIES4_IT, THEORY_MULTI_SPECIES5_IT, THEORY_HARMONY_IT, THEORY_CANON_IT, THEORY_CANON_FAMILIES, THEORY_TONAL_IT, THEORY_TONAL_MULTI_IT, THEORY_TONAL_MULTI_SPECIES2_IT, THEORY_TONAL_MULTI_SPECIES3_IT, THEORY_TONAL_MULTI_SPECIES4_IT, THEORY_TONAL_MULTI_SPECIES5_IT } from '../theory/content.it';
+import { CANON_FAMILIES, captionOf, examplesFor, type TheoryExample } from '../theory/examples';
 import { runInWorker } from '../solverClient';
 
-export function theoryScreen(species: Species, voices: 2 | 3 | 4 = 2): Screen {
+export function theoryScreen(species: Species, voices: 2 | 3 | 4 = 2, style: CounterpointStyle = 'modal'): Screen {
   return (context) => {
-    const theory = voices === 2 ? THEORY_IT[species] : species === 2 ? THEORY_MULTI_SPECIES2_IT : species === 3 ? THEORY_MULTI_SPECIES3_IT : species === 4 ? THEORY_MULTI_SPECIES4_IT : species === 5 ? THEORY_MULTI_SPECIES5_IT : THEORY_MULTI_IT;
+    const tonal = style === 'tonal';
+    const theory = tonal ? (voices === 2 ? THEORY_TONAL_IT[species] : species === 2 ? THEORY_TONAL_MULTI_SPECIES2_IT : species === 3 ? THEORY_TONAL_MULTI_SPECIES3_IT : species === 4 ? THEORY_TONAL_MULTI_SPECIES4_IT : species === 5 ? THEORY_TONAL_MULTI_SPECIES5_IT : THEORY_TONAL_MULTI_IT) : voices === 2 ? THEORY_IT[species] : species === 2 ? THEORY_MULTI_SPECIES2_IT : species === 3 ? THEORY_MULTI_SPECIES3_IT : species === 4 ? THEORY_MULTI_SPECIES4_IT : species === 5 ? THEORY_MULTI_SPECIES5_IT : THEORY_MULTI_IT;
     const errorColor = getComputedStyle(document.documentElement).getPropertyValue('--error').trim();
 
     function exampleCard(example: TheoryExample): HTMLElement {
       const view = createNotationView(undefined, () => 'full');
       const marks = example.errors ? new Map(example.errors.map((id) => [id, errorColor])) : undefined;
       view.show(buildNotation(example.exercise.voices, example.exercise.tonality), marks);
-      return h('section', { class: 'card' }, view.element, h('p', { class: 'muted small' }, example.caption));
+      return h('section', { class: 'card' }, view.element, h('p', { class: 'muted small' }, captionOf(example)));
     }
 
     // two voices: Fux's own examples, quick. More voices: built by the solver, which can take several seconds, so in the worker
     let examples: HTMLElement[];
-    const pendingExample = voices === 2 ? undefined : h('section', { class: 'card' }, h('div', { class: 'spinner' }), h('p', { class: 'muted small' }, THEORY_LABELS.building));
+    const pendingExample = voices === 2 && !tonal ? undefined : h('section', { class: 'card' }, h('div', { class: 'spinner' }), h('p', { class: 'muted small' }, THEORY_LABELS.building));
     if (pendingExample) {
       examples = [pendingExample];
-      runInWorker({ kind: 'examples', species, voices }).then(
+      runInWorker({ kind: 'examples', species, voices, ...(tonal ? { style } : {}) }).then(
         (found) => pendingExample.replaceWith(...(found.length > 0 ? found.map(exampleCard) : [h('p', { class: 'muted small' }, THEORY_LABELS.noExample)])),
         () => pendingExample.replaceWith(h('p', { class: 'muted small' }, THEORY_LABELS.noExample)),
       );
@@ -91,3 +93,41 @@ export function harmonyTheoryScreen(melody: HarmonyMelody): Screen {
     );
   };
 }
+
+/** The rules of the canon, by topic, with a correct example and a wrong one for each family of canons, built by the generator in the worker. */
+export const canonTheoryScreen: Screen = (context) => {
+  const theory = THEORY_CANON_IT;
+  const errorColor = getComputedStyle(document.documentElement).getPropertyValue('--error').trim();
+
+  function exampleCard(example: TheoryExample): HTMLElement {
+    const view = createNotationView(undefined, () => 'full');
+    const marks = example.errors ? new Map(example.errors.map((id) => [id, errorColor])) : undefined;
+    view.show(buildNotation(example.exercise.voices, example.exercise.tonality), marks);
+    return h('section', { class: 'card' }, view.element, h('p', { class: 'muted small' }, captionOf(example)));
+  }
+
+  // one job for each family, so the cards appear one by one while the worker goes on
+  const families = CANON_FAMILIES.map((_, family) => {
+    const pending = h('section', { class: 'card' }, h('div', { class: 'spinner' }), h('p', { class: 'muted small' }, THEORY_LABELS.building));
+    runInWorker({ kind: 'canonExamples', family }).then(
+      (found) => pending.replaceWith(...(found.length > 0 ? found.map(exampleCard) : [h('p', { class: 'muted small' }, THEORY_LABELS.noExample)])),
+      () => pending.replaceWith(h('p', { class: 'muted small' }, THEORY_LABELS.noExample)),
+    );
+    return h('div', {}, h('h3', {}, THEORY_CANON_FAMILIES[family] ?? ''), pending);
+  });
+
+  return h(
+    'main',
+    { class: 'screen theory' },
+    h(
+      'header',
+      { class: 'bar' },
+      h('button', { class: 'back', 'aria-label': THEORY_LABELS.close, onclick: () => context.back() }, icon('arrowLeft')),
+      h('h1', {}, `${THEORY_LABELS.help} · ${theory.title}`),
+    ),
+    h('section', { class: 'card' }, h('p', {}, theory.summary)),
+    ...theory.sections.map((section) => h('section', { class: 'card' }, h('h2', {}, section.heading), h('ul', {}, ...section.items.map((item) => h('li', {}, item))))),
+    h('h2', { class: 'page-heading' }, THEORY_LABELS.examples),
+    ...families,
+  );
+};

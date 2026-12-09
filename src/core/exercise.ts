@@ -1,6 +1,7 @@
 import { durationEquals, formatDuration } from './duration';
 import type { Tonality } from './tonality';
 import type { Metre } from './timeSignature';
+import type { CanonSpec } from './canon';
 import { totalDuration, type Voice } from './voice';
 
 /**
@@ -19,10 +20,12 @@ export interface Exercise {
   readonly source: Source;
   /** The metre of a harmony exercise with one chord per beat; absent in every other exercise (and in harmony with one chord per bar). */
   readonly metre?: Metre;
+  /** Set on a canon: the setup the follower was derived from. A canon has two counterpoint voices and no cantus firmus. */
+  readonly canon?: CanonSpec;
 }
 
 /**
- * Creates an exercise. It must have exactly one cantus firmus,
+ * Creates an exercise. It must have exactly one cantus firmus (a canon has none: two counterpoint voices),
  * and all voices must have the same total length.
  * A cantus firmus alone is allowed (e.g. before the user writes the counterpoint,
  * or for ear-training dictation).
@@ -32,9 +35,16 @@ export function exercise(fields: Exercise): Exercise {
   if (voices.length === 0) {
     throw new RangeError('An exercise needs at least one voice');
   }
-  const cantusCount = voices.filter((voice) => voice.role === 'cantusFirmus').length;
-  if (cantusCount !== 1) {
-    throw new RangeError(`An exercise needs exactly one cantus firmus, got ${cantusCount}`);
+  if (fields.canon) {
+    const species = fields.canon.level === 'whole' ? 1 : 5;
+    if (voices.length !== 2 || voices.some((voice) => voice.role !== 'counterpoint' || voice.species !== species)) {
+      throw new RangeError(`A canon needs exactly two counterpoint voices in species ${species}`);
+    }
+  } else {
+    const cantusCount = voices.filter((voice) => voice.role === 'cantusFirmus').length;
+    if (cantusCount !== 1) {
+      throw new RangeError(`An exercise needs exactly one cantus firmus, got ${cantusCount}`);
+    }
   }
   const lengths = voices.map(totalDuration);
   const [first] = lengths;

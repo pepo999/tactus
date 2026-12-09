@@ -18,6 +18,7 @@ import { generateCantus, MAX_CANTUS_LENGTH, MIN_CANTUS_LENGTH } from '../../gene
 import {
   checkExercise,
   SCORING,
+  type CounterpointStyle,
   scoreExercise,
   UnsupportedExerciseError,
   type Severity,
@@ -75,8 +76,10 @@ import { markKey } from '../notation/render';
 import { createNotationView } from '../notation/view';
 import { it } from '../strings.it';
 import { violationMessage } from '../violationText';
-import { choiceOf, MODE_CHOICES, randomChoice, samePitchClass, tonalityOf, tonicsFor, type ModeChoice } from '../tonalityChoice';
+import { choiceOf, modeChoicesFor, randomChoice, samePitchClass, tonalityOf, tonicsFor, type ModeChoice } from '../tonalityChoice';
 import { loadWork, saveWorkSlot, slotKey, type SavedWork, type WorkSlots } from '../work';
+import { COUNTERPOINT_STYLE_CHANGED } from '../settings';
+import { styleOffers } from './counterpointStyleOffer';
 
 const PREVIEW_SECONDS = 0.7;
 /** The loader appears only if the work takes longer than this, so quick changes do not flash it. */
@@ -94,6 +97,8 @@ function option(value: string, label: string): HTMLOptionElement {
 export function exerciseScreen(initialSpecies: Species = 1, initialVoices: 2 | 3 | 4 = 2): Screen {
   return (context) => {
     // ---- what the user is working on
+    /** Modal (Fux) or tonal rules, from the settings; it changes when the user changes it there or on the menu. */
+    let style: CounterpointStyle = context.settings().counterpointStyle;
     let species: Species = initialSpecies;
     /** The tempo box, built with the page; it shows the unit of the species on the page. */
     let tempoBox: HTMLElement | undefined;
@@ -105,16 +110,16 @@ export function exerciseScreen(initialSpecies: Species = 1, initialVoices: 2 | 3
     let activeVoice = 0;
     const writtenVoices = (): number[] => Array.from({ length: voices }, (_, voice) => voice).filter((voice) => voice !== cantusVoice);
     const activeOf = (): number => (writtenVoices().includes(activeVoice) ? activeVoice : (writtenVoices()[0] as number));
-    const arrangement = (): Arrangement => (voices === 2 ? arrangementOf(position) : { voices, cantusVoice, active: activeOf() });
+    const arrangement = (): Arrangement => (voices === 2 ? { ...arrangementOf(position), ...(style === 'tonal' ? { style } : {}) } : { voices, cantusVoice, active: activeOf(), ...(style === 'tonal' ? { style } : {}) });
     /** Mode (or major/minor) and tonic of the cantus firmus: random at the start, then the user's choice. */
-    let setup = randomChoice(Math.floor(Math.random() * 1_000_000_000));
+    let setup = randomChoice(Math.floor(Math.random() * 1_000_000_000), style);
     let length = 9;
     let seed = Math.floor(Math.random() * 1_000_000);
     /** What was saved from earlier sessions, one slot for each species and number of voices. */
     let work: WorkSlots = loadWork(localStorage);
     /** A saved exercise is brought back only if something was written in it; an empty one is made again, with a new mode and tonic. */
     const usableSlot = (sp: Species, vs: 2 | 3 | 4): SavedWork | undefined => {
-      const saved = work[slotKey(sp, vs)];
+      const saved = work[slotKey(sp, vs, style)];
       return saved && filledCount(saved.editor) > 0 ? saved : undefined;
     };
     const resumed = usableSlot(species, voices);
@@ -127,7 +132,7 @@ export function exerciseScreen(initialSpecies: Species = 1, initialVoices: 2 | 3
     }
     // a new exercise starts with a cantus firmus at once (quick to make); with more voices it is replaced, after the check that it
     // can be completed, as soon as the worker has it (see the end of this screen)
-    let state: EditorState = resumed?.editor ?? createEditor(generateCantus(tonalityOf(setup.mode, setup.tonic), length, seed), species, arrangement());
+    let state: EditorState = resumed?.editor ?? createEditor(generateCantus(tonalityOf(setup.mode, setup.tonic), length, seed, style), species, arrangement());
     let history: EditorState[] = [];
     let selected: CellRef | undefined;
     let findings: { violations: Violation[]; score: number; passed: boolean; lost: string[] } | { unsupported: true } | undefined;
@@ -201,7 +206,7 @@ export function exerciseScreen(initialSpecies: Species = 1, initialVoices: 2 | 3
       const wanted = { species, arrangement: layout };
       runSlow(
         it.exercise.loading.cantus,
-        () => runInWorker({ kind: 'cantus', tonality, length, seed, voices: layout.voices, cantusVoice: layout.cantusVoice, species: wanted.species, active: layout.active ?? activeOf() }),
+        () => runInWorker({ kind: 'cantus', style, tonality, length, seed, voices: layout.voices, cantusVoice: layout.cantusVoice, species: wanted.species, active: layout.active ?? activeOf() }),
         (cantus) => startOver(createEditor(cantus, wanted.species, wanted.arrangement)),
       );
     }
@@ -211,7 +216,7 @@ export function exerciseScreen(initialSpecies: Species = 1, initialVoices: 2 | 3
       const layout = arrangement();
       runSlow(
         it.exercise.loading.cantus,
-        () => runInWorker({ kind: 'completable', cantus: state.cantus, voices: layout.voices, cantusVoice: layout.cantusVoice, species, active: layout.active ?? activeOf() }),
+        () => runInWorker({ kind: 'completable', style, cantus: state.cantus, voices: layout.voices, cantusVoice: layout.cantusVoice, species, active: layout.active ?? activeOf() }),
         (ok) => (ok ? startOver(createEditor(state.cantus, species, arrangement())) : regenerate()),
       );
     }
@@ -313,7 +318,7 @@ export function exerciseScreen(initialSpecies: Species = 1, initialVoices: 2 | 3
 
     function redraw(): void {
       // a solution on the page is not saved as the user's work: what was there before it is kept
-      work = saveWorkSlot(localStorage, work, { editor: solutionOn() ? (history[(solutionDepth as number) - 1] ?? state) : state }).slots;
+      work = saveWorkSlot(localStorage, work, { editor: solutionOn() ? (history[(solutionDepth as number) - 1] ?? state) : state }, style).slots;
       const tonality = state.cantus.tonality;
       view.show(buildNotation(sources(), tonality), marks());
       sourceLine.textContent =
@@ -367,9 +372,9 @@ export function exerciseScreen(initialSpecies: Species = 1, initialVoices: 2 | 3
 
   const up = iconTool('arrowUp', it.exercise.tools.up, edit((ref) => shiftNote(state, ref, 1)));
   const down = iconTool('arrowDown', it.exercise.tools.down, edit((ref) => shiftNote(state, ref, -1)));
-  const sharp = tool(it.exercise.tools.sharp, edit((ref) => setAccidental(state, ref, 'sharp')));
-  const natural = tool(it.exercise.tools.natural, edit((ref) => setAccidental(state, ref, 'natural')));
-  const flat = tool(it.exercise.tools.flat, edit((ref) => setAccidental(state, ref, 'flat')));
+  const sharp = iconTool('sharp', it.exercise.tools.sharp, edit((ref) => setAccidental(state, ref, 'sharp')));
+  const natural = iconTool('natural', it.exercise.tools.natural, edit((ref) => setAccidental(state, ref, 'natural')));
+  const flat = iconTool('flat', it.exercise.tools.flat, edit((ref) => setAccidental(state, ref, 'flat')));
   const restButton = tool(it.exercise.tools.rest, () => selected && commit(setRest(state, selected, noteValue)));
   const tieButton = tool(it.exercise.tools.tie, () => selected && commit(toggleTie(state, selected)));
   const clearButton = tool(it.exercise.tools.clear, () => selected && commit(clearCell(state, selected)));
@@ -473,6 +478,7 @@ export function exerciseScreen(initialSpecies: Species = 1, initialVoices: 2 | 3
       () =>
         runInWorker({
           kind: 'solution',
+          style,
           cantus,
           voices: layout.voices,
           cantusVoice: layout.cantusVoice,
@@ -505,14 +511,14 @@ export function exerciseScreen(initialSpecies: Species = 1, initialVoices: 2 | 3
     const exercise = toExercise(state);
     if (!exercise) return;
     try {
-      const violations = checkExercise(exercise);
+      const violations = checkExercise(exercise, style);
       const score = scoreExercise(exercise, violations);
       const { imperfectPenalty, contraryPenalty, imperfectShare, contraryShare } = score.breakdown;
       const percent = (share: number) => `${Math.round(share * 100)}%`;
       const lost: string[] = [];
       if (imperfectPenalty >= 0.5) lost.push(`${it.exercise.lostImperfect} ${percent(imperfectShare)} (${it.exercise.lostOf} ${percent(SCORING.imperfectTarget)}): −${Math.round(imperfectPenalty)}`);
       if (contraryPenalty >= 0.5) lost.push(`${it.exercise.lostContrary} ${percent(contraryShare)} (${it.exercise.lostOf} ${percent(SCORING.contraryTarget)}): −${Math.round(contraryPenalty)}`);
-      recordFirstCheck({ skill: `counterpoint:${state.species}:${state.voices}`, score: score.score, passed: score.passed, errors: errorRules(violations), suggestions: suggestionCount(violations) }, fingerprintOf(state));
+      recordFirstCheck({ skill: `${style === 'tonal' ? 'tonal' : 'counterpoint'}:${state.species}:${state.voices}`, score: score.score, passed: score.passed, errors: errorRules(violations), suggestions: suggestionCount(violations) }, fingerprintOf(state));
       findings = { violations, score: score.score, passed: score.passed, lost };
     } catch (error) {
       if (!(error instanceof UnsupportedExerciseError)) throw error;
@@ -691,6 +697,7 @@ export function exerciseScreen(initialSpecies: Species = 1, initialVoices: 2 | 3
     showTonics();
     lengthSelect.value = String(length);
     positionSelect.value = position;
+    markOffers();
   }
 
   const modeSelect = h(
@@ -707,7 +714,7 @@ export function exerciseScreen(initialSpecies: Species = 1, initialVoices: 2 | 3
         regenerate();
       },
     },
-    ...MODE_CHOICES.map((mode) => option(mode, it.exercise.modes[mode])),
+    ...modeChoicesFor(style).map((mode) => option(mode, it.exercise.modes[mode])),
   );
   const tonicSelect = h('select', {
     onchange: (event) => {
@@ -742,9 +749,43 @@ export function exerciseScreen(initialSpecies: Species = 1, initialVoices: 2 | 3
   );
   lengthSelect.value = String(length);
   syncSetup();
+
+  /** The style was changed (settings or menu): the mode choices and the species on offer follow it, and its own saved work comes back. */
+  function markOffers(): void {
+    Array.from(speciesSelect.options).forEach((o) => (o.disabled = !styleOffers(style, Number(o.value) as Species, voices)));
+    Array.from(voicesSelect.options).forEach((o) => (o.disabled = !styleOffers(style, species, Number(o.value) as 2 | 3 | 4)));
+  }
+  markOffers();
+  function applyStyle(next: CounterpointStyle): void {
+    if (next === style) return;
+    stopPlayback();
+    player.stop();
+    style = next;
+    if (!styleOffers(style, species, voices)) {
+      species = 1;
+      voices = 2;
+      cantusVoice = 1;
+      say(it.exercise.styleLimited);
+    }
+    const modes = modeChoicesFor(style);
+    modeSelect.replaceChildren(...modes.map((mode) => option(mode, it.exercise.modes[mode])));
+    if (!modes.includes(setup.mode)) setup = randomChoice(Math.floor(Math.random() * 1_000_000_000), style);
+    markOffers();
+    const wasSaid = message.textContent;
+    openSlot(regenerate);
+    if (wasSaid === it.exercise.styleLimited) say(wasSaid);
+  }
+  const onStyleChanged = (): void => {
+    if (!page.isConnected) {
+      document.removeEventListener(COUNTERPOINT_STYLE_CHANGED, onStyleChanged);
+      return;
+    }
+    applyStyle(context.settings().counterpointStyle);
+  };
+  document.addEventListener(COUNTERPOINT_STYLE_CHANGED, onStyleChanged);
   /** A new cantus firmus in a new random mode and tonic. */
   function newRandomCantus(): void {
-    setup = randomChoice(Math.floor(Math.random() * 1_000_000_000));
+    setup = randomChoice(Math.floor(Math.random() * 1_000_000_000), style);
     syncSetup();
     regenerate();
   }
@@ -779,7 +820,7 @@ export function exerciseScreen(initialSpecies: Species = 1, initialVoices: 2 | 3
   );
   // with more voices the cantus firmus just made may not be completable: look for one that is, with the loader on the page
   if (!resumed && voices > 2) regenerate();
-  return h(
+  const page = h(
     'main',
     { class: 'screen' },
     h(
@@ -788,10 +829,11 @@ export function exerciseScreen(initialSpecies: Species = 1, initialVoices: 2 | 3
       h('button', { class: 'back', onclick: () => { stopPlayback(); player.stop(); abandonSlowWork(); context.back(); } }, icon('arrowLeft')),
       titleHeading,
       h('button', { class: 'back gear', 'aria-label': it.exercise.openSettings, onclick: () => context.open(settingsScreen) }, icon('gear')),
-      h('button', { class: 'back help', 'aria-label': THEORY_LABELS.help, onclick: () => context.open(theoryScreen(species, voices)) }, '?'),
+      h('button', { class: 'back help', 'aria-label': THEORY_LABELS.help, onclick: () => context.open(theoryScreen(species, voices, style)) }, '?'),
     ),
     // the loader is next to the body, not in it: the body cannot be used while it works, the loader's button can
     h('div', { class: 'exercise-page' }, body, loader),
   );
+  return page;
 };
 }

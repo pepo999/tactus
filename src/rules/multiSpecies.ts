@@ -80,7 +80,7 @@ const perBar = (species: MultiSpeciesShape['species']): number => (species === 3
 // ---------------------------------------------------------------- helpers
 
 /** Violations with their notes moved to the voice numbers of the original exercise. */
-function remap(violations: readonly Violation[], indexes: readonly number[], events?: (voice: number, event: number) => number): Violation[] {
+export function remap(violations: readonly Violation[], indexes: readonly number[], events?: (voice: number, event: number) => number): Violation[] {
   return violations.map((v) => ({
     ...v,
     notes: v.notes.map((ref): NoteRef => {
@@ -91,7 +91,7 @@ function remap(violations: readonly Violation[], indexes: readonly number[], eve
 }
 
 /** The active voice against one other voice, as a two-voice exercise: the other voice plays the cantus firmus. */
-function pairExercise(exercise: Exercise, active: number, other: number): Exercise {
+export function pairExercise(exercise: Exercise, active: number, other: number): Exercise {
   const [high, low] = active < other ? [active, other] : [other, active];
   const voices = [high, low].map((index) => {
     const voice = exercise.voices[index] as Voice;
@@ -129,7 +129,7 @@ function barsOfEvents(exercise: Exercise, voice: Voice): number[] {
 }
 
 /** The exercise with the active voice reduced to one semibreve per bar, to apply the first-species rules for more voices to its chords. */
-function chordExercise(exercise: Exercise, active: number, per: number, species: number): { chords: Exercise; eventOf: (bar: number) => number } | undefined {
+export function chordExercise(exercise: Exercise, active: number, per: number, species: number): { chords: Exercise; eventOf: (bar: number) => number } | undefined {
   const bars = cantusFirmusOf(exercise).events.length;
   const voice = exercise.voices[active] as Voice;
   const barOf = barsOfEvents(exercise, voice);
@@ -150,7 +150,7 @@ function key(v: Violation): string {
   return `${v.ruleId}|${v.severity}|${notes}`;
 }
 
-function unique(violations: readonly Violation[]): Violation[] {
+export function unique(violations: readonly Violation[]): Violation[] {
   const seen = new Set<string>();
   return violations.filter((v) => {
     const k = key(v);

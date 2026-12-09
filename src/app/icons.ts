@@ -13,6 +13,9 @@ export type IconName =
   | 'metronome'
   | 'logo'
   | 'arrowUp'
+  | 'sharp'
+  | 'natural'
+  | 'flat'
   | 'arrowLeft'
   | 'chart'
   | 'fork'
@@ -106,6 +109,10 @@ const DRAWINGS: Readonly<Record<IconName, () => string>> = {
   pause: () => `<rect x="6" y="4.5" width="4" height="15" fill="currentColor"/><rect x="14" y="4.5" width="4" height="15" fill="currentColor"/>`,
   stop: () => `<rect x="5.5" y="5.5" width="13" height="13" fill="currentColor"/>`,
   arrowLeft: () => `<path d="M20 12H4M10.5 5.5 4 12l6.5 6.5"/>`,
+  // the accidentals are drawn (the glyphs of the fonts sit off-centre in a button)
+  sharp: () => `<path d="M9 4v16M15 3v16M5 9.5l14-3M5 16.5l14-3"/>`,
+  natural: () => `<path d="M9 3.5v12.5M15 8v12.5M9 9.5l6-1.5M9 16l6-1.5"/>`,
+  flat: () => `<path d="M8.5 3v17M8.5 13c2.5-2.5 7.5-1.5 7.5 2.2 0 3-4 4.3-7.5 4.8"/>`,
   arrowUp: () => `<path d="M12 20V4M5.5 10.5 12 4l6.5 6.5"/>`,
   chevronDown: () => `<path d="M6 9.5 12 15.5l6-6"/>`,
   arrowDown: () => `<path d="M12 4v16M5.5 13.5 12 20l6.5-6.5"/>`,

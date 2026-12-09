@@ -44,6 +44,64 @@ export type RuleId =
   | 'cantusEnding'
   | 'nonDiatonic'
   | 'cantusRange'
+  // tonal species 1
+  | 'tonalOpening'
+  | 'tonalCadence'
+  | 'antiparallelPerfects'
+  | 'unisonOctaveExchange'
+  | 'voiceOverlap'
+  | 'minorAlterations'
+  | 'simultaneousLeaps'
+  | 'perfectInMiddle'
+  | 'sixthLeaps'
+  | 'tendencyToneLeap'
+  | 'crossRelation'
+  // tonal species 2
+  | 'downbeatPerfects'
+  | 'ottavaBattuta'
+  | 'quintaBattuta'
+  | 'sameDownbeatInterval'
+  | 'thirdLeapAcrossBar'
+  | 'noSubsidiaryClimax'
+  // tonal species 3
+  | 'neighborOnThirdBeat'
+  | 'skippedPassingTone'
+  | 'perfectDownbeatRun'
+  | 'unbalancedLeap'
+  | 'climaxBeat'
+  | 'fifthLeaps'
+  // tonal species 4
+  | 'unusualSuspension'
+  | 'suspensionRun'
+  | 'consonantSyncopations'
+  | 'interruptedSyncopation'
+  | 'missedSuspension'
+  | 'unsyncopatedShare'
+  | 'perfectsByLeap'
+  // tonal first species, three and four voices
+  | 'multiOpening'
+  | 'multiClosing'
+  | 'multiCadence'
+  | 'chordDoubling'
+  | 'incompleteChords'
+  | 'outerSpacing'
+  | 'upperSpacing'
+  | 'middleVoiceLow'
+  // tonal species 2-5, three and four voices
+  | 'restOpening'
+  // tonal cantus firmus
+  | 'cantusPenultimateLeap'
+  | 'tonalNonDiatonic'
+  | 'cantusRangeTenth'
+  | 'climaxOnLeadingTone'
+  | 'leapsInRow'
+  | 'cantusLeapCount'
+  | 'largeLeaps'
+  | 'outlinedDissonance'
+  | 'longRun'
+  | 'fewDirectionChanges'
+  | 'dominantTone'
+  | 'melodicSequence'
   // suggestions
   | 'tooManyLeaps'
   | 'consecutiveImperfect'
@@ -57,6 +115,10 @@ export type RuleId =
   | 'incompleteTriad'
   | 'limpingCrotchets'
   | 'monotonousRhythm'
+  | 'eighthStep'
+  | 'eighthLeapIn'
+  | 'lateResolution'
+  | 'valueRun'
   | 'syncopatedSeventhBelow'
   // harmony (four voices, one chord per bar; see harmony.ts)
   | 'unknownChord'
@@ -80,7 +142,11 @@ export type RuleId =
   | 'diminishedRoot'
   | 'innerLeap'
   | 'finalInversion'
-  | 'harmonyRepeatedOverBar';
+  | 'harmonyRepeatedOverBar'
+  // canon
+  | 'canonStructure'
+  | 'canonLeaderStart'
+  | 'canonAlteration';
 
 /** A note in the exercise: the event at `eventIndex` in the voice at `voiceIndex`. */
 export interface NoteRef {

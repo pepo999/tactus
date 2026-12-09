@@ -4,7 +4,7 @@
  * tested; the screen only shows the choices. A new exercise picks both at random,
  * favouring the most used modes and the tonics with fewer accidentals.
  */
-import { raisedLeadingTone } from '../rules';
+import { raisedLeadingTone, type CounterpointStyle } from '../rules';
 import {
   modal,
   scalePitchClasses,
@@ -18,6 +18,11 @@ import {
 export type ModeChoice = Mode;
 
 export const MODE_CHOICES: readonly ModeChoice[] = ['dorian', 'phrygian', 'lydian', 'mixolydian', 'aeolian', 'ionian'];
+
+/** The modes offered in a style: the tonal setting has major and minor only (for now). */
+export function modeChoicesFor(style: CounterpointStyle): readonly ModeChoice[] {
+  return style === 'tonal' ? ['aeolian', 'ionian'] : MODE_CHOICES;
+}
 
 /** How often a random exercise uses each one (the common ones more). */
 const MODE_WEIGHTS: Readonly<Record<ModeChoice, number>> = {
@@ -90,9 +95,9 @@ export function choiceOf(tonality: Tonality): { mode: ModeChoice; tonic: PitchCl
 }
 
 /** A random mode and tonic; the same seed always gives the same choice. */
-export function randomChoice(random: Random | number): { mode: ModeChoice; tonic: PitchClass } {
+export function randomChoice(random: Random | number, style: CounterpointStyle = 'modal'): { mode: ModeChoice; tonic: PitchClass } {
   const rng = typeof random === 'number' ? seededRandom(random) : random;
-  const mode = rng.weightedOrder(MODE_CHOICES, (choice) => MODE_WEIGHTS[choice])[0] as ModeChoice;
+  const mode = rng.weightedOrder(modeChoicesFor(style), (choice) => MODE_WEIGHTS[choice])[0] as ModeChoice;
   const tonics = tonicsFor(mode);
   // fewer accidentals, more likely
   const tonic = rng.weightedOrder(tonics, (candidate) => 7 - (accidentals(mode, candidate) ?? 7))[0] as PitchClass;

@@ -36,8 +36,36 @@ export interface HarmonicPoint {
  * a note (slices with a rest in either voice are skipped).
  */
 export function harmonicPoints(exercise: Exercise, upperIndex: number, lowerIndex: number): HarmonicPoint[] {
+  // the voices of an exercise never change, and the rules ask for the same pairs many times (the solvers check a candidate with every
+  // rule), so the result is kept for as long as the voices exist
+  let cached = POINTS_CACHE.get(exercise.voices);
+  if (!cached) {
+    cached = new Map();
+    POINTS_CACHE.set(exercise.voices, cached);
+  }
+  const key = `${upperIndex}:${lowerIndex}`;
+  const found = cached.get(key);
+  if (found) return [...found];
+  const points = pointsOf(exercise, upperIndex, lowerIndex);
+  cached.set(key, points);
+  return [...points];
+}
+
+const POINTS_CACHE = new WeakMap<readonly Voice[], Map<string, HarmonicPoint[]>>();
+const SLICES_CACHE = new WeakMap<readonly Voice[], ReturnType<typeof verticalSlices>>();
+
+function slicesOf(voices: readonly Voice[]): ReturnType<typeof verticalSlices> {
+  let slices = SLICES_CACHE.get(voices);
+  if (!slices) {
+    slices = verticalSlices(voices);
+    SLICES_CACHE.set(voices, slices);
+  }
+  return slices;
+}
+
+function pointsOf(exercise: Exercise, upperIndex: number, lowerIndex: number): HarmonicPoint[] {
   const points: HarmonicPoint[] = [];
-  for (const slice of verticalSlices(exercise.voices)) {
+  for (const slice of slicesOf(exercise.voices)) {
     const upper = slice.entries[upperIndex];
     const lower = slice.entries[lowerIndex];
     if (upper?.event.kind !== 'note' || lower?.event.kind !== 'note') continue;

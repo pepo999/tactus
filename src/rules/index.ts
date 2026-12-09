@@ -14,3 +14,4 @@ export * from './check';
 export * from './score';
 export * from './messages.it';
 export * from './messages.en';
+export * from './style';

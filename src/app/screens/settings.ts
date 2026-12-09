@@ -23,9 +23,9 @@ import { icon } from '../icons';
 import { stepper } from '../stepper';
 import { tapOffsetControl } from '../tapOffsetControl';
 import { tuningControl } from '../tuningControl';
-import { tempoControl } from '../tempoControl';
 import { it } from '../strings.it';
-import { AUDIO_BUFFERS, SHEET_VIEWS, type OutputBuffer, type SheetView } from '../settings';
+import type { CounterpointStyle } from '../../rules/style';
+import { AUDIO_BUFFERS, COUNTERPOINT_STYLE_CHANGED, SHEET_VIEWS, type OutputBuffer, type SheetView } from '../settings';
 import { LANGUAGES, type Language } from '../language';
 import { SELECTABLE_THEME_IDS, type ThemeId } from '../theme';
 
@@ -71,6 +71,18 @@ export const settingsScreen: Screen = (context: AppContext) => {
     'select',
     { onchange: (event) => context.update({ sheetView: (event.target as HTMLSelectElement).value as SheetView }) },
     ...SHEET_VIEWS.map((view) => h('option', { value: view }, it.settings.sheet[view])),
+  );
+
+  const styleSelect = h(
+    'select',
+    {
+      onchange: (event) => {
+        context.update({ counterpointStyle: (event.target as HTMLSelectElement).value as CounterpointStyle });
+        document.dispatchEvent(new Event(COUNTERPOINT_STYLE_CHANGED));
+      },
+    },
+    h('option', { value: 'modal' }, it.settings.style.modal),
+    h('option', { value: 'tonal' }, it.settings.style.tonal),
   );
 
   const playheadSelect = h(
@@ -350,6 +362,7 @@ function tuningControls(read: () => Tuning, write: (next: Tuning) => void) {
     themeSelect.value = theme;
     languageSelect.value = context.settings().language;
     sheetSelect.value = context.settings().sheetView;
+    styleSelect.value = context.settings().counterpointStyle;
     playheadSelect.value = context.settings().playhead ? 'on' : 'off';
     bufferSelect.value = context.settings().audioBuffer;
     cards.forEach((c) => c.show(current));
@@ -365,10 +378,9 @@ function tuningControls(read: () => Tuning, write: (next: Tuning) => void) {
     h('header', { class: 'bar' }, h('button', { class: 'back', onclick: () => context.back() }, icon('arrowLeft')), h('h1', {}, it.settings.title)),
     h('section', { class: 'card' }, h('h2', {}, it.settings.language), languageSelect),
     h('section', { class: 'card' }, h('h2', {}, it.settings.theme), themeSelect),
+    h('section', { class: 'card' }, h('label', { class: 'row' }, h('span', {}, `${it.settings.style.label}:`), styleSelect), h('p', { class: 'muted small' }, it.settings.style.hint)),
     h('section', { class: 'card' }, h('label', { class: 'row' }, h('span', {}, `${it.settings.sheet.label}:`), sheetSelect), h('p', { class: 'muted small' }, it.settings.sheet.hint)),
     h('section', { class: 'card' }, h('label', { class: 'row' }, h('span', {}, `${it.settings.playhead.label}:`), playheadSelect), h('p', { class: 'muted small' }, it.settings.playhead.hint)),
-    h('section', { class: 'card' }, h('h2', {}, it.tempo.label), tempoControl(context)),
-    h('section', { class: 'card' }, h('h2', {}, it.tempo.intervals), tempoControl(context, 'intervalTempo')),
     h('section', { class: 'card' }, h('h2', {}, it.tapOffset.label), tapOffsetControl(context)),
     h('section', { class: 'card' }, h('h2', {}, it.tuning.label), tuningControl(context)),
     h('section', { class: 'card' }, h('label', { class: 'row' }, h('span', {}, `${it.settings.buffer.label}:`), bufferSelect), h('p', { class: 'muted small' }, it.settings.buffer.hint)),

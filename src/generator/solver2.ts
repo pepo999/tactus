@@ -54,6 +54,11 @@ import {
   type Solution,
   type SolveOptions,
 } from './solver';
+import { DEFAULT_STYLE, type CounterpointStyle } from '../rules/style';
+import { tonalCadence } from '../rules/tonal/species1';
+import { tonalSpecies2Prefix } from '../rules/tonal/species2';
+import { tonalSpecies3Prefix } from '../rules/tonal/species3';
+import { tonalSpecies4Prefix } from '../rules/tonal/species4';
 
 /** Budget of the strict search (no suggestions); the search without suggestions is exhaustive. */
 const STRICT_STEPS_PER_ATTEMPT = 600;
@@ -77,7 +82,11 @@ export function melodicPreference(pitch: Pitch, cf: Pitch, previous: Pitch | und
  * disappear by adding notes. The weak-beat rule is included, but the last note
  * is ignored until the next one exists (see `search`).
  */
-function prefixRules(parts: 2 | 4, syncopated: boolean): readonly Rule[] {
+function prefixRules(parts: 2 | 4, syncopated: boolean, style: CounterpointStyle): readonly Rule[] {
+  if (style === 'tonal') {
+    if (parts === 2) return syncopated ? tonalSpecies4Prefix : tonalSpecies2Prefix;
+    return tonalSpecies3Prefix;
+  }
   if (syncopated) {
     return [
       syncopation,
@@ -114,6 +123,8 @@ function prefixRules(parts: 2 | 4, syncopated: boolean): readonly Rule[] {
 
 /** Nodes the exhaustive search may visit before giving up (third species has far more candidates). */
 const EXHAUSTIVE_NODE_LIMIT = 400_000;
+const RESTART_ATTEMPTS = 4;
+const RESTART_NODE_LIMIT = 3_000;
 
 /**
  * Returns a solution with no errors and no suggestions if one is found
@@ -136,34 +147,42 @@ export function solveSpecies4(options: SolveOptions): Solution | undefined {
 }
 
 /** True if a second-species counterpoint without errors exists. */
-export function hasSpecies2Solution(cantus: Exercise, position: CounterpointPosition): boolean {
-  return exists(2, false, cantus, position);
+export function hasSpecies2Solution(cantus: Exercise, position: CounterpointPosition, style: CounterpointStyle = DEFAULT_STYLE): boolean {
+  return exists(2, false, cantus, position, style);
 }
 
 /** True if a third-species counterpoint without errors was found (the search has a node limit). */
-export function hasSpecies3Solution(cantus: Exercise, position: CounterpointPosition): boolean {
-  return exists(4, false, cantus, position);
+export function hasSpecies3Solution(cantus: Exercise, position: CounterpointPosition, style: CounterpointStyle = DEFAULT_STYLE): boolean {
+  return exists(4, false, cantus, position, style);
 }
 
 /** True if a fourth-species counterpoint without errors was found (the search has a node limit). */
-export function hasSpecies4Solution(cantus: Exercise, position: CounterpointPosition): boolean {
-  return exists(2, true, cantus, position);
+export function hasSpecies4Solution(cantus: Exercise, position: CounterpointPosition, style: CounterpointStyle = DEFAULT_STYLE): boolean {
+  return exists(2, true, cantus, position, style);
 }
 
-function exists(parts: 2 | 4, syncopated: boolean, cantus: Exercise, position: CounterpointPosition): boolean {
+function exists(parts: 2 | 4, syncopated: boolean, cantus: Exercise, position: CounterpointPosition, style: CounterpointStyle = DEFAULT_STYLE): boolean {
   const cantusNotes = cantusNotesOf(cantus);
+  // tonal third species: a solution without suggestions is also one without errors, and the randomized restarts of that
+  // search find one far sooner than the exhaustive search does when its first choices lead into a dead end
+  if (style === 'tonal' && parts === 4) {
+    for (const seed of [0, 1, 2]) {
+      const random = seededRandom(seed);
+      if ([true, false].some((withRest) => search(parts, syncopated, cantus, cantusNotes, position, true, withRest, random, style) !== undefined)) return true;
+    }
+  }
   const random = seededRandom(0);
-  return [true, false].some((withRest) => search(parts, syncopated, cantus, cantusNotes, position, false, withRest, random) !== undefined);
+  return [true, false].some((withRest) => search(parts, syncopated, cantus, cantusNotes, position, false, withRest, random, style) !== undefined);
 }
 
-function solveSubdivided(parts: 2 | 4, syncopated: boolean, { cantus, position, seed = 0 }: SolveOptions): Solution | undefined {
+function solveSubdivided(parts: 2 | 4, syncopated: boolean, { cantus, position, seed = 0, style = DEFAULT_STYLE }: SolveOptions): Solution | undefined {
   const cantusNotes = cantusNotesOf(cantus);
   if (cantusNotes.length < 2) throw new RangeError('The cantus firmus needs at least two notes');
   const random = seededRandom(seed);
   const restFirst = random.next() < 0.5;
   for (const strict of [true, false]) {
     for (const withRest of [restFirst, !restFirst]) {
-      const found = search(parts, syncopated, cantus, cantusNotes, position, strict, withRest, random);
+      const found = search(parts, syncopated, cantus, cantusNotes, position, strict, withRest, random, style);
       if (found) return { exercise: found, strict };
     }
   }
@@ -179,11 +198,12 @@ function search(
   strict: boolean,
   withRest: boolean,
   random: Random,
+  style: CounterpointStyle = DEFAULT_STYLE,
 ): Exercise | undefined {
   const bars = cantusNotes.length;
   const total = (bars - 1) * parts + 1;
   const above = position === 'above';
-  const rules = prefixRules(parts, syncopated);
+  const rules = prefixRules(parts, syncopated, style);
   const barOf = (slot: number) => Math.min(Math.floor(slot / parts), bars - 1);
   const part = (bar: number) => {
     const { numerator, denominator } = (cantusNotes[bar] as Note).duration;
@@ -223,16 +243,42 @@ function search(
   };
 
   const options = cantusNotes.map((cf, bar) => {
-    const all = diatonicCandidates(cantus, cf.pitch, position, bar === bars - 2);
+    const all = diatonicCandidates(cantus, cf.pitch, position, bar === bars - 2, style);
     return { downbeat: all.filter((p) => isConsonance(intervalBetween(p, cf.pitch))), weak: all };
   });
 
   const line: (Pitch | undefined)[] = [];
   let nodes = 0;
   let steps = 0;
-  const deadEnds = new Set<string>();
-  const stateKey = () =>
-    `${line.length}:${line.slice(-2 * parts).map((p) => (p ? formatPitch(p) : '-')).join(',')}`;
+  let deadEnds = new Set<string>();
+  // The tonal high-point rule depends on the whole line: the key also holds the highest pitch so far and
+  // whether it has been reached twice (a remembered dead end would otherwise be wrong).
+  const stateKey = () => {
+    const recent = `${line.length}:${line.slice(-2 * parts).map((p) => (p ? formatPitch(p) : '-')).join(',')}`;
+    if (style === 'modal') return recent;
+    const heights = line.flatMap((p) => (p ? [p.octave * 7 + p.step] : []));
+    const top = Math.max(...heights, -99);
+    return `${recent}:${top}:${heights.filter((h) => h === top).length > 1 ? 1 : 0}`;
+  };
+
+  /** Tonal: the last crotchet of the penultimate bar `p` can be followed by a final note that makes the cadence. */
+  const cadenceMemo = new Map<string, boolean>();
+  function cadenceReachable(p: Pitch): boolean {
+    const key = formatPitch(p);
+    const known = cadenceMemo.get(key);
+    if (known !== undefined) return known;
+    const last = cantusNotes[bars - 1] as Note;
+    const ending = (options[bars - 1]?.downbeat ?? []).filter((f) => [1, 8].includes(intervalBetween(f, last.pitch).number));
+    const crotchet = part(bars - 2);
+    const tiny = (final: Pitch) => {
+      const cp = counterpoint(parts === 4 ? 3 : 4, [...Array.from({ length: parts - 1 }, () => rest(crotchet)), note(p, crotchet), note(final, last.duration)]);
+      const cf = cantusFirmus(cantusNotes.slice(-2));
+      return exercise({ tonality: cantus.tonality, voices: above ? [cp, cf] : [cf, cp], source: cantus.source });
+    };
+    const ok = ending.some((f) => tonalCadence(tiny(f)).every((v) => v.severity === 'remark'));
+    cadenceMemo.set(key, ok);
+    return ok;
+  }
 
   /** Pitches to try at `slot`, best first. Fourth species: a downbeat may hold the previous note (a tie, even dissonant), weak halves are consonant. */
   function candidatesFor(
@@ -245,11 +291,19 @@ function search(
   ): (Pitch | undefined)[] {
     if (slot === 0 && withRest) return [undefined];
     if (!syncopated) {
-      return random.weightedOrder(isDownbeat ? (options[bar]?.downbeat ?? []) : (options[bar]?.weak ?? []), (p) =>
+      let pool = isDownbeat ? (options[bar]?.downbeat ?? []) : (options[bar]?.weak ?? []);
+      // the tonal ending is a unison or octave (an error otherwise): not worth a full check of each of the other notes
+      if (style === 'tonal' && slot === total - 1) pool = pool.filter((p) => [1, 8].includes(intervalBetween(p, cfPitch).number));
+      // ... and the note before it must make the cadence with one of those endings
+      if (style === 'tonal' && parts === 4 && slot === total - 2) pool = pool.filter((p) => cadenceReachable(p));
+      return random.weightedOrder(pool, (p) =>
         melodicPreference(p, cfPitch, previous, previousCf, above),
       );
     }
-    const consonant = options[bar]?.downbeat ?? [];
+    let consonant = options[bar]?.downbeat ?? [];
+    // tonal: the ending is a unison or octave, and the weak half of the penultimate bar must make the cadence with one of those endings
+    if (style === 'tonal' && slot === total - 1) consonant = consonant.filter((p) => [1, 8].includes(intervalBetween(p, cfPitch).number));
+    if (style === 'tonal' && slot === total - 2) consonant = consonant.filter((p) => cadenceReachable(p));
     const pool: Pitch[] = [...consonant];
     const canTie = isDownbeat && previous !== undefined && bar < bars - 1;
     if (canTie && !pool.some((p) => formatPitch(p) === formatPitch(previous))) pool.push(previous);
@@ -268,7 +322,7 @@ function search(
     const isDownbeat = slot % parts === 0;
     const last = slot === total - 1;
     if (!strict && deadEnds.has(stateKey())) return false;
-    if (!strict && ++nodes > EXHAUSTIVE_NODE_LIMIT) return false;
+    if (!strict && ++nodes > nodeLimit) return false;
     const cfPitch = (cantusNotes[bar] as Note).pitch;
     const previous = line.at(-1);
     const previousCf = slot > 0 ? (cantusNotes[barOf(slot - 1)] as Note).pitch : undefined;
@@ -279,7 +333,7 @@ function search(
       line.push(pitch);
       const candidate = build(line);
       const ok = last
-        ? checkExercise(candidate).every((v) => v.severity === 'remark' || (!strict && v.severity === 'suggestion'))
+        ? checkExercise(candidate, style).every((v) => v.severity === 'remark' || (!strict && v.severity === 'suggestion'))
         : acceptable(candidate, rules, true, line.length - 1) && extend();
       if (ok) return true;
       line.pop();
@@ -288,8 +342,12 @@ function search(
     return false;
   }
 
-  const attempts = strict ? STRICT_ATTEMPTS : 1;
+  // tonal third and fourth species: an exhaustive search that starts badly can take minutes, so it restarts with a small budget
+  const restarting = !strict && style === 'tonal' && (parts === 4 || syncopated);
+  const attempts = strict ? STRICT_ATTEMPTS : restarting ? RESTART_ATTEMPTS : 1;
+  const nodeLimit = restarting ? RESTART_NODE_LIMIT : EXHAUSTIVE_NODE_LIMIT;
   for (let attempt = 0; attempt < attempts; attempt++) {
+    deadEnds = new Set<string>();
     line.length = 0;
     steps = 0;
     nodes = 0;

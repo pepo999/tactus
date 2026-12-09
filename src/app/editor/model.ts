@@ -22,11 +22,12 @@ import {
   type Pitch,
   type Species,
   type Step,
+  type Tonality,
   type Voice,
   type VoiceEvent,
 } from '../../core';
 import type { CounterpointPosition } from '../../generator';
-import { floridPatternsFor, floridRestAllowed, floridTieAllowed } from '../../rules';
+import { floridPatternsFor, floridRestAllowed, floridTieAllowed, type CounterpointStyle } from '../../rules';
 import { fitsSomePattern, offsetsOf, overwrite, normalize, type Piece } from './metre';
 import { clefFor, keyAlterations, type Clef, type NotationEvent } from '../notation/model';
 
@@ -54,6 +55,8 @@ export interface Arrangement {
   readonly active?: number;
   /** Keep the given melody where it is instead of moving it by octaves to the register of its voice (harmony: the generator placed it). */
   readonly keepRegister?: boolean;
+  /** The rules the exercise follows; it changes what the fifth species allows (bar patterns, ties). Left out = modal. */
+  readonly style?: CounterpointStyle;
 }
 
 export interface EditorState {
@@ -70,6 +73,8 @@ export interface EditorState {
   readonly tracks: readonly Track[];
   /** See `Arrangement.keepRegister`. */
   readonly keepRegister?: boolean;
+  /** See `Arrangement.style`; only set when tonal. */
+  readonly style?: CounterpointStyle;
 }
 
 /**
@@ -104,7 +109,7 @@ export function arrangementOf(where: CounterpointPosition | Arrangement): Arrang
 }
 
 export function createEditor(cantus: Exercise, species: Species, where: CounterpointPosition | Arrangement): EditorState {
-  const { voices, cantusVoice, active: chosen, keepRegister } = arrangementOf(where);
+  const { voices, cantusVoice, active: chosen, keepRegister, style } = arrangementOf(where);
   if (!keepRegister) cantus = placeCantus(cantus, voices, cantusVoice);
   const written = Array.from({ length: voices }, (_, voice) => voice).filter((voice) => voice !== cantusVoice);
   const active = chosen ?? (written[0] as number);
@@ -117,7 +122,7 @@ export function createEditor(cantus: Exercise, species: Species, where: Counterp
   };
   const trackIn = (kind: Species): Track =>
     Array.from({ length: barCount }, (_, bar) => (cantus.metre ? cellsOf([slotUnits(bar)]) : cellsOf(defaultPattern(kind, bar, barCount))));
-  return { species, active, voices, cantusVoice, cantus, tracks: written.map((voice) => trackIn(voice === active ? species : 1)), ...(keepRegister ? { keepRegister } : {}) };
+  return { species, active, voices, cantusVoice, cantus, tracks: written.map((voice) => trackIn(voice === active ? species : 1)), ...(keepRegister ? { keepRegister } : {}), ...(style === 'tonal' ? { style } : {}) };
 }
 
 /** The species a voice being written is in: the species of the exercise for the active voice, the first for the others. */
@@ -221,8 +226,13 @@ function chainOf(state: EditorState, ref: CellRef): CellRef[] {
 
 /** The pitch on this line or space of the staff, spelled as the mode or key does (the raised notes are chosen with ♯). */
 export function spell(state: EditorState, diatonic: number): Pitch {
+  return spellIn(state.cantus.tonality, diatonic);
+}
+
+/** The same for a bare tonality (the canon editor has no cantus firmus). */
+export function spellIn(tonality: Tonality, diatonic: number): Pitch {
   const step = (((diatonic % 7) + 7) % 7) as Step;
-  const alter = (keyAlterations(state.cantus.tonality)[step] ?? 0) as Alter;
+  const alter = (keyAlterations(tonality)[step] ?? 0) as Alter;
   return { step, alter, octave: Math.floor(diatonic / 7) };
 }
 
@@ -322,13 +332,33 @@ export function canTie(state: EditorState, ref: CellRef): boolean {
   const cells = track[ref.bar] ?? [];
   const isLastOfBar = ref.cell === cells.length - 1;
   // species 2 with more voices: only the tie into the penultimate bar (Fux p. 96), the cadence's syncopation
-  if (species === 2) return state.voices > 2 && isLastOfBar && minims(cell) && ref.bar === track.length - 3 && minims(track[ref.bar + 1]?.[0]);
+  // (the tonal setting has no such tie: its second species is two minims a bar, as in two voices)
+  if (species === 2) return state.voices > 2 && state.style !== 'tonal' && isLastOfBar && minims(cell) && ref.bar === track.length - 3 && minims(track[ref.bar + 1]?.[0]);
   if (species !== 4 && species !== 5) return false;
+  if (species === 5 && state.style === 'tonal') return canTieTonal(state, ref, cell, isLastOfBar, track);
   if (!(isLastOfBar && minims(cell) && ref.bar < track.length - 2)) return false;
   const next = track[ref.bar + 1]?.[0];
   if (minims(next)) return true;
   // species 5: an empty stretch at the start of the next bar can become the minim
   return speciesAt(state, ref) === 5 && next?.content.kind === 'empty' && rewrite(state, cellOf(ref, ref.bar + 1, 0), 4, tiePlaceholder(cell)) !== undefined;
+}
+
+/**
+ * Tonal fifth species: a minim (second half) may be tied to a minim or crotchet beginning the next bar, the fourth crotchet to a
+ * crotchet (`floridTieAllowed`); an empty next cell takes the same value as the tied note.
+ */
+function canTieTonal(state: EditorState, ref: CellRef, cell: Cell, isLastOfBar: boolean, track: Track): boolean {
+  if (!isLastOfBar) return false;
+  const units = unitsOfCell(cell);
+  const bars = track.length;
+  const next = track[ref.bar + 1]?.[0];
+  if (!next) return false;
+  if (next.content.kind === 'note') return floridTieAllowed(ref.bar, 8 - units, units, unitsOfCell(next), bars, 'tonal');
+  return (
+    next.content.kind === 'empty' &&
+    floridTieAllowed(ref.bar, 8 - units, units, units, bars, 'tonal') &&
+    rewrite(state, cellOf(ref, ref.bar + 1, 0), units, tiePlaceholder(cell)) !== undefined
+  );
 }
 
 /** A cell of the same voice as `ref`. */
@@ -348,7 +378,7 @@ export function toggleTie(state: EditorState, ref: CellRef): EditorState {
   let prepared = state;
   const firstOfNext = cellOf(ref, ref.bar + 1, 0);
   if (cellAt(state, firstOfNext)?.content.kind === 'empty' && speciesAt(state, ref) === 5) {
-    prepared = rewrite(state, firstOfNext, 4, { kind: 'note', pitch: content.pitch, tiedToNext: false }) ?? state;
+    prepared = rewrite(state, firstOfNext, unitsOfCell(cellAt(state, ref) as Cell), { kind: 'note', pitch: content.pitch, tiedToNext: false }) ?? state;
   }
   const next = neighbour(prepared, ref, 1);
   if (!next) return state;
@@ -388,7 +418,7 @@ function rewrite(state: EditorState, ref: CellRef, units: number, content: CellC
   const pieces = overwrite(piecesOf(cells), ref.cell, units, content, 8);
   if (!pieces) return undefined;
   const bars = barCount(state);
-  const patterns = floridPatternsFor(ref.bar, bars).map((pattern) => pattern.split(',').map(Number));
+  const patterns = floridPatternsFor(ref.bar, bars, state.style).map((pattern) => pattern.split(',').map(Number));
   if (!fitsSomePattern(pieces, patterns)) return undefined;
   const starts = offsetsOf(pieces);
   const badRest = pieces.some((piece, i) => piece.value?.kind === 'rest' && !floridRestAllowed(ref.bar, starts[i] as number, piece.units));
@@ -405,9 +435,10 @@ function keepTiesValid(state: EditorState, voiceRef: CellRef): EditorState {
   const last = before?.[before.length - 1];
   const first = track[bar]?.[0];
   if (!before || last?.content.kind !== 'note' || !last.content.tiedToNext) return state;
-  const stillThere = first?.content.kind === 'note' && minims(first);
+  const stillThere = first?.content.kind === 'note';
   const bars = barCount(state);
-  const allowed = floridTieAllowed(bar - 1, 4, 4, stillThere ? 4 : undefined, bars);
+  const lastUnits = unitsOfCell(last);
+  const allowed = floridTieAllowed(bar - 1, 8 - lastUnits, lastUnits, stillThere ? unitsOfCell(first) : undefined, bars, state.style);
   return stillThere && allowed ? state : replaceCell(state, cellOf(voiceRef, bar - 1, before.length - 1), { ...last.content, tiedToNext: false });
 }
 

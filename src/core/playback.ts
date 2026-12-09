@@ -90,7 +90,7 @@ export function toSeconds(events: readonly PlaybackEvent[], quarterNotesPerMinut
 /** The tempo of playback, in quarter notes per minute (bpm). */
 export const MIN_TEMPO = 30;
 export const MAX_TEMPO = 240;
-export const DEFAULT_TEMPO = 72;
+export const DEFAULT_TEMPO = 60;
 
 /**
  * The note that the tempo number counts (owner's request: 60 can be kept while the first species counts it on the semibreve, the second on
@@ -98,7 +98,7 @@ export const DEFAULT_TEMPO = 72;
  */
 export const TEMPO_UNITS = ['semibreve', 'minim', 'crotchet'] as const;
 export type TempoUnit = (typeof TEMPO_UNITS)[number];
-export const DEFAULT_TEMPO_UNIT: TempoUnit = 'crotchet';
+export const DEFAULT_TEMPO_UNIT: TempoUnit = 'minim';
 const UNIT_QUARTERS: Readonly<Record<TempoUnit, number>> = { semibreve: 4, minim: 2, crotchet: 1 };
 
 export function isTempoUnit(value: unknown): value is TempoUnit {

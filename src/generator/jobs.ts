@@ -3,15 +3,19 @@
  * run them in a Web Worker (the page stays alive and can show a loader) and the tests can run them directly.
  * Nothing here knows about the page.
  */
-import { placeCantus, seededRandom, type Exercise, type Metre, type Species, type Tonality } from '../core';
+import { placeCantus, seededRandom, type CanonSpec, type Exercise, type Metre, type Species, type Tonality } from '../core';
+import { generateCanon, type CanonSolution } from './canon';
+import { DEFAULT_STYLE, type CounterpointStyle } from '../rules/style';
 import { GenerationError, generateCantusFirmus } from './cantusFirmus';
 import type { Solution } from './solver';
 import { solveSpecies1 } from './solver';
-import { solveSpecies2, solveSpecies3, solveSpecies4 } from './solver2';
+import { hasSpecies5Solution } from './solver5';
+import { hasSpecies2Solution, hasSpecies3Solution, hasSpecies4Solution, solveSpecies2, solveSpecies3, solveSpecies4 } from './solver2';
 import { solveSpecies5 } from './solver5';
 import { hasMultiSolution, solveMulti } from './solverMulti';
 import { famousHarmonyMelodies, famousMeasuredMelodies, generateHarmonyMelody, generateMeasuredMelody, harmonizable, solveHarmony, type HarmonyMelody, type HarmonySolution } from './harmony';
 import { hasMultiSpeciesSolution, solveMultiSpecies } from './solverMultiSpecies';
+import { tonalMultiSpeciesSupported } from '../rules/tonal/multiSpecies';
 
 /** Where the cantus firmus is and how many voices there are (the part of an editor arrangement that decides what can be solved). */
 export interface VoiceLayout {
@@ -25,6 +29,8 @@ export interface ExerciseKind {
   readonly species: Species;
   /** With more than two voices and a species after the first: the voice that moves in the species. */
   readonly active: number;
+  /** The rules to follow; absent = modal (Fux). */
+  readonly style?: CounterpointStyle;
 }
 
 export interface CantusJob extends VoiceLayout, ExerciseKind {
@@ -66,7 +72,15 @@ export interface HarmonySolutionJob {
 }
 
 export type HarmonyJob = HarmonyMelodyJob | HarmonySolutionJob;
-export type Job = CantusJob | CompletableJob | SolutionJob | HarmonyJob;
+/** A canon with the leader written and the follower derived (`CanonSpec` without anything the user writes), or undefined when none is found in time. */
+export interface CanonJob {
+  readonly kind: 'canon';
+  readonly spec: CanonSpec;
+  readonly tonality: Tonality;
+  readonly seed: number;
+}
+
+export type Job = CantusJob | CompletableJob | SolutionJob | HarmonyJob | CanonJob;
 
 export interface JobResults {
   readonly cantus: Exercise;
@@ -74,16 +88,17 @@ export interface JobResults {
   readonly solution: Solution | undefined;
   readonly harmonyMelody: HarmonyMelody | undefined;
   readonly harmonySolution: HarmonySolution | undefined;
+  readonly canon: CanonSolution | undefined;
 }
 
 export type ResultOf<J extends Job> = JobResults[J['kind']];
 
 /** A cantus firmus for this tonality and length; the next seed if the first one cannot be generated. */
-export function generateCantus(tonality: Tonality, length: number, seed: number): Exercise {
+export function generateCantus(tonality: Tonality, length: number, seed: number, style: CounterpointStyle = DEFAULT_STYLE): Exercise {
   try {
-    return generateCantusFirmus({ tonality, length, seed });
+    return generateCantusFirmus({ tonality, length, seed, style });
   } catch (error) {
-    if (error instanceof GenerationError) return generateCantusFirmus({ tonality, length, seed: seed + 1 });
+    if (error instanceof GenerationError) return generateCantusFirmus({ tonality, length, seed: seed + 1, style });
     throw error;
   }
 }
@@ -98,33 +113,39 @@ const CHECK_SECONDS = 20;
 
 /** True when the cantus firmus can be completed in this layout, species and active voice (always so with two voices). */
 export function completable(cantus: Exercise, layout: VoiceLayout & ExerciseKind): boolean {
-  const { voices, cantusVoice, species, active } = layout;
-  if (voices === 2) return true;
+  const { voices, cantusVoice, species, active, style = DEFAULT_STYLE } = layout;
+  if (voices === 2) {
+    // modal: every generated cantus firmus can be completed; tonal: a first-species solution is checked by the generator, species 2 to 5 here
+    if (style === 'modal' || species === 1) return true;
+    const position = cantusVoice === 1 ? 'above' : 'below';
+    return species === 5 ? hasSpecies5Solution(cantus, position, style) : species === 4 ? hasSpecies4Solution(cantus, position, style) : species === 3 ? hasSpecies3Solution(cantus, position, style) : hasSpecies2Solution(cantus, position, style);
+  }
   const deadline = Date.now() + CHECK_SECONDS * 1000;
   cantus = placeCantus(cantus, voices, cantusVoice); // the solver keeps every voice in its range, so where the cantus firmus lies matters
   // the skeleton in semibreves decides for the first species; after it the species has to be writable over the chords as well,
   // which is what the solver's fast search does (it is the same search a solution falls back to, so a solution always exists)
-  if (species === 1) return hasMultiSolution({ cantus, voices, cantusVoice, deadline });
-  return hasMultiSpeciesSolution({ cantus, voices, cantusVoice, active, species, deadline });
+  if (species === 1) return hasMultiSolution({ cantus, voices, cantusVoice, deadline, style });
+  if (style === 'tonal' && !tonalMultiSpeciesSupported(species)) return false;
+  return hasMultiSpeciesSolution({ cantus, voices, cantusVoice, active, species, deadline, ...(style === 'tonal' ? { style } : {}) });
 }
 
 /** Every generated cantus firmus can be completed in two voices; with more voices some cannot, so those are skipped. */
 export function newCantus(job: CantusJob): Exercise {
-  const { tonality, length, seed } = job;
-  let cantus = generateCantus(tonality, length, seed);
+  const { tonality, length, seed, style } = job;
+  let cantus = generateCantus(tonality, length, seed, style);
   for (let attempt = 1; attempt < MULTI_ATTEMPTS && !completable(cantus, job); attempt++) {
-    cantus = generateCantus(tonality, length, seed + 17 * attempt);
+    cantus = generateCantus(tonality, length, seed + 17 * attempt, style);
   }
   return cantus;
 }
 
 /** A solution of the exercise, or undefined when the solver finds none. */
-export function solutionFor({ cantus, voices, cantusVoice, species, active, seed }: SolutionJob): Solution | undefined {
+export function solutionFor({ cantus, voices, cantusVoice, species, active, seed, style }: SolutionJob): Solution | undefined {
   if (voices !== 2) {
-    if (species !== 1) return solveMultiSpecies({ cantus, voices, cantusVoice, active, species, seed });
-    return solveMulti({ cantus, voices, cantusVoice, seed });
+    if (species !== 1) return solveMultiSpecies({ cantus, voices, cantusVoice, active, species, seed, ...(style === 'tonal' ? { style } : {}) });
+    return solveMulti({ cantus, voices, cantusVoice, seed, ...(style ? { style } : {}) });
   }
-  const options = { cantus, position: cantusVoice === 1 ? ('above' as const) : ('below' as const), seed };
+  const options = { cantus, position: cantusVoice === 1 ? ('above' as const) : ('below' as const), seed, ...(style ? { style } : {}) };
   return { 1: solveSpecies1, 2: solveSpecies2, 3: solveSpecies3, 4: solveSpecies4, 5: solveSpecies5 }[species](options);
 }
 
@@ -164,10 +185,14 @@ export function runJob(job: Job): JobResults[Job['kind']] {
       return newHarmonyMelody(job);
     case 'harmonySolution':
       return solveHarmony({ melody: job.melody, seed: job.seed, deadline: Date.now() + 20_000 });
+    case 'canon':
+      return generateCanon({ spec: job.spec, tonality: job.tonality, seed: job.seed });
   }
 }
 
 /** Work that is quick enough to do on the page itself, without a worker. */
 export function isQuick(job: Job): boolean {
+  // a tonal second to fifth species needs a search to know that the cantus firmus can be completed
+  if ('style' in job && job.style === 'tonal' && 'species' in job && job.species !== 1) return false;
   return 'voices' in job && job.voices === 2 && job.kind !== 'solution';
 }

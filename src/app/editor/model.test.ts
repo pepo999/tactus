@@ -7,6 +7,7 @@ import {
   diatonicIndex,
   exercise,
   formatEvent,
+  key,
   modal,
   parseEvents,
   parsePitch,
@@ -16,7 +17,9 @@ import {
   type Voice,
 } from '../../core';
 import { generateCantusFirmus, solveMulti, solveMultiSpecies, solveSpecies1, solveSpecies2, solveSpecies3, solveSpecies4, solveSpecies5 } from '../../generator';
+import { newCantus } from '../../generator/jobs';
 import { checkExercise } from '../../rules';
+import { parseEditorState, serializeEditor } from './serialize';
 import {
   barCount,
   canRest,
@@ -307,6 +310,47 @@ describe('fifth species: choosing the note values', () => {
   });
 });
 
+describe('tonal fifth species: the editor follows the tonal patterns and ties', () => {
+  const tonal = createEditor(cantus, 5, { voices: 2, cantusVoice: 1, style: 'tonal' });
+  const modalState = createEditor(cantus, 5, 'above');
+  const quarters = (editor: EditorState, bar: number): EditorState =>
+    [0, 1, 2, 3].reduce((current, cell) => placeNoteWithValue(current, at(bar, cell), d('A4'), 2), editor);
+
+  it('has no semibreve before the last bar', () => {
+    expect(canSetValue(tonal, at(1), 8)).toBe(false);
+    expect(canSetValue(modalState, at(1), 8)).toBe(true);
+    expect(canSetValue(tonal, at(barCount(tonal) - 1), 8)).toBe(true);
+  });
+
+  it('allows one pair of quavers in a bar, not two', () => {
+    let current = placeNoteWithValue(tonal, at(1), d('A4'), 2);
+    current = placeNoteWithValue(current, at(1, 1), d('G4'), 1);
+    expect(canSetValue(current, at(1, 2), 1)).toBe(true);
+    current = placeNoteWithValue(current, at(1, 2), d('F4'), 1);
+    expect((current.tracks[0]?.[1] ?? []).map((cell) => unitsOfCell(cell))).toEqual([2, 1, 1, 4]);
+    expect(canSetValue(current, at(1, 3), 2)).toBe(true);
+    expect(canSetValue(current, at(1, 3), 1)).toBe(false);
+  });
+
+  it('ties the fourth crotchet to a crotchet, and a minim to a crotchet', () => {
+    const full = quarters(tonal, 1);
+    expect(canTie(full, at(1, 3))).toBe(true);
+    expect(canTie(quarters(modalState, 1), at(1, 3))).toBe(false);
+    const tied = toggleTie(full, at(1, 3));
+    expect((tied.tracks[0]?.[2] ?? []).map((cell) => unitsOfCell(cell))).toEqual([2, 2, 4]);
+    expect(pitchAt(tied, at(2, 0))).toBe('A4');
+    const half = placeNoteWithValue(placeNoteWithValue(tonal, at(1), d('A4'), 4), at(1, 1), d('G4'), 4);
+    const crotchetNext = placeNoteWithValue(half, at(2), d('F4'), 2);
+    expect(canTie(crotchetNext, at(1, 1))).toBe(true);
+    expect(canTie(placeNoteWithValue(modalState, at(2), d('F4'), 2), at(1, 1))).toBe(false);
+  });
+
+  it('keeps the style when saved and read back', () => {
+    expect(parseEditorState(serializeEditor(tonal))?.style).toBe('tonal');
+    expect(parseEditorState(serializeEditor(modalState))?.style).toBeUndefined();
+  });
+});
+
 describe('results', () => {
   it('has no voice until every cell is filled, and shows the empty cells as placeholders', () => {
     const state = placeNote(createEditor(cantus, 1, 'above'), at(0), d('A4'));
@@ -346,6 +390,44 @@ describe('writing a whole exercise', () => {
   });
 });
 
+describe('writing a whole tonal florid exercise', () => {
+  it('the editor builds exactly what the tonal solver found, for several cantus firmi and both positions', () => {
+    for (const [tonic, scale, seed] of [['C', 'major', 4], ['A', 'minor', 5], ['D', 'minor', 6]] as const) {
+      const tonalCantus = generateCantusFirmus({ tonality: key(parsePitchClass(tonic), scale), length: 10, seed, style: 'tonal' });
+      for (const position of ['above', 'below'] as const) {
+        const solution = solveSpecies5({ cantus: tonalCantus, position, seed: 3, style: 'tonal' });
+        expect(solution).toBeDefined();
+        const voiceIndex = position === 'above' ? 0 : 1;
+        const written = solution?.exercise.voices[voiceIndex] as Voice;
+        const arrangement = { voices: 2 as const, cantusVoice: position === 'above' ? 1 : 0, style: 'tonal' as const };
+        const state = fill(createEditor(tonalCantus, 5, arrangement), written);
+        expect(isComplete(state)).toBe(true);
+        const built = toExercise(state) as Exercise;
+        expect(built.voices[voiceIndex]?.events.map(formatEvent)).toEqual(written.events.map(formatEvent));
+        expect(checkExercise(built, 'tonal').filter((v) => v.severity === 'error')).toEqual([]);
+      }
+    }
+  }, 120_000);
+});
+
+describe('writing a whole tonal florid exercise in three and four voices', () => {
+  it.each([
+    [3, 1, 0, 'C', 'major', 4],
+    [3, 2, 1, 'A', 'minor', 5],
+    [4, 1, 3, 'D', 'minor', 6],
+  ] as const)('%i voices, cantus firmus in voice %i, active voice %i: the editor builds exactly what the tonal solver found', (voices, cantusVoice, active, tonic, scale, seed) => {
+    const tonalCantus = newCantus({ kind: 'cantus', tonality: key(parsePitchClass(tonic), scale), length: 9, seed, style: 'tonal', voices, cantusVoice, species: 5, active });
+    const solution = solveMultiSpecies({ cantus: tonalCantus, voices, cantusVoice, active, species: 5, seed: 2, style: 'tonal' });
+    expect(solution).toBeDefined();
+    let state = createEditor(tonalCantus, 5, { voices, cantusVoice, active, style: 'tonal' });
+    for (const voice of counterpointVoices(state)) state = fill(state, solution?.exercise.voices[voice] as Voice, voice);
+    expect(isComplete(state)).toBe(true);
+    const built = toExercise(state) as Exercise;
+    built.voices.forEach((voice, index) => expect(voice.events.map(formatEvent), `voice ${index}`).toEqual(solution?.exercise.voices[index]?.events.map(formatEvent)));
+    expect(checkExercise(built, 'tonal').filter((v) => v.severity === 'error')).toEqual([]);
+  }, 120_000);
+});
+
 describe('three and four voices', () => {
   const arrangements = [
     { voices: 3, cantusVoice: 0 },
@@ -373,7 +455,8 @@ describe('three and four voices', () => {
     };
     const bass = createEditor(cantus, 1, { voices: 4, cantusVoice: 3 });
     const soprano = createEditor(cantus, 1, { voices: 4, cantusVoice: 0 });
-    expect(Math.abs(mean(bass) - 45)).toBeLessThanOrEqual(6);
+    // the bass may sit an octave higher than the nearest one when that keeps every note inside the bass's range
+    expect(Math.abs(mean(bass) - 45)).toBeLessThanOrEqual(8);
     expect(Math.abs(mean(soprano) - 67)).toBeLessThanOrEqual(6);
     expect((mean(soprano) - mean(bass)) % 12).toBeCloseTo(0);
     expect(createEditor(bass.cantus, 1, { voices: 4, cantusVoice: 3 }).cantus).toEqual(bass.cantus);
@@ -419,6 +502,12 @@ describe('three and four voices', () => {
       expect(canTie(other, { voice: 0, bar: bars - 3, cell: 0 })).toBe(false);
       const tied = toggleTie(placeNote(base, { voice: 2, bar: bars - 3, cell: 1 }, d('A3')), { voice: 2, bar: bars - 3, cell: 1 });
       expect(cellAt(tied, { voice: 2, bar: bars - 2, cell: 0 })?.content.kind).toBe('note');
+    });
+
+    it('tonal second species in more voices has no tie into the penultimate bar', () => {
+      const tonal = createEditor(cantus, 2, { ...arrangement, style: 'tonal' });
+      const state = placeNote(tonal, { voice: 2, bar: bars - 3, cell: 1 }, d('A3'));
+      expect(canTie(state, { voice: 2, bar: bars - 3, cell: 1 })).toBe(false);
     });
 
     it('gives the active voice crotchets in third species, with no ties', () => {

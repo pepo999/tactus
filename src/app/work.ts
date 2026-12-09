@@ -5,8 +5,11 @@
  * stay); the storage is injectable so tests can use a fake.
  */
 import type { Species } from '../core';
+import { DEFAULT_STYLE, type CounterpointStyle } from '../rules/style';
 import type { EditorState } from './editor/model';
+import type { CanonEditorState } from './editor/canon';
 import { parseEditorState, serializeEditor } from './editor/serialize';
+import { parseCanon, serializeCanon } from './editor/serializeCanon';
 import type { KeyValueStorage } from './settings';
 
 export const WORK_STORAGE_KEY = 'counterpoint-trainer.work';
@@ -18,8 +21,9 @@ export interface SavedWork {
 
 export type WorkSlots = Readonly<Record<string, SavedWork>>;
 
-export function slotKey(species: Species, voices: 2 | 3 | 4): string {
-  return `${species}:${voices}`;
+/** One slot for each style, species and number of voices; the modal keys are the old ones (`2:3`), the tonal ones start with `tonal:`. */
+export function slotKey(species: Species, voices: 2 | 3 | 4, style: CounterpointStyle = DEFAULT_STYLE): string {
+  return style === 'tonal' ? `tonal:${species}:${voices}` : `${species}:${voices}`;
 }
 
 export function parseWork(data: unknown): WorkSlots {
@@ -29,9 +33,10 @@ export function parseWork(data: unknown): WorkSlots {
     if (typeof value !== 'object' || value === null) continue;
     const { editor } = value as { editor?: unknown }; // older saves also had a tonality index: ignored
     const state = parseEditorState(editor);
-    if (state && key === slotKey(state.species, state.voices)) {
-      slots[key] = { editor: state };
-    }
+    if (!state) continue;
+    // a tonal slot always holds a tonal editor (saves from before the style was stored in the editor get it here)
+    if (key === slotKey(state.species, state.voices, 'tonal')) slots[key] = { editor: { ...state, style: 'tonal' } };
+    else if (key === slotKey(state.species, state.voices, 'modal') && state.style === undefined) slots[key] = { editor: state };
   }
   return slots;
 }
@@ -46,8 +51,8 @@ export function loadWork(storage: KeyValueStorage): WorkSlots {
 }
 
 /** Puts one slot in the saved work. Returns the new slots, and whether the storage accepted them. */
-export function saveWorkSlot(storage: KeyValueStorage, slots: WorkSlots, work: SavedWork): { slots: WorkSlots; saved: boolean } {
-  const next = { ...slots, [slotKey(work.editor.species, work.editor.voices)]: work };
+export function saveWorkSlot(storage: KeyValueStorage, slots: WorkSlots, work: SavedWork, style: CounterpointStyle = DEFAULT_STYLE): { slots: WorkSlots; saved: boolean } {
+  const next = { ...slots, [slotKey(work.editor.species, work.editor.voices, style)]: work };
   try {
     const plain = Object.fromEntries(Object.entries(next).map(([key, value]) => [key, { editor: serializeEditor(value.editor) }]));
     storage.setItem(WORK_STORAGE_KEY, JSON.stringify(plain));
@@ -75,6 +80,29 @@ export function loadHarmonyWork(storage: KeyValueStorage): EditorState | undefin
 export function saveHarmonyWork(storage: KeyValueStorage, state: EditorState): boolean {
   try {
     storage.setItem(HARMONY_STORAGE_KEY, JSON.stringify(serializeEditor(state)));
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+// ---------------------------------------------------------------- canon (one slot: the exercise being written)
+
+export const CANON_STORAGE_KEY = 'counterpoint-trainer.canon';
+
+/** The canon saved last, or undefined (nothing saved, or damaged: dropped, never a crash). */
+export function loadCanonWork(storage: KeyValueStorage): CanonEditorState | undefined {
+  try {
+    const raw = storage.getItem(CANON_STORAGE_KEY);
+    return raw === null ? undefined : parseCanon(JSON.parse(raw));
+  } catch {
+    return undefined;
+  }
+}
+
+export function saveCanonWork(storage: KeyValueStorage, state: CanonEditorState): boolean {
+  try {
+    storage.setItem(CANON_STORAGE_KEY, JSON.stringify(serializeCanon(state)));
     return true;
   } catch {
     return false;

@@ -102,6 +102,7 @@ export const badgesScreen: Screen = (context) => {
     detail.hidden = true;
   }
 
+  const tonalStyle = context.settings().counterpointStyle === 'tonal';
   const cell = (slot: BadgeSlot, only?: BadgeTier) => {
     const label = badgeTitle(slot.kind, slot.skill);
     const best = shownTier(slot, state);
@@ -111,6 +112,8 @@ export const badgesScreen: Screen = (context) => {
   };
   /** The content of a section: one grid of medals, or for each badge a row with its three medals. */
   const sectionBody = (section: Section) => {
+    // the counterpoint badges are those of the style chosen in the settings (modal badges: Fux; the tonal ones are still to come)
+    if (section === 'counterpoint' && tonalStyle) return h('p', { class: 'muted small badge-soon' }, it.badges.sections.tonalSoon);
     const inSection = slots.filter((slot) => sectionOf(slot) === section);
     if (SEPARATE_TIERS.includes(section)) {
       return h('div', { class: 'badge-rows' }, ...inSection.map((slot) => h('div', { class: 'badge-tier-row' }, ...tiersOf(slot).map((tier) => cell(slot, tier)))));
@@ -130,7 +133,7 @@ export const badgesScreen: Screen = (context) => {
     { class: 'screen has-bottom-bar' },
     h('header', { class: 'bar' }, h('button', { class: 'back', onclick: () => context.back() }, icon('arrowLeft')), h('h1', {}, it.badges.title)),
     ...SECTIONS.flatMap((section) => [
-      h('div', { class: 'badge-divider' }, h('span', {}, it.badges.sections[section])),
+      h('div', { class: 'badge-divider' }, h('span', {}, section === 'counterpoint' && tonalStyle ? it.badges.sections.tonal : it.badges.sections[section])),
       sectionBody(section),
     ]),
     detail,

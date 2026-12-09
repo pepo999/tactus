@@ -1,0 +1,78 @@
+/**
+ * Dissonance when both voices move (a canon: the other voice is not a cantus firmus in semibreves). A point is judged by
+ * what is struck there:
+ * - both voices struck together: a dissonance is an error;
+ * - one voice struck on a downbeat against a held note: the held note must be a suspension (prepared by a consonance, a
+ *   second, fourth or seventh, resolved by the held voice stepping down onto a consonance);
+ * - one voice struck off the downbeat: the passing / neighbour / cambiata / quaver classification of the species 5 rule,
+ *   applied to the struck voice (`weakDissonanceFor`).
+ */
+import { comparePitch, directionBetween, intervalBetween, simpleNumber, type Exercise } from '../../core';
+import { harmonicPoints, isConsonance, type HarmonicPoint } from '../analysis';
+import { intervalParams, violation } from '../helpers';
+import { weakDissonanceFor } from '../tonal/species5';
+import type { NoteRef, Rule, Violation } from '../types';
+import { CANON_CLOCK, lowerStruck, upperStruck } from './clock';
+
+const points = (exercise: Exercise): HarmonicPoint[] => harmonicPoints(exercise, 0, 1);
+
+export const canonDissonance: Rule = (exercise) => {
+  const all = points(exercise);
+  return all.flatMap((point, k): Violation[] => {
+    if (isConsonance(point.interval)) return [];
+    const upper = upperStruck(exercise, point);
+    const lower = lowerStruck(exercise, point);
+    const params = intervalParams(point.interval);
+    const both: NoteRef[] = [point.upper.ref, point.lower.ref];
+    if (upper && lower) return [violation('dissonance', 'error', both, { reason: 'together', ...params })];
+    if (!upper && !lower) return []; // a dissonance carried over: judged where it began
+    if (!CANON_CLOCK.downbeat(exercise, point)) return []; // off the downbeat: the passing-note rule
+    // the held voice is the other one
+    const held = upper ? point.lower : point.upper;
+    const struck = upper ? point.upper : point.lower;
+    const heldAbove = comparePitch(held.note.pitch, struck.note.pitch) > 0;
+    const previous = exercise.voices[held.ref.voiceIndex]?.events[held.ref.eventIndex - 1];
+    const before = all[k - 1];
+    if (!(previous?.kind === 'note' && previous.tiedToNext) || !before || !isConsonance(before.interval)) {
+      return [violation('dissonance', 'error', both, { reason: 'downbeat', ...params })];
+    }
+    const simple = simpleNumber(point.interval);
+    if (simple !== 2 && simple !== 4 && simple !== 7) return [violation('syncopation', 'error', both, { reason: 'type', canon: 1, ...params })];
+    if (simple === 7 && !heldAbove) return [violation('syncopation', 'error', both, { reason: 'seventhBelow', canon: 1, ...params })];
+    // the resolution: at the next point, the held voice steps down onto a consonance (or, if the other voice moved first, the point is consonant)
+    const next = all[k + 1];
+    const heldNow = next ? (upper ? next.lower : next.upper) : undefined;
+    const resolved =
+      next !== undefined &&
+      heldNow !== undefined &&
+      isConsonance(next.interval) &&
+      (heldNow.ref.eventIndex === held.ref.eventIndex ||
+        (intervalBetween(held.note.pitch, heldNow.note.pitch).number === 2 && directionBetween(held.note.pitch, heldNow.note.pitch) === 'descending'));
+    if (!resolved) {
+      const where = heldNow && heldNow.ref.eventIndex !== held.ref.eventIndex ? [...both, heldNow.ref] : both;
+      return [violation('syncopation', 'error', where, { reason: 'resolution', canon: 1, ...params })];
+    }
+    const found: Violation[] = [];
+    if (heldAbove && simple === 2) found.push(violation('unusualSuspension', 'suggestion', both, { form: point.interval.number > 8 ? '9-8' : '2-1' }));
+    if (!heldAbove && simple === 4) found.push(violation('unusualSuspension', 'suggestion', both, { form: '4-5' }));
+    return found;
+  });
+};
+
+/** The weak-position rule for the voice at `voiceIndex`, judged only where that voice is the one struck. */
+function weakDissonanceOf(voiceIndex: 0 | 1): Rule {
+  const mine = voiceIndex === 0 ? upperStruck : lowerStruck;
+  const other = voiceIndex === 0 ? lowerStruck : upperStruck;
+  return weakDissonanceFor(() => ({
+    voiceIndex,
+    side: voiceIndex === 0 ? 'upper' : 'lower',
+    downbeat: CANON_CLOCK.downbeat,
+    select: (exercise, point) => mine(exercise, point) && !other(exercise, point),
+  }));
+}
+
+const weakUpper = weakDissonanceOf(0);
+const weakLower = weakDissonanceOf(1);
+
+/** The off-the-downbeat dissonance of both voices. */
+export const canonWeakDissonance: Rule = (exercise) => [...weakUpper(exercise), ...weakLower(exercise)];

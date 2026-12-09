@@ -35,7 +35,13 @@ export function placeCantus(cantus: Exercise, voices: number, cantusVoice: numbe
   const voice = cantusFirmusOf(cantus);
   const pitches = voice.events.flatMap((event) => (event.kind === 'note' ? [midi(event.pitch)] : []));
   if (pitches.length === 0) return cantus;
-  const octaves = Math.round((target - pitches.reduce((sum, value) => sum + value, 0) / pitches.length) / 12);
+  const nearest = Math.round((target - pitches.reduce((sum, value) => sum + value, 0) / pitches.length) / 12);
+  // among the nearest octaves, the one that keeps every note inside the range of the voice
+  // (only the bass: measured with four voices, a bass cantus firmus below its range had no solution in most cases, while the upper voices tolerate a few notes outside)
+  const range = cantusVoice === voices - 1 ? voiceRangeOf(voices, cantusVoice) : undefined;
+  const outside = (octaves: number): number =>
+    range ? pitches.reduce((sum, value) => sum + Math.max(0, range[0] - (value + 12 * octaves), value + 12 * octaves - range[1]), 0) : 0;
+  const octaves = [nearest, nearest + 1, nearest - 1].reduce((best, candidate) => (outside(candidate) < outside(best) ? candidate : best), nearest);
   if (octaves === 0) return cantus;
   const moved = voice.events.map((event): VoiceEvent => (event.kind === 'note' ? { ...event, pitch: { ...event.pitch, octave: event.pitch.octave + octaves } } : event));
   return exercise({ ...cantus, voices: cantus.voices.map((v) => (v.role === 'cantusFirmus' ? cantusFirmusVoice(moved) : v)) });
