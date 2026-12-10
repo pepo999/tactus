@@ -7,6 +7,11 @@ export const BLACK_HEIGHT_SHARE = 0.63;
 /** A real white key is about 150 mm long and 23.5 mm wide. */
 export const WHITE_ASPECT = 6.4;
 
+/** Height of the keys in the normal (not full screen) view: fixed, so the keyboard fits a phone under the header and the range bar. */
+export const NORMAL_KEY_HEIGHT = 190;
+/** The white key width of the normal view, from the fixed height by the same ratio. */
+export const NORMAL_KEY_WIDTH = NORMAL_KEY_HEIGHT / WHITE_ASPECT;
+
 /** The height of the keys: always derived from the key width, never from the screen. */
 export function keyHeight(keyWidth: number): number {
   return Math.round(keyWidth * WHITE_ASPECT);

@@ -11,7 +11,8 @@ import { tempered } from './temper';
 /** Quarter notes per minute of the demo cadence: fixed, faster than the exercises' default. */
 const CADENCE_TEMPO = 108;
 
-export function temperamentControl(context: AppContext): HTMLElement {
+/** `onChange` is called after the temperament or the instrument tonic changed (the keyboard redraws its key names). */
+export function temperamentControl(context: AppContext, onChange?: () => void): HTMLElement {
   const text = it.temperament;
   const current = () => context.settings().temperament;
   const select = h(
@@ -21,6 +22,7 @@ export function temperamentControl(context: AppContext): HTMLElement {
         const id = (event.target as HTMLSelectElement).value;
         if (isTemperamentId(id)) context.update({ temperament: { ...current(), id } });
         refresh();
+        onChange?.();
       },
     },
     ...TEMPERAMENT_IDS.map((id) => h('option', { value: id }, text.names[id])),
@@ -33,6 +35,7 @@ export function temperamentControl(context: AppContext): HTMLElement {
       onchange: (event) => {
         const tonic = INSTRUMENT_TONICS[Number((event.target as HTMLSelectElement).value)];
         if (tonic) context.update({ temperament: { ...current(), tonic } });
+        onChange?.();
       },
     },
     ...INSTRUMENT_TONICS.map((tonic, index) => h('option', { value: String(index) }, tonicName(tonic))),

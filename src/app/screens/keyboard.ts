@@ -5,16 +5,17 @@
  * play chords, a sliding finger a glissando. Nothing scrolls by touch: only the range bar moves the visible part. The normal view
  * has a fixed key width, full screen its own saved width changed with "-" / "+".
  */
-import { DEFAULT_TUNING, KEY_COLORS, DEFAULT_KEY_WIDTH, KEY_WIDTH_STEP, MAX_KEY_WIDTH, MIN_KEY_WIDTH, anchorOf, isBlackKey, keyDeviations, temperedFrequency, type KeyboardSettings } from '../../core';
+import { DEFAULT_TUNING, KEY_COLORS, KEY_WIDTH_STEP, MAX_KEY_WIDTH, MIN_KEY_WIDTH, isBlackKey, keyDeviations, temperedFrequency, type KeyboardSettings } from '../../core';
 import { allKeysUp, isMetronomeRunning, keyDown, keyUp, keyboardOn, stopPlayback } from '../audio';
 import type { AppContext, Screen } from '../context';
 import { h } from '../dom';
 import { icon } from '../icons';
 import { createGestures, type GestureAction } from '../keyboard/gestures';
 import { enterFullscreen, exitFullscreen } from '../keyboard/fullscreen';
-import { WHITE_KEY_COUNT, keyHeight, barWindow, clampFirst, firstFromBar, keyAt, layoutKeys, whiteIndex, whiteMidi, type KeyBox } from '../keyboard/layout';
-import { noteLabel, tonicName } from '../noteLabel';
+import { NORMAL_KEY_WIDTH, WHITE_KEY_COUNT, keyHeight, barWindow, clampFirst, firstFromBar, keyAt, layoutKeys, whiteIndex, whiteMidi, type KeyBox } from '../keyboard/layout';
+import { noteLabel } from '../noteLabel';
 import { soundControls } from '../soundControls';
+import { temperamentControl } from '../temperamentControl';
 import { it } from '../strings.it';
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
@@ -32,8 +33,8 @@ export const keyboardScreen: Screen = (context: AppContext) => {
 
   // ---- the keys
   let keys: KeyBox[] = [];
-  /** The width of a white key now: fixed in the normal view, the saved one in full screen. */
-  const keyWidth = (): number => (root.classList.contains('kb-full') ? options().fullKeyWidth : DEFAULT_KEY_WIDTH);
+  /** The width of a white key now: from the fixed height in the normal view, the saved one in full screen. */
+  const keyWidth = (): number => (root.classList.contains('kb-full') ? options().fullKeyWidth : NORMAL_KEY_WIDTH);
   const down = new Map<number, number>();
   const elements = new Map<number, HTMLElement>();
   const keysEl = h('div', { class: 'kb-keys', 'aria-label': text.title });
@@ -168,7 +169,6 @@ export const keyboardScreen: Screen = (context: AppContext) => {
     },
   });
   const sounds = soundControls(context);
-  const temperamentLine = h('p', { class: 'muted small' });
   const closeButton = h('button', { class: 'chip', onclick: () => toggleSheet(false) }, text.close);
   const sheet = h(
     'div',
@@ -178,7 +178,7 @@ export const keyboardScreen: Screen = (context: AppContext) => {
     h('label', { class: 'row check' }, namesSwitch, h('span', {}, text.names)),
     h('label', { class: 'row check' }, fastSwitch, h('span', {}, text.fast)),
     h('p', { class: 'muted small' }, text.fastHint),
-    temperamentLine,
+    h('section', { class: 'kb-sound' }, temperamentControl(context, () => { refreshControls(); render(); })),
     h('section', { class: 'kb-sound' }, ...sounds.volume),
     h('section', { class: 'kb-sound' }, ...sounds.synth),
     h('div', { class: 'actions' }, closeButton),
@@ -269,8 +269,6 @@ export const keyboardScreen: Screen = (context: AppContext) => {
     colorSelect.value = o.colors;
     (namesSwitch as HTMLInputElement).checked = o.names;
     (fastSwitch as HTMLInputElement).checked = o.fast;
-    const { id, tonic } = context.settings().temperament;
-    temperamentLine.textContent = `${text.temperament}: ${it.temperament.names[id]}${anchorOf(id) === 'tonic' ? `, ${tonicName(tonic)}` : ''}`;
     sounds.refresh();
     gearButton.setAttribute('aria-expanded', String(!sheet.hidden));
   }

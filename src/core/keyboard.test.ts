@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { DEFAULT_KEYBOARD_SETTINGS, MAX_KEY_WIDTH, MIN_KEY_WIDTH, isBlackKey, parseKeyboardSettings } from './keyboard';
+import { DEFAULT_KEY_WIDTH, DEFAULT_KEYBOARD_SETTINGS, MAX_KEY_WIDTH, MIN_KEY_WIDTH, isBlackKey, parseKeyboardSettings } from './keyboard';
 
 describe('parseKeyboardSettings', () => {
   it('gives the defaults for nothing or junk', () => {
@@ -18,6 +18,9 @@ describe('parseKeyboardSettings', () => {
     const old = parseKeyboardSettings({ keyWidth: 100, lock: true });
     expect(old).toEqual(DEFAULT_KEYBOARD_SETTINGS);
     expect(old.fullKeyWidth).toBe(DEFAULT_KEYBOARD_SETTINGS.fullKeyWidth);
+  });
+  it('loads the old real-size default (148) as the new default', () => {
+    expect(parseKeyboardSettings({ fullKeyWidth: 148 }).fullKeyWidth).toBe(DEFAULT_KEY_WIDTH);
   });
   it('has "fast response" off unless a save says true', () => {
     expect(parseKeyboardSettings({}).fast).toBe(false);

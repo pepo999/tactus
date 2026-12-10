@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { barWindow, clampFirst, firstFromBar, keyAt, keyHeight, BLACK_HEIGHT_SHARE, BLACK_WIDTH_SHARE, layoutKeys, maxFirstIndex, whiteIndex, whiteMidi, WHITE_KEY_COUNT } from './layout';
+import { barWindow, clampFirst, firstFromBar, keyAt, keyHeight, BLACK_HEIGHT_SHARE, BLACK_WIDTH_SHARE, layoutKeys, maxFirstIndex, whiteIndex, whiteMidi, WHITE_KEY_COUNT, NORMAL_KEY_HEIGHT, NORMAL_KEY_WIDTH } from './layout';
 
 describe('keyboard layout', () => {
   it('has 88 keys, 52 of them white', () => {
@@ -17,6 +17,10 @@ describe('keyboard layout', () => {
     expect(white.h / white.w).toBeCloseTo(6.4, 1);
     expect(black.w / white.w).toBeCloseTo(BLACK_WIDTH_SHARE, 5);
     expect(black.h / white.h).toBeCloseTo(BLACK_HEIGHT_SHARE, 5);
+  });
+  it('has a fixed normal-view height with the same proportions', () => {
+    expect(keyHeight(NORMAL_KEY_WIDTH)).toBe(NORMAL_KEY_HEIGHT);
+    expect(NORMAL_KEY_WIDTH).toBeCloseTo(29.7, 1);
   });
   it('whiteMidi inverts whiteIndex', () => {
     for (let i = 0; i < 52; i++) expect(whiteIndex(whiteMidi(i))).toBe(i);
