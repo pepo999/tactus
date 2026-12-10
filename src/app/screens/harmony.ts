@@ -14,6 +14,7 @@ import { createPlayer, transportButton } from '../player';
 import { createVeil, solutionColor } from '../solutionVeil';
 import type { Screen } from '../context';
 import { h } from '../dom';
+import { printSheet } from '../printSheet';
 import { icon, type IconName } from '../icons';
 import {
   canSetValue,
@@ -610,6 +611,7 @@ export const harmonyScreen: Screen = (context) => {
       { class: 'bar' },
       h('button', { class: 'back', onclick: () => { stopPlayback(); player.stop(); abandonSlowWork(); context.back(); } }, icon('arrowLeft')),
       h('h1', {}, it.harmony.title),
+      h('button', { class: 'back print-btn', 'aria-label': it.exercise.savePdf, title: it.exercise.savePdf, onclick: () => { const model = view.model(); if (model) void printSheet({ title: it.harmony.title, lines: [sourceLine.textContent ?? ''], model }); } }, icon('print')),
       h('button', { class: 'back gear', 'aria-label': it.exercise.openSettings, onclick: () => context.open(settingsScreen) }, icon('gear')),
       h('button', { class: 'back help', 'aria-label': THEORY_LABELS.help, onclick: () => context.open(harmonyTheoryScreen(melodyOf(state), state.ornaments === true)) }, '?'),
     ),

@@ -22,6 +22,8 @@ export interface NotationView {
   show(model: NotationModel, marks?: ReadonlyMap<string, string>): void;
   /** The geometry of the last drawing, if any. */
   geometry(): NotationGeometry | undefined;
+  /** The music shown now (without the marks), if any. */
+  model(): NotationModel | undefined;
   /** When the sheet scrolls: moves it, if needed, so that this x (in the drawing) can be seen. */
   reveal(x: number): void;
   /** While playing: keeps the moving position in view by jumping, without the smooth movement of `reveal`. */
@@ -87,6 +89,7 @@ export function createNotationView(onDrawn?: (geometry: NotationGeometry) => voi
       void draw();
     },
     geometry: () => last,
+    model: () => current?.model,
     scrollToStart() {
       toStart = true;
       if (wrap) wrap.scrollLeft = 0;

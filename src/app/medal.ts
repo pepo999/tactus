@@ -101,6 +101,14 @@ const SPECIALS: Readonly<Record<string, Special>> = {
       shapes: `<rect x="${cx - r}" y="${cy - r}" width="${2 * r}" height="${2 * r}" fill="url(#${id}a)"/>`,
     }),
   },
+  // the tonal special (like Ad Parnassum): a clear sky behind the mountain
+  astra: {
+    ink: '#ffffff',
+    art: (id, cx, cy, r) => ({
+      defs: `<linearGradient id="${id}a" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2c6f9e"/><stop offset="1" stop-color="#9fd3ee"/></linearGradient>`,
+      shapes: `<rect x="${cx - r}" y="${cy - r}" width="${2 * r}" height="${2 * r}" fill="url(#${id}a)"/>`,
+    }),
+  },
   // Ad Parnassum: a clear sky behind the mountain
   parnassum: {
     ink: '#ffffff',
@@ -116,17 +124,17 @@ export function symbolOf(kind: BadgeKind, skill: string): IconName {
   if (kind === 'days') return 'calendar';
   if (kind === 'intervals') return skill.endsWith('melodic') ? 'ear' : 'earRight';
   if (kind === 'fun') {
-    const symbols: Record<string, IconName> = { dark: 'moon', trippy: 'peace', light: 'nib', dreamy: 'cloud', wood: 'fholes', dracula: 'drop', parnassum: 'mountain' };
+    const symbols: Record<string, IconName> = { dark: 'moon', trippy: 'peace', light: 'nib', dreamy: 'cloud', wood: 'fholes', dracula: 'drop', parnassum: 'mountain', astra: 'mountain' };
     return symbols[skill] ?? 'star';
   }
-  return skill.startsWith('counterpoint') ? 'semibreve' : skill.startsWith('harmony') ? 'chord' : 'noteCrotchet';
+  return skill.startsWith('counterpoint') || skill.startsWith('tonal') ? 'semibreve' : skill.startsWith('harmony') ? 'chord' : 'noteCrotchet';
 }
 
 /** The text on the banner: species and voices, or a short name. */
 export function bannerText(kind: BadgeKind, skill: string): string {
   if (kind === 'perfect' || kind === 'clean') {
     const [family, species, voices] = skill.split(':');
-    return family === 'counterpoint' ? `${species}s-${voices}v` : family === 'harmony' ? (skill === HARMONY_ORNAMENTS_SKILL ? it.badges.short.harmonyOrnaments : it.badges.short.harmony) : it.badges.short.dictation;
+    return family === 'counterpoint' ? `M ${species}s-${voices}v` : family === 'tonal' ? `T ${species}s-${voices}v` : family === 'harmony' ? (skill === HARMONY_ORNAMENTS_SKILL ? it.badges.short.harmonyOrnaments : it.badges.short.harmony) : it.badges.short.dictation;
   }
   if (kind === 'intervals') return skill.endsWith('melodic') ? it.badges.short.melodic : it.badges.short.harmonic;
   if (kind === 'days') return it.badges.short.days;
@@ -158,7 +166,7 @@ export function badgeMedal({ kind, skill, tier, locked }: MedalOptions): HTMLSpa
   const special = kind === 'fun' ? SPECIALS[skill] : undefined;
   const ink = special ? special.ink : '#3b2a14';
   // one colour per group, whatever the kind of badge: counterpoint red, Armonia green, ear training (Dettato too) blue
-  const band = skill.startsWith('counterpoint') ? BANDS.perfect : skill === 'dictation' ? BANDS.intervals : BANDS[kind];
+  const band = skill.startsWith('counterpoint') || skill.startsWith('tonal') ? BANDS.perfect : skill === 'dictation' ? BANDS.intervals : BANDS[kind];
   const level = LEVELS[tier];
   const cx = 60;
   const cy = 56;
@@ -174,7 +182,7 @@ export function badgeMedal({ kind, skill, tier, locked }: MedalOptions): HTMLSpa
   // the three level stars on the arc at the top of the inner circle
   const lit = special?.stars?.lit ?? (special ? '#ffd54a' : '#e0a100');
   // Ad Parnassum has no level stars: a ring of stars runs all round the metal ring (which is not split in two, unlike the other badges) instead (those the banner would hide are left out)
-  const ringStars = skill === 'parnassum' && kind === 'fun'
+  const ringStars = (skill === 'parnassum' || skill === 'astra') && kind === 'fun'
     ? Array.from({ length: 16 }, (_, i) => [cx + 39.8 * Math.sin((Math.PI * 2 * i) / 16), cy - 39.8 * Math.cos((Math.PI * 2 * i) / 16)] as const)
         .filter(([, y]) => y < 79)
         .map(([x, y]) => `<polygon points="${starPoints(x, y, 3.3)}" fill="#fff" stroke="${metal.line}" stroke-width="0.5" stroke-linejoin="round"/>`)
@@ -182,7 +190,7 @@ export function badgeMedal({ kind, skill, tier, locked }: MedalOptions): HTMLSpa
     : '';
   // only the stars of the level, centred and mirrored: one in the middle, two a little apart, three as before
   const angles = level === 1 ? [0] : level === 2 ? [-0.21, 0.21] : [-0.42, 0, 0.42];
-  const stars = skill === 'parnassum' && kind === 'fun' ? '' : angles.map((angle) => `<polygon points="${starPoints(cx + 26.5 * Math.sin(angle), cy - 26.5 * Math.cos(angle), 2.9)}" fill="${lit}"/>`).join('');
+  const stars = (skill === 'parnassum' || skill === 'astra') && kind === 'fun' ? '' : angles.map((angle) => `<polygon points="${starPoints(cx + 26.5 * Math.sin(angle), cy - 26.5 * Math.cos(angle), 2.9)}" fill="${lit}"/>`).join('');
   const text = bannerText(kind, skill);
   // the text is made smaller when it would not fit the banner
   const fontSize = Math.min(15, 96 / Math.max(1, text.length * 0.62));

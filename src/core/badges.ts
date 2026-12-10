@@ -55,6 +55,12 @@ export interface BadgeSlot {
 /** The 15 counterpoint exercises in the order of the badge page: all the species in two voices, then in three, then in four. */
 const COUNTERPOINT_SKILLS: readonly string[] = [2, 3, 4].flatMap((voices) => [1, 2, 3, 4, 5].map((species) => `counterpoint:${species}:${voices}`));
 
+/** The same 15 exercises in the tonal setting (skills `tonal:<species>:<voices>`), with their own badges. */
+const TONAL_SKILLS: readonly string[] = COUNTERPOINT_SKILLS.map((skill) => skill.replace('counterpoint:', 'tonal:'));
+
+/** The fun badge of the tonal setting, the counterpart of Ad Parnassum: the same points rule over the 15 tonal badges. */
+export const TONAL_SPECIAL = 'astra';
+
 /** Points of a counterpoint badge tier, for Ad Parnassum (owner's idea: gold 3, silver 2, bronze 1; 15 badges, 45 points at most). */
 const TIER_POINTS: Readonly<Record<Tier, number>> = { bronze: 1, silver: 2, gold: 3 };
 export const COUNTERPOINT_MAX_POINTS = 3 * 15;
@@ -70,6 +76,7 @@ export function badgeSlots(): BadgeSlot[] {
   return [
     // counterpoint has only the no-errors badges (owner: the 100 ones made the page too long)
     ...COUNTERPOINT_SKILLS.map((skill) => slot('clean', skill)),
+    ...TONAL_SKILLS.map((skill) => slot('clean', skill)),
     slot('perfect', 'dictation'),
     slot('clean', 'harmony'),
     slot('clean', HARMONY_ORNAMENTS_SKILL),
@@ -78,6 +85,7 @@ export function badgeSlots(): BadgeSlot[] {
     slot('days', 'days'),
     ...THEME_BADGES.map(({ theme, seconds }): BadgeSlot => ({ id: `fun/${theme}`, kind: 'fun', skill: theme, thresholds: [seconds] })),
     { id: 'fun/parnassum', kind: 'fun', skill: 'parnassum', thresholds: [PARNASSUM_POINTS] },
+    { id: `fun/${TONAL_SPECIAL}`, kind: 'fun', skill: TONAL_SPECIAL, thresholds: [PARNASSUM_POINTS] },
   ];
 }
 
@@ -151,8 +159,8 @@ export function parseBadgeState(data: unknown): BadgeState {
 }
 
 /** The points of the counterpoint badges earned so far: the best tier of each of the 15 counts 1 (bronze), 2 (silver) or 3 (gold). */
-export function counterpointPoints(earned: Readonly<Record<string, number>>): number {
-  return COUNTERPOINT_SKILLS.reduce((sum, skill) => {
+export function counterpointPoints(earned: Readonly<Record<string, number>>, skills: readonly string[] = COUNTERPOINT_SKILLS): number {
+  return skills.reduce((sum, skill) => {
     const best = TIERS.filter((tier) => earned[tierKey(`clean/${skill}`, tier)] !== undefined).length;
     return sum + (best === 0 ? 0 : TIER_POINTS[TIERS[best - 1] as Tier]);
   }, 0);
@@ -161,7 +169,7 @@ export function counterpointPoints(earned: Readonly<Record<string, number>>): nu
 /** How far a badge is: the current streak, the seconds with the theme, or the points of Ad Parnassum. What the next tier is counted against. */
 export function currentStreak(slot: BadgeSlot, log: readonly ProgressEntry[], state: BadgeState, now: number): number {
   if (slot.kind === 'days') return dayStreak(state.days, now);
-  if (slot.kind === 'fun') return slot.skill === 'parnassum' ? counterpointPoints(state.earned) : (state.themeSeconds[slot.skill] ?? 0);
+  if (slot.kind === 'fun') return slot.skill === 'parnassum' ? counterpointPoints(state.earned) : slot.skill === TONAL_SPECIAL ? counterpointPoints(state.earned, TONAL_SKILLS) : (state.themeSeconds[slot.skill] ?? 0);
   const entries = log.filter((entry) => entry.skill === slot.skill);
   return streakAtEnd(entries, slot.kind === 'perfect' ? isPerfect : slot.kind === 'clean' ? isClean : (entry) => entry.passed);
 }
@@ -189,7 +197,7 @@ export function awardBadges(log: readonly ProgressEntry[], entry: ProgressEntry,
   const earned: Record<string, number> = { ...state.earned };
   for (const slot of badgeSlots()) {
     // the theme time has its own clock (`addThemeTime`); Ad Parnassum is checked after a counterpoint exercise, with the tiers it has just earned
-    const relevant = slot.kind === 'days' || (slot.kind === 'fun' ? slot.skill === 'parnassum' && entry.skill.startsWith('counterpoint:') : slot.skill === entry.skill);
+    const relevant = slot.kind === 'days' || (slot.kind === 'fun' ? (slot.skill === 'parnassum' && entry.skill.startsWith('counterpoint:')) || (slot.skill === TONAL_SPECIAL && entry.skill.startsWith('tonal:')) : slot.skill === entry.skill);
     if (relevant) grant(slot, currentStreak(slot, log, { ...next, earned }, now), earned, awarded, now);
   }
   next = { ...next, earned };

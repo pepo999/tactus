@@ -179,6 +179,23 @@ describe('fun badges', () => {
     const short = awardBadges([entry({ skill: first })], entry({ skill: first }), state, at(0, 9));
     expect(short.awarded.map((a) => a.slot.id)).not.toContain('fun/parnassum');
   });
+  it('tonal badges: 15 of their own, kept apart from the modal ones, and the tonal special at 40 points', () => {
+    const ids = badgeSlots().map((slot) => slot.id);
+    expect(ids.filter((id) => id.startsWith('clean/tonal:'))).toHaveLength(15);
+    expect(ids).toContain('fun/astra');
+    const skills = [1, 2, 3, 4, 5].flatMap((s) => [2, 3, 4].map((v) => `tonal:${s}:${v}`));
+    const earned = Object.fromEntries(skills.flatMap((skill, i) => (['bronze', 'silver', 'gold'] as const).slice(0, i < 10 ? 3 : 2).map((tier) => [tierKey(`clean/${skill}`, tier), 1])));
+    delete (earned as Record<string, number>)[tierKey(`clean/${skills[0]}`, 'gold')];
+    const state: BadgeState = { ...EMPTY_BADGES, earned };
+    // modal points do not count tonal badges
+    expect(counterpointPoints(earned)).toBe(0);
+    const log = Array.from({ length: 10 }, (_, i) => entry({ skill: skills[0] as string, t: at(0, 8) + i * 1000 }));
+    const result = awardBadges(log, log[log.length - 1] as ProgressEntry, state, at(0, 9));
+    expect(result.awarded.map((a) => tierKey(a.slot.id, a.tier))).toEqual([`clean/${skills[0]}#gold`, 'fun/astra#special']);
+    // a modal exercise never earns it
+    const modal = awardBadges([entry({ skill: 'counterpoint:1:2' })], entry({ skill: 'counterpoint:1:2' }), state, at(0, 9));
+    expect(modal.awarded.map((a) => a.slot.id)).not.toContain('fun/astra');
+  });
 });
 
 describe('interval streak', () => {

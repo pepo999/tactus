@@ -3,7 +3,7 @@
  * one medal that gets better (bronze, silver, gold); Ad Parnassum, the last one, is alone on its row. Tapping a medal opens a sheet
  * with what it is for, the date of each tier earned and how far the next one is.
  */
-import { badgeSlots, currentStreak, tierKey, tiersOf, type BadgeSlot, type BadgeState, type BadgeTier } from '../../core';
+import { TONAL_SPECIAL, badgeSlots, currentStreak, tierKey, tiersOf, type BadgeSlot, type BadgeState, type BadgeTier } from '../../core';
 import type { Screen } from '../context';
 import { h } from '../dom';
 import { icon } from '../icons';
@@ -34,12 +34,15 @@ const SECTIONS: readonly Section[] = ['counterpoint', 'harmony', 'ear', 'practic
 /** Sections where every tier is a medal of its own (a row of three for each badge); in the others one medal changes metal as the badge improves. */
 const SEPARATE_TIERS: readonly Section[] = ['harmony', 'ear', 'practice'];
 
+/** A badge of the tonal setting (its skill starts with `tonal`, or it is the tonal special). */
+const isTonalSlot = (slot: BadgeSlot): boolean => slot.skill.startsWith('tonal') || slot.skill === TONAL_SPECIAL;
+
 /** The part of the app a badge belongs to (its group on the page); Ad Parnassum closes the counterpoint on a row of its own. */
 function sectionOf(slot: BadgeSlot): Section | undefined {
   if (slot.kind === 'days') return 'practice';
   if (slot.kind === 'intervals' || slot.skill === 'dictation') return 'ear';
-  if (slot.kind === 'fun') return slot.skill === 'parnassum' ? 'counterpoint' : 'themes';
-  return slot.skill.startsWith('counterpoint') ? 'counterpoint' : 'harmony';
+  if (slot.kind === 'fun') return slot.skill === 'parnassum' || slot.skill === TONAL_SPECIAL ? 'counterpoint' : 'themes';
+  return slot.skill.startsWith('counterpoint') || slot.skill.startsWith('tonal') ? 'counterpoint' : 'harmony';
 }
 
 export const badgesScreen: Screen = (context) => {
@@ -59,12 +62,12 @@ export const badgesScreen: Screen = (context) => {
       case 'clean': return it.badges.cleanGoal.replace('{n}', n);
       case 'intervals': return it.badges.intervalsGoal.replace('{n}', n);
       case 'days': return it.badges.daysGoal.replace('{n}', n);
-      default: return it.badges.fun[slot.skill as keyof typeof it.badges.fun].goal.replace('{theme}', it.settings.themes[slot.skill as keyof typeof it.settings.themes] ?? '').replace('{n}', slot.skill === 'parnassum' ? n : duration(goal));
+      default: return it.badges.fun[slot.skill as keyof typeof it.badges.fun].goal.replace('{theme}', it.settings.themes[slot.skill as keyof typeof it.settings.themes] ?? '').replace('{n}', slot.skill === 'parnassum' || slot.skill === TONAL_SPECIAL ? n : duration(goal));
     }
   };
   const progressText = (slot: BadgeSlot, goal: number): string => {
     const value = currentStreak(slot, log, state, now);
-    return slot.kind === 'fun' && slot.skill !== 'parnassum' ? `${it.badges.now} ${duration(Math.min(value, goal))} / ${duration(goal)}` : `${it.badges.now} ${Math.min(value, goal)} / ${goal}`;
+    return slot.kind === 'fun' && slot.skill !== 'parnassum' && slot.skill !== TONAL_SPECIAL ? `${it.badges.now} ${duration(Math.min(value, goal))} / ${duration(goal)}` : `${it.badges.now} ${Math.min(value, goal)} / ${goal}`;
   };
 
   // the description of the badge that was tapped: a sheet at the bottom of the screen
@@ -113,17 +116,17 @@ export const badgesScreen: Screen = (context) => {
   /** The content of a section: one grid of medals, or for each badge a row with its three medals. */
   const sectionBody = (section: Section) => {
     // the counterpoint badges are those of the style chosen in the settings (modal badges: Fux; the tonal ones are still to come)
-    if (section === 'counterpoint' && tonalStyle) return h('p', { class: 'muted small badge-soon' }, it.badges.sections.tonalSoon);
-    const inSection = slots.filter((slot) => sectionOf(slot) === section);
+    const inSection = slots.filter((slot) => sectionOf(slot) === section && (section !== 'counterpoint' || isTonalSlot(slot) === tonalStyle));
     if (SEPARATE_TIERS.includes(section)) {
       return h('div', { class: 'badge-rows' }, ...inSection.map((slot) => h('div', { class: 'badge-tier-row' }, ...tiersOf(slot).map((tier) => cell(slot, tier)))));
     }
     // Ad Parnassum goes last, alone on its row
-    const closing = inSection.filter((slot) => slot.skill === 'parnassum');
+    const isClosing = (slot: BadgeSlot) => slot.skill === 'parnassum' || slot.skill === TONAL_SPECIAL;
+    const closing = inSection.filter(isClosing);
     return h(
       'div',
       {},
-      h('div', { class: 'badge-grid' }, ...inSection.filter((slot) => slot.skill !== 'parnassum').map((slot) => cell(slot))),
+      h('div', { class: 'badge-grid' }, ...inSection.filter((slot) => !isClosing(slot)).map((slot) => cell(slot))),
       ...(closing.length > 0 ? [h('div', { class: 'badge-grid badge-last' }, ...closing.map((slot) => cell(slot)))] : []),
     );
   };

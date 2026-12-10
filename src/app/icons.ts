@@ -5,6 +5,7 @@
 import { LOGO_HEIGHT, LOGO_STROKE, LOGO_WIDTH, logoPaths } from './logo';
 
 export type IconName =
+  | 'print'
   | 'semibreve'
   | 'chord'
   | 'ear'
@@ -100,6 +101,8 @@ const DRAWINGS: Readonly<Record<IconName, () => string>> = {
   metronome: () =>
     `<path d="M8.2 3h7.6l3.2 18H5z" stroke-linejoin="round"/>
      <path d="M12 17.5 16.5 5.5"/><circle cx="14.6" cy="10.6" r="1.4" fill="currentColor"/><path d="M8 21h8"/>`,
+  // a page going out to the printer / a PDF: a sheet with folded corner and a few lines
+  print: () => `<path d="M6 2.5h8.5L19 7v14.5H6z" stroke-linejoin="round"/><path d="M14.5 2.5V7H19"/><path d="M9 12h7M9 15.5h7M9 19h4.5"/>`,
   // a gear: eight square teeth round a body, with a round hole
   gear: () =>
     `<path d="M10.17 4.62 L10.48 1.91 L13.52 1.91 L13.83 4.62 L15.92 5.49 L18.06 3.80 L20.20 5.94 L18.51 8.08 L19.38 10.17 L22.09 10.48 L22.09 13.52 L19.38 13.83 L18.51 15.92 L20.20 18.06 L18.06 20.20 L15.92 18.51 L13.83 19.38 L13.52 22.09 L10.48 22.09 L10.17 19.38 L8.08 18.51 L5.94 20.20 L3.80 18.06 L5.49 15.92 L4.62 13.83 L1.91 13.52 L1.91 10.48 L4.62 10.17 L5.49 8.08 L3.80 5.94 L5.94 3.80 L8.08 5.49Z" stroke-linejoin="round"/>

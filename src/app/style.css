@@ -1395,3 +1395,27 @@ details[open] > summary {
 .kb-sheet-head h2 {
   margin: 0;
 }
+
+/* "Save as PDF": the print page is built off screen and shown alone while printing */
+.print-btn { margin-left: auto; }
+.print-btn + .gear { margin-left: 0.5rem; }
+#print-root {
+  position: absolute;
+  left: -10000px;
+  top: 0;
+  width: 680px;
+  background: #fff;
+  color: #000;
+  font-family: 'Source Serif 4', serif;
+}
+#print-root h1 { font-size: 1.5rem; margin: 0 0 0.3rem; }
+#print-root .print-line { margin: 0 0 0.2rem; font-size: 0.85rem; color: #333; }
+#print-root .print-sheet { margin: 1rem 0; }
+#print-root .print-foot { font-size: 0.7rem; color: #666; margin-top: 1rem; }
+@media print {
+  @page { margin: 14mm; }
+  html, body { background: #fff !important; }
+  body.printing > *:not(#print-root) { display: none !important; }
+  body.printing #print-root { position: static; left: auto; width: auto; }
+  #print-root svg { width: 100% !important; height: auto !important; }
+}
