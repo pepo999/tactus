@@ -301,7 +301,7 @@ export const keyboardScreen: Screen = (context: AppContext) => {
     h('div', { class: 'kb-stage' }, keysEl),
     turnLine,
     sheet,
-    h('div', { class: 'kb-fs-buttons' }, exitButton, h('div', { class: 'kb-fs-right' }, narrower, wider, fsGear)),
+    h('div', { class: 'kb-fs-buttons' }, h('div', { class: 'kb-fs-right' }, narrower, wider, exitButton, fsGear)),
   );
   refreshControls();
   // the first drawing waits for the page to lay the element out

@@ -1342,10 +1342,10 @@ details[open] > summary {
 .kb-turn { text-align: center; }
 .kb-screen.kb-full { position: fixed; inset: 0; z-index: 50; height: 100dvh; padding: 0; gap: 0; background: var(--bg, #000); }
 .kb-screen.kb-full > header { display: none; }
-.kb-screen.kb-full > .kb-range { position: absolute; top: 0.6rem; left: 3.6rem; right: 10.5rem; z-index: 55; height: 1.8rem; background: var(--surface); opacity: 0.85; }
+.kb-screen.kb-full > .kb-range { position: absolute; top: 0.6rem; left: 0.6rem; right: 13.4rem; z-index: 55; height: 1.8rem; background: var(--surface); opacity: 0.85; }
 .kb-screen.kb-full .kb-stage { height: 100dvh; display: flex; flex-direction: column; justify-content: center; }
 .kb-screen.kb-full .kb-keys { border-radius: 0; flex: none; }
-.kb-screen.kb-full .kb-fs-buttons { display: flex; justify-content: space-between; position: absolute; top: 0.5rem; left: 0.5rem; right: 0.5rem; z-index: 55; pointer-events: none; }
+.kb-screen.kb-full .kb-fs-buttons { display: flex; justify-content: flex-end; position: absolute; top: 0.5rem; left: 0.5rem; right: 0.5rem; z-index: 55; pointer-events: none; }
 .kb-fs-right { display: flex; gap: 0.4rem; }
 .kb-screen.kb-full .kb-sheet { top: 0; max-height: none; height: 100dvh; border-radius: 0; z-index: 70; box-sizing: border-box; }
 .kb-fs-buttons .kb-button { pointer-events: auto; opacity: 0.7; }
