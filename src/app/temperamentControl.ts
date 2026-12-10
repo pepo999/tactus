@@ -3,7 +3,7 @@ import { INSTRUMENT_TONICS, TEMPERAMENT_IDS, anchorOf, demoCadence, hasTonicWolf
 import { playNotes } from './audio';
 import type { AppContext } from './context';
 import { h } from './dom';
-import { icon } from './icons';
+import { withIcon } from './icons';
 import { tonicName } from './noteLabel';
 import { it } from './strings.it';
 import { tempered } from './temper';
@@ -40,7 +40,7 @@ export function temperamentControl(context: AppContext): HTMLElement {
     'aria-label': text.listen,
     title: text.listen,
     onclick: () => void playNotes(tempered(context, toSeconds(demoCadence(), 72), { kind: 'key', scale: 'major', tonic: { step: 0, alter: 0 } }), context.settings().sound),
-  }, icon('play'), ` ${text.listen}`);
+  }, withIcon('play', text.listen));
 
   function refresh(): void {
     const { id, tonic } = current();

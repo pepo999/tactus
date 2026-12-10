@@ -3,7 +3,14 @@ import { HIGHEST_KEY, LOWEST_KEY, isBlackKey } from '../../core';
 
 export const WHITE_KEY_COUNT = 52;
 export const BLACK_WIDTH_SHARE = 0.58;
-export const BLACK_HEIGHT_SHARE = 0.62;
+export const BLACK_HEIGHT_SHARE = 0.63;
+/** A real white key is about 150 mm long and 23.5 mm wide. */
+export const WHITE_ASPECT = 6.4;
+
+/** The height of the keys: always derived from the key width, never from the screen. */
+export function keyHeight(keyWidth: number): number {
+  return Math.round(keyWidth * WHITE_ASPECT);
+}
 /** Where a black key sits against the line between its two white keys, in white-key widths, by pitch class (the usual piano look). */
 const BLACK_SHIFT: Readonly<Record<number, number>> = { 1: -0.1, 3: 0.1, 6: -0.12, 8: 0, 10: 0.12 };
 

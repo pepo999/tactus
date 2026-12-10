@@ -463,6 +463,7 @@ export const english: Strings = {
     inView: '≈ {n} keys in view',
     lockLabel: 'Lock scrolling',
     lockHint: 'With scrolling locked, a finger sliding over the keys plays a glissando; the bar at the top moves the keyboard.',
+    widthReset: 'Real width',
     fast: 'Fast response',
     fastHint: 'Less delay before the sound, but it may crackle on some phones.',
     temperament: 'Temperament in use',

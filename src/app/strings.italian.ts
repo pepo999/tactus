@@ -465,6 +465,7 @@ export const italian = {
     inView: '≈ {n} tasti visibili',
     lockLabel: 'Blocca lo scorrimento',
     lockHint: 'Con lo scorrimento bloccato, il dito che scivola sui tasti suona un glissando; la barra in alto sposta la tastiera.',
+    widthReset: 'Larghezza reale',
     fast: 'Risposta rapida',
     fastHint: 'Meno ritardo del suono, ma su alcuni telefoni può gracchiare.',
     temperament: 'Accordatura in uso',
@@ -496,7 +497,7 @@ export const italian = {
     language: 'Lingua',
     languages: { it: 'Italiano', en: 'English' },
     theme: 'Tema',
-    themes: { light: 'Carta', dark: 'Notte', dreamy: 'Sognante', trippy: 'Arcobaleno', wood: 'Legno', dracula: 'Dracula' },
+    themes: { light: 'Carta', dark: 'Notte', dreamy: 'Sogno', trippy: 'Arcobaleno', wood: 'Legno', dracula: 'Dracula' },
     sound: 'Suono',
     waveform: 'Forma d’onda',
     waveforms: {
