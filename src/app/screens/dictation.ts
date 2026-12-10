@@ -122,6 +122,7 @@ export const dictationScreen: Screen = (context) => {
     context.update({ tempo: suggestedTempo(melody.values) });
     state = answerFor(melody, staffTonality());
     hist = emptyHistory();
+    view.scrollToStart();
     selected = refOfEventIndex(state, 1, 0);
     result = undefined;
     assisted = false;

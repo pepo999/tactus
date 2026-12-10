@@ -8,6 +8,9 @@ import { tonicName } from './noteLabel';
 import { it } from './strings.it';
 import { tempered } from './temper';
 
+/** Quarter notes per minute of the demo cadence: fixed, faster than the exercises' default. */
+const CADENCE_TEMPO = 108;
+
 export function temperamentControl(context: AppContext): HTMLElement {
   const text = it.temperament;
   const current = () => context.settings().temperament;
@@ -39,7 +42,7 @@ export function temperamentControl(context: AppContext): HTMLElement {
     class: 'chip',
     'aria-label': text.listen,
     title: text.listen,
-    onclick: () => void playNotes(tempered(context, toSeconds(demoCadence(), 72), { kind: 'key', scale: 'major', tonic: { step: 0, alter: 0 } }), context.settings().sound),
+    onclick: () => void playNotes(tempered(context, toSeconds(demoCadence(), CADENCE_TEMPO), { kind: 'key', scale: 'major', tonic: { step: 0, alter: 0 } }), context.settings().sound),
   }, withIcon('play', text.listen));
 
   function refresh(): void {

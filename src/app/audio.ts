@@ -29,6 +29,7 @@ import {
 } from '../core';
 import { LATENCY_HINTS, loadSettings } from './settings';
 import { createVoiceTable, heldKeys, release, take, type VoiceTable } from './keyboard/voices';
+import { createRunGuard } from './runGuard';
 
 /** The oscillators: each a polyphonic synth with its own waveform and envelope, all going through the limiter. */
 interface Instrument {
@@ -80,6 +81,12 @@ interface Engine {
   /** Where the score clock started: the audio time of the position `from` (seconds in the music). */
   scoreStart: { audioTime: number; from: number } | undefined;
   metronomeOn: boolean;
+  /** The audio time of the latest note handed to the synths by a playback: attacks up to this time may still be pending after a stop. */
+  lastPlayTime: number;
+  /** True from a stop until the next start: the master gain is held at 0 so notes already handed to Web Audio are not heard. */
+  gated: boolean;
+  /** The audio time before which the gain stays down after a stop (the pending attacks of the old playback have passed). */
+  gateUntil: number;
 }
 
 /** The output buffer is the owner's setting (read when the app starts, so a change reloads the app). */
@@ -109,7 +116,7 @@ const engines: Partial<Record<EngineKind, Engine>> = {};
 function engine(kind: EngineKind): Engine {
   let found = engines[kind];
   if (!found) {
-    found = { kind, context: makeContext(kind), instrument: undefined, limiter: undefined, master: undefined, vibrato: undefined, clickSynth: undefined, clickLimiter: undefined, clickGain: undefined, clickPlayers: new Map(), keys: undefined, scoreStart: undefined, metronomeOn: false };
+    found = { kind, context: makeContext(kind), instrument: undefined, limiter: undefined, master: undefined, vibrato: undefined, clickSynth: undefined, clickLimiter: undefined, clickGain: undefined, clickPlayers: new Map(), keys: undefined, scoreStart: undefined, metronomeOn: false, lastPlayTime: 0, gated: false, gateUntil: 0 };
     engines[kind] = found;
   }
   return found;
@@ -221,7 +228,7 @@ function buildInstrument(settings: SoundSettings, e: Engine): Instrument {
 /** Sets the level for the number of voices of the music about to play (see `voiceDb`); `applySound` leaves it alone, so a change of settings during playback does not make the level jump. */
 export function setVoices(voices: number): void {
   voiceLevelDb = voiceDb(voices);
-  for (const e of everyEngine()) if (e.master) e.master.gain.value = masterLinear();
+  for (const e of everyEngine()) setLevel(e);
 }
 
 /** The attenuation for the voices of the music last started, and the master volume of the settings (a boost, see `masterVolumeToDb`): both go into the master gain, before the limiter. */
@@ -233,9 +240,44 @@ const masterLinear = (): number => 10 ** ((voiceLevelDb + masterVolumeDb) / 20);
 export function setMasterVolume(volume: number): void {
   masterVolumeDb = masterVolumeToDb(volume);
   for (const e of everyEngine()) {
-    if (e.master) e.master.gain.value = masterLinear();
+    setLevel(e);
     if (e.clickGain) e.clickGain.gain.value = 10 ** (masterVolumeDb / 20);
   }
+}
+
+/** Puts the master gain at its level; while a stop holds it down (`gated`) the next start does it, and a level change just before that start waits for `gateUntil`. */
+function setLevel(e: Engine): void {
+  if (!e.master || e.gated) return;
+  const gain = e.master.gain;
+  const at = Math.max(e.context.currentTime, e.gateUntil);
+  gain.cancelScheduledValues(at);
+  gain.setValueAtTime(masterLinear(), at);
+}
+
+/** Ends the hold of a stop: the gain comes back to its level once the notes of the old playback have gone by. */
+function openGate(e: Engine): void {
+  if (!e.gated) return;
+  e.gated = false;
+  setLevel(e);
+}
+
+/** Time the gain takes to go down on a stop, in seconds (long enough not to click). */
+const GATE_RAMP = 0.02;
+
+/**
+ * A real cut-off for a stop of the 'music' and 'live' playback: the master gain goes to 0 within `GATE_RAMP`, so notes that were
+ * already handed to Web Audio (attacks are scheduled up to the look-ahead early) and the attacks PolySynth still has in its own
+ * timers are not heard. It stays down until the next start (`openGate`) and, after that, not before the last note handed out.
+ */
+function closeGate(e: Engine): void {
+  const gain = e.master?.gain;
+  if (!gain || (e.kind !== 'music' && e.kind !== 'live')) return;
+  const now = e.context.currentTime;
+  gain.cancelScheduledValues(now);
+  gain.setValueAtTime(gain.getValueAtTime(now), now);
+  gain.linearRampToValueAtTime(0, now + GATE_RAMP);
+  e.gated = true;
+  e.gateUntil = Math.max(now, e.lastPlayTime) + GATE_RAMP + 0.01;
 }
 
 /** The input of the clicks' chain: a gain with the master volume, then a limiter, then the output. */
@@ -291,6 +333,7 @@ function applyVibrato(e: Engine, vibrato: Vibrato): void {
 function applyTo(e: Engine, settings: SoundSettings): Sound {
   e.instrument ??= buildInstrument(settings, e);
   applyVibrato(e, settings.vibrato);
+  openGate(e);
   const current = e.instrument;
   const onCount = settings.oscillators.filter((o) => o.on).length;
   settings.oscillators.forEach((o, index) => {
@@ -426,11 +469,14 @@ const PREVIEW_LEAD_IN = 0.005;
  * last note has finished, and not when the playback is stopped.
  */
 export async function playNotes(notes: readonly TimedNote[], settings: SoundSettings, onEnd?: () => void, fromSeconds = 0): Promise<void> {
+  const token = runs.begin();
   // a long piece goes to the engine with the large buffer; a short one (a preview of a note, an interval) must answer at once
   const longPiece = notes.reduce((end, timed) => Math.max(end, timed.startSeconds + timed.durationSeconds), 0) - fromSeconds > LONG_PIECE_SECONDS;
   const e = await ready(longPiece ? 'music' : 'preview');
   const leadIn = longPiece ? LEAD_IN : PREVIEW_LEAD_IN;
-  stopPlayback();
+  // a stop or a newer start that came while we waited for the audio context wins
+  if (!runs.isCurrent(token)) return;
+  silence();
   const sound = applySound(settings);
   setVoices(new Set(notes.map((timed) => timed.voiceIndex)).size);
   if (e.instrument) warmUp(e.instrument, notes, Tone.now());
@@ -443,9 +489,13 @@ export async function playNotes(notes: readonly TimedNote[], settings: SoundSett
     if (finish <= fromSeconds) continue; // already played before the point we start from
     const start = Math.max(timed.startSeconds, fromSeconds);
     const frequency = temperedFrequency(timed.midi, tuning, timed.cents ?? 0);
-    transport.schedule((time) => sound.play(frequency, finish - start, time), leadIn + start - fromSeconds);
+    transport.schedule((time) => {
+      if (!runs.isCurrent(token)) return;
+      e.lastPlayTime = Math.max(e.lastPlayTime, time);
+      sound.play(frequency, finish - start, time);
+    }, leadIn + start - fromSeconds);
   }
-  transport.schedule((time) => draw.schedule(() => onEnd?.(), time), leadIn + Math.max(0, end - fromSeconds) + 0.8);
+  transport.schedule((time) => draw.schedule(() => (runs.isCurrent(token) ? onEnd?.() : undefined), time), leadIn + Math.max(0, end - fromSeconds) + 0.8);
   e.scoreStart = { audioTime: Tone.now() + leadIn, from: fromSeconds };
   playing = e;
   transport.start();
@@ -513,8 +563,10 @@ function heardAt(contextTime: number): number {
  * taps can be put on the same clock; the delay of the output device is included.
  */
 export async function playRhythm(rhythm: RhythmPlayback, settings: SoundSettings, onEnd?: () => void): Promise<{ startedAt: number }> {
+  const token = runs.begin();
   const e = await ready('live');
-  stopPlayback();
+  if (!runs.isCurrent(token)) return { startedAt: performance.now() };
+  silence();
   const sound = applySound(settings);
   setVoices(1);
   const click = clicker(e);
@@ -602,8 +654,10 @@ export interface MetronomeTick extends Tick {
  * is in time with the click (and also when the click is turned off). Needs a user gesture, like any sound.
  */
 export async function startMetronome(read: () => MetronomeSettings, onTick: (tick: MetronomeTick) => void): Promise<void> {
+  const token = runs.begin();
   const e = await ready('live');
-  stopPlayback();
+  if (!runs.isCurrent(token)) return;
+  silence();
   const { beatsPerBar, subdivision } = read();
   const transport = Tone.getTransport();
   const draw = Tone.getDraw();
@@ -665,14 +719,26 @@ export async function resetAudio(): Promise<void> {
 
 /** Stops the playback in progress (on either engine) and silences the notes still sounding. */
 export function stopPlayback(): void {
+  runs.cancel();
+  silence();
+}
+
+/** The run counter: a start that awaited the audio context and finds it changed (a stop, a newer start) does nothing. */
+const runs = createRunGuard();
+
+/** The stop itself, without cancelling the run of the caller (a start calls it after its own check). */
+function silence(): void {
   allKeysUp();
   for (const e of everyEngine()) {
     e.metronomeOn = false;
     e.scoreStart = undefined;
     const transport = e.context.transport;
+    const wasPlaying = e.scoreStart !== undefined || transport.state === 'started';
+    if (wasPlaying) closeGate(e);
     transport.stop();
     transport.cancel();
     transport.loop = false;
-    e.instrument?.synths.forEach((synth) => synth.releaseAll());
+    // released at the context's own time, not at Tone's look-ahead `now()` (which is later than the notes already handed out)
+    e.instrument?.synths.forEach((synth) => synth.releaseAll(e.context.currentTime));
   }
 }

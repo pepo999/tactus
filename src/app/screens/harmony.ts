@@ -149,6 +149,7 @@ export const harmonyScreen: Screen = (context) => {
     stopPlayback();
     player.stop();
     state = next;
+    view.scrollToStart();
     hist = emptyHistory();
     solutionDepth = undefined;
     selected = undefined;
@@ -592,7 +593,7 @@ export const harmonyScreen: Screen = (context) => {
     h('details', { class: 'card' }, h('summary', {}, it.harmony.setup), row(it.harmony.givenVoice, voiceSelect), row(it.harmony.scale, scaleSelect), row(it.exercise.tonic, tonicSelect), row(it.harmony.metre, metreSelect), row(it.harmony.upbeat, upbeatSelect), row(it.harmony.ornaments, ornamentsSelect), h('p', { class: 'muted small' }, it.harmony.ornamentsHint)),
     h('section', { class: 'card' }, h('div', { class: 'sheet' }, view.mount(overlay, player.playhead), veil)),
     h('section', { class: 'card' }, h('div', { class: 'tools' }, up, down, sharp, natural, flat, tieButton, clearButton, undoButton, redoButton), valueRow),
-    h('div', { class: 'under-tools' }, sourceLine, h('p', { class: 'muted small' }, it.harmony.hint)),
+    h('div', { class: 'under-tools' }, sourceLine),
     h('div', { class: 'play-row' }, h('div', { class: 'chips play' }, playAll, playWritten, pauseButton, stopButton), tempoControl(context, 'tempo', false, tempoUnitAccess(context, () => 'harmony'))),
     h('div', { class: 'actions' }, h('button', { class: 'chip', onclick: newRandomMelody }, it.harmony.newMelody), solutionButton),
     h('div', { class: 'actions' }, checkButton),

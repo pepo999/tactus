@@ -26,6 +26,8 @@ export interface NotationView {
   reveal(x: number): void;
   /** While playing: keeps the moving position in view by jumping, without the smooth movement of `reveal`. */
   follow(x: number): void;
+  /** A new exercise is on the page: the scrolling sheet goes back to its start (also for the drawing that is still to come). */
+  scrollToStart(): void;
 }
 
 /** `sheetView` says how to draw (read at every drawing, so a change in the settings applies at once); wrapped when left out. */
@@ -37,6 +39,8 @@ export function createNotationView(onDrawn?: (geometry: NotationGeometry) => voi
   let drawnWidth = 0;
   /** A drawing was asked for while the view was hidden (another screen on top): it is made when the view is seen again. */
   let stale = false;
+  /** The next drawing starts at the left edge. */
+  let toStart = false;
 
   const scrolling = (): boolean => sheetView?.() === 'scroll';
 
@@ -53,7 +57,8 @@ export function createNotationView(onDrawn?: (geometry: NotationGeometry) => voi
     const scroll = scrolling();
     wrap?.classList.toggle('scrolling', scroll);
     // drawing again empties the sheet, which would bring the scroll back to the start
-    const scrolled = wrap?.scrollLeft ?? 0;
+    const scrolled = toStart ? 0 : (wrap?.scrollLeft ?? 0);
+    toStart = false;
     last = renderNotation(element, current.model, {
       width,
       colors: { ink },
@@ -82,6 +87,10 @@ export function createNotationView(onDrawn?: (geometry: NotationGeometry) => voi
       void draw();
     },
     geometry: () => last,
+    scrollToStart() {
+      toStart = true;
+      if (wrap) wrap.scrollLeft = 0;
+    },
     follow(x) {
       if (!wrap || !scrolling()) return;
       const { scrollLeft, clientWidth } = wrap;

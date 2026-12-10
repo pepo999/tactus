@@ -195,6 +195,7 @@ export function exerciseScreen(initialSpecies: Species = 1, initialVoices: 2 | 3
       stopPlayback();
       player.stop();
       state = next;
+      view.scrollToStart();
       hist = emptyHistory();
       solutionDepth = undefined;
       selected = undefined;
@@ -826,7 +827,7 @@ export function exerciseScreen(initialSpecies: Species = 1, initialVoices: 2 | 3
       h('div', { class: 'tools' }, up, down, sharp, natural, flat, restButton, tieButton, clearButton, undoButton, redoButton),
       valueRow,
     ),
-    h('div', { class: 'under-tools' }, sourceLine, h('p', { class: 'muted small' }, it.exercise.hint)),
+    h('div', { class: 'under-tools' }, sourceLine),
     h('div', { class: 'play-row' }, h('div', { class: 'chips play' }, playAll, playCounterpoint, pauseButton, stopButton), tempoBox),
     h('div', { class: 'actions' }, newCantusButton, solutionButton),
     h('div', { class: 'actions' }, checkButton),

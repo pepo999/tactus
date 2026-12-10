@@ -226,6 +226,7 @@ export const canonScreen: Screen = (context) => {
     const empty = newCanonState(state.spec, state.tonality, state.seed);
     if (empty) {
       selected = undefined;
+      view.scrollToStart();
       commit(empty);
     }
   });

@@ -96,7 +96,7 @@ const context: AppContext = {
     applyTheme();
     if (change.sound) applySound(settings.sound);
     if (change.tuning !== undefined) setTuning(settings.tuning);
-    if (change.temperament !== undefined)     if (change.masterVolume !== undefined) setMasterVolume(settings.masterVolume);
+    if (change.masterVolume !== undefined) setMasterVolume(settings.masterVolume);
   },
   open(screen: Screen) {
     const element = screen(context);

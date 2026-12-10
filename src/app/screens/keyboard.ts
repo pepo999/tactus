@@ -1,18 +1,20 @@
 /**
  * "Tastiera": an on-screen piano keyboard that plays with the global sound and the temperament. A key sounds while the finger is
  * down and is released on lift (own voices, `keyboardOn` / `keyDown` / `keyUp` in `audio.ts`). Placement and hit testing are pure
- * (`keyboard/layout.ts`), the fingers are a small state machine (`keyboard/gestures.ts`); the page does the scrolling itself, not the
- * browser, so a held note is never cancelled by a scroll.
+ * (`keyboard/layout.ts`), the fingers are a small state machine (`keyboard/gestures.ts`): a touch sounds at once, several fingers
+ * play chords, a sliding finger a glissando. Nothing scrolls by touch: only the range bar moves the visible part. The normal view
+ * has a fixed key width, full screen its own saved width changed with "-" / "+".
  */
-import { DEFAULT_TUNING, KEY_COLORS, DEFAULT_KEY_WIDTH, MAX_KEY_WIDTH, MIN_KEY_WIDTH, anchorOf, isBlackKey, keyDeviations, temperedFrequency, type KeyboardSettings } from '../../core';
+import { DEFAULT_TUNING, KEY_COLORS, DEFAULT_KEY_WIDTH, KEY_WIDTH_STEP, MAX_KEY_WIDTH, MIN_KEY_WIDTH, anchorOf, isBlackKey, keyDeviations, temperedFrequency, type KeyboardSettings } from '../../core';
 import { allKeysUp, isMetronomeRunning, keyDown, keyUp, keyboardOn, stopPlayback } from '../audio';
 import type { AppContext, Screen } from '../context';
 import { h } from '../dom';
 import { icon } from '../icons';
-import { HOLD_MS, createGestures, type GestureAction } from '../keyboard/gestures';
+import { createGestures, type GestureAction } from '../keyboard/gestures';
 import { enterFullscreen, exitFullscreen } from '../keyboard/fullscreen';
-import { WHITE_KEY_COUNT, keyHeight, barWindow, clampFirst, firstFromBar, keyAt, keysInView, layoutKeys, maxFirstIndex, snapIndex, whiteIndex, whiteMidi, type KeyBox } from '../keyboard/layout';
+import { WHITE_KEY_COUNT, keyHeight, barWindow, clampFirst, firstFromBar, keyAt, layoutKeys, whiteIndex, whiteMidi, type KeyBox } from '../keyboard/layout';
 import { noteLabel, tonicName } from '../noteLabel';
+import { soundControls } from '../soundControls';
 import { it } from '../strings.it';
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
@@ -30,8 +32,8 @@ export const keyboardScreen: Screen = (context: AppContext) => {
 
   // ---- the keys
   let keys: KeyBox[] = [];
-  /** Pixels the keys are dragged away from `first` while a finger swipes. */
-  let shift = 0;
+  /** The width of a white key now: fixed in the normal view, the saved one in full screen. */
+  const keyWidth = (): number => (root.classList.contains('kb-full') ? options().fullKeyWidth : DEFAULT_KEY_WIDTH);
   const down = new Map<number, number>();
   const elements = new Map<number, HTMLElement>();
   const keysEl = h('div', { class: 'kb-keys', 'aria-label': text.title });
@@ -43,11 +45,11 @@ export const keyboardScreen: Screen = (context: AppContext) => {
   };
 
   function render(): void {
-    const { keyWidth, first, names, colors } = options();
+    const { first, names, colors } = options();
     keysEl.dataset.colors = colors;
-    const height = keyHeight(keyWidth);
+    const height = keyHeight(keyWidth());
     keysEl.style.height = `${height}px`;
-    keys = layoutKeys(first, keyWidth, viewWidth(), height, shift);
+    keys = layoutKeys(first, keyWidth(), viewWidth(), height);
     elements.clear();
     keysEl.replaceChildren(
       ...keys.map((key) => {
@@ -62,7 +64,6 @@ export const keyboardScreen: Screen = (context: AppContext) => {
       }),
     );
     drawFrame();
-    widthNote.textContent = text.inView.replace('{n}', String(keysInView(keyWidth, viewWidth())));
   }
 
   const mark = (midi: number, on: boolean): void => {
@@ -80,91 +81,32 @@ export const keyboardScreen: Screen = (context: AppContext) => {
       } else if (action.type === 'release') {
         keyUp(action.midi);
         mark(action.midi, false);
-      } else if (action.type === 'scrollBy') {
-        const limit = maxFirstIndex(options().keyWidth, viewWidth()) * options().keyWidth;
-        const position = whiteIndex(options().first) * options().keyWidth;
-        shift = Math.min(limit - position, Math.max(-position, shift - action.dx));
-        render();
-      } else {
-        const { keyWidth } = options();
-        const index = Math.min(maxFirstIndex(keyWidth, viewWidth()), Math.max(0, snapIndex(whiteIndex(options().first), shift, keyWidth)));
-        shift = 0;
-        change({ first: whiteMidi(index) });
-        render();
       }
     }
   }
 
-  const gestures = createGestures((x, y) => keyAt(x, y, keys), () => options().lock);
+  const gestures = createGestures((x, y) => keyAt(x, y, keys));
   const local = (event: PointerEvent): [number, number] => {
     const box = keysEl.getBoundingClientRect();
     return [event.clientX - box.left, event.clientY - box.top];
   };
-  // an unlocked touch sounds after HOLD_MS (or on lift), so a swipe stays silent
-  const holds = new Map<number, number>();
-  const stopHold = (id: number): void => {
-    window.clearTimeout(holds.get(id));
-    holds.delete(id);
-  };
-  // pinch (full screen only): two fingers change the key width; the keys do not sound meanwhile
-  const pointers = new Map<number, [number, number]>();
-  let pinch: { distance: number; width: number } | undefined;
-  let pinched = false;
-  const spread = (): number => {
-    const [a, b] = [...pointers.values()];
-    return Math.max(1, Math.hypot(a![0] - b![0], a![1] - b![1]));
-  };
-  function setWidth(width: number): void {
-    const { keyWidth, first } = options();
-    const next = Math.min(MAX_KEY_WIDTH, Math.max(MIN_KEY_WIDTH, Math.round(width)));
-    if (next === keyWidth) return;
-    // the keyboard stays centred: the white key in the middle of the view stays there
-    const centre = whiteIndex(first) + viewWidth() / 2 / keyWidth;
-    const index = Math.max(0, Math.round(centre - viewWidth() / 2 / next));
-    shift = 0;
-    change({ keyWidth: next, first: clampFirst(whiteMidi(index), next, viewWidth()) });
-    render();
-    refreshControls();
-  }
   keysEl.addEventListener('pointerdown', (event) => {
     event.preventDefault();
     keysEl.setPointerCapture(event.pointerId);
     void ensureSound();
-    pointers.set(event.pointerId, [event.clientX, event.clientY]);
-    if (root.classList.contains('kb-full') && pointers.size === 2) {
-      releaseAll();
-      for (const id of [...holds.keys()]) stopHold(id);
-      pinch = { distance: spread(), width: options().keyWidth };
-      pinched = true;
-      return;
-    }
-    if (pinched) return;
     apply(gestures.down(event.pointerId, ...local(event)));
-    if (!options().lock) holds.set(event.pointerId, window.setTimeout(() => { holds.delete(event.pointerId); apply(gestures.hold(event.pointerId)); }, HOLD_MS));
   });
   keysEl.addEventListener('pointermove', (event) => {
-    if (pointers.has(event.pointerId)) pointers.set(event.pointerId, [event.clientX, event.clientY]);
-    if (pinch && pointers.size >= 2) {
-      setWidth((pinch.width * spread()) / pinch.distance);
-      return;
-    }
-    if (pinched) return;
     apply(gestures.move(event.pointerId, ...local(event)));
   });
   for (const type of ['pointerup', 'pointercancel', 'lostpointercapture'] as const) {
     keysEl.addEventListener(type, (event) => {
-      stopHold(event.pointerId);
-      pointers.delete(event.pointerId);
-      if (pointers.size < 2) pinch = undefined;
-      if (pointers.size === 0) pinched = false;
-      if (pinched) return;
       apply(type === 'pointerup' ? gestures.up(event.pointerId) : gestures.cancel(event.pointerId));
     });
   }
 
   /** Every way a finger can disappear ends here, so no note can hang. */
   const releaseAll = (): void => {
-    for (const id of [...holds.keys()]) stopHold(id);
     apply(gestures.allUp());
     allKeysUp();
     down.clear();
@@ -192,14 +134,13 @@ export const keyboardScreen: Screen = (context: AppContext) => {
   const rangeEl = h('div', { class: 'kb-range', role: 'slider', 'aria-label': text.range }, rangeSvg as unknown as Node);
 
   function drawFrame(): void {
-    const { start, width } = barWindow(options().first, options().keyWidth, viewWidth());
+    const { start, width } = barWindow(options().first, keyWidth(), viewWidth());
     frame.setAttribute('x', String(start * WHITE_KEY_COUNT));
     frame.setAttribute('width', String(width * WHITE_KEY_COUNT));
   }
   const fromBar = (event: PointerEvent): void => {
     const box = rangeEl.getBoundingClientRect();
-    shift = 0;
-    change({ first: firstFromBar((event.clientX - box.left) / box.width, options().keyWidth, viewWidth()) });
+    change({ first: firstFromBar((event.clientX - box.left) / box.width, keyWidth(), viewWidth()) });
     render();
   };
   rangeEl.addEventListener('pointerdown', (event) => {
@@ -211,37 +152,12 @@ export const keyboardScreen: Screen = (context: AppContext) => {
   });
 
   // ---- the options sheet
-  const widthNote = h('span', { class: 'muted small' });
   const colorSelect = h(
     'select',
     { onchange: (event) => { change({ colors: (event.target as HTMLSelectElement).value as KeyboardSettings['colors'] }); render(); } },
     ...KEY_COLORS.map((id) => h('option', { value: id }, text.colorChoices[id])),
   );
   const namesSwitch = h('input', { type: 'checkbox', onchange: (event) => { change({ names: (event.target as HTMLInputElement).checked }); render(); } });
-  const widthSlider = h('input', {
-    type: 'range',
-    min: String(MIN_KEY_WIDTH),
-    max: String(MAX_KEY_WIDTH),
-    step: '1',
-    'aria-label': text.width,
-    oninput: (event) => {
-      shift = 0;
-      change({ keyWidth: Number((event.target as HTMLInputElement).value) });
-      change({ first: clampFirst(options().first, options().keyWidth, viewWidth()) });
-      render();
-    },
-  });
-  const widthReset = h('button', {
-    class: 'chip',
-    onclick: () => {
-      shift = 0;
-      change({ keyWidth: DEFAULT_KEY_WIDTH });
-      change({ first: clampFirst(options().first, options().keyWidth, viewWidth()) });
-      refreshControls();
-      render();
-    },
-  }, text.widthReset);
-  const lockSwitch = h('input', { type: 'checkbox', onchange: (event) => { change({ lock: (event.target as HTMLInputElement).checked }); refreshControls(); } });
   const fastSwitch = h('input', {
     type: 'checkbox',
     onchange: (event) => {
@@ -251,6 +167,7 @@ export const keyboardScreen: Screen = (context: AppContext) => {
       void ensureSound();
     },
   });
+  const sounds = soundControls(context);
   const temperamentLine = h('p', { class: 'muted small' });
   const closeButton = h('button', { class: 'chip', onclick: () => toggleSheet(false) }, text.close);
   const sheet = h(
@@ -259,14 +176,11 @@ export const keyboardScreen: Screen = (context: AppContext) => {
     h('h2', {}, text.options),
     h('label', { class: 'row' }, h('span', {}, `${text.colors}:`), colorSelect),
     h('label', { class: 'row check' }, namesSwitch, h('span', {}, text.names)),
-    h('label', { class: 'row' }, h('span', {}, `${text.width}:`), widthSlider),
-    widthNote,
-    h('div', { class: 'actions' }, widthReset),
-    h('label', { class: 'row check' }, lockSwitch, h('span', {}, text.lockLabel)),
-    h('p', { class: 'muted small' }, text.lockHint),
     h('label', { class: 'row check' }, fastSwitch, h('span', {}, text.fast)),
     h('p', { class: 'muted small' }, text.fastHint),
     temperamentLine,
+    h('section', { class: 'kb-sound' }, ...sounds.volume),
+    h('section', { class: 'kb-sound' }, ...sounds.synth),
     h('div', { class: 'actions' }, closeButton),
   );
   function toggleSheet(open = sheet.hidden): void {
@@ -278,10 +192,12 @@ export const keyboardScreen: Screen = (context: AppContext) => {
   // ---- the buttons: the header ones, and the two that stay in full screen
   const iconButton = (name: Parameters<typeof icon>[0], label: string, onclick: () => void): HTMLButtonElement =>
     h('button', { class: 'tool kb-button', 'aria-label': label, title: label, onclick }, icon(name));
-  const lockButton = iconButton('lock', text.lock, () => { change({ lock: !options().lock }); refreshControls(); });
   const fullButton = iconButton('fullscreen', text.fullscreen, () => void goFull());
   const gearButton = iconButton('gear', text.options, () => toggleSheet());
-  const fsLock = iconButton('lock', text.lock, () => { change({ lock: !options().lock }); refreshControls(); });
+  const textButton = (label: string, aria: string, onclick: () => void): HTMLButtonElement =>
+    h('button', { class: 'tool kb-button kb-size', 'aria-label': aria, title: aria, onclick }, label);
+  const narrower = textButton('−', text.narrower, () => setFullWidth(options().fullKeyWidth - KEY_WIDTH_STEP));
+  const wider = textButton('+', text.wider, () => setFullWidth(options().fullKeyWidth + KEY_WIDTH_STEP));
   const exitButton = iconButton('fullscreenExit', text.exitFullscreen, () => void leaveFull());
   const fsGear = iconButton('gear', text.options, () => toggleSheet());
   const turnLine = h('p', { class: 'kb-turn muted small', hidden: '' }, text.turn);
@@ -299,6 +215,19 @@ export const keyboardScreen: Screen = (context: AppContext) => {
       (lock) => { wake = lock; },
       () => { wake = undefined; },
     );
+  }
+
+  /** Full-screen key width: the key in the middle of the view stays in the middle. */
+  function setFullWidth(width: number): void {
+    const { fullKeyWidth, first } = options();
+    const next = Math.min(MAX_KEY_WIDTH, Math.max(MIN_KEY_WIDTH, Math.round(width)));
+    if (next === fullKeyWidth) return;
+    releaseAll();
+    const centre = whiteIndex(first) + viewWidth() / 2 / fullKeyWidth;
+    const index = Math.max(0, Math.round(centre - viewWidth() / 2 / next));
+    change({ fullKeyWidth: next, first: clampFirst(whiteMidi(index), next, viewWidth()) });
+    refreshControls();
+    render();
   }
 
   async function goFull(): Promise<void> {
@@ -326,8 +255,7 @@ export const keyboardScreen: Screen = (context: AppContext) => {
   };
 
   function afterResize(): void {
-    shift = 0;
-    const first = clampFirst(options().first, options().keyWidth, viewWidth());
+    const first = clampFirst(options().first, keyWidth(), viewWidth());
     if (first !== options().first) change({ first });
     // in full screen, upright: the keys are few, so say that turning the phone gives more
     turnLine.hidden = !(full && window.innerHeight > window.innerWidth);
@@ -336,19 +264,14 @@ export const keyboardScreen: Screen = (context: AppContext) => {
 
   function refreshControls(): void {
     const o = options();
-    for (const button of [lockButton, fsLock]) {
-      button.replaceChildren(icon(o.lock ? 'lock' : 'unlock'));
-      button.setAttribute('aria-pressed', String(o.lock));
-      button.setAttribute('aria-label', o.lock ? text.unlock : text.lock);
-      button.title = o.lock ? text.unlock : text.lock;
-    }
+    narrower.toggleAttribute('disabled', o.fullKeyWidth <= MIN_KEY_WIDTH);
+    wider.toggleAttribute('disabled', o.fullKeyWidth >= MAX_KEY_WIDTH);
     colorSelect.value = o.colors;
     (namesSwitch as HTMLInputElement).checked = o.names;
-    (widthSlider as HTMLInputElement).value = String(o.keyWidth);
-    (lockSwitch as HTMLInputElement).checked = o.lock;
     (fastSwitch as HTMLInputElement).checked = o.fast;
     const { id, tonic } = context.settings().temperament;
     temperamentLine.textContent = `${text.temperament}: ${it.temperament.names[id]}${anchorOf(id) === 'tonic' ? `, ${tonicName(tonic)}` : ''}`;
+    sounds.refresh();
     gearButton.setAttribute('aria-expanded', String(!sheet.hidden));
   }
 
@@ -376,17 +299,17 @@ export const keyboardScreen: Screen = (context: AppContext) => {
   }, icon('arrowLeft'));
 
   root.append(
-    h('header', { class: 'bar' }, back, h('h1', {}, text.title), h('div', { class: 'kb-actions' }, lockButton, fullButton, gearButton)),
+    h('header', { class: 'bar' }, back, h('h1', {}, text.title), h('div', { class: 'kb-actions' }, fullButton, gearButton)),
     rangeEl,
     h('div', { class: 'kb-stage' }, keysEl),
     turnLine,
     sheet,
-    h('div', { class: 'kb-fs-buttons' }, exitButton, h('div', { class: 'kb-fs-right' }, fsLock, fsGear)),
+    h('div', { class: 'kb-fs-buttons' }, exitButton, h('div', { class: 'kb-fs-right' }, narrower, wider, fsGear)),
   );
   refreshControls();
   // the first drawing waits for the page to lay the element out
   requestAnimationFrame(() => {
-    change({ first: clampFirst(options().first, options().keyWidth, viewWidth()) });
+    change({ first: clampFirst(options().first, keyWidth(), viewWidth()) });
     render();
   });
   render();
