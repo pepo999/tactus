@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { barWindow, clampFirst, firstFromBar, keyAt, keyHeight, BLACK_HEIGHT_SHARE, BLACK_WIDTH_SHARE, layoutKeys, maxFirstIndex, whiteIndex, whiteMidi, WHITE_KEY_COUNT, NORMAL_KEY_HEIGHT, NORMAL_KEY_WIDTH } from './layout';
+import { barWindow, clampFirst, firstFromBar, keyAt, keyHeight, BLACK_HEIGHT_SHARE, BLACK_WIDTH_SHARE, layoutKeys, maxFirstIndex, whiteIndex, whiteMidi, WHITE_KEY_COUNT, NORMAL_VISIBLE_WHITE_KEYS } from './layout';
 
 describe('keyboard layout', () => {
   it('has 88 keys, 52 of them white', () => {
@@ -18,9 +18,12 @@ describe('keyboard layout', () => {
     expect(black.w / white.w).toBeCloseTo(BLACK_WIDTH_SHARE, 5);
     expect(black.h / white.h).toBeCloseTo(BLACK_HEIGHT_SHARE, 5);
   });
-  it('has a fixed normal-view height with the same proportions', () => {
-    expect(keyHeight(NORMAL_KEY_WIDTH)).toBe(NORMAL_KEY_HEIGHT);
-    expect(NORMAL_KEY_WIDTH).toBeCloseTo(29.7, 1);
+  it('the normal view shows a fifth: five white keys fill the width, the height keeps the piano ratio', () => {
+    const view = 360;
+    const width = view / NORMAL_VISIBLE_WHITE_KEYS;
+    const keys = layoutKeys(60, width, view, keyHeight(width));
+    expect(keys.filter((k) => !k.black && k.x >= 0 && k.x + k.w <= view + 0.001)).toHaveLength(5);
+    expect(keyHeight(width) / width).toBeCloseTo(6.4, 1);
   });
   it('whiteMidi inverts whiteIndex', () => {
     for (let i = 0; i < 52; i++) expect(whiteIndex(whiteMidi(i))).toBe(i);
@@ -60,5 +63,25 @@ describe('keyboard layout', () => {
     expect(width).toBeCloseTo(8 / 52, 9);
     expect(firstFromBar(start + width / 2, 50, 400)).toBe(48);
     expect(firstFromBar(1, 50, 400)).toBe(whiteMidi(44));
+  });
+
+  it('every black key sits in the gap between the two white keys it is named after (C# between C and D, none between E and F or B and C)', () => {
+    const keys = layoutKeys(48, 40, 1200, 256);
+    const box = (midi: number) => keys.find((k) => k.midi === midi)!;
+    for (let midi = 48; midi < 48 + 24; midi++) {
+      const key = box(midi);
+      if (!key.black) continue;
+      const centre = key.x + key.w / 2;
+      const below = box(midi - 1);
+      const above = box(midi + 1);
+      expect(centre).toBeGreaterThan(below.x);
+      expect(centre).toBeLessThan(above.x + above.w);
+      // the centre is within a third of a white key of the line between the two neighbours
+      expect(Math.abs(centre - above.x)).toBeLessThan(40 / 3);
+    }
+    // the groups: two black keys (C#, D#) then three (F#, G#, A#)
+    const centres = [49, 51, 54, 56, 58].map((m) => box(m).x + box(m).w / 2);
+    expect(centres[1]! - centres[0]!).toBeLessThan(60);
+    expect(centres[2]! - centres[1]!).toBeGreaterThan(60);
   });
 });

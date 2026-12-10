@@ -1379,3 +1379,19 @@ details[open] > summary {
   padding-top: 0;
   padding-bottom: 0;
 }
+
+/* the keyboard options sheet: the close button is at the top and stays in view while the sheet scrolls */
+.kb-sheet-head {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  padding-bottom: 0.5rem;
+  background: var(--surface);
+}
+.kb-sheet-head h2 {
+  margin: 0;
+}

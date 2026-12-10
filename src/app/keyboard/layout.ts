@@ -7,10 +7,8 @@ export const BLACK_HEIGHT_SHARE = 0.63;
 /** A real white key is about 150 mm long and 23.5 mm wide. */
 export const WHITE_ASPECT = 6.4;
 
-/** Height of the keys in the normal (not full screen) view: fixed, so the keyboard fits a phone under the header and the range bar. */
-export const NORMAL_KEY_HEIGHT = 190;
-/** The white key width of the normal view, from the fixed height by the same ratio. */
-export const NORMAL_KEY_WIDTH = NORMAL_KEY_HEIGHT / WHITE_ASPECT;
+/** In the normal (not full screen) view the keys are as wide as it takes to show this many white keys (a fifth, C to G): the width follows the screen and the height follows the width. */
+export const NORMAL_VISIBLE_WHITE_KEYS = 5;
 
 /** The height of the keys: always derived from the key width, never from the screen. */
 export function keyHeight(keyWidth: number): number {
@@ -74,7 +72,8 @@ export function layoutKeys(first: number, keyWidth: number, viewWidth: number, h
   for (let midi = LOWEST_KEY; midi <= HIGHEST_KEY; midi++) {
     const index = whiteIndex(midi);
     if (isBlackKey(midi)) {
-      const centre = (index + 1 - origin + (BLACK_SHIFT[midi % 12] ?? 0)) * keyWidth - shift;
+      // whiteIndex of a black key counts the white key just below it, so it is the index of the white key ABOVE: the gap between them is at `index`
+      const centre = (index - origin + (BLACK_SHIFT[midi % 12] ?? 0)) * keyWidth - shift;
       const x = centre - blackWidth / 2;
       if (x + blackWidth >= 0 && x <= viewWidth) blacks.push({ midi, black: true, x, y: 0, w: blackWidth, h: blackHeight });
     } else {

@@ -12,7 +12,7 @@ import { h } from '../dom';
 import { icon } from '../icons';
 import { createGestures, type GestureAction } from '../keyboard/gestures';
 import { enterFullscreen, exitFullscreen } from '../keyboard/fullscreen';
-import { NORMAL_KEY_WIDTH, WHITE_KEY_COUNT, keyHeight, barWindow, clampFirst, firstFromBar, keyAt, layoutKeys, whiteIndex, whiteMidi, type KeyBox } from '../keyboard/layout';
+import { NORMAL_VISIBLE_WHITE_KEYS, WHITE_KEY_COUNT, keyHeight, barWindow, clampFirst, firstFromBar, keyAt, layoutKeys, whiteIndex, whiteMidi, type KeyBox } from '../keyboard/layout';
 import { noteLabel } from '../noteLabel';
 import { soundControls } from '../soundControls';
 import { temperamentControl } from '../temperamentControl';
@@ -34,7 +34,7 @@ export const keyboardScreen: Screen = (context: AppContext) => {
   // ---- the keys
   let keys: KeyBox[] = [];
   /** The width of a white key now: from the fixed height in the normal view, the saved one in full screen. */
-  const keyWidth = (): number => (root.classList.contains('kb-full') ? options().fullKeyWidth : NORMAL_KEY_WIDTH);
+  const keyWidth = (): number => (root.classList.contains('kb-full') ? options().fullKeyWidth : viewWidth() / NORMAL_VISIBLE_WHITE_KEYS);
   const down = new Map<number, number>();
   const elements = new Map<number, HTMLElement>();
   const keysEl = h('div', { class: 'kb-keys', 'aria-label': text.title });
@@ -173,7 +173,7 @@ export const keyboardScreen: Screen = (context: AppContext) => {
   const sheet = h(
     'div',
     { class: 'kb-sheet', hidden: '' },
-    h('h2', {}, text.options),
+    h('div', { class: 'kb-sheet-head' }, h('h2', {}, text.options), closeButton),
     h('label', { class: 'row' }, h('span', {}, `${text.colors}:`), colorSelect),
     h('label', { class: 'row check' }, namesSwitch, h('span', {}, text.names)),
     h('label', { class: 'row check' }, fastSwitch, h('span', {}, text.fast)),
@@ -181,7 +181,6 @@ export const keyboardScreen: Screen = (context: AppContext) => {
     h('section', { class: 'kb-sound' }, temperamentControl(context, () => { refreshControls(); render(); })),
     h('section', { class: 'kb-sound' }, ...sounds.volume),
     h('section', { class: 'kb-sound' }, ...sounds.synth),
-    h('div', { class: 'actions' }, closeButton),
   );
   function toggleSheet(open = sheet.hidden): void {
     if (open) releaseAll();
