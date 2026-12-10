@@ -20,3 +20,5 @@ export * from './badges';
 export * from './canon';
 export * from './canonOffered';
 export * from './masterVolume';
+export * from './temperament';
+export * from './keyboard';

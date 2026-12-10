@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { keyDeviations } from './temperament';
 import {
   createSmoother,
   DEFAULT_NOTE_COLORS,
@@ -63,6 +64,26 @@ describe('detectPitch', () => {
       noise[i] = 0.4 * (seed / 2147483647 - 0.5);
     }
     expect(detectPitch(noise, 44100)).toBeUndefined();
+  });
+});
+
+describe('noteOfFrequency with a temperament', () => {
+  it('zero deviations give the same result as before', () => {
+    expect(noteOfFrequency(300, 440, new Array(12).fill(0))).toEqual(noteOfFrequency(300, 440));
+  });
+  it('meantone with tonic C: a tone at 5/4 above C4 reads E4 at 0 cents', () => {
+    const c4 = 440 * 2 ** (-9 / 12);
+    const reading = noteOfFrequency((c4 * 5) / 4, 440, keyDeviations('meantone', { step: 0, alter: 0 }));
+    expect(reading.pitchClass).toBe(4);
+    expect(Math.abs(reading.cents)).toBeLessThan(0.01 + 0);
+  });
+  it('Werckmeister III: 440 Hz is A4 at 0 cents and C4 raised by 11.73 cents is C4 at 0', () => {
+    const d = keyDeviations('werckmeister3', { step: 0, alter: 0 });
+    expect(noteOfFrequency(440, 440, d)).toMatchObject({ midi: 69 });
+    expect(noteOfFrequency(440, 440, d).cents).toBeCloseTo(0, 6);
+    const c = noteOfFrequency(440 * 2 ** (-9 / 12) * 2 ** (11.73 / 1200), 440, d);
+    expect(c.midi).toBe(60);
+    expect(Math.abs(c.cents)).toBeLessThan(0.01);
   });
 });
 

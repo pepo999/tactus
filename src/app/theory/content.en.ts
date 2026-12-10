@@ -454,6 +454,96 @@ export const THEORY_HARMONY_IT: SpeciesTheory = {
   ],
 };
 
+/** Harmony with decorations: what a voice may do inside a beat and how the checker reads it. */
+export const THEORY_HARMONY_ORNAMENTS_IT: SpeciesTheory = {
+  title: 'Harmony with decorations',
+  summary:
+    'With decorations the chord of every beat is still the skeleton of the exercise: quavers and ties embellish it and never change it. The checker reads the chords first, then judges every note that is not part of them.',
+  sections: [
+    {
+      heading: 'The idea',
+      items: [
+        'There is always one chord on every beat, as in plain harmony. Decorations are extra notes inside the beat: they are not chords and do not change their number.',
+        'A plain answer is also correct here; the checker mentions it in a remark and takes no points off.',
+      ],
+    },
+    {
+      heading: 'What a voice can do in a beat',
+      items: [
+        'Hold a crotchet.',
+        'Split it into two quavers (the second is the “afterbeat” of the beat).',
+        'Tie its last note into the next beat, to hold it longer or to make a suspension. There are no rests and no semiquavers. The last bar is a single chord and is not split.',
+        'All three written voices may be decorated, the bass included; the given melody stays as it is.',
+      ],
+    },
+    {
+      heading: 'How the chord of a beat is read',
+      items: [
+        'The chord is the one formed by the notes sounding at the start of the beat.',
+        'If one of those notes is a suspension or an appoggiatura (a non-chord tone on the beat), the note it resolves to is read in its place. The reading with the fewest replacements wins.',
+        'If no reading gives a chord of the key, the chord is not recognised (an error, as in plain harmony).',
+      ],
+    },
+    {
+      heading: 'Passing and neighbour tones',
+      items: [
+        'Passing tone: on the second quaver, it joins by step, in the same direction, two notes a third apart.',
+        'Neighbour tone: it leaves a chord note by step and comes back to the same note.',
+        'In the minor key, between the fifth and the tonic you rise through the raised sixth and seventh and fall through the natural ones; the opposite is a suggestion.',
+        'Non-chord tones must belong to the key: a chromatic note is an unexplained note (an error).',
+      ],
+    },
+    {
+      heading: 'Anticipation and escape tone',
+      items: [
+        'Anticipation: the quaver anticipates the note of the next beat, which belongs to the next chord; it is reached by step (by leap it is a suggestion).',
+        'Escape tone: it leaves the chord by step and leaps in the opposite direction to a note of the next chord.',
+      ],
+    },
+    {
+      heading: 'Suspension',
+      items: [
+        'A suspension has three moments: the preparation (the note belongs to the previous chord), the dissonance (the note is tied over the beat where the chord changes) and the resolution (it falls by step, in the same voice, on the second half of the beat or on the next beat with the same chord).',
+        'The usual forms are 4-3, 7-6, 9-8 and, in the bass, 2-3. A suspension that is not prepared, or does not fall by step, is an error.',
+        'The note of resolution must not sound in another voice together with the suspension (except a ninth over the bass): it is an error.',
+        'A suspension with a short preparation is a suggestion. The upward suspension of the leading tone (retardation) is accepted with a remark.',
+      ],
+    },
+    {
+      heading: 'Appoggiatura and accented passing tone',
+      items: [
+        'The appoggiatura (a non-chord tone on the beat, reached by leap and left by step) is accepted with a remark: some textbooks avoid it in four-part harmony.',
+        'The accented passing tone (reached and left by step) is accepted without comment.',
+      ],
+    },
+    {
+      heading: 'Fifths and octaves',
+      items: [
+        'Decorations neither make nor cure parallel fifths and octaves: they are an error between any two voices also from a beat to its quaver, or from the quaver to the next beat.',
+        'A suspension does not save fifths: the chord read on the skeleton is the one of the resolution.',
+      ],
+    },
+    {
+      heading: 'Leading tone and seventh',
+      items: [
+        'The leading tone and the seventh resolve from the last chord note the voice sounds in the beat: if the leading tone goes to another note of the same chord without resolving, you get a remark.',
+        'A held seventh that becomes a suspension resolves at its resolution.',
+      ],
+    },
+    {
+      heading: 'Suggestions',
+      items: [
+        'Two non-chord tones that clash (a second, seventh, ninth or tritone); all three written voices with a quaver on the same beat (“busy beat”).',
+        'A wide leap in an inner voice; crossed voices or voices out of their range also on the quavers.',
+      ],
+    },
+    {
+      heading: 'Score',
+      items: ['As in plain harmony (error −38, suggestion −4). Contrary motion is counted on the skeleton (one note per beat), so decorations neither help nor hurt it.'],
+    },
+  ],
+};
+
 /** Tonal first species in three and four voices (the rules are in `rules/tonal/multivoice.ts`). */
 export const THEORY_TONAL_MULTI_IT: SpeciesTheory = {
   title: 'Tonal counterpoint · first species in three and four voices',

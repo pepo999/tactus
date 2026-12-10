@@ -4,7 +4,7 @@
  * Takes voices, not an exercise, so unfinished work can be played too.
  */
 import { addDurations, ZERO, type Duration, type Offset } from './duration';
-import { midi } from './pitch';
+import { midi, type Pitch } from './pitch';
 import type { Voice } from './voice';
 
 /** A sounding note. Start and duration are exact fractions of a whole note. */
@@ -12,6 +12,8 @@ export interface PlaybackEvent {
   readonly voiceIndex: number;
   /** MIDI note number (C4 = 60). */
   readonly midi: number;
+  /** The spelled pitch, when known (a temperament built on the tonic needs the spelling: G sharp is not A flat). */
+  readonly pitch?: Pitch;
   readonly start: Offset;
   readonly duration: Duration;
 }
@@ -27,7 +29,7 @@ export function playbackEvents(voices: readonly Voice[], voiceIndexes?: readonly
   voices.forEach((voice, voiceIndex) => {
     if (voiceIndexes && !voiceIndexes.includes(voiceIndex)) return;
     let time: Offset = ZERO;
-    let held: { midi: number; start: Offset; duration: Duration } | undefined;
+    let held: { midi: number; pitch: Pitch; start: Offset; duration: Duration } | undefined;
     for (const event of voice.events) {
       if (event.kind === 'rest') {
         time = addDurations(time, event.duration);
@@ -35,7 +37,7 @@ export function playbackEvents(voices: readonly Voice[], voiceIndexes?: readonly
       }
       held = held
         ? { ...held, duration: addDurations(held.duration, event.duration) }
-        : { midi: midi(event.pitch), start: time, duration: event.duration };
+        : { midi: midi(event.pitch), pitch: event.pitch, start: time, duration: event.duration };
       if (!event.tiedToNext) {
         events.push({ voiceIndex, ...held });
         held = undefined;
@@ -51,8 +53,12 @@ export function playbackEvents(voices: readonly Voice[], voiceIndexes?: readonly
 export interface TimedNote {
   readonly voiceIndex: number;
   readonly midi: number;
+  /** The spelled pitch, when the event had one. */
+  readonly pitch?: Pitch;
   readonly startSeconds: number;
   readonly durationSeconds: number;
+  /** Cents to add to the note's equal-temperament pitch (a temperament's deviation, see `temperNotes`). Absent: none. */
+  readonly cents?: number;
 }
 
 /** The silence put at the end of a note that is repeated at once by the same voice, so that the two can be told apart (a breath). */
@@ -81,6 +87,7 @@ export function toSeconds(events: readonly PlaybackEvent[], quarterNotesPerMinut
     return {
       voiceIndex: event.voiceIndex,
       midi: event.midi,
+      ...(event.pitch ? { pitch: event.pitch } : {}),
       startSeconds,
       durationSeconds: repeated ? durationSeconds - Math.min(REPEAT_GAP_SECONDS, durationSeconds * MAX_GAP_SHARE) : durationSeconds,
     };

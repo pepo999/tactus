@@ -13,3 +13,9 @@ export function clampTuning(value: unknown): number {
 export function frequencyOf(midiNumber: number, a4: number = DEFAULT_TUNING): number {
   return a4 * 2 ** ((midiNumber - 69) / 12);
 }
+
+/** The frequency of a MIDI note moved by `cents` (a temperament's deviation from equal temperament); with 0 cents it is exactly `frequencyOf`. */
+export function temperedFrequency(midiNumber: number, a4: number = DEFAULT_TUNING, cents = 0): number {
+  const base = frequencyOf(midiNumber, a4);
+  return cents === 0 ? base : base * 2 ** (cents / 1200);
+}

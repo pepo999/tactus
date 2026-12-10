@@ -57,6 +57,8 @@ export interface Arrangement {
   readonly keepRegister?: boolean;
   /** The rules the exercise follows; it changes what the fifth species allows (bar patterns, ties). Left out = modal. */
   readonly style?: CounterpointStyle;
+  /** Armonia with decorations ("Fioriture"): every written voice may split a beat into two quavers and tie into the next beat. Left out = off. */
+  readonly ornaments?: true;
 }
 
 export interface EditorState {
@@ -75,6 +77,8 @@ export interface EditorState {
   readonly keepRegister?: boolean;
   /** See `Arrangement.style`; only set when tonal. */
   readonly style?: CounterpointStyle;
+  /** See `Arrangement.ornaments`; only set when on. */
+  readonly ornaments?: true;
 }
 
 /**
@@ -109,7 +113,7 @@ export function arrangementOf(where: CounterpointPosition | Arrangement): Arrang
 }
 
 export function createEditor(cantus: Exercise, species: Species, where: CounterpointPosition | Arrangement): EditorState {
-  const { voices, cantusVoice, active: chosen, keepRegister, style } = arrangementOf(where);
+  const { voices, cantusVoice, active: chosen, keepRegister, style, ornaments } = arrangementOf(where);
   if (!keepRegister) cantus = placeCantus(cantus, voices, cantusVoice);
   const written = Array.from({ length: voices }, (_, voice) => voice).filter((voice) => voice !== cantusVoice);
   const active = chosen ?? (written[0] as number);
@@ -122,7 +126,7 @@ export function createEditor(cantus: Exercise, species: Species, where: Counterp
   };
   const trackIn = (kind: Species): Track =>
     Array.from({ length: barCount }, (_, bar) => (cantus.metre ? cellsOf([slotUnits(bar)]) : cellsOf(defaultPattern(kind, bar, barCount))));
-  return { species, active, voices, cantusVoice, cantus, tracks: written.map((voice) => trackIn(voice === active ? species : 1)), ...(keepRegister ? { keepRegister } : {}), ...(style === 'tonal' ? { style } : {}) };
+  return { species, active, voices, cantusVoice, cantus, tracks: written.map((voice) => trackIn(voice === active ? species : 1)), ...(keepRegister ? { keepRegister } : {}), ...(style === 'tonal' ? { style } : {}), ...(ornaments ? { ornaments } : {}) };
 }
 
 /** The species a voice being written is in: the species of the exercise for the active voice, the first for the others. */
@@ -310,7 +314,7 @@ export function clearCell(state: EditorState, ref: CellRef): EditorState {
       ? replaceCell(state, before, { ...beforeContent, tiedToNext: false })
       : state;
   const cleared = replaceCell(cut, ref, { kind: 'empty' });
-  return speciesAt(state, ref) === 5 ? replaceTrack(cleared, ref, (track) => track.map((cells, bar) => (bar === ref.bar ? fromPieces(normalize(piecesOf(cells))) : cells))) : cleared;
+  return valuePolicy(state, ref) ? replaceTrack(cleared, ref, (track) => track.map((cells, bar) => (bar === ref.bar ? fromPieces(normalize(piecesOf(cells))) : cells))) : cleared;
 }
 
 function minims(cell: Cell | undefined): boolean {
@@ -327,6 +331,7 @@ export function canTie(state: EditorState, ref: CellRef): boolean {
   const cell = cellAt(state, ref);
   if (!cell || cell.content.kind !== 'note') return false;
   if (cell.content.tiedToNext) return true; // an existing tie can always be removed
+  if (state.ornaments) return canTieOrnament(state, ref);
   const species = speciesAt(state, ref);
   const track = trackOf(state, ref);
   const cells = track[ref.bar] ?? [];
@@ -341,6 +346,20 @@ export function canTie(state: EditorState, ref: CellRef): boolean {
   if (minims(next)) return true;
   // species 5: an empty stretch at the start of the next bar can become the minim
   return speciesAt(state, ref) === 5 && next?.content.kind === 'empty' && rewrite(state, cellOf(ref, ref.bar + 1, 0), 4, tiePlaceholder(cell)) !== undefined;
+}
+
+/**
+ * Armonia with decorations: the last cell of a beat may be tied into the first cell of the next beat (also into the final bar), which
+ * is empty or a note: it then takes the pitch of the tied note. A tie chain may run over several beats (a held note).
+ */
+export function canTieOrnament(state: EditorState, ref: CellRef): boolean {
+  const cell = cellAt(state, ref);
+  if (!state.ornaments || !cell || cell.content.kind !== 'note') return false;
+  if (cell.content.tiedToNext) return true;
+  const track = trackOf(state, ref);
+  if (ref.cell !== (track[ref.bar]?.length ?? 0) - 1 || ref.bar >= track.length - 1) return false;
+  const next = track[ref.bar + 1]?.[0];
+  return next !== undefined && (next.content.kind === 'note' || next.content.kind === 'empty');
 }
 
 /**
@@ -379,6 +398,9 @@ export function toggleTie(state: EditorState, ref: CellRef): EditorState {
   const firstOfNext = cellOf(ref, ref.bar + 1, 0);
   if (cellAt(state, firstOfNext)?.content.kind === 'empty' && speciesAt(state, ref) === 5) {
     prepared = rewrite(state, firstOfNext, unitsOfCell(cellAt(state, ref) as Cell), { kind: 'note', pitch: content.pitch, tiedToNext: false }) ?? state;
+  } else if (state.ornaments && cellAt(state, firstOfNext)?.content.kind === 'empty') {
+    // the empty cell after the tie becomes a note of the same pitch and its own length
+    prepared = replaceCell(state, firstOfNext, { kind: 'note', pitch: content.pitch, tiedToNext: false });
   }
   const next = neighbour(prepared, ref, 1);
   if (!next) return state;
@@ -386,7 +408,39 @@ export function toggleTie(state: EditorState, ref: CellRef): EditorState {
   return setChainPitch(tied, next, content.pitch);
 }
 
-// ---------------------------------------------------------------- note values (species 5)
+// ---------------------------------------------------------------- note values (species 5, and the decorations of Armonia)
+
+/** What a voice may write inside a bar (species 5) or a beat (Armonia with decorations) when the user chooses the note values. */
+export interface ValuePolicy {
+  /** The ways the bar (or beat) may be cut, in eighths. */
+  readonly patterns: readonly (readonly number[])[];
+  /** The length of the bar (or beat) in eighths. */
+  readonly slotUnits: number;
+  /** Whether a rest of `units` may start `start` eighths into the bar. */
+  readonly restAllowed: (start: number, units: number) => boolean;
+  /** Whether the last note of bar `fromBar` (starting at `fromStart`, `fromUnits` long) may be tied into a note `toUnits` long at the start of the next one (undefined: nothing there). */
+  readonly tieAllowed: (fromBar: number, fromStart: number, fromUnits: number, toUnits: number | undefined) => boolean;
+}
+
+/**
+ * The note values a cell's bar lets the user choose: the florid patterns for the active voice of species 5, a crotchet or two
+ * quavers for a written voice of Armonia with decorations (not in the final bar), none otherwise (the rhythm is fixed).
+ */
+export function valuePolicy(state: EditorState, ref: CellRef): ValuePolicy | undefined {
+  const bars = barCount(state);
+  if (speciesAt(state, ref) === 5) {
+    return {
+      patterns: floridPatternsFor(ref.bar, bars, state.style).map((pattern) => pattern.split(',').map(Number)),
+      slotUnits: 8,
+      restAllowed: (start, units) => floridRestAllowed(ref.bar, start, units),
+      tieAllowed: (fromBar, fromStart, fromUnits, toUnits) => floridTieAllowed(fromBar, fromStart, fromUnits, toUnits, bars, state.style),
+    };
+  }
+  if (state.ornaments && state.cantus.metre && ref.bar < bars - 1) {
+    return { patterns: [[2], [1, 1]], slotUnits: 2, restAllowed: () => false, tieAllowed: (_bar, _start, _units, toUnits) => toUnits !== undefined };
+  }
+  return undefined;
+}
 
 /** The cells of a bar as pieces for `metre.ts`: the length in eighths and what is in the cell. */
 function piecesOf(cells: readonly Cell[]): Piece<CellContent>[] {
@@ -412,23 +466,22 @@ export function unitsOfCell(cell: Cell): number {
  * A tie into the changed bar is cut if its minim is no longer there.
  */
 function rewrite(state: EditorState, ref: CellRef, units: number, content: CellContent): EditorState | undefined {
-  if (speciesAt(state, ref) !== 5) return undefined;
+  const policy = valuePolicy(state, ref);
+  if (!policy) return undefined;
   const cells = trackOf(state, ref)[ref.bar];
   if (!cells || !cells[ref.cell]) return undefined;
-  const pieces = overwrite(piecesOf(cells), ref.cell, units, content, 8);
+  const pieces = overwrite(piecesOf(cells), ref.cell, units, content, policy.slotUnits);
   if (!pieces) return undefined;
-  const bars = barCount(state);
-  const patterns = floridPatternsFor(ref.bar, bars, state.style).map((pattern) => pattern.split(',').map(Number));
-  if (!fitsSomePattern(pieces, patterns)) return undefined;
+  if (!fitsSomePattern(pieces, policy.patterns)) return undefined;
   const starts = offsetsOf(pieces);
-  const badRest = pieces.some((piece, i) => piece.value?.kind === 'rest' && !floridRestAllowed(ref.bar, starts[i] as number, piece.units));
+  const badRest = pieces.some((piece, i) => piece.value?.kind === 'rest' && !policy.restAllowed(starts[i] as number, piece.units));
   if (badRest) return undefined;
   const changed = replaceTrack(state, ref, (track) => track.map((bar, index) => (index === ref.bar ? fromPieces(pieces) : bar)));
-  return keepTiesValid(changed, ref);
+  return keepTiesValid(changed, ref, policy);
 }
 
 /** A tie into a bar needs the bar to start with a minim note: otherwise the tie is cut. */
-function keepTiesValid(state: EditorState, voiceRef: CellRef): EditorState {
+function keepTiesValid(state: EditorState, voiceRef: CellRef, policy: ValuePolicy): EditorState {
   const bar = voiceRef.bar;
   const track = trackOf(state, voiceRef);
   const before = track[bar - 1];
@@ -436,16 +489,15 @@ function keepTiesValid(state: EditorState, voiceRef: CellRef): EditorState {
   const first = track[bar]?.[0];
   if (!before || last?.content.kind !== 'note' || !last.content.tiedToNext) return state;
   const stillThere = first?.content.kind === 'note';
-  const bars = barCount(state);
   const lastUnits = unitsOfCell(last);
-  const allowed = floridTieAllowed(bar - 1, 8 - lastUnits, lastUnits, stillThere ? unitsOfCell(first) : undefined, bars, state.style);
+  const allowed = policy.tieAllowed(bar - 1, policy.slotUnits - lastUnits, lastUnits, stillThere ? unitsOfCell(first) : undefined);
   return stillThere && allowed ? state : replaceCell(state, cellOf(voiceRef, bar - 1, before.length - 1), { ...last.content, tiedToNext: false });
 }
 
 /** Where a note of this value could go: the cell as it is when a note can be put there, in species 5. */
 export function canSetValue(state: EditorState, ref: CellRef, units: number): boolean {
   const content = cellAt(state, ref)?.content;
-  if (!content || speciesAt(state, ref) !== 5) return false;
+  if (!content || !valuePolicy(state, ref)) return false;
   if (content.kind === 'note' && (content.tiedToNext || chainOf(state, ref).length > 1)) return false; // untie first
   const probe: CellContent = content.kind === 'empty' ? { kind: 'note', pitch: { step: 0, alter: 0, octave: 4 }, tiedToNext: false } : content;
   return rewrite(state, ref, units, probe) !== undefined;
@@ -466,7 +518,7 @@ export function setValue(state: EditorState, ref: CellRef, units: number): Edito
 export function placeNoteWithValue(state: EditorState, ref: CellRef, diatonic: number, units: number): EditorState {
   const cell = cellAt(state, ref);
   if (!cell) return state;
-  if (speciesAt(state, ref) !== 5 || cell.content.kind !== 'empty') return placeNote(state, ref, diatonic);
+  if (!valuePolicy(state, ref) || cell.content.kind !== 'empty') return placeNote(state, ref, diatonic);
   const content: CellContent = { kind: 'note', pitch: spell(state, diatonic), tiedToNext: false };
   for (const value of [units, unitsOfCell(cell), 8, 4, 2, 1]) {
     const changed = rewrite(state, ref, value, content);
@@ -480,6 +532,32 @@ export function nextEmptyCell(state: EditorState, ref: CellRef): CellRef | undef
   const cells = flat(state, voiceOf(ref, state));
   const from = eventIndexOf(state, ref);
   return cells.slice(from + 1).find(({ cell }) => cell.content.kind === 'empty')?.ref;
+}
+
+// ---------------------------------------------------------------- the decorations switch (Armonia)
+
+/**
+ * Switching the decorations off: every written voice keeps one note per beat, the note that sounds on the beat (the first one
+ * written in it), the length of the whole beat, and no ties. Mechanical, not analytic: the notes are not re-read as chords.
+ */
+export function stripOrnaments(state: EditorState): EditorState {
+  const { ornaments: _on, ...rest } = state;
+  return {
+    ...rest,
+    tracks: state.tracks.map((track) =>
+      track.map((cells): Cell[] => {
+        const units = cells.reduce((sum, cell) => sum + unitsOfCell(cell), 0);
+        const first = cells.map((cell) => cell.content).find((content) => content.kind === 'note');
+        return [{ duration: duration(units, 8), content: first?.kind === 'note' ? { kind: 'note', pitch: first.pitch, tiedToNext: false } : { kind: 'empty' } }];
+      }),
+    ),
+  };
+}
+
+/** The exercise with the decorations on (nothing on the page changes: a plain answer is a valid one) or off (see `stripOrnaments`). Unchanged without real measures. */
+export function withOrnaments(state: EditorState, on: boolean): EditorState {
+  if (on) return state.ornaments || !state.cantus.metre ? state : { ...state, ornaments: true };
+  return state.ornaments ? stripOrnaments(state) : state;
 }
 
 // ---------------------------------------------------------------- writing a whole voice
@@ -502,7 +580,7 @@ export function writeVoice(state: EditorState, voice: Voice, voiceIndex?: number
       return;
     }
     const diatonic = diatonicIndex(event.pitch);
-    current = speciesAt(current, ref) === 5 ? placeNoteWithValue(current, ref, diatonic, units) : placeNote(current, ref, diatonic);
+    current = valuePolicy(current, ref) ? placeNoteWithValue(current, ref, diatonic, units) : placeNote(current, ref, diatonic);
     const written = cellAt(current, ref)?.content;
     if (written?.kind === 'note' && !sameSound(written.pitch, event.pitch)) {
       current = setAccidental(current, ref, event.pitch.alter === 1 ? 'sharp' : event.pitch.alter === -1 ? 'flat' : 'natural');

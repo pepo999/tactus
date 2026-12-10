@@ -40,7 +40,7 @@ export const THRESHOLDS: Readonly<Record<Exclude<BadgeKind, 'fun'>, readonly [nu
   perfect: [3, 5, 10],
   clean: [3, 5, 10],
   intervals: [10, 25, 50],
-  days: [3, 5, 7],
+  days: [7, 15, 30],
 };
 
 export interface BadgeSlot {
@@ -61,6 +61,9 @@ export const COUNTERPOINT_MAX_POINTS = 3 * 15;
 /** The points that earn Ad Parnassum (Claude's choice: the owner suggested about 40 of 45, e.g. all golds but a few silvers). */
 export const PARNASSUM_POINTS = 40;
 
+/** The progress skill of Armonia with decorations ("Fioriture"); its own family entry, and its own "senza errori" medal. */
+export const HARMONY_ORNAMENTS_SKILL = 'harmony:ornaments';
+
 /** Every badge there is, grouped as the badge screen shows them. */
 export function badgeSlots(): BadgeSlot[] {
   const slot = (kind: Exclude<BadgeKind, 'fun'>, skill: string): BadgeSlot => ({ id: `${kind}/${skill}`, kind, skill, thresholds: THRESHOLDS[kind] });
@@ -69,6 +72,7 @@ export function badgeSlots(): BadgeSlot[] {
     ...COUNTERPOINT_SKILLS.map((skill) => slot('clean', skill)),
     slot('perfect', 'dictation'),
     slot('clean', 'harmony'),
+    slot('clean', HARMONY_ORNAMENTS_SKILL),
     slot('intervals', 'intervals:melodic'),
     slot('intervals', 'intervals:harmonic'),
     slot('days', 'days'),
@@ -109,7 +113,7 @@ export interface BadgeState {
 
 export const EMPTY_BADGES: BadgeState = { earned: {}, days: [], themeSeconds: {} };
 
-const MAX_DAYS = 10;
+const MAX_DAYS = 40;
 
 export function startOfDay(t: number): number {
   const date = new Date(t);

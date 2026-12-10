@@ -73,10 +73,10 @@ describe('days in a row', () => {
     expect(dayStreak(days, at(4))).toBe(0);
     expect(dayStreak([days[0] as number, days[2] as number], at(2))).toBe(1);
   });
-  it('awards the days badge at 3 days, from any exercise', () => {
-    const { awarded, state } = play([0, 1, 2].map((d) => entry({ t: at(d), skill: d === 1 ? 'solfeggio' : 'harmony', score: 10, passed: false, errors: ['x'] })));
+  it('awards the days badge at 7 days, from any exercise', () => {
+    const { awarded, state } = play([0, 1, 2, 3, 4, 5, 6].map((d) => entry({ t: at(d), skill: d === 1 ? 'solfeggio' : 'harmony', score: 10, passed: false, errors: ['x'] })));
     expect(awarded).toEqual(['days/days#bronze']);
-    expect(state.days).toHaveLength(3);
+    expect(state.days).toHaveLength(7);
     expect(DAY).toBeGreaterThan(0);
   });
 });
@@ -93,6 +93,17 @@ describe('storage', () => {
     expect(counterpoint.every((slot) => slot.kind === 'clean')).toBe(true);
     expect(counterpoint.map((slot) => slot.skill).slice(0, 7)).toEqual(['counterpoint:1:2', 'counterpoint:2:2', 'counterpoint:3:2', 'counterpoint:4:2', 'counterpoint:5:2', 'counterpoint:1:3', 'counterpoint:2:3']);
     expect(counterpoint).toHaveLength(15);
+  });
+  it('Armonia with decorations has its own no-errors medal, counted apart from plain Armonia', () => {
+    const slot = badgeSlots().find((s) => s.skill === 'harmony:ornaments');
+    expect(slot).toMatchObject({ id: 'clean/harmony:ornaments', kind: 'clean' });
+    const plain = play(Array.from({ length: 3 }, (_, i) => entry({ skill: 'harmony', t: at(0, 8) + i * 1000 })));
+    expect(plain.awarded).toEqual(['clean/harmony#bronze']);
+    const decorated = play(Array.from({ length: 3 }, (_, i) => entry({ skill: 'harmony:ornaments', t: at(0, 8) + i * 1000 })));
+    expect(decorated.awarded).toEqual(['clean/harmony:ornaments#bronze']);
+    // a plain exercise in the middle does not break the streak of the decorated ones
+    const mixed = play([entry({ skill: 'harmony:ornaments' }), entry({ skill: 'harmony', score: 10, passed: false, errors: ['x'] }), entry({ skill: 'harmony:ornaments' }), entry({ skill: 'harmony:ornaments' })]);
+    expect(mixed.awarded).toEqual(['clean/harmony:ornaments#bronze']);
   });
   it('lists every badge once', () => {
     const ids = badgeSlots().map((s) => s.id);

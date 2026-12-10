@@ -9,6 +9,7 @@ import {
   toSeconds,
   midi,
   type Exercise,
+  type Pitch,
   type PitchClass,
   type Species,
   type Tonality,
@@ -76,6 +77,7 @@ import { buildNotation, type NotationSource } from '../notation/model';
 import { markKey } from '../notation/render';
 import { createNotationView } from '../notation/view';
 import { it } from '../strings.it';
+import { tempered } from '../temper';
 import { violationMessage } from '../violationText';
 import { choiceOf, modeChoicesFor, randomChoice, samePitchClass, tonalityOf, tonicsFor, type ModeChoice } from '../tonalityChoice';
 import { loadWork, saveWorkSlot, slotKey, type SavedWork, type WorkSlots } from '../work';
@@ -415,7 +417,7 @@ export function exerciseScreen(initialSpecies: Species = 1, initialVoices: 2 | 3
       },
     }, icon(VALUE_ICONS[units])),
   );
-  const valueRow = h('div', { class: 'values', hidden: '' }, h('span', { class: 'muted small' }, it.exercise.value), ...valueButtons);
+  const valueRow = h('div', { class: 'values', hidden: '', role: 'group', 'aria-label': it.exercise.value }, ...valueButtons);
 
   function updateControls(): void {
     const note = selectedNote();
@@ -451,22 +453,22 @@ export function exerciseScreen(initialSpecies: Species = 1, initialVoices: 2 | 3
   }
 
   // ---- listening
-  function soundOf(pitchMidi: number): void {
-    void playNotes([{ voiceIndex: 0, midi: pitchMidi, startSeconds: 0, durationSeconds: PREVIEW_SECONDS }], context.settings().sound);
+  function soundOf(pitch: Pitch): void {
+    void playNotes(tempered(context, [{ voiceIndex: 0, midi: midi(pitch), pitch, startSeconds: 0, durationSeconds: PREVIEW_SECONDS }], state.cantus.tonality), context.settings().sound);
   }
 
   /** Plays the selected note alone, as feedback while writing. */
   function previewSelected(): void {
     if (!selected) return;
     const content = cellAt(state, selected)?.content;
-    if (content?.kind === 'note' && !playing) soundOf(midi(content.pitch));
+    if (content?.kind === 'note' && !playing) soundOf(content.pitch);
   }
 
   function play(withCantus: boolean): void {
     const { voices, indexes } = playbackVoices(state, withCantus);
     const tempo = playbackTempo(context, `species${species}`);
     player.play(
-      { mode: withCantus ? 'all' : 'counterpoint', notes: toSeconds(playbackEvents(voices, indexes), tempo), sequences: voices, tempo },
+      { mode: withCantus ? 'all' : 'counterpoint', notes: tempered(context, toSeconds(playbackEvents(voices, indexes), tempo), state.cantus.tonality), sequences: voices, tempo },
       context.settings().sound,
     );
   }
@@ -629,7 +631,7 @@ export function exerciseScreen(initialSpecies: Species = 1, initialVoices: 2 | 3
       selected = nextEmptyCell(next, ref) ?? ref;
       updateOverlay();
       updateControls();
-      if (placed?.kind === 'note' && !playing) soundOf(midi(placed.pitch));
+      if (placed?.kind === 'note' && !playing) soundOf(placed.pitch);
       return;
     }
     commit(placeNote(state, ref, hit.diatonic));
@@ -819,11 +821,12 @@ export function exerciseScreen(initialSpecies: Species = 1, initialVoices: 2 | 3
       row(it.exercise.tonic, tonicSelect),
       row(it.exercise.length, lengthSelect),
     ),
-    h('section', { class: 'card' }, h('div', { class: 'sheet' }, view.mount(overlay, player.playhead), veil), sourceLine, h('p', { class: 'muted small' }, it.exercise.hint)),
+    h('section', { class: 'card' }, h('div', { class: 'sheet' }, view.mount(overlay, player.playhead), veil)),
     h('section', { class: 'card' },
       h('div', { class: 'tools' }, up, down, sharp, natural, flat, restButton, tieButton, clearButton, undoButton, redoButton),
       valueRow,
     ),
+    h('div', { class: 'under-tools' }, sourceLine, h('p', { class: 'muted small' }, it.exercise.hint)),
     h('div', { class: 'play-row' }, h('div', { class: 'chips play' }, playAll, playCounterpoint, pauseButton, stopButton), tempoBox),
     h('div', { class: 'actions' }, newCantusButton, solutionButton),
     h('div', { class: 'actions' }, checkButton),

@@ -408,3 +408,7 @@ deliberate mistake (an unexplained note or a suspension resolving upward), never
     uses it.
 14. **Q14. Name**: "Note di passaggio" undersells suspensions and anticipations; recommended setup label "Note estranee"
     ("Non-chord tones") or "Fioriture" ("Decorations"), the owner to choose.
+
+## 13. Owner's answers (2026-12-10)
+
+Accepted as recommended: Q1 (switch on the same screen and save slot, off by default), Q2 (all three written voices may decorate; the given melody stays plain until stage 6), Q3 (a suspension resolves on the next beat with the chord unchanged), Q4 (resolution note against a suspension: error, the 9-8 with the bass excepted; suggestion for appoggiaturas and accented passing tones; the owner trusts Claude on this), Q5 (no chromatic non-chord tones in this level), Q6 (appoggiatura and accented passing tone accepted; the appoggiatura gets a remark), Q7 (`busyBeat` suggestion), Q8 (a plain answer is correct, with a remark and no score change), Q9 (own skill `harmony:ornaments` with a level filter, own "senza errori" medal), Q10 (parallels made by decorations are errors), Q11 (decorated solution, plain if the pass adds nothing), Q12 (melody decorations at stage 6 as recommended), Q13 (pedal later, stage 7). **Q14: the name is "Fioriture" / "Decorations"** (setup switch "Fioriture: No / Sì"; the skill/medal use the same word).

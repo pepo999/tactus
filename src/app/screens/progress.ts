@@ -2,7 +2,7 @@
  * "I miei progressi": a time series for each skill (the score of the first check of each exercise, with the mean of each day),
  * and, at the end, the weak spots. The data is the log of `core/progress.ts`; here is only the drawing.
  */
-import { dailyMeans, entriesOf, initialCounterpointChoice, recentSummary, weakSpots, type ProgressEntry, type WeakSpot } from '../../core';
+import { HARMONY_ORNAMENTS_SKILL, dailyMeans, entriesOf, initialCounterpointChoice, recentSummary, weakSpots, type ProgressEntry, type WeakSpot } from '../../core';
 import { SOLFEGGIO_PASS_SCORE } from '../../ear';
 import type { Screen } from '../context';
 import { h } from '../dom';
@@ -126,6 +126,20 @@ export const progressScreen: Screen = (context) => {
   }
   drawCounterpoint();
 
+  // harmony: both levels together, or the plain one, or the one with decorations ("Fioriture", its own skill `harmony:ornaments`)
+  const HARMONY_LEVELS = ['all', 'plain', 'ornaments'] as const;
+  let harmonyLevel: (typeof HARMONY_LEVELS)[number] = 'all';
+  const harmonyBox = h('div', {});
+  function drawHarmony(): void {
+    const entries = log.filter((entry) => (harmonyLevel !== 'ornaments' && entry.skill === 'harmony') || (harmonyLevel !== 'plain' && entry.skill === HARMONY_ORNAMENTS_SKILL));
+    harmonyBox.replaceChildren(
+      h('div', { class: 'progress-selects' }, select(text.harmonyLevel, [...HARMONY_LEVELS], (value) => text.harmonyLevels[value as keyof typeof text.harmonyLevels], harmonyLevel, (value) => { harmonyLevel = value as typeof harmonyLevel; drawHarmony(); })),
+      ...(entries.length > 0 ? [chart(entries, true)] : []),
+      summaryLine(entries, 10),
+    );
+  }
+  drawHarmony();
+
   // canon: all kinds together, or one
   const CANON_KINDS = ['all', 'simple', 'inversion', 'retrograde', 'augmentation', 'diminution'] as const;
   let canonKind: (typeof CANON_KINDS)[number] = 'all';
@@ -206,7 +220,7 @@ export const progressScreen: Screen = (context) => {
     h('header', { class: 'bar' }, h('button', { class: 'back', onclick: () => context.back() }, icon('arrowLeft')), h('h1', {}, text.title)),
     h('p', { class: 'muted' }, text.hint),
     h('section', { class: 'card' }, h('h2', {}, text.counterpoint), counterpointBox),
-    plotCard(text.harmony, 'harmony', true, 10),
+    h('section', { class: 'card' }, h('h2', {}, text.harmony), harmonyBox),
     h('section', { class: 'card' }, h('h2', {}, text.canon), canonBox),
     plotCard(text.dictation, 'dictation', true, 10),
     plotCard(text.intervalsMelodic, 'intervals:melodic', false, 50),

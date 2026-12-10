@@ -32,6 +32,7 @@ import { createPlayer, transportButton } from '../player';
 import { createVeil, solutionColor } from '../solutionVeil';
 import { tempoControl } from '../tempoControl';
 import { it, localAuthor, localLocation } from '../strings.it';
+import { tempered } from '../temper';
 import { MODE_CHOICES, randomChoice, samePitchClass, tonalityOf, tonicsFor, type ModeChoice } from '../tonalityChoice';
 import { settingsScreen } from './settings';
 
@@ -208,7 +209,7 @@ export const dictationScreen: Screen = (context) => {
   function sound(pitch: Pitch, always = false): void {
     if (!soundOnWrite && !always) return;
     if (!always) assisted = true;
-    void playNotes([{ voiceIndex: 0, midi: midi(pitch), startSeconds: 0, durationSeconds: PREVIEW_SECONDS }], context.settings().sound);
+    void playNotes(tempered(context, [{ voiceIndex: 0, midi: midi(pitch), pitch, startSeconds: 0, durationSeconds: PREVIEW_SECONDS }], melody.tonality), context.settings().sound);
   }
 
   /** What the player needs to place its line: the cells of the sheet, with their note values. */
@@ -217,7 +218,7 @@ export const dictationScreen: Screen = (context) => {
   function playMelody(): void {
     plays++;
     const tempo = context.settings().tempo;
-    const notes = toSeconds(startingChord ? melodyWithContext(melody) : melodyEvents(melody), tempo);
+    const notes = tempered(context, toSeconds(startingChord ? melodyWithContext(melody) : melodyEvents(melody), tempo), melody.tonality);
     // the tonic chord takes a minim and a crotchet of silence (three quarters of a semibreve) before the melody
     const lead = startingChord ? (3 / 4) * ((4 * 60) / tempo) : 0;
     player.play({ mode: 'melody', notes, sequences: sheetSequences(), tempo, lead }, context.settings().sound);
@@ -228,7 +229,7 @@ export const dictationScreen: Screen = (context) => {
     assisted = true;
     const tempo = context.settings().tempo;
     const events = sequenceEvents(answer(), cellsOf().map(({ cell }) => cell.duration));
-    player.play({ mode: 'mine', notes: toSeconds(events, tempo), sequences: sheetSequences(), tempo }, context.settings().sound);
+    player.play({ mode: 'mine', notes: tempered(context, toSeconds(events, tempo), melody.tonality), sequences: sheetSequences(), tempo }, context.settings().sound);
   }
 
   // ---- tools
@@ -452,10 +453,10 @@ export const dictationScreen: Screen = (context) => {
       row(it.dictation.listenMineOption, mineBox),
       row(it.dictation.startingChord, chordBox),
     ),
-    h('section', { class: 'card' }, h('div', { class: 'sheet' }, view.mount(overlay, player.playhead), veil), sourceLine, h('p', { class: 'muted small' }, it.dictation.hint)),
+    h('section', { class: 'card' }, h('div', { class: 'sheet' }, view.mount(overlay, player.playhead), veil)),
     h('div', { class: 'play-row' }, h('div', { class: 'chips play' }, listen, listenMine, pauseButton, stopButton), tempoControl(context, 'tempo', false)),
-    playsLine,
     h('section', { class: 'card' }, h('div', { class: 'tools' }, up, down, sharp, natural, flat, clearButton, undoButton, redoButton)),
+    h('div', { class: 'under-tools' }, sourceLine, h('p', { class: 'muted small' }, it.dictation.hint), playsLine),
     h('div', { class: 'actions' }, newButton, revealButton),
     h('div', { class: 'actions' }, checkButton),
     revealedNote,

@@ -2,7 +2,7 @@
  * Interval recognition (melodic, up or down, and harmonic): the app plays two notes and the user picks the interval.
  * The weak intervals (wrongly answered in this session) are asked more often. Progress is not saved yet.
  */
-import { intervalStreak, toSeconds } from '../../core';
+import { intervalDeviation, intervalStreak, toSeconds } from '../../core';
 import {
   INTERVAL_SIZES,
   checkInterval,
@@ -41,20 +41,25 @@ export const intervalsScreen = (family: Family): Screen => (context) => {
   const score = h('p', { class: 'muted small' });
   const answers = h('div', { class: 'answers' });
   const replay = h('button', { class: 'chip big', onclick: () => play() }, `▶ ${text.listenAgain}`);
-  const next = h('button', { class: 'primary big', onclick: () => newQuestion() }, text.next);
+  const next = h('button', { class: 'primary big', onclick: () => newQuestion(true) }, text.next);
 
   function play(): void {
     stopPlayback();
-    void playNotes(toSeconds(intervalEvents(question), context.settings().intervalTempo), context.settings().sound);
+    // tuned from the lower note (tonic temperaments) or by the table of the temperament (fixed ones)
+    const lower = Math.min(question.first, question.second);
+    const cents = intervalDeviation(context.settings().temperament.id, lower, question.semitones);
+    const notes = toSeconds(intervalEvents(question), context.settings().intervalTempo).map((note) => ({ ...note, cents: note.midi === lower ? cents.lower : cents.upper }));
+    void playNotes(notes, context.settings().sound);
   }
 
-  function newQuestion(): void {
+  /** The first question of the page is silent: sound only starts after a tap ("Ascolta"); "Prossimo" plays the next one. */
+  function newQuestion(autoplay = true): void {
     const seed = Math.floor(Math.random() * 1_000_000);
     const weights = Object.fromEntries(Object.entries(misses).map(([size, count]) => [size, 1 + 2 * count]));
     question = generateInterval({ kind: kindFor(seed), seed, weights });
     answered = undefined;
     redraw();
-    play();
+    if (autoplay) play();
   }
 
   function answer(semitones: number): void {
@@ -86,7 +91,7 @@ export const intervalsScreen = (family: Family): Screen => (context) => {
   }
 
 
-  newQuestion();
+  newQuestion(false);
   return h(
     'main',
     { class: 'screen has-bottom-bar' },

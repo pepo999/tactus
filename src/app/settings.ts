@@ -3,7 +3,7 @@
  * storage will grow here. Reading is forgiving: damaged or old data falls back
  * to the defaults field by field.
  */
-import { clampTempo, clampTuning, isTempoUnit, type TempoUnit, DEFAULT_METRONOME, DEFAULT_TUNER_SETTINGS, parseTunerSettings, type TunerSettings, DEFAULT_SOUND_SETTINGS, DEFAULT_TEMPO, DEFAULT_TUNING, parseMetronomeSettings, parseSoundSettings, parseUserPresets, clampMasterVolume, DEFAULT_MASTER_VOLUME, parseCounterpointChoice, type CounterpointChoice, type UserPreset, type MetronomeSettings, type SoundSettings } from '../core';
+import { clampTempo, clampTuning, isTempoUnit, type TempoUnit, DEFAULT_METRONOME, DEFAULT_TUNER_SETTINGS, parseTunerSettings, type TunerSettings, DEFAULT_SOUND_SETTINGS, DEFAULT_TEMPO, DEFAULT_TUNING, parseMetronomeSettings, parseSoundSettings, parseUserPresets, clampMasterVolume, DEFAULT_MASTER_VOLUME, DEFAULT_TEMPERAMENT_SETTINGS, parseTemperamentSettings, type TemperamentSettings, DEFAULT_KEYBOARD_SETTINGS, parseKeyboardSettings, type KeyboardSettings, parseCounterpointChoice, type CounterpointChoice, type UserPreset, type MetronomeSettings, type SoundSettings } from '../core';
 import { DEFAULT_INTERVAL_TEMPO } from '../ear';
 import { DEFAULT_STYLE, isCounterpointStyle, type CounterpointStyle } from '../rules/style';
 import { DEFAULT_LANGUAGE, detectLanguage, isLanguage, type Language } from './language';
@@ -38,6 +38,10 @@ export interface AppSettings {
   readonly audioBuffer: OutputBuffer;
   /** Sounds the user saved under a name (the settings screen's preset list shows them after the built-in ones). */
   readonly userPresets: readonly UserPreset[];
+  /** The temperament (tuning of the twelve notes) used by every playback, the keyboard and the tuner: the temperament and the tonic of the instruments (for the tonic temperaments). */
+  readonly temperament: TemperamentSettings;
+  /** The options of the on-screen keyboard. */
+  readonly keyboard: KeyboardSettings;
   /** The master volume, 0..1 (the default is 6 dB louder than the level before the setting existed; see `core/masterVolume.ts`). */
   readonly masterVolume: number;
   /** The counterpoint combination last chosen on the progress page (the last exercise made after it wins again). */
@@ -56,7 +60,7 @@ export type SheetView = 'scroll' | 'full';
 export const SHEET_VIEWS: readonly SheetView[] = ['scroll', 'full'];
 export const DEFAULT_SHEET_VIEW: SheetView = 'scroll';
 
-export const DEFAULT_APP_SETTINGS: AppSettings = { theme: DEFAULT_THEME, sound: DEFAULT_SOUND_SETTINGS, tempo: DEFAULT_TEMPO, tempoUnits: {}, intervalTempo: DEFAULT_INTERVAL_TEMPO, tapOffset: 0, tuning: DEFAULT_TUNING, sheetView: DEFAULT_SHEET_VIEW, metronome: DEFAULT_METRONOME, counterpointStyle: DEFAULT_STYLE, language: DEFAULT_LANGUAGE, tuner: DEFAULT_TUNER_SETTINGS, playhead: true, audioBuffer: 'large', userPresets: [], masterVolume: DEFAULT_MASTER_VOLUME };
+export const DEFAULT_APP_SETTINGS: AppSettings = { theme: DEFAULT_THEME, sound: DEFAULT_SOUND_SETTINGS, tempo: DEFAULT_TEMPO, tempoUnits: {}, intervalTempo: DEFAULT_INTERVAL_TEMPO, tapOffset: 0, tuning: DEFAULT_TUNING, sheetView: DEFAULT_SHEET_VIEW, metronome: DEFAULT_METRONOME, counterpointStyle: DEFAULT_STYLE, language: DEFAULT_LANGUAGE, tuner: DEFAULT_TUNER_SETTINGS, playhead: true, audioBuffer: 'large', userPresets: [], masterVolume: DEFAULT_MASTER_VOLUME, temperament: DEFAULT_TEMPERAMENT_SETTINGS, keyboard: DEFAULT_KEYBOARD_SETTINGS };
 
 export const STORAGE_KEY = 'counterpoint-trainer.settings';
 
@@ -86,6 +90,8 @@ export function parseAppSettings(data: unknown): AppSettings {
     audioBuffer: AUDIO_BUFFERS.find((size) => size === source.audioBuffer) ?? 'large',
     userPresets: parseUserPresets(source.userPresets),
     masterVolume: clampMasterVolume(source.masterVolume),
+    temperament: parseTemperamentSettings(source.temperament),
+    keyboard: parseKeyboardSettings(source.keyboard),
     ...(parseCounterpointChoice(source.progressChoice) ? { progressChoice: parseCounterpointChoice(source.progressChoice) as CounterpointChoice } : {}),
   };
 }

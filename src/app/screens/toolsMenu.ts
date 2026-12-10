@@ -1,8 +1,9 @@
-/** Choosing a tool: the metronome and the tuner (they are not exercises). */
+/** Choosing a tool: the metronome, the tuner and the keyboard (they are not exercises). */
 import type { Screen } from '../context';
 import { h } from '../dom';
 import { icon } from '../icons';
 import { it } from '../strings.it';
+import { keyboardScreen } from './keyboard';
 import { metronomeScreen } from './metronome';
 import { tunerScreen } from './tuner';
 
@@ -21,5 +22,6 @@ export const toolsMenuScreen: Screen = (context) => {
     h('p', { class: 'muted' }, it.tools.hint),
     entry(it.tools.metronome.title, it.tools.metronome.subtitle, () => context.open(metronomeScreen)),
     entry(it.tools.tuner.title, it.tools.tuner.subtitle, () => context.open(tunerScreen)),
+    entry(it.tools.keyboard.title, it.tools.keyboard.subtitle, () => context.open(keyboardScreen)),
   );
 };

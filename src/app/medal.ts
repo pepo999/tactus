@@ -7,7 +7,7 @@
  * - the banner, low on the medal so it does not hide the symbol, holds a short text (species and voices, the name of the badge...).
  * A badge that is not earned is the same picture darkened by the CSS (`.medal-locked`).
  */
-import type { BadgeKind, BadgeTier } from '../core';
+import { HARMONY_ORNAMENTS_SKILL, type BadgeKind, type BadgeTier } from '../core';
 import { iconMarkup, type IconName } from './icons';
 import { it } from './strings.it';
 
@@ -119,14 +119,14 @@ export function symbolOf(kind: BadgeKind, skill: string): IconName {
     const symbols: Record<string, IconName> = { dark: 'moon', trippy: 'peace', light: 'nib', dreamy: 'cloud', wood: 'fholes', dracula: 'drop', parnassum: 'mountain' };
     return symbols[skill] ?? 'star';
   }
-  return skill.startsWith('counterpoint') ? 'semibreve' : skill === 'harmony' ? 'chord' : 'noteCrotchet';
+  return skill.startsWith('counterpoint') ? 'semibreve' : skill.startsWith('harmony') ? 'chord' : 'noteCrotchet';
 }
 
 /** The text on the banner: species and voices, or a short name. */
 export function bannerText(kind: BadgeKind, skill: string): string {
   if (kind === 'perfect' || kind === 'clean') {
     const [family, species, voices] = skill.split(':');
-    return family === 'counterpoint' ? `${species}s-${voices}v` : family === 'harmony' ? it.badges.short.harmony : it.badges.short.dictation;
+    return family === 'counterpoint' ? `${species}s-${voices}v` : family === 'harmony' ? (skill === HARMONY_ORNAMENTS_SKILL ? it.badges.short.harmonyOrnaments : it.badges.short.harmony) : it.badges.short.dictation;
   }
   if (kind === 'intervals') return skill.endsWith('melodic') ? it.badges.short.melodic : it.badges.short.harmonic;
   if (kind === 'days') return it.badges.short.days;

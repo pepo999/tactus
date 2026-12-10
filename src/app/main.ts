@@ -12,6 +12,7 @@ import { metronomeScreen } from './screens/metronome';
 import { progressScreen } from './screens/progress';
 import { badgesScreen } from './screens/badges';
 import { tunerScreen } from './screens/tuner';
+import { keyboardScreen } from './screens/keyboard';
 import { toolsMenuScreen } from './screens/toolsMenu';
 import { solfeggioScreen } from './screens/solfeggio';
 import { exerciseScreen } from './screens/exercise';
@@ -23,6 +24,7 @@ import { renderDecor } from './decor';
 import { startThemeClock } from './badgeStore';
 import { toastBadges } from './toast';
 import { THEME_CHANGED } from './notation/view';
+import { createNavigation } from './navigation';
 import './style.css';
 
 const root = document.getElementById('app') as HTMLElement;
@@ -55,6 +57,37 @@ function show(): void {
   });
 }
 
+/** Removes the top screen (no history work); the on-screen arrow, the system back and `closeTop` all end here. */
+function popScreen(): void {
+  if (stack.length > 1) {
+    stack.pop()?.remove();
+    show();
+    window.scrollTo(0, scrolls.pop() ?? 0);
+  }
+}
+
+/**
+ * The system back button (Android, browser) closes the top screen exactly as its own arrow does: the arrow is clicked, so
+ * its cleanup (stopping playback, workers, the tuner, the metronome rule) runs. If a screen has no arrow, it is just removed.
+ */
+const navigation = createNavigation(
+  {
+    pushState: (state) => history.pushState(state, ''),
+    replaceState: (state) => history.replaceState(state, ''),
+    back: () => history.back(),
+    go: (delta) => history.go(delta),
+  },
+  {
+    depth: () => stack.length - 1,
+    closeTop() {
+      const before = stack.length;
+      stack[stack.length - 1]?.querySelector<HTMLButtonElement>('header .back')?.click();
+      if (stack.length === before) popScreen();
+    },
+  },
+);
+window.addEventListener('popstate', (event) => navigation.popstate(event.state));
+
 const context: AppContext = {
   settings: () => settings,
   update(change) {
@@ -63,7 +96,7 @@ const context: AppContext = {
     applyTheme();
     if (change.sound) applySound(settings.sound);
     if (change.tuning !== undefined) setTuning(settings.tuning);
-    if (change.masterVolume !== undefined) setMasterVolume(settings.masterVolume);
+    if (change.temperament !== undefined)     if (change.masterVolume !== undefined) setMasterVolume(settings.masterVolume);
   },
   open(screen: Screen) {
     const element = screen(context);
@@ -72,12 +105,13 @@ const context: AppContext = {
     root.append(element);
     show();
     window.scrollTo(0, 0);
+    // the main menu is the first screen and has no history entry of its own: back from it leaves the app
+    if (stack.length > 1) navigation.opened(stack.length - 1);
   },
   back() {
     if (stack.length > 1) {
-      stack.pop()?.remove();
-      show();
-      window.scrollTo(0, scrolls.pop() ?? 0);
+      popScreen();
+      navigation.closedByApp();
     }
   },
 };
@@ -85,9 +119,10 @@ const context: AppContext = {
 startThemeClock(() => settings.theme, toastBadges);
 document.documentElement.lang = language;
 applyTheme();
+navigation.start();
 context.open(homeScreen);
 // A link like index.html#counterpoint opens that screen straight away (handy for testing).
-const deepLinks: Record<string, Screen> = { counterpoint: counterpointMenuScreen, harmony: harmonyScreen, canon: canonScreen, exercise: exerciseScreen(), theory: theoryScreen(1), settings: settingsScreen, ear: earMenuScreen, dictation: dictationScreen, solfeggio: solfeggioScreen, metronome: metronomeScreen, progress: progressScreen, badges: badgesScreen, tuner: tunerScreen, tools: toolsMenuScreen, melodic: intervalsScreen('melodic'), harmonic: intervalsScreen('harmonic') };
+const deepLinks: Record<string, Screen> = { counterpoint: counterpointMenuScreen, harmony: harmonyScreen, canon: canonScreen, exercise: exerciseScreen(), theory: theoryScreen(1), settings: settingsScreen, ear: earMenuScreen, dictation: dictationScreen, solfeggio: solfeggioScreen, metronome: metronomeScreen, progress: progressScreen, badges: badgesScreen, tuner: tunerScreen, keyboard: keyboardScreen, tools: toolsMenuScreen, melodic: intervalsScreen('melodic'), harmonic: intervalsScreen('harmonic') };
 const linked = deepLinks[location.hash.slice(1).split('&')[0] ?? ''];
 if (linked) context.open(linked);
 

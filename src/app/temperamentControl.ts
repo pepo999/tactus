@@ -1,0 +1,56 @@
+/** The "Accordatura" card of the settings: the temperament, its description, the tonic of the instruments and a cadence to listen to. */
+import { INSTRUMENT_TONICS, TEMPERAMENT_IDS, anchorOf, demoCadence, hasTonicWolf, isTemperamentId, toSeconds, type TemperamentId } from '../core';
+import { playNotes } from './audio';
+import type { AppContext } from './context';
+import { h } from './dom';
+import { icon } from './icons';
+import { tonicName } from './noteLabel';
+import { it } from './strings.it';
+import { tempered } from './temper';
+
+export function temperamentControl(context: AppContext): HTMLElement {
+  const text = it.temperament;
+  const current = () => context.settings().temperament;
+  const select = h(
+    'select',
+    {
+      onchange: (event) => {
+        const id = (event.target as HTMLSelectElement).value;
+        if (isTemperamentId(id)) context.update({ temperament: { ...current(), id } });
+        refresh();
+      },
+    },
+    ...TEMPERAMENT_IDS.map((id) => h('option', { value: id }, text.names[id])),
+  );
+  const line = h('p', { class: 'muted small' });
+  const wolf = h('p', { class: 'muted small' }, text.wolf);
+  const tonicSelect = h(
+    'select',
+    {
+      onchange: (event) => {
+        const tonic = INSTRUMENT_TONICS[Number((event.target as HTMLSelectElement).value)];
+        if (tonic) context.update({ temperament: { ...current(), tonic } });
+      },
+    },
+    ...INSTRUMENT_TONICS.map((tonic, index) => h('option', { value: String(index) }, tonicName(tonic))),
+  );
+  const tonicRow = h('div', {}, h('label', { class: 'row' }, h('span', {}, `${text.tonic}:`), tonicSelect), h('p', { class: 'muted small' }, text.tonicHint));
+  const listen = h('button', {
+    class: 'chip',
+    'aria-label': text.listen,
+    title: text.listen,
+    onclick: () => void playNotes(tempered(context, toSeconds(demoCadence(), 72), { kind: 'key', scale: 'major', tonic: { step: 0, alter: 0 } }), context.settings().sound),
+  }, icon('play'), ` ${text.listen}`);
+
+  function refresh(): void {
+    const { id, tonic } = current();
+    select.value = id;
+    line.textContent = text.lines[id as TemperamentId];
+    const tonicBased = anchorOf(id) === 'tonic';
+    tonicRow.hidden = !tonicBased;
+    wolf.hidden = !hasTonicWolf(id);
+    tonicSelect.value = String(INSTRUMENT_TONICS.findIndex((t) => t.step === tonic.step && t.alter === tonic.alter));
+  }
+  refresh();
+  return h('div', {}, h('label', { class: 'row' }, h('span', {}, `${text.label}:`), select), line, wolf, tonicRow, h('div', { class: 'actions' }, listen));
+}

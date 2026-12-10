@@ -24,6 +24,8 @@ import { icon } from '../icons';
 import { stepper } from '../stepper';
 import { tapOffsetControl } from '../tapOffsetControl';
 import { tuningControl } from '../tuningControl';
+import { temperamentControl } from '../temperamentControl';
+import { tempered } from '../temper';
 import { it } from '../strings.it';
 import type { CounterpointStyle } from '../../rules/style';
 import { AUDIO_BUFFERS, COUNTERPOINT_STYLE_CHANGED, SHEET_VIEWS, type OutputBuffer, type SheetView } from '../settings';
@@ -45,6 +47,8 @@ const ENVELOPE_LABELS: Record<keyof Envelope, string> = {
 
 export const settingsScreen: Screen = (context: AppContext) => {
   const sound = (): SoundSettings => context.settings().sound;
+  /** The test note is middle C, tuned like the keyboard (the temperament's tonic for the tonic ones). */
+  const testNote = (): Promise<void> => playTestNote(sound(), tempered(context, [{ voiceIndex: 0, midi: 60, startSeconds: 0, durationSeconds: 1 }])[0]?.cents ?? 0);
   const setSound = (next: SoundSettings) => {
     context.update({ sound: next });
     refresh();
@@ -316,7 +320,7 @@ function tuningControls(read: () => Tuning, write: (next: Tuning) => void) {
       context.update({ masterVolume: clampMasterVolume(Number((event.target as HTMLInputElement).value)) });
       volumeValue.textContent = `${Math.round(context.settings().masterVolume * 100)}%`;
     },
-    onchange: () => void playTestNote(sound()),
+    onchange: () => void testNote(),
   });
   volumeInput.value = String(context.settings().masterVolume);
   volumeValue.textContent = `${Math.round(context.settings().masterVolume * 100)}%`;
@@ -402,6 +406,7 @@ function tuningControls(read: () => Tuning, write: (next: Tuning) => void) {
     h('section', { class: 'card' }, h('h2', {}, it.volume.label), h('label', { class: 'row' }, volumeInput, volumeValue), h('p', { class: 'muted small' }, it.volume.hint)),
     h('section', { class: 'card' }, h('h2', {}, it.tapOffset.label), tapOffsetControl(context)),
     h('section', { class: 'card' }, h('h2', {}, it.tuning.label), tuningControl(context)),
+    h('section', { class: 'card' }, h('h2', {}, it.temperament.label), temperamentControl(context)),
     h('section', { class: 'card' }, h('label', { class: 'row' }, h('span', {}, `${it.settings.buffer.label}:`), bufferSelect), h('p', { class: 'muted small' }, it.settings.buffer.hint)),
     h(
       'section',
@@ -413,7 +418,7 @@ function tuningControls(read: () => Tuning, write: (next: Tuning) => void) {
       h('h3', {}, it.settings.presets),
       h('div', { class: 'preset-row' }, presetSelect, saveButton, deleteButton),
       nameForm,
-      h('button', { class: 'primary', onclick: () => void playTestNote(sound()) }, it.settings.testNote),
+      h('button', { class: 'primary', onclick: () => void testNote() }, it.settings.testNote),
     ),
     h('p', { class: 'muted small build-line' }, `${it.settings.build}: ${__BUILD_TIME__}`),
   );

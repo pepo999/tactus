@@ -516,6 +516,96 @@ export const THEORY_HARMONY_IT: SpeciesTheory = {
   ],
 };
 
+/** Armonia with decorations ("Fioriture"): what a voice may do inside a beat and how the checker reads it. */
+export const THEORY_HARMONY_ORNAMENTS_IT: SpeciesTheory = {
+  title: 'Armonia con fioriture',
+  summary:
+    'Con le fioriture l’accordo di ogni movimento resta lo scheletro dell’esercizio: le crome e le legature lo abbelliscono e non lo cambiano. Il controllo legge prima gli accordi, poi giudica ogni nota che non ne fa parte.',
+  sections: [
+    {
+      heading: 'L’idea',
+      items: [
+        'Su ogni movimento c’è sempre un accordo, come nell’armonia semplice. Le fioriture sono note in più dentro il movimento: non sono accordi e non ne cambiano il numero.',
+        'Una risposta senza fioriture è corretta anche qui; il controllo lo nota con un’osservazione, senza togliere punti.',
+      ],
+    },
+    {
+      heading: 'Cosa può fare una voce in un movimento',
+      items: [
+        'Tenere una semiminima.',
+        'Dividerla in due crome (la seconda è il “levare” del movimento).',
+        'Legare l’ultima nota al movimento seguente, per tenerla più a lungo o per fare un ritardo. Non si scrivono pause, né semicrome. L’ultima battuta è un solo accordo e non si divide.',
+        'Le tre voci scritte possono tutte fiorire, il basso compreso; la melodia data resta com’è.',
+      ],
+    },
+    {
+      heading: 'Come si legge l’accordo di un movimento',
+      items: [
+        'L’accordo è quello formato dalle note che suonano all’inizio del movimento.',
+        'Se una nota di quell’inizio è un ritardo o un’appoggiatura (una nota estranea sul tempo), si legge al suo posto la nota in cui si risolve. Si sceglie la lettura con meno sostituzioni.',
+        'Se nessuna lettura dà un accordo della tonalità, l’accordo non è riconosciuto (errore, come nell’armonia semplice).',
+      ],
+    },
+    {
+      heading: 'Note di passaggio e di volta',
+      items: [
+        'Nota di passaggio: sul secondo movimento della croma, collega per grado congiunto, nella stessa direzione, due note che distano una terza.',
+        'Nota di volta: parte da una nota dell’accordo, sale o scende di grado e torna alla stessa nota.',
+        'Nel modo minore, tra la quinta e la tonica si sale per la sesta e la settima alzate e si scende per quelle naturali; il contrario è un suggerimento.',
+        'Le note estranee devono essere della tonalità: una nota cromatica è una nota non spiegata (errore).',
+      ],
+    },
+    {
+      heading: 'Anticipazione e scappata',
+      items: [
+        'Anticipazione: la croma anticipa la nota del movimento seguente, che è dell’accordo seguente; si raggiunge per grado (per salto è un suggerimento).',
+        'Scappata: si lascia l’accordo per grado e si salta nella direzione opposta a una nota dell’accordo seguente.',
+      ],
+    },
+    {
+      heading: 'Ritardo',
+      items: [
+        'Il ritardo ha tre momenti: la preparazione (la nota è dell’accordo precedente), la dissonanza (la nota è legata sul movimento in cui l’accordo cambia) e la risoluzione (scende di grado, nella stessa voce, sul secondo mezzo movimento o sul movimento seguente con lo stesso accordo).',
+        'Le forme usuali sono 4-3, 7-6, 9-8 e, al basso, 2-3. Un ritardo non preparato o che non scende di grado è un errore.',
+        'La nota di risoluzione non deve suonare in un’altra voce insieme al ritardo (con l’eccezione della nona sul basso): è un errore.',
+        'Un ritardo con una preparazione breve è un suggerimento. Il ritardo verso l’alto della sensibile (ritardo di sensibile) è accettato con un’osservazione.',
+      ],
+    },
+    {
+      heading: 'Appoggiatura e nota di passaggio sul tempo',
+      items: [
+        'L’appoggiatura (nota estranea sul tempo, raggiunta per salto e lasciata per grado) è accettata con un’osservazione: alcuni manuali la evitano nell’armonia a quattro parti.',
+        'La nota di passaggio sul tempo (raggiunta e lasciata per grado) è accettata senza commenti.',
+      ],
+    },
+    {
+      heading: 'Quinte e ottave',
+      items: [
+        'Le fioriture non creano né salvano quinte e ottave parallele: sono errore tra due voci qualsiasi anche tra un movimento e la sua croma, o tra la croma e il movimento seguente.',
+        'Un ritardo non salva le quinte: l’accordo letto sullo scheletro è quello della risoluzione.',
+      ],
+    },
+    {
+      heading: 'Sensibile e settima',
+      items: [
+        'La sensibile e la settima si risolvono dall’ultima nota d’accordo che la voce suona nel movimento: se la sensibile passa a un’altra nota dello stesso accordo senza risolvere si ha un’osservazione.',
+        'Una settima tenuta che diventa un ritardo si risolve alla sua risoluzione.',
+      ],
+    },
+    {
+      heading: 'Suggerimenti',
+      items: [
+        'Due note estranee insieme che si urtano (seconda, settima, nona, tritono); tutte e tre le voci scritte con una croma sullo stesso movimento (“movimento affollato”).',
+        'Un salto largo in una voce interna; voci incrociate o fuori estensione anche sulle crome.',
+      ],
+    },
+    {
+      heading: 'Punteggio',
+      items: ['Come nell’armonia semplice (errore −38, suggerimento −4). Il moto contrario si calcola sullo scheletro (una nota per movimento), quindi le fioriture non lo aiutano né lo peggiorano.'],
+    },
+  ],
+};
+
 /** Tonal first species in three and four voices (the rules are in `rules/tonal/multivoice.ts`). */
 export const THEORY_TONAL_MULTI_IT: SpeciesTheory = {
   title: 'Contrappunto tonale · 1ª specie a tre e quattro voci',

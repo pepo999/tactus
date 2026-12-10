@@ -5,7 +5,7 @@
  * come from the worker (`generator/jobs.ts`).
  */
 import { canRedo, canUndo, emptyHistory, record, redo, undo, type History } from '../editor/history';
-import { cantusFirmusOf, key, metre as makeMetre, midi, playbackEvents, toSeconds, type Metre, type Pitch, type PitchClass, type Voice } from '../../core';
+import { HARMONY_ORNAMENTS_SKILL, cantusFirmusOf, key, metre as makeMetre, midi, playbackEvents, toSeconds, type Metre, type Pitch, type PitchClass, type Voice } from '../../core';
 import { generateHarmonyMelody, generateMeasuredMelody, melodyExercise, type HarmonyMelody } from '../../generator';
 import { analysisLine, checkHarmony, scoreHarmony, type Severity, type Violation } from '../../rules';
 import { playNotes, stopPlayback } from '../audio';
@@ -16,6 +16,8 @@ import type { Screen } from '../context';
 import { h } from '../dom';
 import { icon, type IconName } from '../icons';
 import {
+  canSetValue,
+  canTie,
   cellAt,
   clearCell,
   counterpointVoices,
@@ -25,12 +27,17 @@ import {
   nextEmptyCell,
   notationEvents,
   placeNote,
+  placeNoteWithValue,
   playbackVoices,
   refOfEventIndex,
   setAccidental,
+  setValue,
   shiftNote,
   toExercise,
+  toggleTie,
+  unitsOfCell,
   voiceClefs,
+  withOrnaments,
   writeVoice,
   type CellRef,
   type EditorState,
@@ -41,6 +48,7 @@ import { markKey } from '../notation/render';
 import { createNotationView } from '../notation/view';
 import { cancelJobs, runInWorker } from '../solverClient';
 import { it, localAuthor, localLocation } from '../strings.it';
+import { tempered } from '../temper';
 import { violationMessage } from '../violationText';
 import { samePitchClass, tonicsFor } from '../tonalityChoice';
 import { playbackTempo, tempoControl, tempoUnitAccess } from '../tempoControl';
@@ -82,7 +90,8 @@ const melodyOf = (state: EditorState): HarmonyMelody => {
   };
 };
 
-const editorFor = (melody: HarmonyMelody): EditorState => createEditor(melodyExercise(melody), 1, { voices: 4, cantusVoice: melody.voice, keepRegister: true });
+const editorFor = (melody: HarmonyMelody, ornaments = false): EditorState =>
+  createEditor(melodyExercise(melody), 1, { voices: 4, cantusVoice: melody.voice, keepRegister: true, ...(ornaments ? { ornaments: true as const } : {}) });
 
 /** The notation options of an exercise: with real measures, the bar length, the first short bar and the time signature. */
 const notationOptionsOf = (state: EditorState) => (state.cantus.metre ? metreOptions(state.cantus.metre) : undefined);
@@ -102,7 +111,7 @@ export const harmonyScreen: Screen = (context) => {
   let voice = resumed?.cantusVoice ?? 0;
   /** The time signature and upbeat chosen in the setup (a resumed exercise from before the measures has none: it shows 4/4, and the next melody has measures). */
   let metre: Metre = resumed?.cantus.metre ?? makeMetre(4);
-  let state: EditorState = resumed && filledCount(resumed) > 0 ? resumed : editorFor(quickMelody(scale, tonic, voice, randomSeed(), metre));
+  let state: EditorState = resumed && filledCount(resumed) > 0 ? resumed : editorFor(quickMelody(scale, tonic, voice, randomSeed(), metre), resumed?.ornaments === true);
   const kept = resumed !== undefined && filledCount(resumed) > 0;
   let hist: History<EditorState> = emptyHistory();
   let selected: CellRef | undefined;
@@ -213,7 +222,7 @@ export const harmonyScreen: Screen = (context) => {
           return;
         }
         lastFamous = melody.source.kind === 'published' ? melody.source.work : lastFamous;
-        startOver(editorFor(melody));
+        startOver(editorFor(melody, state.ornaments === true));
       },
     );
   }
@@ -310,6 +319,7 @@ export const harmonyScreen: Screen = (context) => {
   const sharp = iconTool('sharp', it.exercise.tools.sharp, edit((ref) => setAccidental(state, ref, 'sharp')));
   const natural = iconTool('natural', it.exercise.tools.natural, edit((ref) => setAccidental(state, ref, 'natural')));
   const flat = iconTool('flat', it.exercise.tools.flat, edit((ref) => setAccidental(state, ref, 'flat')));
+  const tieButton = iconTool('tie', it.exercise.tools.tie, () => selected && commit(toggleTie(state, selected)));
   const clearButton = iconTool('clear', it.exercise.tools.clear, () => selected && commit(clearCell(state, selected)));
   const goTo = (step: { history: History<EditorState>; state: EditorState } | undefined): void => {
     if (!step) return;
@@ -326,8 +336,36 @@ export const harmonyScreen: Screen = (context) => {
   const undoButton = iconTool('undo', it.exercise.tools.undo, () => goTo(undo(hist, state)));
   const redoButton = iconTool('redo', it.exercise.tools.redo, () => goTo(redo(hist, state)));
 
+  /** The value of the next note with decorations on: a crotchet or a quaver (the palette sets it, as in the fifth species). */
+  let noteValue: 2 | 1 = 2;
+  const VALUE_ICONS: Readonly<Record<2 | 1, IconName>> = { 2: 'noteCrotchet', 1: 'noteQuaver' };
+  const valueButtons = ([2, 1] as const).map((units) =>
+    h('button', {
+      class: 'tool value',
+      'aria-label': it.exercise.values[units],
+      title: it.exercise.values[units],
+      onclick: () => {
+        noteValue = units;
+        const cell = selected && cellAt(state, selected);
+        if (selected && cell && cell.content.kind !== 'empty' && unitsOfCell(cell) !== units) commit(setValue(state, selected, units));
+        else updateControls();
+      },
+    }, icon(VALUE_ICONS[units])),
+  );
+  const valueRow = h('div', { class: 'values two', hidden: '', role: 'group', 'aria-label': it.exercise.value }, ...valueButtons);
+
   function updateControls(): void {
     const note = selectedNote();
+    ornamentsSelect.value = state.ornaments ? '1' : '0';
+    ornamentsSelect.disabled = solutionOn();
+    tieButton.hidden = !state.ornaments;
+    valueRow.hidden = !state.ornaments;
+    tieButton.disabled = !selected || !canTie(state, selected);
+    ([2, 1] as const).forEach((units, index) => {
+      const button = valueButtons[index] as HTMLButtonElement;
+      button.classList.toggle('active', noteValue === units);
+      button.disabled = selected ? !canSetValue(state, selected, units) : false;
+    });
     for (const button of [up, down, sharp, natural, flat]) button.disabled = !note;
     clearButton.disabled = !selected || cellAt(state, selected)?.content.kind === 'empty';
     undoButton.disabled = !canUndo(hist);
@@ -336,7 +374,7 @@ export const harmonyScreen: Screen = (context) => {
     solutionNote.hidden = !solutionOn();
     veil.hidden = !solutionOn();
     solutionButton.textContent = solutionOn() ? it.exercise.hideSolution : it.exercise.solution;
-    if (solutionOn()) for (const button of [up, down, sharp, natural, flat, clearButton]) button.disabled = true;
+    if (solutionOn()) for (const button of [up, down, sharp, natural, flat, clearButton, tieButton, ...valueButtons]) button.disabled = true;
     const status = player.state();
     playing = status === 'playing';
     playAll.disabled = playing;
@@ -349,14 +387,14 @@ export const harmonyScreen: Screen = (context) => {
   function previewSelected(): void {
     if (!selected || playing) return;
     const content = cellAt(state, selected)?.content;
-    if (content?.kind === 'note') void playNotes([{ voiceIndex: 0, midi: midi(content.pitch), startSeconds: 0, durationSeconds: PREVIEW_SECONDS }], context.settings().sound);
+    if (content?.kind === 'note') void playNotes(tempered(context, [{ voiceIndex: 0, midi: midi(content.pitch), pitch: content.pitch, startSeconds: 0, durationSeconds: PREVIEW_SECONDS }], state.cantus.tonality), context.settings().sound);
   }
 
   function play(withGiven: boolean): void {
     const { voices, indexes } = playbackVoices(state, withGiven);
     const tempo = playbackTempo(context, 'harmony');
     player.play(
-      { mode: withGiven ? 'all' : 'written', notes: toSeconds(playbackEvents(voices, indexes), tempo), sequences: voices, tempo },
+      { mode: withGiven ? 'all' : 'written', notes: tempered(context, toSeconds(playbackEvents(voices, indexes), tempo), state.cantus.tonality), sequences: voices, tempo },
       context.settings().sound,
     );
   }
@@ -381,7 +419,7 @@ export const harmonyScreen: Screen = (context) => {
           say(it.harmony.noSolution);
           return;
         }
-        let next = editorFor(melody);
+        let next = editorFor(melody, state.ornaments === true);
         for (const written of counterpointVoices(next)) next = writeVoice(next, solved.exercise.voices[written] as Voice, written);
         selected = undefined;
         commit(next);
@@ -397,13 +435,14 @@ export const harmonyScreen: Screen = (context) => {
     if (solutionOn()) return;
     const exercise = toExercise(state);
     if (!exercise) return;
-    const violations = checkHarmony(exercise);
-    const score = scoreHarmony(exercise, violations);
+    const ornaments = state.ornaments === true;
+    const violations = checkHarmony(exercise, { ornaments });
+    const score = scoreHarmony(exercise, violations, { ornaments });
     const lost: string[] = [];
     const { contraryPenalty, contraryShare } = score.breakdown;
     if (contraryPenalty >= 0.5) lost.push(`${it.exercise.lostContrary} ${Math.round(contraryShare * 100)}%: −${Math.round(contraryPenalty)}`);
-    recordFirstCheck({ skill: 'harmony', score: score.score, passed: score.passed, errors: errorRules(violations), suggestions: suggestionCount(violations) }, fingerprintOf(state));
-    findings = { violations, score: score.score, passed: score.passed, lost, chords: analysisLine(exercise) };
+    recordFirstCheck({ skill: ornaments ? HARMONY_ORNAMENTS_SKILL : 'harmony', score: score.score, passed: score.passed, errors: errorRules(violations), suggestions: suggestionCount(violations) }, fingerprintOf(state));
+    findings = { violations, score: score.score, passed: score.passed, lost, chords: analysisLine(exercise, { ornaments }) };
     redraw();
   }
 
@@ -422,7 +461,7 @@ export const harmonyScreen: Screen = (context) => {
         'ul',
         { class: 'findings' },
         ...sorted.map((violation) =>
-          h('li', { class: `finding ${violation.severity}` }, h('strong', {}, `${it.exercise.severity[violation.severity]} · ${it.exercise.bar} ${Number(violation.params.bar) || (violation.notes[0]?.eventIndex ?? 0) + 1}${Number(violation.params.beat) > 0 ? `, ${it.harmony.beat} ${violation.params.beat}` : ''}`), h('span', {}, ` ${violationMessage(violation)}`)),
+          h('li', { class: `finding ${violation.severity}` }, h('strong', {}, `${it.exercise.severity[violation.severity]} · ${it.exercise.bar} ${Number(violation.params.bar) || (violation.notes[0]?.eventIndex ?? 0) + 1}${Number(violation.params.beat) > 0 ? `, ${it.harmony.beat} ${violation.params.beat}` : ''}${Number(violation.params.half) === 2 ? `, ${it.harmony.secondQuaver}` : ''}`), h('span', {}, ` ${violationMessage(violation)}`)),
         ),
       ),
     );
@@ -447,6 +486,12 @@ export const harmonyScreen: Screen = (context) => {
       if (content?.kind === 'note' && content.pitch.octave * 7 + content.pitch.step === hit.diatonic) {
         updateOverlay();
         updateControls();
+        previewSelected();
+        return;
+      }
+      if (state.ornaments && content?.kind === 'empty') {
+        // decorations: an empty cell takes a note of the chosen value (a crotchet or a quaver), as in the fifth species
+        commit(placeNoteWithValue(state, ref, hit.diatonic, noteValue));
         previewSelected();
         return;
       }
@@ -516,6 +561,21 @@ export const harmonyScreen: Screen = (context) => {
     option('1', it.harmony.upbeatBeats[1]),
     option('2', it.harmony.upbeatBeats[2]),
   );
+  const ornamentsSelect = h(
+    'select',
+    {
+      onchange: (event) => {
+        const on = (event.target as HTMLSelectElement).value === '1';
+        selected = undefined;
+        // off: the written voices are reduced to the note of each beat, and undo brings the decorations back; on: nothing changes on the page
+        commit(withOrnaments(state, on));
+        updateOverlay();
+        updateControls();
+      },
+    },
+    option('0', it.harmony.ornamentsOff),
+    option('1', it.harmony.ornamentsOn),
+  );
   function syncSetup(): void {
     metreSelect.value = String(metre.beats);
     upbeatSelect.value = String(metre.upbeat);
@@ -529,9 +589,10 @@ export const harmonyScreen: Screen = (context) => {
 
   redraw();
   body.append(
-    h('details', { class: 'card' }, h('summary', {}, it.harmony.setup), row(it.harmony.givenVoice, voiceSelect), row(it.harmony.scale, scaleSelect), row(it.exercise.tonic, tonicSelect), row(it.harmony.metre, metreSelect), row(it.harmony.upbeat, upbeatSelect)),
-    h('section', { class: 'card' }, h('div', { class: 'sheet' }, view.mount(overlay, player.playhead), veil), sourceLine, h('p', { class: 'muted small' }, it.harmony.hint)),
-    h('section', { class: 'card' }, h('div', { class: 'tools' }, up, down, sharp, natural, flat, clearButton, undoButton, redoButton)),
+    h('details', { class: 'card' }, h('summary', {}, it.harmony.setup), row(it.harmony.givenVoice, voiceSelect), row(it.harmony.scale, scaleSelect), row(it.exercise.tonic, tonicSelect), row(it.harmony.metre, metreSelect), row(it.harmony.upbeat, upbeatSelect), row(it.harmony.ornaments, ornamentsSelect), h('p', { class: 'muted small' }, it.harmony.ornamentsHint)),
+    h('section', { class: 'card' }, h('div', { class: 'sheet' }, view.mount(overlay, player.playhead), veil)),
+    h('section', { class: 'card' }, h('div', { class: 'tools' }, up, down, sharp, natural, flat, tieButton, clearButton, undoButton, redoButton), valueRow),
+    h('div', { class: 'under-tools' }, sourceLine, h('p', { class: 'muted small' }, it.harmony.hint)),
     h('div', { class: 'play-row' }, h('div', { class: 'chips play' }, playAll, playWritten, pauseButton, stopButton), tempoControl(context, 'tempo', false, tempoUnitAccess(context, () => 'harmony'))),
     h('div', { class: 'actions' }, h('button', { class: 'chip', onclick: newRandomMelody }, it.harmony.newMelody), solutionButton),
     h('div', { class: 'actions' }, checkButton),
@@ -550,7 +611,7 @@ export const harmonyScreen: Screen = (context) => {
       h('button', { class: 'back', onclick: () => { stopPlayback(); player.stop(); abandonSlowWork(); context.back(); } }, icon('arrowLeft')),
       h('h1', {}, it.harmony.title),
       h('button', { class: 'back gear', 'aria-label': it.exercise.openSettings, onclick: () => context.open(settingsScreen) }, icon('gear')),
-      h('button', { class: 'back help', 'aria-label': THEORY_LABELS.help, onclick: () => context.open(harmonyTheoryScreen(melodyOf(state))) }, '?'),
+      h('button', { class: 'back help', 'aria-label': THEORY_LABELS.help, onclick: () => context.open(harmonyTheoryScreen(melodyOf(state), state.ornaments === true)) }, '?'),
     ),
     h('div', { class: 'exercise-page' }, body, loader),
   );

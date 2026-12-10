@@ -1,0 +1,51 @@
+import { describe, expect, it } from 'vitest';
+import { barWindow, clampFirst, firstFromBar, keyAt, layoutKeys, maxFirstIndex, whiteIndex, whiteMidi, WHITE_KEY_COUNT } from './layout';
+
+describe('keyboard layout', () => {
+  it('has 88 keys, 52 of them white', () => {
+    const all = layoutKeys(21, 20, 20 * 60, 100);
+    expect(whiteIndex(108)).toBe(51);
+    expect(WHITE_KEY_COUNT).toBe(52);
+    expect(all.filter((k) => !k.black)).toHaveLength(52);
+    expect(all.filter((k) => k.black)).toHaveLength(36);
+  });
+  it('whiteMidi inverts whiteIndex', () => {
+    for (let i = 0; i < 52; i++) expect(whiteIndex(whiteMidi(i))).toBe(i);
+    expect(whiteMidi(0)).toBe(21);
+    expect(whiteMidi(51)).toBe(108);
+  });
+  it('a black key wins over the white key under it; the lower part of a white key under a black key is white', () => {
+    const keys = layoutKeys(60, 50, 350, 200);
+    const blackKey = keys.find((k) => k.midi === 61 && k.black)!;
+    const middle = blackKey.x + blackKey.w / 2;
+    expect(keyAt(middle, 10, keys)).toBe(61);
+    expect([60, 62]).toContain(keyAt(middle, 150, keys));
+    expect(keyAt(10, 150, keys)).toBe(60);
+    expect(keyAt(10, 300, keys)).toBeUndefined();
+    expect(keyAt(-60, 10, keys)).toBeUndefined();
+  });
+  it('boundaries: the left edge of a white key belongs to it, the right edge to the next', () => {
+    const keys = layoutKeys(60, 50, 350, 200);
+    expect(keyAt(0, 150, keys)).toBe(60);
+    expect(keyAt(49.9, 150, keys)).toBe(60);
+    expect(keyAt(50, 150, keys)).toBe(62);
+  });
+  it('maxFirst keeps the keyboard filling the view', () => {
+    expect(maxFirstIndex(50, 400)).toBe(52 - 8);
+    expect(maxFirstIndex(50, 100000)).toBe(0);
+    expect(clampFirst(108, 50, 400)).toBe(whiteMidi(44));
+    expect(clampFirst(48, 50, 400)).toBe(48);
+  });
+  it('a shift moves every key', () => {
+    const a = layoutKeys(60, 50, 350, 200).find((k) => k.midi === 62)!;
+    const b = layoutKeys(60, 50, 350, 200, 20).find((k) => k.midi === 62)!;
+    expect(a.x - b.x).toBe(20);
+  });
+  it('the range bar maps back to a first key', () => {
+    const { start, width } = barWindow(48, 50, 400);
+    expect(start).toBeCloseTo(whiteIndex(48) / 52, 9);
+    expect(width).toBeCloseTo(8 / 52, 9);
+    expect(firstFromBar(start + width / 2, 50, 400)).toBe(48);
+    expect(firstFromBar(1, 50, 400)).toBe(whiteMidi(44));
+  });
+});

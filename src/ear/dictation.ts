@@ -12,7 +12,7 @@ export function sequenceEvents(pitches: readonly (Pitch | undefined)[], lengths:
     const at = start;
     const length = lengths[index] as Duration;
     start = addDurations(start, length);
-    return pitch ? [{ voiceIndex: 0, midi: midi(pitch), start: at, duration: length }] : [];
+    return pitch ? [{ voiceIndex: 0, midi: midi(pitch), pitch, start: at, duration: length }] : [];
   });
 }
 
@@ -28,7 +28,7 @@ export function melodyEvents(melody: Melody, startAt: Offset = ZERO): PlaybackEv
 export function melodyWithContext(melody: Melody): PlaybackEvent[] {
   const chord = [0, 2, 4].map((degree): PlaybackEvent => {
     const pitch = pitchOfDegree(melody.tonality, degree, (melody.pitches[0] as Pitch).octave);
-    return { voiceIndex: 0, midi: midi(pitch), start: ZERO, duration: duration(1, 2) };
+    return { voiceIndex: 0, midi: midi(pitch), pitch, start: ZERO, duration: duration(1, 2) };
   });
   return [...chord, ...melodyEvents(melody, duration(3, 4))];
 }

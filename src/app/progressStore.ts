@@ -70,7 +70,8 @@ export function clearProgress(storage: KeyValueStorage = localStorage): void {
 
 /** The exercise as a fingerprint: its cantus firmus (or melody) and arrangement, not what the user wrote. */
 export function fingerprintOf(state: EditorState): string {
-  return hashText(JSON.stringify([state.cantus, state.species, state.voices, state.cantusVoice, state.active]));
+  // the same melody with and without decorations is two exercises (the flag is added only when on, so the old fingerprints stay)
+  return hashText(JSON.stringify([state.cantus, state.species, state.voices, state.cantusVoice, state.active, ...(state.ornaments ? ['ornaments'] : [])]));
 }
 
 /** The rules that were broken (errors only, once each), for the weak spots. */

@@ -4,7 +4,10 @@
 import type { Quality } from '../core';
 import type { RuleId, Violation } from './types';
 
-const where = (v: Violation): string => (Number(v.params.beat) > 0 ? `Bar ${v.params.bar}, beat ${v.params.beat}` : `Bar ${v.params.bar}`);
+const where = (v: Violation): string => {
+  const place = Number(v.params.beat) > 0 ? `Bar ${v.params.bar}, beat ${v.params.beat}` : `Bar ${v.params.bar}`;
+  return v.params.half === 2 ? `${place}, second quaver` : place;
+};
 
 const NUMBER_NAMES: Record<number, string> = {
   1: 'unison',
@@ -313,6 +316,27 @@ const MESSAGES: Record<RuleId, (violation: Violation) => string> = {
   diminishedRoot: (v) => `${where(v)}: a diminished chord in root position; it is usually used in first inversion.`,
   innerLeap: (v) => `${where(v)}: ${voiceName(v.params.voice)} leaps more than a fifth; inner voices should move gently.`,
   harmonyRepeatedOverBar: (v) => `${where(v)}: the same chord on the last beat and on the downbeat of the bar: it sounds like one chord held over the bar line. Change the chord or the position of the notes.`,
+  // harmony with decorations
+  unexplainedNote: (v) =>
+    v.params.reason === 'chromatic'
+      ? `${where(v)}: a note of ${voiceName(v.params.voice)} is chromatic; at this level the notes outside the chord must belong to the key.`
+      : v.params.reason === 'delayed'
+      ? `${where(v)}: the suspension of ${voiceName(v.params.voice)} resolves onto a different chord; it must resolve over the same chord, on the next beat.`
+      : `${where(v)}: a note of ${voiceName(v.params.voice)} is neither a chord tone nor an accepted non-chord tone (passing tone, neighbour tone, suspension, appoggiatura, anticipation, escape tone).`,
+  suspensionPreparation: (v) => `${where(v)}: the suspension in ${voiceName(v.params.voice)} is not prepared: the note must be a tone of the previous chord and then tied.`,
+  suspensionResolution: (v) => `${where(v)}: the suspension in ${voiceName(v.params.voice)} must resolve by step downwards.`,
+  suspensionDoubledResolution: (v) => `${where(v)}: the resolution note of the suspension in ${voiceName(v.params.voice)} already sounds in another voice; avoid doubling it (only a ninth over the bass is an exception).`,
+  suspensionShortPreparation: (v) => `${where(v)}: the preparation of the suspension in ${voiceName(v.params.voice)} is shorter than the dissonance; better to make it at least as long.`,
+  accentedDoubledResolution: (v) => `${where(v)}: the non-chord tone of ${voiceName(v.params.voice)} resolves to a note that already sounds in another voice; better to avoid it.`,
+  retardation: (v) => `${where(v)}: rising suspension of the leading tone in ${voiceName(v.params.voice)} (it rises to the tonic): accepted, but less common than the falling suspension.`,
+  appoggiatura: (v) => `${where(v)}: appoggiatura in ${voiceName(v.params.voice)}: accepted; some textbooks avoid it in four-part exercises.`,
+  anticipationByLeap: (v) => `${where(v)}: anticipation in ${voiceName(v.params.voice)} reached by leap; it is usually reached by step.`,
+  unaccentedAppoggiatura: (v) => `${where(v)}: unaccented appoggiatura in ${voiceName(v.params.voice)} (a leap to the non-chord tone, then a step); passing or neighbour tones are preferable.`,
+  minorPassingSpelling: (v) => `${where(v)}: in the minor key a passing tone rises with the raised sixth and seventh and falls with the natural ones.`,
+  clashingOrnaments: (v) => `${where(v)}: two non-chord tones together (${voiceName(v.params.voice)} and ${voiceName(v.params.voice2)}) make a dissonance with each other; better to move them a third or a sixth apart.`,
+  busyBeat: (v) => `${where(v)}: all three written voices have a quaver on the same beat; better to share the decorations between the voices.`,
+  leadingToneTransferred: (v) => `${where(v)}: the leading tone of ${voiceName(v.params.voice)} moves to another tone of the same chord before resolving: accepted, another voice carries the resolution.`,
+  noOrnaments: () => 'No decorations used: the answer is correct as it is, the decorations level was not used.',
   canonStructure: (v) =>
     v.params.reason === 'layout'
       ? 'The canon setup is not valid (bars, entry or coda).'

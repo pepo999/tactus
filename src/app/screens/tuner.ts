@@ -3,12 +3,13 @@
  * exact note). The reference A4 is the one of the settings, so every note follows the tuning in use. With "Colori" on the
  * background of the instrument takes the colour the user chose for the note heard. The pitch work is pure (`core/tuner.ts`).
  */
-import { createSmoother, detectPitch, IN_TUNE_CENTS, noteOfFrequency, textOn, DEFAULT_NOTE_COLORS, type NoteReading, type TunerSettings } from '../../core';
+import { anchorOf, createSmoother, keyDeviations, detectPitch, IN_TUNE_CENTS, noteOfFrequency, textOn, DEFAULT_NOTE_COLORS, type NoteReading, type TunerSettings } from '../../core';
 import { resetAudio, stopPlayback } from '../audio';
 import type { Screen } from '../context';
 import { h } from '../dom';
 import { icon } from '../icons';
 import { startMicrophone, type Microphone, type MicrophoneError } from '../microphone';
+import { noteLabel, tonicName } from '../noteLabel';
 import { it } from '../strings.it';
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
@@ -66,7 +67,7 @@ export const tunerScreen: Screen = (context) => {
       colour(undefined);
       return;
     }
-    noteName.textContent = `${text.noteNames[reading.pitchClass]}${reading.octave}`;
+    noteName.textContent = `${noteLabel(reading.pitchClass, context.settings().temperament)}${reading.octave}`;
     frequencyLine.textContent = `${frequency.toFixed(1)} Hz · ${text.target} ${reading.targetHz.toFixed(1)} Hz`;
     const cents = Math.round(reading.cents);
     const inTune = Math.abs(reading.cents) <= IN_TUNE_CENTS;
@@ -104,7 +105,7 @@ export const tunerScreen: Screen = (context) => {
         const reading = detectPitch(samples, sampleRate);
         const frequency = smoother.push(reading && reading.clarity >= MIN_CLARITY ? reading.frequency : undefined);
         if (frequency !== undefined) restarts = 0;
-        showNote(frequency === undefined ? undefined : noteOfFrequency(frequency, context.settings().tuning), frequency);
+        showNote(frequency === undefined ? undefined : noteOfFrequency(frequency, context.settings().tuning, keyDeviations(context.settings().temperament.id, context.settings().temperament.tonic)), frequency);
       }, () => {
         // the phone silenced the input: open it again (a few times), then say so
         microphone?.stop();
@@ -187,7 +188,9 @@ export const tunerScreen: Screen = (context) => {
 
   const referenceLine = h('p', { class: 'muted small' });
   const showReference = (): void => {
-    referenceLine.textContent = `${text.reference} ${context.settings().tuning} Hz. ${text.referenceHint}`;
+    const { id, tonic } = context.settings().temperament;
+    const named = id === 'equal' ? '' : ` · ${it.temperament.names[id]}${anchorOf(id) === 'tonic' ? `, ${tonicName(tonic)}` : ''}`;
+    referenceLine.textContent = `${text.reference} ${context.settings().tuning} Hz${named}. ${text.referenceHint}`;
   };
   showReference();
 

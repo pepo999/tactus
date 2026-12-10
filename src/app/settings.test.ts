@@ -38,7 +38,7 @@ describe('app settings', () => {
 
   it('save and load back', () => {
     const storage = fakeStorage();
-    const settings = { theme: 'dark' as const, sound: SOUND_PRESETS[2]?.settings ?? DEFAULT_APP_SETTINGS.sound, tempo: 96, tempoUnits: { species1: 'semibreve' as const, harmony: 'minim' as const }, intervalTempo: 80, tapOffset: 20, tuning: 442, sheetView: 'full' as const, counterpointStyle: 'tonal' as const, metronome: { ...DEFAULT_APP_SETTINGS.metronome, bpm: 132, flash: true }, language: 'en' as const, playhead: false, audioBuffer: 'large' as const, masterVolume: 0.9, userPresets: [{ name: 'Mio suono', settings: SOUND_PRESETS[3]?.settings ?? DEFAULT_APP_SETTINGS.sound }], tuner: { colors: true, noteColors: DEFAULT_APP_SETTINGS.tuner.noteColors.map((color, index) => (index === 0 ? '#123456' : color)) } };
+    const settings = { theme: 'dark' as const, sound: SOUND_PRESETS[2]?.settings ?? DEFAULT_APP_SETTINGS.sound, tempo: 96, tempoUnits: { species1: 'semibreve' as const, harmony: 'minim' as const }, intervalTempo: 80, tapOffset: 20, tuning: 442, sheetView: 'full' as const, counterpointStyle: 'tonal' as const, metronome: { ...DEFAULT_APP_SETTINGS.metronome, bpm: 132, flash: true }, language: 'en' as const, playhead: false, audioBuffer: 'large' as const, masterVolume: 0.9, temperament: { id: 'meantone' as const, tonic: { step: 3 as const, alter: 0 as const } }, keyboard: { ...DEFAULT_APP_SETTINGS.keyboard, colors: 'inverted' as const, names: true, keyWidth: 60, lock: true, first: 60, fast: true }, userPresets: [{ name: 'Mio suono', settings: SOUND_PRESETS[3]?.settings ?? DEFAULT_APP_SETTINGS.sound }], tuner: { colors: true, noteColors: DEFAULT_APP_SETTINGS.tuner.noteColors.map((color, index) => (index === 0 ? '#123456' : color)) } };
     expect(saveSettings(storage, settings)).toBe(true);
     expect(loadSettings(storage)).toEqual(settings);
   });
@@ -46,6 +46,13 @@ describe('app settings', () => {
   it('the tempo units are read key by key; a wrong unit is dropped', () => {
     expect(parseAppSettings({ tempoUnits: { species1: 'minim', species2: 'quaver', harmony: 3 } }).tempoUnits).toEqual({ species1: 'minim' });
     expect(parseAppSettings({}).tempoUnits).toEqual({});
+  });
+
+  it('old saves have equal temperament and the default keyboard; junk is repaired', () => {
+    expect(parseAppSettings({}).temperament).toEqual({ id: 'equal', tonic: { step: 0, alter: 0 } });
+    expect(parseAppSettings({}).keyboard).toEqual(DEFAULT_APP_SETTINGS.keyboard);
+    expect(parseAppSettings({ temperament: { id: 'nope', tonic: { step: 3, alter: 1 } } }).temperament).toEqual({ id: 'equal', tonic: { step: 3, alter: 1 } });
+    expect(parseAppSettings({ temperament: { id: 'just', tonic: { step: 1, alter: 1 } } }).temperament.tonic).toEqual({ step: 0, alter: 0 });
   });
 
   it('the language is saved, and a wrong one falls back to the default', () => {

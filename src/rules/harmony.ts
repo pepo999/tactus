@@ -10,6 +10,7 @@
  */
 import { barsOfSlots, midi, slotPosition, STEP_SEMITONES, tonicOf, VOICE_RANGES, type Exercise, type SlotPosition, type Tonality } from '../core';
 import { violation } from './helpers';
+import { checkHarmonyOrnaments, ornamentAnalysisLine, skeletonExercise } from './harmonyOrnaments';
 import { scoreExercise, SCORING, type Score } from './score';
 import type { NoteRef, Violation } from './types';
 
@@ -228,46 +229,73 @@ function badLeap(context: HarmonyContext, from: number, to: number): string | un
   return undefined;
 }
 
-/** What is wrong with the move from one chord to the next (every rule that needs two chords). */
-export function moveFindings(context: HarmonyContext, from: Bar, to: Bar, positions?: { readonly from: SlotPosition; readonly to: SlotPosition }): Finding[] {
+/** What the move from one chord to the next is judged for: `chords` = repeated chord, parallels, hidden perfects, overlap; `leaps` = the singability of each written voice's leap; `resolution` = leading tone and seventh. */
+interface MoveParts {
+  readonly chords: boolean;
+  readonly leaps: boolean;
+  readonly resolution: boolean;
+}
+
+function moves(context: HarmonyContext, from: Bar, to: Bar, positions: { readonly from: SlotPosition; readonly to: SlotPosition } | undefined, parts: MoveParts): Finding[] {
   const found: Finding[] = [];
-  const before = analyseBar(context, from);
-  const after = analyseBar(context, to);
-  // the same chord from a weak beat into the next bar's downbeat sounds like one chord stretched over the bar line (not after an upbeat, not into the last chord)
-  if (positions && before && after && positions.to.beat === 1 && positions.to.bar >= 1 && !positions.to.final && !positions.from.upbeat && before.chord.roman === after.chord.roman && before.inversion === after.inversion) {
-    found.push(finding('harmonyRepeatedOverBar', 'suggestion', [3]));
-  }
-  for (let upper = 0; upper < 4; upper++) {
-    for (let lower = upper + 1; lower < 4; lower++) {
-      const first = pitchClassOf((from[upper] as number) - (from[lower] as number));
-      const second = pitchClassOf((to[upper] as number) - (to[lower] as number));
-      if (first !== second || (first !== 0 && first !== 7)) continue;
-      if (to[upper] === from[upper] || to[lower] === from[lower]) continue;
-      const same = Math.sign((to[upper] as number) - (from[upper] as number)) === Math.sign((to[lower] as number) - (from[lower] as number));
-      const kind = first === 7 ? 'fifth' : 'octave';
-      found.push(same ? finding('harmonyParallel', 'error', [upper, lower], { kind }) : finding('contraryPerfect', 'suggestion', [upper, lower], { kind }));
+  const before = parts.chords || parts.resolution ? analyseBar(context, from) : undefined;
+  const after = parts.chords || parts.resolution ? analyseBar(context, to) : undefined;
+  if (parts.chords) {
+    // the same chord from a weak beat into the next bar's downbeat sounds like one chord stretched over the bar line (not after an upbeat, not into the last chord)
+    if (positions && before && after && positions.to.beat === 1 && positions.to.bar >= 1 && !positions.to.final && !positions.from.upbeat && before.chord.roman === after.chord.roman && before.inversion === after.inversion) {
+      found.push(finding('harmonyRepeatedOverBar', 'suggestion', [3]));
+    }
+    for (let upper = 0; upper < 4; upper++) {
+      for (let lower = upper + 1; lower < 4; lower++) {
+        const first = pitchClassOf((from[upper] as number) - (from[lower] as number));
+        const second = pitchClassOf((to[upper] as number) - (to[lower] as number));
+        if (first !== second || (first !== 0 && first !== 7)) continue;
+        if (to[upper] === from[upper] || to[lower] === from[lower]) continue;
+        const same = Math.sign((to[upper] as number) - (from[upper] as number)) === Math.sign((to[lower] as number) - (from[lower] as number));
+        const kind = first === 7 ? 'fifth' : 'octave';
+        found.push(same ? finding('harmonyParallel', 'error', [upper, lower], { kind }) : finding('contraryPerfect', 'suggestion', [upper, lower], { kind }));
+      }
+    }
+    // a fifth or octave between the outer voices reached by similar motion, with the soprano leaping
+    const outerAfter = pitchClassOf((to[0] as number) - (to[3] as number));
+    const outerBefore = pitchClassOf((from[0] as number) - (from[3] as number));
+    const sopranoMove = (to[0] as number) - (from[0] as number);
+    const bassMove = (to[3] as number) - (from[3] as number);
+    if ((outerAfter === 0 || outerAfter === 7) && outerAfter !== outerBefore && sopranoMove !== 0 && Math.sign(sopranoMove) === Math.sign(bassMove) && Math.abs(sopranoMove) > 2) {
+      found.push(finding('hiddenPerfect', 'suggestion', [0, 3], { kind: outerAfter === 7 ? 'fifth' : 'octave' }));
     }
   }
-  // a fifth or octave between the outer voices reached by similar motion, with the soprano leaping
-  const outerAfter = pitchClassOf((to[0] as number) - (to[3] as number));
-  const outerBefore = pitchClassOf((from[0] as number) - (from[3] as number));
-  const sopranoMove = (to[0] as number) - (from[0] as number);
-  const bassMove = (to[3] as number) - (from[3] as number);
-  if ((outerAfter === 0 || outerAfter === 7) && outerAfter !== outerBefore && sopranoMove !== 0 && Math.sign(sopranoMove) === Math.sign(bassMove) && Math.abs(sopranoMove) > 2) {
-    found.push(finding('hiddenPerfect', 'suggestion', [0, 3], { kind: outerAfter === 7 ? 'fifth' : 'octave' }));
+  if (parts.leaps) found.push(...leapFindings(context, from, to));
+  if (parts.chords) {
+    // a voice that goes past the previous note of its neighbour (overlap)
+    for (let upper = 0; upper < 3; upper++) {
+      if ((to[upper + 1] as number) > (from[upper] as number) || (to[upper] as number) < (from[upper + 1] as number)) found.push(finding('harmonyOverlap', 'suggestion', [upper, upper + 1]));
+    }
   }
-  // melodic lines of the voices that are written
+  if (parts.resolution) found.push(...resolutionFindings(context, from, to, { before, after }));
+  return found;
+}
+
+/** The melodic lines of the voices that are written: the leap of each between two notes (`from`, `to`), singable or not. */
+export function leapFindings(context: HarmonyContext, from: Bar, to: Bar): Finding[] {
+  const found: Finding[] = [];
   for (let voice = 0; voice < 4; voice++) {
     if (voice === context.given) continue;
     const reason = badLeap(context, from[voice] as number, to[voice] as number);
     if (reason) found.push(finding('harmonyLeap', 'error', [voice], { reason }));
     else if ((voice === 1 || voice === 2) && Math.abs((to[voice] as number) - (from[voice] as number)) > 7) found.push(finding('innerLeap', 'suggestion', [voice]));
   }
-  // a voice that goes past the previous note of its neighbour (overlap)
-  for (let upper = 0; upper < 3; upper++) {
-    if ((to[upper + 1] as number) > (from[upper] as number) || (to[upper] as number) < (from[upper + 1] as number)) found.push(finding('harmonyOverlap', 'suggestion', [upper, upper + 1]));
-  }
-  // the leading tone and the seventh resolve
+  return found;
+}
+
+/**
+ * The leading tone and the seventh resolve. `chords` are the chords of the two bars when they are already known (with
+ * decorations the notes `from` are the last chord tones of the voices, not the notes the chord was read from).
+ */
+export function resolutionFindings(context: HarmonyContext, from: Bar, to: Bar, chords?: { readonly before?: ChordAnalysis | undefined; readonly after?: ChordAnalysis | undefined }): Finding[] {
+  const found: Finding[] = [];
+  const before = chords ? chords.before : analyseBar(context, from);
+  const after = chords ? chords.after : analyseBar(context, to);
   if (before && after) {
     const leading = pitchClassOf(context.tonic + 11);
     if ((before.chord.dominant || before.chord.roman === 'vii°') && after.chord.tonic) {
@@ -291,6 +319,16 @@ export function moveFindings(context: HarmonyContext, from: Bar, to: Bar, positi
     }
   }
   return found;
+}
+
+/** What is wrong with the move from one chord to the next (every rule that needs two chords). */
+export function moveFindings(context: HarmonyContext, from: Bar, to: Bar, positions?: { readonly from: SlotPosition; readonly to: SlotPosition }): Finding[] {
+  return moves(context, from, to, positions, { chords: true, leaps: true, resolution: true });
+}
+
+/** `moveFindings` without the leaps and the resolution of the leading tone and seventh: what decorated exercises judge on the chords alone (the others are judged on the notes). */
+export function chordMoveFindings(context: HarmonyContext, from: Bar, to: Bar, positions?: { readonly from: SlotPosition; readonly to: SlotPosition }): Finding[] {
+  return moves(context, from, to, positions, { chords: true, leaps: false, resolution: false });
 }
 
 // ---------------------------------------------------------------- the whole exercise
@@ -336,8 +374,15 @@ export function cadenceFindings(context: HarmonyContext, penultimate: Bar, last:
   return found;
 }
 
+/** Which level of Armonia an exercise is judged at. */
+export interface HarmonyOptions {
+  /** Fioriture: a beat may hold quavers and ties, read with `harmonyOrnaments.ts`. Off (the default) = one note per beat, as always. */
+  readonly ornaments?: boolean;
+}
+
 /** The findings of the whole exercise: chords, moves and the cadence. With a metre every slot is a beat (the last the whole final bar). */
-export function checkHarmony(exercise: Exercise): Violation[] {
+export function checkHarmony(exercise: Exercise, options: HarmonyOptions = {}): Violation[] {
+  if (options.ornaments) return checkHarmonyOrnaments(exercise);
   const bars = barsOf(exercise);
   if (!bars || !harmonyScale(exercise.tonality)) return [];
   const context = contextOf(exercise.tonality, givenVoiceOf(exercise));
@@ -365,15 +410,18 @@ export function checkHarmony(exercise: Exercise): Violation[] {
  * below 40% costs up to 15), without the share of imperfect consonances, which means nothing in chords (decided on the owner's
  * delegation, to be reviewed).
  */
-export function scoreHarmony(exercise: Exercise, violations: readonly Violation[]): Score {
-  const { breakdown } = scoreExercise(exercise, violations);
+export function scoreHarmony(exercise: Exercise, violations: readonly Violation[], options: HarmonyOptions = {}): Score {
+  // with decorations the contrary motion is that of the skeleton (one note per beat), so they neither help nor hurt it
+  const basis = options.ornaments ? skeletonExercise(exercise) ?? exercise : exercise;
+  const { breakdown } = scoreExercise(basis, violations);
   const total = breakdown.errorPenalty + breakdown.suggestionPenalty + breakdown.contraryPenalty;
   const score = Math.max(0, Math.round(100 - total));
   return { score, passed: score >= SCORING.passMark, breakdown: { ...breakdown, imperfectPenalty: 0 } };
 }
 
 /** The chords of an exercise as roman numerals: "I – IV – V6 – I". */
-export function analysisLine(exercise: Exercise): string {
+export function analysisLine(exercise: Exercise, options: HarmonyOptions = {}): string {
+  if (options.ornaments) return ornamentAnalysisLine(exercise);
   const bars = barsOf(exercise);
   if (!bars) return '';
   const context = contextOf(exercise.tonality, givenVoiceOf(exercise));

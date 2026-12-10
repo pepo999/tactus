@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { alreadyRecorded, appendEntry, dailyMeans, hashText, initialCounterpointChoice, parseCounterpointChoice, MAX_ENTRIES, parseLog, recentSummary, weakSpots, type ProgressEntry } from './progress';
+import { alreadyRecorded, appendEntry, dailyMeans, entriesOf, familyOf, hashText, initialCounterpointChoice, parseCounterpointChoice, MAX_ENTRIES, parseLog, recentSummary, weakSpots, type ProgressEntry } from './progress';
 
 const entry = (over: Partial<ProgressEntry> = {}): ProgressEntry => ({
   t: new Date(2026, 0, 5, 10).getTime(), skill: 'counterpoint:1:2', score: 80, passed: true, items: [], errors: [], exercise: 'a', ...over,
@@ -103,5 +103,15 @@ describe('the counterpoint card choice', () => {
     for (const bad of [undefined, null, 'x', { ...choice(1), species: '6' }, { ...choice(1), voices: 2 }, { ...choice(1), family: 'canon' }, { ...choice(1), t: 'now' }, { ...choice(1), t: Infinity }]) {
       expect(parseCounterpointChoice(bad)).toBeUndefined();
     }
+  });
+});
+
+describe('the decorated level of Armonia', () => {
+  const e = (skill: string, errors: string[] = []) => ({ t: 1, skill, score: 50, passed: false, items: [], errors, exercise: 'x' });
+  it('has its own skill, in the same family as plain Armonia, so the weak spots are shared', () => {
+    expect(familyOf('harmony:ornaments')).toBe('harmony');
+    const log = [e('harmony', ['unexplainedNote']), e('harmony:ornaments', ['unexplainedNote']), e('harmony:ornaments', ['unexplainedNote'])];
+    expect(weakSpots(log).map((spot) => [spot.family, spot.tag, spot.count])).toEqual([['harmony', 'unexplainedNote', 3]]);
+    expect(entriesOf(log, 'harmony')).toHaveLength(1);
   });
 });

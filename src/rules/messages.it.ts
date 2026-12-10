@@ -5,7 +5,10 @@
 import type { Quality } from '../core';
 import type { RuleId, Violation } from './types';
 
-const where = (v: Violation): string => (Number(v.params.beat) > 0 ? `Battuta ${v.params.bar}, movimento ${v.params.beat}` : `Battuta ${v.params.bar}`);
+const where = (v: Violation): string => {
+  const place = Number(v.params.beat) > 0 ? `Battuta ${v.params.bar}, movimento ${v.params.beat}` : `Battuta ${v.params.bar}`;
+  return v.params.half === 2 ? `${place}, seconda croma` : place;
+};
 
 const NUMBER_NAMES: Record<number, string> = {
   1: 'unisono',
@@ -310,6 +313,27 @@ const MESSAGES: Record<RuleId, (violation: Violation) => string> = {
   diminishedRoot: (v) => `${where(v)}: accordo diminuito in stato fondamentale; di solito si usa in primo rivolto.`,
   innerLeap: (v) => `${where(v)}: ${voiceName(v.params.voice)} salta più di una quinta; le voci interne dovrebbero muoversi con dolcezza.`,
   harmonyRepeatedOverBar: (v) => `${where(v)}: lo stesso accordo sull’ultimo movimento e sul primo della battuta sembra un solo accordo tenuto oltre la stanghetta. Cambia accordo o posizione delle note.`,
+  // harmony with decorations
+  unexplainedNote: (v) =>
+    v.params.reason === 'chromatic'
+      ? `${where(v)}: una nota di ${voiceName(v.params.voice)} è cromatica; in questo livello le note estranee all’accordo devono appartenere alla tonalità.`
+      : v.params.reason === 'delayed'
+      ? `${where(v)}: il ritardo di ${voiceName(v.params.voice)} si risolve su un accordo diverso; deve risolversi sullo stesso accordo, nel movimento seguente.`
+      : `${where(v)}: una nota di ${voiceName(v.params.voice)} non è né una nota dell’accordo né una nota estranea ammessa (nota di passaggio, volta, ritardo, appoggiatura, anticipazione, scappata).`,
+  suspensionPreparation: (v) => `${where(v)}: il ritardo di ${voiceName(v.params.voice)} non è preparato: la nota deve essere una nota dell’accordo precedente e poi legata.`,
+  suspensionResolution: (v) => `${where(v)}: il ritardo di ${voiceName(v.params.voice)} deve risolversi scendendo di grado.`,
+  suspensionDoubledResolution: (v) => `${where(v)}: la nota di risoluzione del ritardo di ${voiceName(v.params.voice)} suona già in un’altra voce; si evita di raddoppiarla (solo la nona sul basso fa eccezione).`,
+  suspensionShortPreparation: (v) => `${where(v)}: la preparazione del ritardo di ${voiceName(v.params.voice)} è più breve della dissonanza; meglio che sia lunga almeno quanto essa.`,
+  accentedDoubledResolution: (v) => `${where(v)}: la nota estranea di ${voiceName(v.params.voice)} si risolve su una nota che suona già in un’altra voce; meglio evitarlo.`,
+  retardation: (v) => `${where(v)}: ritardo ascendente della sensibile in ${voiceName(v.params.voice)} (sale alla tonica): accettato, ma meno comune del ritardo discendente.`,
+  appoggiatura: (v) => `${where(v)}: appoggiatura in ${voiceName(v.params.voice)}: accettata; alcuni trattati la evitano nelle esercitazioni a quattro voci.`,
+  anticipationByLeap: (v) => `${where(v)}: anticipazione in ${voiceName(v.params.voice)} raggiunta per salto; di solito si raggiunge per grado.`,
+  unaccentedAppoggiatura: (v) => `${where(v)}: appoggiatura non accentata in ${voiceName(v.params.voice)} (salto verso la nota estranea, poi grado); meglio preferire note di passaggio o volte.`,
+  minorPassingSpelling: (v) => `${where(v)}: in minore la nota di passaggio sale con la sesta e la settima alzate e scende con quelle naturali.`,
+  clashingOrnaments: (v) => `${where(v)}: due note estranee insieme (${voiceName(v.params.voice)} e ${voiceName(v.params.voice2)}) formano una dissonanza tra loro; meglio muoverle a distanza di terza o di sesta.`,
+  busyBeat: (v) => `${where(v)}: tutte e tre le voci scritte hanno una croma sullo stesso movimento; meglio alternare le fioriture tra le voci.`,
+  leadingToneTransferred: (v) => `${where(v)}: la sensibile di ${voiceName(v.params.voice)} passa a un’altra nota dello stesso accordo prima di risolvere: accettato, la risoluzione è affidata a un’altra voce.`,
+  noOrnaments: () => 'Nessuna fioritura usata: la risposta è corretta così, il livello delle fioriture non è stato usato.',
   canonStructure: (v) =>
     v.params.reason === 'layout'
       ? 'Le impostazioni del canone non sono valide (battute, entrata o coda).'

@@ -36,6 +36,8 @@ export interface SavedEditor {
   readonly keepRegister?: boolean;
   /** Tonal exercises only (it changes what the fifth species allows); absent = modal, as in every older save. */
   readonly style?: 'tonal';
+  /** Armonia with decorations ("Fioriture"); absent = off, as in every older save. */
+  readonly ornaments?: true;
   readonly tonality: Tonality;
   readonly source: Source;
   /** Harmony with real measures: one chord per beat (see `core/timeSignature.ts`); absent in every other exercise. */
@@ -53,6 +55,7 @@ export function serializeEditor(state: EditorState): SavedEditor {
     active: state.active,
     ...(state.keepRegister ? { keepRegister: true } : {}),
     ...(state.style === 'tonal' ? { style: 'tonal' as const } : {}),
+    ...(state.ornaments ? { ornaments: true as const } : {}),
     tonality: state.cantus.tonality,
     source: state.cantus.source,
     ...(state.cantus.metre ? { metre: state.cantus.metre } : {}),
@@ -75,6 +78,8 @@ export function pitchOf(value: unknown): Pitch | undefined {
 function pitchClassOk(value: unknown): boolean {
   return isObject(value) && isInt(value.step, 0, 6) && isInt(value.alter, -1, 1);
 }
+
+const samePitch = (a: Pitch, b: Pitch): boolean => a.step === b.step && a.alter === b.alter && a.octave === b.octave;
 
 const MODES = ['dorian', 'phrygian', 'lydian', 'mixolydian', 'aeolian', 'ionian'];
 
@@ -140,16 +145,20 @@ export function parseEditorState(data: unknown): EditorState | undefined {
     const active = data.active === undefined ? undefined : isInt(data.active, 0, voices - 1) && data.active !== cantusVoice ? data.active : null;
     if (active === null) return undefined;
     if (data.style !== undefined && data.style !== 'tonal') return undefined;
+    if (data.ornaments !== undefined && data.ornaments !== true) return undefined;
+    const ornaments = data.ornaments === true;
     const tonality = tonalityOf(data.tonality);
     const source = sourceOf(data.source);
     const metre = data.metre === undefined ? undefined : parseMetre(data.metre);
     if (data.metre !== undefined && !metre) return undefined;
     const events = cantusOf(data.cantus, metre);
     if (!tonality || !source || !events) return undefined;
+    // decorations exist only in Armonia: four voices, first species, real measures
+    if (ornaments && (!metre || voices !== 4 || species !== 1)) return undefined;
     const cantus = exercise({ tonality, voices: [cantusFirmus(events)], source, ...(metre ? { metre } : {}) });
 
     // the cells must be the shape the editor makes for this species, or (species 5) bars of plain values filling the bar
-    const template = createEditor(cantus, species as Species, { voices: voices as 2 | 3 | 4, cantusVoice, ...(active === undefined ? {} : { active }), ...(data.keepRegister === true ? { keepRegister: true } : {}), ...(data.style === 'tonal' ? { style: 'tonal' as const } : {}) });
+    const template = createEditor(cantus, species as Species, { voices: voices as 2 | 3 | 4, cantusVoice, ...(active === undefined ? {} : { active }), ...(data.keepRegister === true ? { keepRegister: true } : {}), ...(data.style === 'tonal' ? { style: 'tonal' as const } : {}), ...(ornaments ? { ornaments: true as const } : {}) });
     if (!Array.isArray(data.tracks) || data.tracks.length !== template.tracks.length) return undefined;
     const tracks = data.tracks.map((track, trackIndex) => {
       if (!Array.isArray(track) || track.length !== events.length) throw new RangeError('bars');
@@ -166,10 +175,25 @@ export function parseEditorState(data: unknown): EditorState | undefined {
         const sum = lengths.reduce((a, b) => a + b, 0);
         // only the active voice of the fifth species chooses its note values: the others are semibreves
         const chooses = species === 5 && counterpointVoices(template)[trackIndex] === template.active;
-        if (chooses ? sum !== 8 : lengths.join() !== fixed.join()) throw new RangeError('bar');
+        // decorations: a beat is one crotchet or two quavers (the final bar is as the template makes it)
+        const decorated = ornaments && barIndex < events.length - 1;
+        if (decorated ? !['2', '1,1'].includes(lengths.join()) : chooses ? sum !== 8 : lengths.join() !== fixed.join()) throw new RangeError('bar');
+        if (ornaments && cells.some((cell) => cell.content.kind === 'rest')) throw new RangeError('rest');
         return cells;
       });
     });
+    // a tie joins the last cell of a beat to a note of the same pitch at the start of the next beat, and only there
+    if (ornaments) {
+      for (const track of tracks) {
+        track.forEach((cells, barIndex) =>
+          cells.forEach((cell, cellIndex) => {
+            if (cell.content.kind !== 'note' || !cell.content.tiedToNext) return;
+            const next = cellIndex === cells.length - 1 ? track[barIndex + 1]?.[0]?.content : undefined;
+            if (next?.kind !== 'note' || !samePitch(cell.content.pitch, next.pitch)) throw new RangeError('tie');
+          }),
+        );
+      }
+    }
     const state: EditorState = { ...template, tracks };
     // the pure functions the screen uses must all work on it
     for (let voice = 0; voice < voices; voice++) if (voice !== cantusVoice) notationEvents(state, voice);

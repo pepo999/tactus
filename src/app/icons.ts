@@ -19,6 +19,11 @@ export type IconName =
   | 'arrowLeft'
   | 'chart'
   | 'fork'
+  | 'piano'
+  | 'lock'
+  | 'unlock'
+  | 'fullscreen'
+  | 'fullscreenExit'
   | 'play'
   | 'playPart'
   | 'pause'
@@ -109,6 +114,12 @@ const DRAWINGS: Readonly<Record<IconName, () => string>> = {
     `<ellipse cx="9" cy="18" rx="4.6" ry="3.1" transform="rotate(-22 9 18)" fill="currentColor"/><path d="M13.2 16.6V3c0 4.5 6 5.5 6 11"/>`,
   // a tuning fork: two prongs joined at the bottom, and the handle
   fork: () => `<path d="M8 3v9a4 4 0 0 0 8 0V3M12 16v5"/>`,
+  // a piano keyboard: the frame, three white keys and two black ones
+  piano: () => `<rect x="3" y="5" width="18" height="14" rx="1.500"/><path d="M9 12v7M15 12v7"/><rect x="7" y="5" width="3.200" height="7" fill="currentColor"/><rect x="13.800" y="5" width="3.200" height="7" fill="currentColor"/>`,
+  lock: () => `<rect x="5" y="11" width="14" height="9.500" rx="1.500"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/>`,
+  unlock: () => `<rect x="5" y="11" width="14" height="9.500" rx="1.500"/><path d="M8 11V8a4 4 0 0 1 7.600-1.700"/>`,
+  fullscreen: () => `<path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/>`,
+  fullscreenExit: () => `<path d="M9 4v5H4M15 4v5h5M20 15h-5v5M4 15h5v5"/>`,
   chart: () => `<path d="M3.5 20.5h17M5 16.5l4.5-5 4 3.5 6-8"/><circle cx="5" cy="16.5" r="1" fill="currentColor"/><circle cx="9.5" cy="11.5" r="1" fill="currentColor"/><circle cx="13.5" cy="15" r="1" fill="currentColor"/><circle cx="19.5" cy="7" r="1" fill="currentColor"/>`,
   play: () => `<path d="M7 4.5 20 12 7 19.5Z" fill="currentColor"/>`,
   // an outlined triangle with its lower half filled: only part of the music is played

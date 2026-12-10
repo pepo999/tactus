@@ -348,6 +348,9 @@ input[type='range'] {
 .values > span {
   grid-column: 1 / -1;
 }
+.values.two {
+  grid-template-columns: repeat(2, 1fr);
+}
 .tool.active {
   background: var(--accent);
   color: var(--accent-text);
@@ -358,6 +361,25 @@ input[type='range'] {
 }
 .row.wide select {
   grid-column: auto;
+}
+.row.stack {
+  grid-template-columns: 1fr;
+  gap: 0.25rem;
+}
+.row.stack select {
+  min-width: 0;
+}
+.pair {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.5rem;
+}
+.pair select {
+  min-width: 6rem;
+  text-overflow: clip;
+}
+.under-tools {
+  margin: 0.25rem 0 0.75rem;
 }
 details summary {
   cursor: pointer;
@@ -1292,3 +1314,35 @@ details[open] > summary {
 .menu-choose {
   margin: 1rem 0 0.8rem;
 }
+
+/* ---- the keyboard ("Tastiera") */
+.kb-screen { display: flex; flex-direction: column; gap: 0.5rem; }
+.kb-actions { display: flex; gap: 0.4rem; margin-left: auto; }
+.kb-button { display: inline-flex; align-items: center; justify-content: center; }
+.kb-range { height: 1.4rem; touch-action: none; user-select: none; border: 1px solid var(--border); border-radius: var(--radius); overflow: hidden; }
+.kb-range-svg { width: 100%; height: 100%; display: block; }
+.rk-white { fill: var(--surface); stroke: var(--border); stroke-width: 0.05; }
+.rk-black { fill: var(--text); }
+.rk-frame { fill: var(--accent); fill-opacity: 0.25; stroke: var(--accent); stroke-width: 0.25; }
+.kb-keys {
+  --key-white: #f7f5ef; --key-black: #161616; --key-white-text: #161616; --key-black-text: #f7f5ef; --key-down: color-mix(in srgb, var(--accent) 55%, var(--key-white));
+  position: relative; height: max(40vh, calc(100dvh - 11rem)); overflow: hidden; touch-action: none; user-select: none; -webkit-user-select: none; border-radius: var(--radius);
+}
+.kb-keys[data-colors='inverted'] { --key-white: #161616; --key-black: #f7f5ef; --key-white-text: #f7f5ef; --key-black-text: #161616; --key-down: color-mix(in srgb, var(--accent) 55%, var(--key-white)); }
+.kb-keys[data-colors='theme'] { --key-white: var(--surface); --key-black: var(--accent); --key-white-text: var(--text); --key-black-text: var(--accent-text, #fff); --key-down: color-mix(in srgb, var(--text) 25%, var(--key-white)); }
+.kb-key { position: absolute; box-sizing: border-box; border: 1px solid var(--border); display: flex; align-items: flex-end; justify-content: center; }
+.kb-key.white { background: var(--key-white); color: var(--key-white-text); z-index: 1; }
+.kb-key.black { background: var(--key-black); color: var(--key-black-text); z-index: 2; border-radius: 0 0 3px 3px; }
+.kb-key.down { background: var(--key-down); }
+.kb-name { font-size: 0.7rem; padding-bottom: 0.3rem; pointer-events: none; }
+.kb-key.black .kb-name { font-size: 0.6rem; }
+.kb-sheet { position: fixed; left: 0; right: 0; bottom: 0; z-index: 60; background: var(--surface); border-top: 1px solid var(--border); border-radius: var(--radius) var(--radius) 0 0; padding: 0.75rem 1rem 1rem; max-height: 70dvh; overflow: auto; box-shadow: 0 -4px 18px rgba(0, 0, 0, 0.25); }
+.kb-sheet[hidden] { display: none; }
+.kb-fs-buttons { display: none; }
+.kb-turn { text-align: center; }
+.kb-screen.kb-full { position: fixed; inset: 0; z-index: 50; height: 100dvh; padding: 0; gap: 0; background: var(--bg, #000); }
+.kb-screen.kb-full > header, .kb-screen.kb-full > .kb-range { display: none; }
+.kb-screen.kb-full .kb-keys { height: 100dvh; border-radius: 0; }
+.kb-screen.kb-full .kb-fs-buttons { display: flex; justify-content: space-between; position: absolute; top: 0.5rem; left: 0.5rem; right: 0.5rem; z-index: 55; pointer-events: none; }
+.kb-fs-buttons .kb-button { pointer-events: auto; opacity: 0.7; }
+.kb-screen.kb-full .kb-turn { position: absolute; top: 3rem; left: 0; right: 0; z-index: 55; }

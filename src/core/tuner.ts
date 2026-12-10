@@ -3,7 +3,7 @@
  * note and how many cents off it is for any reference A4, a smoother for the readings and the settings of the "colours" mode (one
  * colour for each of the twelve notes). Only the microphone and the screen are in `app/`.
  */
-import { DEFAULT_TUNING, frequencyOf } from './tuning';
+import { DEFAULT_TUNING, temperedFrequency } from './tuning';
 
 export interface PitchReading {
   /** The frequency in Hz. */
@@ -82,17 +82,24 @@ export interface NoteReading {
   readonly targetHz: number;
 }
 
-/** The nearest note to a frequency and its distance in cents, in equal temperament with A4 at `a4` Hz. */
-export function noteOfFrequency(frequency: number, a4: number = DEFAULT_TUNING): NoteReading {
+const ZERO12: readonly number[] = new Array<number>(12).fill(0);
+
+/**
+ * The nearest note to a frequency and its distance in cents, with A4 at `a4` Hz. `deviations` are the twelve cents by pitch class
+ * of a temperament (equal temperament: all 0): the target of each note is its tempered frequency, and the nearest of the three
+ * candidate notes around the frequency wins.
+ */
+export function noteOfFrequency(frequency: number, a4: number = DEFAULT_TUNING, deviations: readonly number[] = ZERO12): NoteReading {
   const exact = 69 + 12 * Math.log2(frequency / a4);
-  const midi = Math.round(exact);
-  return {
-    midi,
-    pitchClass: ((midi % 12) + 12) % 12,
-    octave: Math.floor(midi / 12) - 1,
-    cents: (exact - midi) * 100,
-    targetHz: frequencyOf(midi, a4),
-  };
+  const rounded = Math.round(exact);
+  let best: NoteReading | undefined;
+  for (const midi of [rounded - 1, rounded, rounded + 1]) {
+    const pitchClass = ((midi % 12) + 12) % 12;
+    const targetHz = temperedFrequency(midi, a4, deviations[pitchClass] ?? 0);
+    const cents = 1200 * Math.log2(frequency / targetHz);
+    if (!best || Math.abs(cents) < Math.abs(best.cents)) best = { midi, pitchClass, octave: Math.floor(midi / 12) - 1, cents, targetHz };
+  }
+  return best as NoteReading;
 }
 
 /** The names of the twelve notes with sharps, by letter. */

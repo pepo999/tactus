@@ -10,8 +10,12 @@ import type { Screen } from '../context';
 import { h } from '../dom';
 import { icon } from '../icons';
 import { buildNotation, metreOptions } from '../notation/model';
+import { markKey } from '../notation/render';
+import { checkHarmony } from '../../rules';
+import { it } from '../strings.it';
+import { ornamentExamples } from '../theory/ornamentExamples';
 import { createNotationView } from '../notation/view';
-import { SCORE_RULES, THEORY_IT, THEORY_LABELS, THEORY_MULTI_IT, THEORY_MULTI_SPECIES2_IT, THEORY_MULTI_SPECIES3_IT, THEORY_MULTI_SPECIES4_IT, THEORY_MULTI_SPECIES5_IT, THEORY_HARMONY_IT, THEORY_CANON_IT, THEORY_CANON_FAMILIES, THEORY_TONAL_IT, THEORY_TONAL_MULTI_IT, THEORY_TONAL_MULTI_SPECIES2_IT, THEORY_TONAL_MULTI_SPECIES3_IT, THEORY_TONAL_MULTI_SPECIES4_IT, THEORY_TONAL_MULTI_SPECIES5_IT } from '../theory/content.it';
+import { SCORE_RULES, THEORY_IT, THEORY_LABELS, THEORY_MULTI_IT, THEORY_MULTI_SPECIES2_IT, THEORY_MULTI_SPECIES3_IT, THEORY_MULTI_SPECIES4_IT, THEORY_MULTI_SPECIES5_IT, THEORY_HARMONY_IT, THEORY_HARMONY_ORNAMENTS_IT, THEORY_CANON_IT, THEORY_CANON_FAMILIES, THEORY_TONAL_IT, THEORY_TONAL_MULTI_IT, THEORY_TONAL_MULTI_SPECIES2_IT, THEORY_TONAL_MULTI_SPECIES3_IT, THEORY_TONAL_MULTI_SPECIES4_IT, THEORY_TONAL_MULTI_SPECIES5_IT } from '../theory/content.it';
 import { CANON_FAMILIES, captionOf, examplesFor, type TheoryExample } from '../theory/examples';
 import { runInWorker } from '../solverClient';
 
@@ -62,9 +66,21 @@ export function theoryScreen(species: Species, voices: 2 | 3 | 4 = 2, style: Cou
 }
 
 /** The rules of the harmony exercise, with an example the solver writes over the melody being worked on. */
-export function harmonyTheoryScreen(melody: HarmonyMelody): Screen {
+export function harmonyTheoryScreen(melody: HarmonyMelody, ornaments = false): Screen {
   return (context) => {
-    const theory = THEORY_HARMONY_IT;
+    const theory = ornaments ? { ...THEORY_HARMONY_ORNAMENTS_IT, sections: [...THEORY_HARMONY_IT.sections, ...THEORY_HARMONY_ORNAMENTS_IT.sections] } : THEORY_HARMONY_IT;
+    // the decorations page also shows three little exercises written by hand (plain, decorated, one wrong note), judged by the real checker
+    const handmade = (): HTMLElement[] => {
+      const examples = ornamentExamples();
+      const errorColor = getComputedStyle(document.documentElement).getPropertyValue('--error').trim();
+      return ([['plain', examples.plain, false], ['decorated', examples.decorated, true], ['wrong', examples.wrong, true]] as const).map(([name, exercise, on]) => {
+        const view = createNotationView(undefined, () => 'full');
+        const marks = new Map<string, string>();
+        if (name === 'wrong') for (const found of checkHarmony(exercise, { ornaments: on })) if (found.severity === 'error') for (const ref of found.notes) marks.set(markKey(ref.voiceIndex, ref.eventIndex), errorColor);
+        view.show(buildNotation(exercise.voices, exercise.tonality, exercise.metre ? metreOptions(exercise.metre) : undefined), marks);
+        return h('section', { class: 'card' }, view.element, h('p', { class: 'muted small' }, it.harmony.ornamentExamples[name]));
+      });
+    };
     const pending = h('section', { class: 'card' }, h('div', { class: 'spinner' }), h('p', { class: 'muted small' }, THEORY_LABELS.building));
     runInWorker({ kind: 'harmonySolution', melody, seed: 1 }).then(
       (found) => {
@@ -89,6 +105,7 @@ export function harmonyTheoryScreen(melody: HarmonyMelody): Screen {
         h('section', { class: 'card' }, h('h2', {}, section.heading), h('ul', {}, ...section.items.map((item) => h('li', {}, item)))),
       ),
       h('h2', { class: 'page-heading' }, THEORY_LABELS.examples),
+      ...(ornaments ? handmade() : []),
       pending,
     );
   };

@@ -50,6 +50,7 @@ import { buildNotation, type NotationSource } from '../notation/model';
 import { markKey } from '../notation/render';
 import { createNotationView } from '../notation/view';
 import { it } from '../strings.it';
+import { tempered } from '../temper';
 import { violationMessage } from '../violationText';
 import { samePitchClass, tonicsFor } from '../tonalityChoice';
 import { playbackTempo, tempoControl, tempoUnitAccess } from '../tempoControl';
@@ -105,9 +106,7 @@ export const canonScreen: Screen = (context) => {
   const view = createNotationView(() => updateOverlay(), () => context.settings().sheetView);
   const player = createPlayer(view, () => updateControls(), () => context.settings().playhead);
   const overlay = h('div', { class: 'overlay' });
-  const sourceLine = h('p', { class: 'muted small' });
   const result = h('section', { class: 'card', hidden: '' });
-  const statusLine = h('p', { class: 'muted small', role: 'status' });
   const issueLine = h('p', { class: 'muted small', role: 'status', hidden: '' });
   const message = h('p', { class: 'muted small', role: 'status', hidden: '' });
   const say = (text?: string): void => {
@@ -166,10 +165,7 @@ export const canonScreen: Screen = (context) => {
   function redraw(): void {
     if (selected && !cellAt(state, selected)) selected = undefined;
     saveCanonWork(localStorage, state);
-    view.show(buildNotation(sources(), state.tonality), marks());
-    const { leader, follower } = it.canon;
-    const higher = staffOfVoice(state.spec, 'leader') === 0 ? `${leader} / ${follower}` : `${follower} / ${leader}`;
-    sourceLine.textContent = `${higher} · ${it.exercise.source}: ${it.exercise.generated}, ${it.exercise.seed} ${state.seed}`;
+    view.show(buildNotation(sources(), state.tonality, { numberMeasures: true }), marks());
     updateOverlay();
     updateControls();
     renderResult();
@@ -264,7 +260,7 @@ export const canonScreen: Screen = (context) => {
       icon(VALUE_ICONS[units]),
     ),
   );
-  const valueRow = h('div', { class: 'values', hidden: '' }, h('span', { class: 'muted small' }, it.exercise.value), ...valueButtons);
+  const valueRow = h('div', { class: 'values', hidden: '', role: 'group', 'aria-label': it.exercise.value }, ...valueButtons);
 
   function updateControls(): void {
     const bar = toolbarFor(state, selected);
@@ -283,7 +279,6 @@ export const canonScreen: Screen = (context) => {
       button.disabled = selected ? !canSetValue(state, selected, units) : false;
     });
     checkButton.disabled = !canCheck(state);
-    statusLine.textContent = it.canon.hint;
     issueLine.textContent = state.issue ? it.canon.errors[state.issue.error] : '';
     issueLine.hidden = !state.issue;
     const status = player.state();
@@ -298,13 +293,13 @@ export const canonScreen: Screen = (context) => {
   function previewSelected(): void {
     if (!selected || playing) return;
     const content = cellAt(state, selected)?.content;
-    if (content?.kind === 'note') void playNotes([{ voiceIndex: 0, midi: midi(content.pitch), startSeconds: 0, durationSeconds: PREVIEW_SECONDS }], context.settings().sound);
+    if (content?.kind === 'note') void playNotes(tempered(context, [{ voiceIndex: 0, midi: midi(content.pitch), pitch: content.pitch, startSeconds: 0, durationSeconds: PREVIEW_SECONDS }], state.tonality), context.settings().sound);
   }
 
   function play(leaderOnly: boolean): void {
     const { voices, indexes } = playbackVoices(state, leaderOnly);
     const tempo = playbackTempo(context, 'canon');
-    player.play({ mode: leaderOnly ? 'leader' : 'all', notes: toSeconds(playbackEvents(voices, indexes), tempo), sequences: voices, tempo }, context.settings().sound);
+    player.play({ mode: leaderOnly ? 'leader' : 'all', notes: tempered(context, toSeconds(playbackEvents(voices, indexes), tempo), state.tonality), sequences: voices, tempo }, context.settings().sound);
   }
   const playAll = transportButton('play', it.exercise.play, () => play(false));
   const playLeader = transportButton('playPart', it.canon.playLeader, () => play(true));
@@ -386,7 +381,7 @@ export const canonScreen: Screen = (context) => {
       if (state.spec.level === 'florid') selected = nextEmptyCell(next, ref) ?? ref;
       updateOverlay();
       updateControls();
-      if (placed?.kind === 'note' && !playing) void playNotes([{ voiceIndex: 0, midi: midi(placed.pitch), startSeconds: 0, durationSeconds: PREVIEW_SECONDS }], context.settings().sound);
+      if (placed?.kind === 'note' && !playing) void playNotes(tempered(context, [{ voiceIndex: 0, midi: midi(placed.pitch), pitch: placed.pitch, startSeconds: 0, durationSeconds: PREVIEW_SECONDS }], state.tonality), context.settings().sound);
       return;
     }
     selected = undefined;
@@ -395,7 +390,7 @@ export const canonScreen: Screen = (context) => {
   });
 
   // ---- the setup
-  const row = (label: string | HTMLElement, control: HTMLElement) => h('label', { class: 'row wide' }, typeof label === 'string' ? h('span', {}, label) : label, control);
+  const row = (label: string | HTMLElement, control: HTMLElement) => h('label', { class: 'row wide stack' }, typeof label === 'string' ? h('span', {}, label) : label, control);
   const fieldSelects = new Map<ChoiceField, HTMLSelectElement>();
   const placeLabel = h('span', {}, it.canon.place);
 
@@ -481,7 +476,7 @@ export const canonScreen: Screen = (context) => {
     row(it.canon.delay, choiceSelect('delay')),
     row(it.canon.bars, choiceSelect('bars')),
     row(it.canon.coda, choiceSelect('coda')),
-    row(it.canon.tonality, h('span', { class: 'row' }, scaleSelect, tonicSelect)),
+    row(it.canon.tonality, h('span', { class: 'pair' }, scaleSelect, tonicSelect)),
   );
   scaleSelect.replaceChildren(option('major', it.canon.major), option('minor', it.canon.minor));
   syncSetup();
@@ -489,8 +484,9 @@ export const canonScreen: Screen = (context) => {
   redraw();
   body.append(
     setupCard,
-    h('section', { class: 'card' }, h('div', { class: 'sheet' }, view.mount(overlay, player.playhead)), sourceLine, statusLine, issueLine),
+    h('section', { class: 'card' }, h('div', { class: 'sheet' }, view.mount(overlay, player.playhead))),
     h('section', { class: 'card' }, h('div', { class: 'tools' }, up, down, sharp, natural, flat, tieButton, clearButton, clearAllButton, undoButton, redoButton), valueRow),
+    issueLine,
     h('div', { class: 'play-row' }, h('div', { class: 'chips play' }, playAll, playLeader, pauseButton, stopButton), tempoControl(context, 'tempo', false, tempoUnitAccess(context, () => 'canon'))),
     h('div', { class: 'actions' }, checkButton),
     message,

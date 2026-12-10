@@ -6,6 +6,7 @@
 import * as Tone from 'tone';
 import {
   frequencyOf,
+  temperedFrequency,
   DEFAULT_TUNING,
   HEADROOM_DB,
   overlapDb,
@@ -27,6 +28,7 @@ import {
   type Waveform,
 } from '../core';
 import { LATENCY_HINTS, loadSettings } from './settings';
+import { createVoiceTable, heldKeys, release, take, type VoiceTable } from './keyboard/voices';
 
 /** The oscillators: each a polyphonic synth with its own waveform and envelope, all going through the limiter. */
 interface Instrument {
@@ -53,9 +55,11 @@ const SHORT_LOOK_AHEAD = 0.1;
  * Every Tone node belongs to the context that was current when it was made, so each engine keeps its own synths, limiter and
  * transport; `use` makes one of them the current one before anything is built or scheduled.
  */
-type EngineKind = 'music' | 'live' | 'preview';
+type EngineKind = 'music' | 'live' | 'preview' | 'keys';
 /** 'preview': the notes the user taps while writing, a test note, an interval question: the usual 'playback' buffer (the 'interactive' one crackled on the phone) but almost no look-ahead or lead-in. */
 const PREVIEW_LOOK_AHEAD = 0.02;
+
+/** 'keys': the keyboard's "fast response" option: the small 'interactive' output buffer (it may crackle on some phones, the owner decides after trying it). */
 
 interface Engine {
   readonly kind: EngineKind;
@@ -71,6 +75,8 @@ interface Engine {
   /** Where the click players and the rhythm clicks join, before `clickLimiter`: it carries the master volume. */
   clickGain: Tone.Gain | undefined;
   readonly clickPlayers: Map<MetronomeVoice, ClickPlayer>;
+  /** The keyboard's own voices (monophonic synths addressed by key), built by `keyboardOn`. */
+  keys: KeyPool | undefined;
   /** Where the score clock started: the audio time of the position `from` (seconds in the music). */
   scoreStart: { audioTime: number; from: number } | undefined;
   metronomeOn: boolean;
@@ -93,6 +99,7 @@ const LONG_PIECE_SECONDS = 2;
 function makeContext(kind: EngineKind): Tone.Context {
   if (kind === 'live') return new Tone.Context({ latencyHint: 'playback', lookAhead: SHORT_LOOK_AHEAD });
   if (kind === 'preview') return new Tone.Context({ latencyHint: 'playback', lookAhead: PREVIEW_LOOK_AHEAD });
+  if (kind === 'keys') return new Tone.Context({ latencyHint: 'interactive', lookAhead: PREVIEW_LOOK_AHEAD });
   const hint = chosenLatencyHint();
   // the look-ahead has to be longer than the output buffer
   return new Tone.Context({ latencyHint: hint as 'playback', lookAhead: typeof hint === 'number' ? hint + 0.15 : MUSIC_LOOK_AHEAD });
@@ -102,7 +109,7 @@ const engines: Partial<Record<EngineKind, Engine>> = {};
 function engine(kind: EngineKind): Engine {
   let found = engines[kind];
   if (!found) {
-    found = { kind, context: makeContext(kind), instrument: undefined, limiter: undefined, master: undefined, vibrato: undefined, clickSynth: undefined, clickLimiter: undefined, clickGain: undefined, clickPlayers: new Map(), scoreStart: undefined, metronomeOn: false };
+    found = { kind, context: makeContext(kind), instrument: undefined, limiter: undefined, master: undefined, vibrato: undefined, clickSynth: undefined, clickLimiter: undefined, clickGain: undefined, clickPlayers: new Map(), keys: undefined, scoreStart: undefined, metronomeOn: false };
     engines[kind] = found;
   }
   return found;
@@ -296,6 +303,7 @@ function applyTo(e: Engine, settings: SoundSettings): Sound {
     synth.volume.value = levelOf(o, onCount);
   });
   current.offsets = settings.oscillators.map((o) => ({ on: o.on, semitones: o.semitones, cents: o.cents }));
+  if (e.keys) refreshKeys(e.keys, settings);
   return {
     play(frequency, durationSeconds, time) {
       current.offsets.forEach((offset, index) => {
@@ -305,12 +313,106 @@ function applyTo(e: Engine, settings: SoundSettings): Sound {
   };
 }
 
+// ---------------------------------------------------------------- the keyboard
+
+/**
+ * The keyboard's voices (owner's requirement: a note sounds while the finger is down and is released when it lifts). For each
+ * oscillator, `KEY_VOICES` monophonic synths, joined to the engine's master gain (so the vibrato, the master volume and the limiter
+ * apply as for any note). They are built when the screen opens, never while sounding. The voice of a key is found by key
+ * (`keyboard/voices.ts`), not by frequency.
+ */
+const KEY_VOICES = 12;
+/** The level of the keyboard is the four-voice level (ten fingers with four oscillators lean on the limiter; to be heard on the phone). */
+const KEYBOARD_VOICES = 4;
+
+interface KeyPool {
+  readonly synths: Tone.Synth[][];
+  readonly applied: string[];
+  offsets: { on: boolean; semitones: number; cents: number }[];
+  readonly table: VoiceTable;
+}
+
+function buildKeys(e: Engine, settings: SoundSettings): KeyPool {
+  const master = e.master as Tone.Gain;
+  const synths = settings.oscillators.map((o) =>
+    Array.from({ length: KEY_VOICES }, () => {
+      const synth = new Tone.Synth({ oscillator: oscillatorFor(o.waveform), envelope: o.envelope });
+      synth.connect(master);
+      return synth;
+    }),
+  );
+  return { synths, applied: settings.oscillators.map((o) => JSON.stringify([o.waveform, o.envelope])), offsets: [], table: createVoiceTable(KEY_VOICES) };
+}
+
+/** Gives the sound settings to the pool, setting the waveform and envelope only when they changed (as for the PolySynths). */
+function refreshKeys(pool: KeyPool, settings: SoundSettings): void {
+  const onCount = settings.oscillators.filter((o) => o.on).length;
+  settings.oscillators.forEach((o, index) => {
+    const shape = JSON.stringify([o.waveform, o.envelope]);
+    const row = pool.synths[index] as Tone.Synth[];
+    if (pool.applied[index] !== shape) {
+      for (const synth of row) synth.set({ oscillator: oscillatorFor(o.waveform), envelope: o.envelope });
+      pool.applied[index] = shape;
+    }
+    for (const synth of row) synth.volume.value = levelOf(o, onCount);
+  });
+  pool.offsets = settings.oscillators.map((o) => ({ on: o.on, semitones: o.semitones, cents: o.cents }));
+}
+
+/** The engine the keyboard sounds on. */
+let keysEngine: Engine | undefined;
+
+/**
+ * Prepares the keyboard: makes the audio context ready (call it from a tap, for the browser's gesture rule), builds the voices once and
+ * sets the level. `fast` uses the small-buffer engine of the "fast response" option.
+ */
+export async function keyboardOn(settings: SoundSettings, fast = false): Promise<void> {
+  const e = await ready(fast ? 'keys' : 'preview');
+  if (keysEngine && keysEngine !== e) allKeysUp();
+  applyTo(e, settings);
+  e.keys ??= buildKeys(e, settings);
+  refreshKeys(e.keys, settings);
+  setVoices(KEYBOARD_VOICES);
+  keysEngine = e;
+}
+
+/** A key goes down: its note starts at once on every oscillator that is on and sounds until `keyUp`. `frequency` is the written note (tuning and temperament applied by the caller). */
+export function keyDown(key: number, frequency: number): void {
+  const e = keysEngine;
+  const pool = e?.keys;
+  if (!e || !pool) return;
+  const now = e.context.now();
+  keyUp(key); // a key that is already down (another finger) is released and struck again
+  const { voice } = take(pool.table, key);
+  pool.offsets.forEach((offset, index) => {
+    if (offset.on) pool.synths[index]?.[voice]?.triggerAttack(frequency * semitoneRatio(offset.semitones, offset.cents), now);
+  });
+}
+
+/** A key goes up: its voice plays its release. */
+export function keyUp(key: number): void {
+  const e = keysEngine;
+  const pool = e?.keys;
+  if (!e || !pool) return;
+  const voice = release(pool.table, key);
+  if (voice === undefined) return;
+  const now = e.context.now();
+  for (const row of pool.synths) row[voice]?.triggerRelease(now);
+}
+
+/** Releases every key (the page was hidden, the screen was left...). */
+export function allKeysUp(): void {
+  const pool = keysEngine?.keys;
+  if (!pool) return;
+  for (const key of heldKeys(pool.table)) keyUp(key);
+}
+
 /** Plays a short middle C so the user can hear the current settings. */
-export async function playTestNote(settings: SoundSettings): Promise<void> {
+export async function playTestNote(settings: SoundSettings, cents = 0): Promise<void> {
   await ready('preview');
   const sound = applySound(settings);
   setVoices(1);
-  sound.play(frequencyOf(60, tuning), 1);
+  sound.play(temperedFrequency(60, tuning, cents), 1);
 }
 
 /** Starts the playback this many seconds after the call, so the first notes are not clipped. */
@@ -340,7 +442,7 @@ export async function playNotes(notes: readonly TimedNote[], settings: SoundSett
     end = Math.max(end, finish);
     if (finish <= fromSeconds) continue; // already played before the point we start from
     const start = Math.max(timed.startSeconds, fromSeconds);
-    const frequency = frequencyOf(timed.midi, tuning);
+    const frequency = temperedFrequency(timed.midi, tuning, timed.cents ?? 0);
     transport.schedule((time) => sound.play(frequency, finish - start, time), leadIn + start - fromSeconds);
   }
   transport.schedule((time) => draw.schedule(() => onEnd?.(), time), leadIn + Math.max(0, end - fromSeconds) + 0.8);
@@ -535,6 +637,7 @@ export async function resetAudio(): Promise<void> {
   const old = everyEngine();
   for (const e of old) {
     for (const synth of e.instrument?.synths ?? []) synth.dispose();
+    for (const row of e.keys?.synths ?? []) for (const synth of row) synth.dispose();
     e.vibrato?.dispose();
     e.master?.dispose();
     e.limiter?.dispose();
@@ -546,6 +649,7 @@ export async function resetAudio(): Promise<void> {
   for (const kind of kinds) delete engines[kind];
   active = undefined;
   playing = undefined;
+  keysEngine = undefined;
   // the earphones need a moment to leave their call mode after the microphone is released
   await new Promise((done) => setTimeout(done, 700));
   use('live');
@@ -561,6 +665,7 @@ export async function resetAudio(): Promise<void> {
 
 /** Stops the playback in progress (on either engine) and silences the notes still sounding. */
 export function stopPlayback(): void {
+  allKeysUp();
   for (const e of everyEngine()) {
     e.metronomeOn = false;
     e.scoreStart = undefined;
