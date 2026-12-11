@@ -93,7 +93,7 @@ function toneNote(ctx: AudioContext, options: { limited: boolean; idle?: number;
   }
   const make = (): Tone.Synth => {
     const synth = new Tone.Synth({ context, oscillator: { type: 'triangle' }, envelope: { attack: FADE, decay: 0.1, sustain: 1, release: 0.05 } });
-    synth.volume.value = -16;
+    synth.volume.value = -16 - 10 * Math.log10(Math.max(1, (options.frequencies ?? [FREQUENCY]).length));
     synth.connect(master);
     return synth;
   };
@@ -120,8 +120,15 @@ function toneNote(ctx: AudioContext, options: { limited: boolean; idle?: number;
 }
 
 const CHORD = [261.63, 329.63, 392];
+/** A five-note chord, each note on four oscillators (one an octave and a half below: the owner's sound): 20 or 10 voices. */
+const FIVE = [261.63, 329.63, 392, 493.88, 587.33];
+const voices = (count: number): number[] => FIVE.flatMap((f) => [f, f * 1.0006, f * 0.9994, f / 4]).slice(0, count);
 
 const VARIANTS: readonly Variant[] = [
+  { id: 'P20', label: 'P20. TWENTY Tone synths at once (5 notes x 4 oscillators), as the keyboard', hint: 'playback', start: (c) => toneNote(c, { limited: true, frequencies: voices(20) }) },
+  { id: 'Q20', label: 'Q20. TWENTY plain native oscillators at once, no Tone', hint: 'playback', start: (c) => nativeNote(c, (n) => n, voices(20)) },
+  { id: 'P10', label: 'P10. TEN Tone synths at once', hint: 'playback', start: (c) => toneNote(c, { limited: true, frequencies: voices(10) }) },
+  { id: 'Q10', label: 'Q10. TEN plain native oscillators at once, no Tone', hint: 'playback', start: (c) => nativeNote(c, (n) => n, voices(10)) },
   { id: 'N2', label: 'N2. As N, but the Tone context made the way the app makes it (its own audio context)', hint: 'playback', start: (c) => toneNote(c, { limited: true, frequencies: CHORD, fresh: true }) },
   { id: 'N3', label: 'N3. As N2, plus four idle polyphonic synths (as the app engine)', hint: 'playback', start: (c) => toneNote(c, { limited: true, frequencies: CHORD, fresh: true, polySynths: 4 }) },
   { id: 'M', label: 'M. THREE plain oscillators (a C chord), no Tone', hint: 'playback', start: (c) => nativeNote(c, (n) => n, CHORD) },
