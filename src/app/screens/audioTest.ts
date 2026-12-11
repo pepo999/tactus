@@ -70,35 +70,48 @@ function bufferNote(ctx: AudioContext): Stop {
   };
 }
 
-/** The app's own kind of note (a Tone synth with a long sustain), built on this context only, with or without a limiter. */
-function toneNote(ctx: AudioContext, limited: boolean): Stop {
-  const context = new Tone.Context({ context: ctx });
-  const synth = new Tone.Synth({ context, oscillator: { type: 'triangle' }, envelope: { attack: FADE, decay: 0.1, sustain: 1, release: 0.05 } });
-  synth.volume.value = -16;
+/**
+ * The app's own kind of note (a Tone synth with a long sustain), built on this context only, through a master gain and a limiter.
+ * `idle` more synths are built and connected but never played (the keyboard keeps 12 per oscillator); `lookAhead` is Tone's.
+ */
+function toneNote(ctx: AudioContext, options: { limited: boolean; idle?: number; lookAhead?: number }): Stop {
+  const context = new Tone.Context({ context: ctx, ...(options.lookAhead === undefined ? {} : { lookAhead: options.lookAhead }) });
+  const master = new Tone.Gain({ context, gain: 1 });
   let limiter: Tone.Limiter | undefined;
-  if (limited) {
+  if (options.limited) {
     limiter = new Tone.Limiter({ context, threshold: -2 });
-    synth.connect(limiter);
+    master.connect(limiter);
     limiter.connect(context.destination);
   } else {
-    synth.connect(context.destination);
+    master.connect(context.destination);
   }
+  const make = (): Tone.Synth => {
+    const synth = new Tone.Synth({ context, oscillator: { type: 'triangle' }, envelope: { attack: FADE, decay: 0.1, sustain: 1, release: 0.05 } });
+    synth.volume.value = -16;
+    synth.connect(master);
+    return synth;
+  };
+  const synth = make();
+  const idle = Array.from({ length: options.idle ?? 0 }, make);
   synth.triggerAttack(FREQUENCY, context.now());
   return () => {
     synth.triggerRelease(context.now());
     window.setTimeout(() => {
-      synth.dispose();
+      for (const one of [synth, ...idle]) one.dispose();
+      master.dispose();
       limiter?.dispose();
     }, 500);
   };
 }
 
 const VARIANTS: readonly Variant[] = [
+  { id: 'J', label: 'J. Like D plus a master gain and 11 idle synths connected (12 in all, as the keyboard)', hint: 'playback', start: (c) => toneNote(c, { limited: true, idle: 11 }) },
+  { id: 'K', label: 'K. Like D plus a master gain, Tone look-ahead 0.02 s (as the keyboard)', hint: 'playback', start: (c) => toneNote(c, { limited: true, lookAhead: 0.02 }) },
   { id: 'I', label: 'I. The app keyboard engine (your sound settings, no keyboard screen)', hint: 'playback', start: () => () => undefined, appEngine: true },
   { id: 'A', label: 'A. Plain oscillator, no Tone', hint: 'playback', start: (c) => nativeNote(c, (n) => n) },
   { id: 'B', label: 'B. Plain oscillator + native compressor', hint: 'playback', start: (c) => nativeNote(c, (n) => n.connect(new DynamicsCompressorNode(c, { threshold: -2, ratio: 20, knee: 0, attack: 0.003, release: 0.01 }))) },
-  { id: 'C', label: 'C. Tone synth, no limiter', hint: 'playback', start: (c) => toneNote(c, false) },
-  { id: 'D', label: 'D. Tone synth + Tone limiter (as the app)', hint: 'playback', start: (c) => toneNote(c, true) },
+  { id: 'C', label: 'C. Tone synth, no limiter', hint: 'playback', start: (c) => toneNote(c, { limited: false }) },
+  { id: 'D', label: 'D. Tone synth + Tone limiter, with a master gain', hint: 'playback', start: (c) => toneNote(c, { limited: true }) },
   { id: 'E', label: 'E. Looped buffer note', hint: 'playback', start: bufferNote },
   { id: 'F', label: 'F. Plain oscillator, buffer 0.1 s', hint: 0.1, start: (c) => nativeNote(c, (n) => n) },
   { id: 'G', label: 'G. Plain oscillator, buffer 0.3 s', hint: 0.3, start: (c) => nativeNote(c, (n) => n) },
