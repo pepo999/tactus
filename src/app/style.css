@@ -1345,33 +1345,37 @@ details[open] > summary {
 .kb-fs-buttons { display: none; }
 .kb-turn { text-align: center; }
 .kb-screen.kb-full { position: fixed; inset: 0; z-index: 50; height: 100dvh; padding: 0; gap: 0; background: var(--bg, #000); }
-.kb-screen.kb-full > .kb-range { position: absolute; top: 0.6rem; left: 0.6rem; right: 13.4rem; z-index: 55; height: 1.8rem; background: var(--surface); opacity: 0.85; }
-.kb-screen.kb-full .kb-stage { height: 100dvh; display: flex; flex-direction: column; justify-content: center; }
+.kb-screen.kb-full .kb-rot > .kb-range { position: absolute; top: 0.6rem; left: 0.6rem; right: 13.4rem; z-index: 55; height: 1.8rem; background: var(--surface); opacity: 0.85; }
+.kb-screen.kb-full .kb-stage { height: 100%; display: flex; flex-direction: column; justify-content: flex-end; } /* the white ends of the keys stay against the screen edge */
 .kb-screen.kb-full .kb-keys { border-radius: 0; flex: none; }
 .kb-screen.kb-full .kb-fs-buttons { display: flex; justify-content: flex-end; position: absolute; top: 0.5rem; left: 0.5rem; right: 0.5rem; z-index: 55; pointer-events: none; }
 .kb-fs-right { display: flex; gap: 0.4rem; }
 .kb-screen.kb-full .kb-sheet { z-index: 70; }
-/* turned on its side (the phone held wide): the sheet fills the whole screen, not a wide bar along the bottom */
+/* phone held sideways: the options sheet is a tall panel on the right (held upright it stays a bottom sheet, never turned) */
 @media (orientation: landscape) {
   .kb-screen.kb-full .kb-sheet {
-    left: 0;
+    left: auto;
     top: 0;
-    right: 0;
     bottom: 0;
-    width: 100vw;
+    width: min(26rem, 60vw);
     height: 100dvh;
     max-height: none;
     box-sizing: border-box;
-    border: none;
-    border-radius: 0;
-    box-shadow: none;
+    border-top: none;
+    border-left: 1px solid var(--border);
+    border-radius: var(--radius) 0 0 var(--radius);
+    box-shadow: -4px 0 18px rgba(0, 0, 0, 0.25);
   }
 }
 .kb-fs-buttons .back { width: auto; height: auto; min-width: 2.75rem; min-height: 2.75rem; }
 .kb-fs-buttons .kb-button { pointer-events: auto; opacity: 0.7; }
 .kb-size { min-width: 2.4rem; font-size: 1.2rem; line-height: 1; }
 .kb-sound { margin-top: 1rem; border-top: 1px solid var(--border); padding-top: 0.5rem; }
-.kb-screen.kb-full .kb-turn { position: absolute; top: 3rem; left: 0; right: 0; z-index: 55; }
+/* the keyboard's own layer: as the screen when the phone is sideways, a quarter turn clockwise (keys running along the tall side) when upright */
+.kb-rot { position: fixed; top: 0; left: 0; width: 100vw; height: 100dvh; z-index: 50; }
+@media (orientation: portrait) {
+  .kb-rot { width: 100dvh; height: 100vw; transform-origin: top left; transform: translateX(100vw) rotate(90deg); }
+}
 
 /* the tempo controls (- / number / + / note value) and the transport buttons are all as tall as the toolbar buttons */
 .tempo .tool,

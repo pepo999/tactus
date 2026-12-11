@@ -11,7 +11,6 @@ import type { AppContext, Screen } from '../context';
 import { h } from '../dom';
 import { icon } from '../icons';
 import { createGestures, type GestureAction } from '../keyboard/gestures';
-import { enterFullscreen, exitFullscreen } from '../keyboard/fullscreen';
 import { WHITE_KEY_COUNT, keyHeight, barWindow, clampFirst, firstFromBar, keyAt, layoutKeys, whiteIndex, whiteMidi, type KeyBox } from '../keyboard/layout';
 import { noteLabel } from '../noteLabel';
 import { soundControls } from '../soundControls';
@@ -87,9 +86,11 @@ export const keyboardScreen: Screen = (context: AppContext) => {
   }
 
   const gestures = createGestures((x, y) => keyAt(x, y, keys));
+  /** The phone held upright: the keyboard is drawn turned a quarter turn clockwise (see `.kb-rot`), so its x runs down the screen. */
+  const turned = (): boolean => window.innerHeight > window.innerWidth;
   const local = (event: PointerEvent): [number, number] => {
     const box = keysEl.getBoundingClientRect();
-    return [event.clientX - box.left, event.clientY - box.top];
+    return turned() ? [event.clientY - box.top, box.right - event.clientX] : [event.clientX - box.left, event.clientY - box.top];
   };
   keysEl.addEventListener('pointerdown', (event) => {
     event.preventDefault();
@@ -141,7 +142,8 @@ export const keyboardScreen: Screen = (context: AppContext) => {
   }
   const fromBar = (event: PointerEvent): void => {
     const box = rangeEl.getBoundingClientRect();
-    change({ first: firstFromBar((event.clientX - box.left) / box.width, keyWidth(), viewWidth()) });
+    const share = turned() ? (event.clientY - box.top) / box.height : (event.clientX - box.left) / box.width;
+    change({ first: firstFromBar(share, keyWidth(), viewWidth()) });
     render();
   };
   rangeEl.addEventListener('pointerdown', (event) => {
@@ -187,11 +189,10 @@ export const keyboardScreen: Screen = (context: AppContext) => {
     h('button', { class: 'tool kb-button kb-size', 'aria-label': aria, title: aria, onclick }, label);
   const narrower = textButton('−', text.narrower, () => setFullWidth(options().fullKeyWidth - KEY_WIDTH_STEP));
   const wider = textButton('+', text.wider, () => setFullWidth(options().fullKeyWidth + KEY_WIDTH_STEP));
-  const turnLine = h('p', { class: 'kb-turn muted small', hidden: '' }, text.turn);
 
-  // ---- full screen: the keyboard always fills the screen (the browser's full screen when it allows it, else the page covers the viewport)
+  // ---- the screen: the page covers the viewport (no browser full screen, so the system back button is the app's own back).
+  // Held upright the keyboard is drawn turned sideways inside `.kb-rot`, held sideways it is drawn as it is; the options sheet is never turned.
   const root = h('main', { class: 'screen kb-screen kb-full' });
-  let full: Awaited<ReturnType<typeof enterFullscreen>> | undefined = { kind: 'pseudo', landscapeLocked: false };
   let wake: { release(): Promise<void> } | undefined;
 
   async function holdScreenOn(): Promise<void> {
@@ -217,34 +218,16 @@ export const keyboardScreen: Screen = (context: AppContext) => {
     render();
   }
 
-  /** Asks for the browser's full screen and the landscape lock (the tap on the menu entry is the gesture they need); where refused the page already covers the viewport. */
-  async function goFull(): Promise<void> {
-    full = await enterFullscreen(root);
-    void holdScreenOn();
-    afterResize();
-  }
-
-  /** Gives back the screen lock, the browser's full screen and the orientation. */
+  /** Gives back the screen lock. */
   async function endFull(): Promise<void> {
     const lock = wake;
     wake = undefined;
     if (lock) await lock.release();
-    await exitFullscreen();
   }
-
-  const onFullscreenChange = (): void => {
-    // the user swiped the browser's full screen away: the page goes on covering the viewport
-    if (full?.kind === 'native' && !document.fullscreenElement) {
-      full = { kind: 'pseudo', landscapeLocked: false };
-      afterResize();
-    }
-  };
 
   function afterResize(): void {
     const first = clampFirst(options().first, keyWidth(), viewWidth());
     if (first !== options().first) change({ first });
-    // upright the keys are few, so say that turning the phone gives more
-    turnLine.hidden = window.innerHeight <= window.innerWidth;
     render();
   }
 
@@ -261,11 +244,10 @@ export const keyboardScreen: Screen = (context: AppContext) => {
   // ---- leaving: nothing may keep sounding
   const onHidden = (): void => {
     if (document.hidden) releaseAll();
-    else if (full) void holdScreenOn();
+    else void holdScreenOn();
   };
   const onResize = (): void => afterResize();
   document.addEventListener('visibilitychange', onHidden);
-  document.addEventListener('fullscreenchange', onFullscreenChange);
   window.addEventListener('blur', releaseAll);
   window.addEventListener('resize', onResize);
   // the arrow takes the user back to the Tools menu; it is inside a header so the system back button can press it too
@@ -277,7 +259,6 @@ export const keyboardScreen: Screen = (context: AppContext) => {
       releaseAll();
       keyboardOff();
       document.removeEventListener('visibilitychange', onHidden);
-      document.removeEventListener('fullscreenchange', onFullscreenChange);
       window.removeEventListener('blur', releaseAll);
       window.removeEventListener('resize', onResize);
       void endFull();
@@ -286,18 +267,21 @@ export const keyboardScreen: Screen = (context: AppContext) => {
   }, icon('arrowLeft'));
 
   root.append(
-    rangeEl,
-    h('div', { class: 'kb-stage' }, keysEl),
-    turnLine,
+    h(
+      'div',
+      { class: 'kb-rot' },
+      rangeEl,
+      h('div', { class: 'kb-stage' }, keysEl),
+      h('header', { class: 'kb-fs-buttons' }, h('div', { class: 'kb-fs-right' }, narrower, wider, back, gearButton)),
+    ),
     sheet,
-    h('header', { class: 'kb-fs-buttons' }, h('div', { class: 'kb-fs-right' }, narrower, wider, back, gearButton)),
   );
   refreshControls();
   // the first drawing waits for the page to lay the element out
   requestAnimationFrame(() => {
     change({ first: clampFirst(options().first, keyWidth(), viewWidth()) });
     render();
-    void goFull();
+    void holdScreenOn();
   });
   render();
   return root;

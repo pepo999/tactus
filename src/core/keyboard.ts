@@ -6,11 +6,11 @@ export const KEY_COLORS: readonly KeyColors[] = ['classic', 'inverted', 'theme']
 /** Full-screen key width (px). With the real 6.4 ratio a width of 40 gives keys 256 px tall, which fits a landscape phone (about 360 px); 120 gives 768, for tablets. */
 export const MIN_KEY_WIDTH = 30;
 export const MAX_KEY_WIDTH = 120;
-export const DEFAULT_KEY_WIDTH = 40;
+export const DEFAULT_KEY_WIDTH = 50;
 /** Step of the full-screen "-" and "+" buttons. */
 export const KEY_WIDTH_STEP = 5;
 /** The default of an older version (a real-size key): it made keys taller than any phone screen, so it loads as the new default. */
-const OLD_DEFAULT_KEY_WIDTH = 148;
+const OLD_DEFAULT_KEY_WIDTHS: readonly number[] = [148, 40];
 /** The keyboard: A0 to C8 (MIDI numbers). */
 export const LOWEST_KEY = 21;
 export const HIGHEST_KEY = 108;
@@ -42,7 +42,7 @@ export function parseKeyboardSettings(data: unknown): KeyboardSettings {
   return {
     colors: KEY_COLORS.find((value) => value === source.colors) ?? 'classic',
     names: source.names === true,
-    fullKeyWidth: typeof width === 'number' && Number.isFinite(width) && width !== OLD_DEFAULT_KEY_WIDTH ? Math.min(MAX_KEY_WIDTH, Math.max(MIN_KEY_WIDTH, Math.round(width))) : DEFAULT_KEY_WIDTH,
+    fullKeyWidth: typeof width === 'number' && Number.isFinite(width) && !OLD_DEFAULT_KEY_WIDTHS.includes(width) ? Math.min(MAX_KEY_WIDTH, Math.max(MIN_KEY_WIDTH, Math.round(width))) : DEFAULT_KEY_WIDTH,
     first: start,
   };
 }
