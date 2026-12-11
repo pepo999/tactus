@@ -1440,3 +1440,8 @@ details[open] > summary {
   body.printing #print-root { position: static; left: auto; width: auto; }
   #print-root svg { width: 100% !important; height: auto !important; }
 }
+
+/* the buttons at the top right of a page (save as PDF, settings, help) sit almost side by side: the bar's gap of 0.75rem is cut to 0.25rem */
+.bar .print-btn + .gear,
+.bar .gear + .help,
+.bar .print-btn + .help { margin-left: -0.5rem; }
