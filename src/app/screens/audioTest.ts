@@ -5,7 +5,7 @@
  * cause; if only the Tone chains do, the fault is in our chain. Delete this file and its deep link when the question is settled.
  */
 import * as Tone from 'tone';
-import { stopPlayback } from '../audio';
+import { keyDown, keyUp, keyboardOff, keyboardOn, stopPlayback } from '../audio';
 import type { AppContext, Screen } from '../context';
 import { h } from '../dom';
 import { icon } from '../icons';
@@ -22,6 +22,8 @@ interface Variant {
   readonly hint: AudioContextLatencyCategory | number;
   /** Starts the note on the context and returns what stops it. */
   readonly start: (ctx: AudioContext) => Stop;
+  /** The app's own keyboard engine: no context of its own is made here. */
+  readonly appEngine?: boolean;
 }
 
 /** A native oscillator note with a short fade in and out, ending in `tail`. */
@@ -92,6 +94,7 @@ function toneNote(ctx: AudioContext, limited: boolean): Stop {
 }
 
 const VARIANTS: readonly Variant[] = [
+  { id: 'I', label: 'I. The app keyboard engine (your sound settings, no keyboard screen)', hint: 'playback', start: () => () => undefined, appEngine: true },
   { id: 'A', label: 'A. Plain oscillator, no Tone', hint: 'playback', start: (c) => nativeNote(c, (n) => n) },
   { id: 'B', label: 'B. Plain oscillator + native compressor', hint: 'playback', start: (c) => nativeNote(c, (n) => n.connect(new DynamicsCompressorNode(c, { threshold: -2, ratio: 20, knee: 0, attack: 0.003, release: 0.01 }))) },
   { id: 'C', label: 'C. Tone synth, no limiter', hint: 'playback', start: (c) => toneNote(c, false) },
@@ -101,6 +104,8 @@ const VARIANTS: readonly Variant[] = [
   { id: 'G', label: 'G. Plain oscillator, buffer 0.3 s', hint: 0.3, start: (c) => nativeNote(c, (n) => n) },
   { id: 'H', label: 'H. Plain oscillator, "interactive" buffer', hint: 'interactive', start: (c) => nativeNote(c, (n) => n) },
 ];
+
+const APP_KEY = 60;
 
 export const audioTestScreen: Screen = (context: AppContext) => {
   stopPlayback();
@@ -119,6 +124,13 @@ export const audioTestScreen: Screen = (context: AppContext) => {
   };
 
   const press = async (variant: Variant): Promise<Stop> => {
+    if (variant.appEngine) {
+      await Promise.all([...contexts.values()].filter((other) => other.state === 'running').map((other) => other.suspend()));
+      await keyboardOn(context.settings().sound, false);
+      info.textContent = `${variant.label}: middle C through keyDown/keyUp`;
+      keyDown(APP_KEY, 261.63);
+      return () => keyUp(APP_KEY);
+    }
     const ctx = contextFor(variant);
     // only this context runs, so the test is not disturbed by the others
     await Promise.all([...contexts.values()].filter((other) => other !== ctx && other.state === 'running').map((other) => other.suspend()));
@@ -166,6 +178,7 @@ export const audioTestScreen: Screen = (context: AppContext) => {
     onclick: () => {
       for (const stop of stops) stop();
       stops.clear();
+      keyboardOff();
       for (const ctx of contexts.values()) void ctx.close().catch(() => undefined);
       contexts.clear();
       context.back();
