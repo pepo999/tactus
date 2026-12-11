@@ -63,7 +63,7 @@ export const italian = {
       dreamy: { name: 'Sognatore', goal: 'Usa il tema {theme} per {n}' },
       wood: { name: 'Liutaio', goal: 'Usa il tema {theme} per {n}' },
       dracula: { name: 'Vampiro', goal: 'Usa il tema {theme} per {n}' },
-      astra: { name: 'Per Aspera', goal: 'Raggiungi {n} punti con i badge del contrappunto tonale (oro 3, argento 2, bronzo 1: al massimo 45)' },
+      astra: { name: 'Scala di Giacobbe', goal: 'Raggiungi {n} punti con i badge del contrappunto tonale (oro 3, argento 2, bronzo 1: al massimo 45)' },
       parnassum: { name: 'Ad Parnassum', goal: 'Raggiungi {n} punti con i badge del contrappunto (oro 3, argento 2, bronzo 1: al massimo 45)' },
     },
     notYet: 'Non ancora ottenuto',

@@ -233,6 +233,8 @@ export const harmonyScreen: Screen = (context) => {
   function newRandomMelody(): void {
     scale = Math.random() < 0.5 ? 'major' : 'minor';
     tonic = randomTonic(scale);
+    // the given melody sits in a random voice each time (the user can then choose another one)
+    voice = Math.floor(Math.random() * 4);
     metre = makeMetre(Math.random() < 0.5 ? 4 : 3, Math.random() < 0.3 ? 1 : 0);
     syncSetup();
     newMelody(Math.random() < 0.4);

@@ -12,7 +12,7 @@ import { iconMarkup, type IconName } from './icons';
 import { it } from './strings.it';
 
 /** Where the middle of what an icon draws lies in its 24 x 24 box, when it is not (12, 12), so the symbol can be centred. */
-const ICON_CENTRE: Readonly<Partial<Record<IconName, readonly [number, number]>>> = { mountain: [12, 13.5], calendar: [12, 11.8], noteCrotchet: [9.1, 12], ear: [12, 12.7], earRight: [12, 12.7] };
+const ICON_CENTRE: Readonly<Partial<Record<IconName, readonly [number, number]>>> = { mountain: [12, 13.5], stairs: [12, 12.5], calendar: [12, 11.8], noteCrotchet: [9.1, 12], ear: [12, 12.7], earRight: [12, 12.7] };
 
 interface Metal {
   readonly light: string;
@@ -124,7 +124,7 @@ export function symbolOf(kind: BadgeKind, skill: string): IconName {
   if (kind === 'days') return 'calendar';
   if (kind === 'intervals') return skill.endsWith('melodic') ? 'ear' : 'earRight';
   if (kind === 'fun') {
-    const symbols: Record<string, IconName> = { dark: 'moon', trippy: 'peace', light: 'nib', dreamy: 'cloud', wood: 'fholes', dracula: 'drop', parnassum: 'mountain', astra: 'mountain' };
+    const symbols: Record<string, IconName> = { dark: 'moon', trippy: 'peace', light: 'nib', dreamy: 'cloud', wood: 'fholes', dracula: 'drop', parnassum: 'mountain', astra: 'stairs' };
     return symbols[skill] ?? 'star';
   }
   return skill.startsWith('counterpoint') || skill.startsWith('tonal') ? 'semibreve' : skill.startsWith('harmony') ? 'chord' : 'noteCrotchet';
@@ -174,7 +174,7 @@ export function badgeMedal({ kind, skill, tier, locked }: MedalOptions): HTMLSpa
   const symbol = symbolOf(kind, skill);
   const [centreX, centreY] = ICON_CENTRE[symbol] ?? [12, 12];
   // Ad Parnassum: the mountain fills the circle, its silhouette meeting the border (it is clipped by the circle)
-  const big = symbol === 'mountain';
+  const big = symbol === 'mountain' || symbol === 'stairs';
   const scale = big ? 2.6 : 1.7;
   // centred in the circle, whatever the banner covers
   const symbolCy = cy;

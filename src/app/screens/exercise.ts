@@ -803,6 +803,9 @@ export function exerciseScreen(initialSpecies: Species = 1, initialVoices: 2 | 3
   /** A new cantus firmus in a new random mode and tonic. */
   function newRandomCantus(): void {
     setup = randomChoice(Math.floor(Math.random() * 1_000_000_000), style);
+    // the cantus firmus sits in a random place each time (the user can then choose another one)
+    if (voices === 2) position = Math.random() < 0.5 ? 'above' : 'below';
+    else cantusVoice = Math.floor(Math.random() * voices);
     syncSetup();
     regenerate();
   }

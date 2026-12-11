@@ -62,7 +62,7 @@ export const english: Strings = {
       dreamy: { name: 'Dreamer', goal: 'Use the {theme} theme for {n}' },
       wood: { name: 'Luthier', goal: 'Use the {theme} theme for {n}' },
       dracula: { name: 'Vampire', goal: 'Use the {theme} theme for {n}' },
-      astra: { name: 'Per Aspera', goal: 'Reach {n} points with the tonal counterpoint badges (gold 3, silver 2, bronze 1: 45 at most)' },
+      astra: { name: 'Jacob\'s Ladder', goal: 'Reach {n} points with the tonal counterpoint badges (gold 3, silver 2, bronze 1: 45 at most)' },
       parnassum: { name: 'Ad Parnassum', goal: 'Reach {n} points with the counterpoint badges (gold 3, silver 2, bronze 1: 45 at most)' },
     },
     notYet: 'Not earned yet',

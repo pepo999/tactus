@@ -158,7 +158,7 @@ export function renderNotation(container: HTMLElement, model: NotationModel, opt
         const group = context.openGroup('measure-number');
         context.setFont('Hanken Grotesk, sans-serif', 10, 'normal');
         context.setFillStyle(colors.ink);
-        context.fillText(String(number), (isFirst ? stave.getNoteStartX() : stave.getX()) + 3, stave.getYForLine(0) - 12);
+        context.fillText(String(number), (isFirst ? stave.getNoteStartX() : stave.getX()) + 3, stave.getYForLine(0) - 4);
         context.closeGroup();
         group.setAttribute('opacity', '0.6');
         group.setAttribute('pointer-events', 'none');
