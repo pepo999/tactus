@@ -79,8 +79,9 @@ function bufferNote(ctx: AudioContext): Stop {
  * The app's own kind of note (a Tone synth with a long sustain), built on this context only, through a master gain and a limiter.
  * `idle` more synths are built and connected but never played (the keyboard keeps 12 per oscillator); `lookAhead` is Tone's.
  */
-function toneNote(ctx: AudioContext, options: { limited: boolean; idle?: number; lookAhead?: number; frequencies?: readonly number[] }): Stop {
-  const context = new Tone.Context({ context: ctx, ...(options.lookAhead === undefined ? {} : { lookAhead: options.lookAhead }) });
+function toneNote(ctx: AudioContext, options: { limited: boolean; idle?: number; lookAhead?: number; frequencies?: readonly number[]; fresh?: boolean; polySynths?: number }): Stop {
+  // `fresh`: a Tone context made the way the app's engines are (Tone makes the audio context itself), not one wrapped round a native one
+  const context = options.fresh ? new Tone.Context({ latencyHint: 'playback', lookAhead: 0.02 }) : new Tone.Context({ context: ctx, ...(options.lookAhead === undefined ? {} : { lookAhead: options.lookAhead }) });
   const master = new Tone.Gain({ context, gain: 1 });
   let limiter: Tone.Limiter | undefined;
   if (options.limited) {
@@ -99,13 +100,21 @@ function toneNote(ctx: AudioContext, options: { limited: boolean; idle?: number;
   const frequencies = options.frequencies ?? [FREQUENCY];
   const played = frequencies.map(() => make());
   const idle = Array.from({ length: options.idle ?? 0 }, make);
+  // the app's engine also builds four polyphonic synths that stay idle
+  const polys = Array.from({ length: options.polySynths ?? 0 }, () => {
+    const poly = new Tone.PolySynth(Tone.Synth, { context, oscillator: { type: 'triangle' } } as never);
+    poly.maxPolyphony = 16;
+    poly.connect(master);
+    return poly;
+  });
   played.forEach((synth, i) => synth.triggerAttack(frequencies[i] as number, context.now()));
   return () => {
     for (const synth of played) synth.triggerRelease(context.now());
     window.setTimeout(() => {
-      for (const one of [...played, ...idle]) one.dispose();
+      for (const one of [...played, ...idle, ...polys]) one.dispose();
       master.dispose();
       limiter?.dispose();
+      if (options.fresh) void context.close().catch(() => undefined);
     }, 500);
   };
 }
@@ -113,6 +122,8 @@ function toneNote(ctx: AudioContext, options: { limited: boolean; idle?: number;
 const CHORD = [261.63, 329.63, 392];
 
 const VARIANTS: readonly Variant[] = [
+  { id: 'N2', label: 'N2. As N, but the Tone context made the way the app makes it (its own audio context)', hint: 'playback', start: (c) => toneNote(c, { limited: true, frequencies: CHORD, fresh: true }) },
+  { id: 'N3', label: 'N3. As N2, plus four idle polyphonic synths (as the app engine)', hint: 'playback', start: (c) => toneNote(c, { limited: true, frequencies: CHORD, fresh: true, polySynths: 4 }) },
   { id: 'M', label: 'M. THREE plain oscillators (a C chord), no Tone', hint: 'playback', start: (c) => nativeNote(c, (n) => n, CHORD) },
   { id: 'N', label: 'N. THREE Tone synths (a C chord) + master gain + limiter', hint: 'playback', start: (c) => toneNote(c, { limited: true, frequencies: CHORD }) },
   { id: 'O', label: 'O. SIX plain oscillators (two C chords), no Tone', hint: 'playback', start: (c) => nativeNote(c, (n) => n, [...CHORD, 523.25, 659.25, 784]) },
