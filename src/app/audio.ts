@@ -60,7 +60,12 @@ type EngineKind = 'music' | 'live' | 'preview' | 'keys';
 /** 'preview': the notes the user taps while writing, a test note, an interval question: the usual 'playback' buffer (the 'interactive' one crackled on the phone) but almost no look-ahead or lead-in. */
 const PREVIEW_LOOK_AHEAD = 0.02;
 
-/** 'keys': the keyboard's "fast response" option: the small 'interactive' output buffer (it may crackle on some phones, the owner decides after trying it). */
+/**
+ * 'keys': the keyboard's "fast response" option. The smallest buffer ('interactive') crackled like a machine gun on the owner's phone, the
+ * large one ('playback') delays the sound, so it asks for a buffer in between: 50 ms (the browser rounds it to what the device offers).
+ * If it still crackles, raise it; if the delay bothers, lower it.
+ */
+const KEYS_LATENCY = 0.05;
 
 interface Engine {
   readonly kind: EngineKind;
@@ -106,7 +111,7 @@ const LONG_PIECE_SECONDS = 2;
 function makeContext(kind: EngineKind): Tone.Context {
   if (kind === 'live') return new Tone.Context({ latencyHint: 'playback', lookAhead: SHORT_LOOK_AHEAD });
   if (kind === 'preview') return new Tone.Context({ latencyHint: 'playback', lookAhead: PREVIEW_LOOK_AHEAD });
-  if (kind === 'keys') return new Tone.Context({ latencyHint: 'interactive', lookAhead: PREVIEW_LOOK_AHEAD });
+  if (kind === 'keys') return new Tone.Context({ latencyHint: KEYS_LATENCY as unknown as 'interactive', lookAhead: PREVIEW_LOOK_AHEAD });
   const hint = chosenLatencyHint();
   // the look-ahead has to be longer than the output buffer
   return new Tone.Context({ latencyHint: hint as 'playback', lookAhead: typeof hint === 'number' ? hint + 0.15 : MUSIC_LOOK_AHEAD });
@@ -513,27 +518,6 @@ export function keyUp(key: number): void {
       (pool.joined[index] as boolean[])[voice] = false;
     }, ((pool.releases[index] ?? 0) + 0.2) * 1000);
   });
-}
-
-/**
- * TEMPORARY, for the audio test page: changes the keyboard engine's chain to find a glitch. 'limiter-off' sends the master gain
- * straight to the output; 'quiet' puts the master gain at -26 dB (limiter still in); returns the function that puts it back.
- */
-export function keysDebug(mode: 'limiter-off' | 'quiet'): () => void {
-  const e = keysEngine;
-  const master = e?.master;
-  if (!e || !master) return () => undefined;
-  if (mode === 'quiet') {
-    master.gain.cancelScheduledValues(0);
-    master.gain.setValueAtTime(0.05, e.context.currentTime);
-    return () => setLevel(e);
-  }
-  master.disconnect();
-  master.connect(e.context.destination);
-  return () => {
-    master.disconnect();
-    master.connect(e.vibrato ?? (e.limiter as Tone.Limiter));
-  };
 }
 
 /** Releases every key (the page was hidden, the screen was left...). */

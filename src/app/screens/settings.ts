@@ -1,7 +1,6 @@
 import type { AppContext, Screen } from '../context';
 import { h } from '../dom';
 import { icon } from '../icons';
-import { audioTestScreen } from './audioTest';
 import { soundControls } from '../soundControls';
 import { tapOffsetControl } from '../tapOffsetControl';
 import { tuningControl } from '../tuningControl';
@@ -97,7 +96,6 @@ export const settingsScreen: Screen = (context: AppContext) => {
     h('section', { class: 'card' }, h('h2', {}, it.temperament.label), temperamentControl(context)),
     h('section', { class: 'card' }, h('label', { class: 'row' }, h('span', {}, `${it.settings.buffer.label}:`), bufferSelect), h('p', { class: 'muted small' }, it.settings.buffer.hint)),
     h('section', { class: 'card' }, ...sounds.synth),
-    h('p', { class: 'muted small build-line' }, h('a', { href: '#audiotest', onclick: (event) => { event.preventDefault(); context.open(audioTestScreen); } }, 'Audio test (temporary)')),
     h('p', { class: 'muted small build-line' }, `${it.settings.build}: ${__BUILD_TIME__}`),
   );
 };
