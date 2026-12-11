@@ -105,8 +105,8 @@ const DRAWINGS: Readonly<Record<IconName, () => string>> = {
   // a page going out to the printer / a PDF: a sheet with folded corner and a few lines
   print: () => `<path d="M5 2h9.5L20 7.500V22H5z" stroke-linejoin="round"/><path d="M14.500 2V7.500H20"/><text x="12.500" y="17.500" text-anchor="middle" font-family="Hanken Grotesk, sans-serif" font-size="6.500" font-weight="700" fill="currentColor" stroke="none">PDF</text>`,
   // a staircase in profile, going up to the right (Jacob's Ladder)
-  // (an open profile that runs past both sides, so the medal's circle cuts its ends; a dark edge under a white line, so it shows on the sky)
-  stairs: () => `<path d="M-1 20H3.400V17H7.800V14H12.200V11H16.600V8H21V5H25" stroke="#0d3b66" stroke-width="3.400" stroke-linejoin="miter" stroke-linecap="butt"/><path d="M-1 20H3.400V17H7.800V14H12.200V11H16.600V8H21V5H25" stroke="#ffffff" stroke-width="1.600" stroke-linejoin="miter" stroke-linecap="butt"/>`,
+  // (a solid staircase that runs past both sides and the bottom, so the medal's circle cuts it; white with a dark edge, so it shows on the sky)
+  stairs: () => `<path d="M-1 20H3.400V17H7.800V14H12.200V11H16.600V8H21V5H25V30H-1Z" fill="#ffffff" stroke="#0d3b66" stroke-width="1.400" stroke-linejoin="miter"/>`,
   // a gear: eight square teeth round a body, with a round hole
   gear: () =>
     `<path d="M10.17 4.62 L10.48 1.91 L13.52 1.91 L13.83 4.62 L15.92 5.49 L18.06 3.80 L20.20 5.94 L18.51 8.08 L19.38 10.17 L22.09 10.48 L22.09 13.52 L19.38 13.83 L18.51 15.92 L20.20 18.06 L18.06 20.20 L15.92 18.51 L13.83 19.38 L13.52 22.09 L10.48 22.09 L10.17 19.38 L8.08 18.51 L5.94 20.20 L3.80 18.06 L5.49 15.92 L4.62 13.83 L1.91 13.52 L1.91 10.48 L4.62 10.17 L5.49 8.08 L3.80 5.94 L5.94 3.80 L8.08 5.49Z" stroke-linejoin="round"/>
