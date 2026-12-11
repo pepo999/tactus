@@ -1,0 +1,177 @@
+/**
+ * Hidden diagnostic page (`#audiotest`, no menu entry, English only): to find out where the keyboard's glitches come from. Each
+ * button holds one steady 440 Hz note while it is pressed, built a different way, on its own audio context (the others are
+ * suspended while one plays), without the app's own engines. If the plain oscillator already glitches, the phone's output is the
+ * cause; if only the Tone chains do, the fault is in our chain. Delete this file and its deep link when the question is settled.
+ */
+import * as Tone from 'tone';
+import { stopPlayback } from '../audio';
+import type { AppContext, Screen } from '../context';
+import { h } from '../dom';
+import { icon } from '../icons';
+
+const FREQUENCY = 440;
+const LEVEL = 0.15;
+const FADE = 0.02;
+
+type Stop = () => void;
+
+interface Variant {
+  readonly id: string;
+  readonly label: string;
+  readonly hint: AudioContextLatencyCategory | number;
+  /** Starts the note on the context and returns what stops it. */
+  readonly start: (ctx: AudioContext) => Stop;
+}
+
+/** A native oscillator note with a short fade in and out, ending in `tail`. */
+function nativeNote(ctx: AudioContext, tail: (node: AudioNode) => AudioNode): Stop {
+  const osc = new OscillatorNode(ctx, { type: 'triangle', frequency: FREQUENCY });
+  const gain = new GainNode(ctx, { gain: 0 });
+  osc.connect(gain);
+  tail(gain).connect(ctx.destination);
+  const now = ctx.currentTime;
+  gain.gain.setValueAtTime(0, now);
+  gain.gain.linearRampToValueAtTime(LEVEL, now + FADE);
+  osc.start(now);
+  return () => {
+    const t = ctx.currentTime;
+    gain.gain.cancelScheduledValues(t);
+    gain.gain.setValueAtTime(gain.gain.value, t);
+    gain.gain.linearRampToValueAtTime(0, t + FADE);
+    osc.stop(t + FADE + 0.01);
+  };
+}
+
+/** A looped one-second buffer of a triangle wave: 440 whole cycles, so the loop has no seam. */
+function bufferNote(ctx: AudioContext): Stop {
+  const length = ctx.sampleRate;
+  const buffer = ctx.createBuffer(1, length, ctx.sampleRate);
+  const data = buffer.getChannelData(0);
+  for (let i = 0; i < length; i++) {
+    const phase = (i * FREQUENCY) / ctx.sampleRate;
+    data[i] = 2 * Math.abs(2 * (phase - Math.floor(phase + 0.5))) - 1;
+  }
+  const source = new AudioBufferSourceNode(ctx, { buffer, loop: true });
+  const gain = new GainNode(ctx, { gain: 0 });
+  source.connect(gain).connect(ctx.destination);
+  const now = ctx.currentTime;
+  gain.gain.setValueAtTime(0, now);
+  gain.gain.linearRampToValueAtTime(LEVEL, now + FADE);
+  source.start(now);
+  return () => {
+    const t = ctx.currentTime;
+    gain.gain.cancelScheduledValues(t);
+    gain.gain.setValueAtTime(gain.gain.value, t);
+    gain.gain.linearRampToValueAtTime(0, t + FADE);
+    source.stop(t + FADE + 0.01);
+  };
+}
+
+/** The app's own kind of note (a Tone synth with a long sustain), built on this context only, with or without a limiter. */
+function toneNote(ctx: AudioContext, limited: boolean): Stop {
+  const context = new Tone.Context({ context: ctx });
+  const synth = new Tone.Synth({ context, oscillator: { type: 'triangle' }, envelope: { attack: FADE, decay: 0.1, sustain: 1, release: 0.05 } });
+  synth.volume.value = -16;
+  let limiter: Tone.Limiter | undefined;
+  if (limited) {
+    limiter = new Tone.Limiter({ context, threshold: -2 });
+    synth.connect(limiter);
+    limiter.connect(context.destination);
+  } else {
+    synth.connect(context.destination);
+  }
+  synth.triggerAttack(FREQUENCY, context.now());
+  return () => {
+    synth.triggerRelease(context.now());
+    window.setTimeout(() => {
+      synth.dispose();
+      limiter?.dispose();
+    }, 500);
+  };
+}
+
+const VARIANTS: readonly Variant[] = [
+  { id: 'A', label: 'A. Plain oscillator, no Tone', hint: 'playback', start: (c) => nativeNote(c, (n) => n) },
+  { id: 'B', label: 'B. Plain oscillator + native compressor', hint: 'playback', start: (c) => nativeNote(c, (n) => n.connect(new DynamicsCompressorNode(c, { threshold: -2, ratio: 20, knee: 0, attack: 0.003, release: 0.01 }))) },
+  { id: 'C', label: 'C. Tone synth, no limiter', hint: 'playback', start: (c) => toneNote(c, false) },
+  { id: 'D', label: 'D. Tone synth + Tone limiter (as the app)', hint: 'playback', start: (c) => toneNote(c, true) },
+  { id: 'E', label: 'E. Looped buffer note', hint: 'playback', start: bufferNote },
+  { id: 'F', label: 'F. Plain oscillator, buffer 0.1 s', hint: 0.1, start: (c) => nativeNote(c, (n) => n) },
+  { id: 'G', label: 'G. Plain oscillator, buffer 0.3 s', hint: 0.3, start: (c) => nativeNote(c, (n) => n) },
+  { id: 'H', label: 'H. Plain oscillator, "interactive" buffer', hint: 'interactive', start: (c) => nativeNote(c, (n) => n) },
+];
+
+export const audioTestScreen: Screen = (context: AppContext) => {
+  stopPlayback();
+  const contexts = new Map<string, AudioContext>();
+  const info = h('p', { class: 'muted' }, 'Hold a button and listen for clicks, crackle or gaps. Try each for 20-30 seconds.');
+  const root = h('main', { class: 'screen' });
+  const stops = new Set<Stop>();
+
+  const contextFor = (variant: Variant): AudioContext => {
+    let ctx = contexts.get(variant.id);
+    if (!ctx) {
+      ctx = new AudioContext({ latencyHint: variant.hint });
+      contexts.set(variant.id, ctx);
+    }
+    return ctx;
+  };
+
+  const press = async (variant: Variant): Promise<Stop> => {
+    const ctx = contextFor(variant);
+    // only this context runs, so the test is not disturbed by the others
+    await Promise.all([...contexts.values()].filter((other) => other !== ctx && other.state === 'running').map((other) => other.suspend()));
+    await ctx.resume();
+    info.textContent = `${variant.label}: ${ctx.sampleRate} Hz, base latency ${(ctx.baseLatency * 1000).toFixed(0)} ms, output latency ${((ctx.outputLatency ?? 0) * 1000).toFixed(0)} ms`;
+    return variant.start(ctx);
+  };
+
+  const buttons = VARIANTS.map((variant) => {
+    const button = h('button', { class: 'wide', type: 'button' }, variant.label);
+    let pending: Promise<Stop> | undefined;
+    let held = false;
+    const release = (): void => {
+      if (!held) return;
+      held = false;
+      button.classList.remove('down');
+      const started = pending;
+      pending = undefined;
+      void started?.then((stop) => {
+        stops.delete(stop);
+        stop();
+      });
+    };
+    button.addEventListener('pointerdown', (event) => {
+      event.preventDefault();
+      button.setPointerCapture(event.pointerId);
+      held = true;
+      button.classList.add('down');
+      pending = press(variant).then((stop) => {
+        stops.add(stop);
+        if (!held) {
+          stops.delete(stop);
+          stop();
+        }
+        return stop;
+      });
+    });
+    for (const type of ['pointerup', 'pointercancel', 'lostpointercapture'] as const) button.addEventListener(type, release);
+    button.addEventListener('contextmenu', (event) => event.preventDefault());
+    return button;
+  });
+
+  const back = h('button', {
+    class: 'back',
+    onclick: () => {
+      for (const stop of stops) stop();
+      stops.clear();
+      for (const ctx of contexts.values()) void ctx.close().catch(() => undefined);
+      contexts.clear();
+      context.back();
+    },
+  }, icon('arrowLeft'));
+
+  root.append(h('header', { class: 'bar' }, back, h('h1', {}, 'Audio test')), info, h('div', { class: 'actions', style: 'flex-direction:column;align-items:stretch;gap:0.6rem' }, ...buttons));
+  return root;
+};
