@@ -1351,21 +1351,16 @@ details[open] > summary {
 .kb-screen.kb-full .kb-fs-buttons { display: flex; justify-content: flex-end; position: absolute; top: 0.5rem; left: 0.5rem; right: 0.5rem; z-index: 55; pointer-events: none; }
 .kb-fs-right { display: flex; gap: 0.4rem; }
 .kb-screen.kb-full .kb-sheet { z-index: 70; }
-/* phone held sideways: the options sheet is a tall panel on the right (held upright it stays a bottom sheet, never turned) */
-@media (orientation: landscape) {
-  .kb-screen.kb-full .kb-sheet {
-    left: auto;
-    top: 0;
-    bottom: 0;
-    width: min(26rem, 60vw);
-    height: 100dvh;
-    max-height: none;
-    box-sizing: border-box;
-    border-top: none;
-    border-left: 1px solid var(--border);
-    border-radius: var(--radius) 0 0 var(--radius);
-    box-shadow: -4px 0 18px rgba(0, 0, 0, 0.25);
-  }
+/* the options sheet fills the whole screen, held upright or sideways (the close button is sticky at the bottom) */
+.kb-screen.kb-full .kb-sheet {
+  inset: 0;
+  width: auto;
+  height: 100dvh;
+  max-height: none;
+  box-sizing: border-box;
+  border: none;
+  border-radius: 0;
+  box-shadow: none;
 }
 .kb-fs-buttons .back { width: auto; height: auto; min-width: 2.75rem; min-height: 2.75rem; }
 .kb-fs-buttons .kb-button { pointer-events: auto; opacity: 0.7; }
@@ -1375,6 +1370,8 @@ details[open] > summary {
 .kb-rot { position: fixed; top: 0; left: 0; width: 100vw; height: 100dvh; z-index: 50; }
 @media (orientation: portrait) {
   .kb-rot { width: 100dvh; height: 100vw; transform-origin: top left; transform: translateX(100vw) rotate(90deg); }
+  /* the range bar runs down the right edge of the screen, below the (unturned) buttons at the top right */
+  .kb-screen.kb-full .kb-rot > .kb-range { left: 4rem; right: 0.6rem; }
 }
 
 /* the tempo controls (- / number / + / note value) and the transport buttons are all as tall as the toolbar buttons */

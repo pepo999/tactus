@@ -272,8 +272,9 @@ export const keyboardScreen: Screen = (context: AppContext) => {
       { class: 'kb-rot' },
       rangeEl,
       h('div', { class: 'kb-stage' }, keysEl),
-      h('header', { class: 'kb-fs-buttons' }, h('div', { class: 'kb-fs-right' }, narrower, wider, back, gearButton)),
     ),
+    // the buttons are never turned: they sit at the top right of the real screen, as on every other page
+    h('header', { class: 'kb-fs-buttons' }, h('div', { class: 'kb-fs-right' }, narrower, wider, back, gearButton)),
     sheet,
   );
   refreshControls();
