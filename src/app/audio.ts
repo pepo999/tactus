@@ -61,7 +61,7 @@ type EngineKind = 'music' | 'live' | 'preview' | 'keys';
 const PREVIEW_LOOK_AHEAD = 0.02;
 
 /**
- * 'keys': the keyboard's "fast response" option. The smallest buffer ('interactive') crackled like a machine gun on the owner's phone, the
+ * 'keys': the keyboard's own engine. The smallest buffer ('interactive') crackled like a machine gun on the owner's phone, the
  * large one ('playback') delays the sound, so it asks for a buffer in between: 50 ms (the browser rounds it to what the device offers).
  * If it still crackles, raise it; if the delay bothers, lower it.
  */
@@ -437,11 +437,10 @@ let keysEngine: Engine | undefined;
 
 /**
  * Prepares the keyboard: makes the audio context ready (call it from a tap, for the browser's gesture rule), builds the voices once and
- * sets the level. `fast` uses the small-buffer engine of the "fast response" option.
+ * sets the level. It sounds on the 'keys' engine (a 50 ms output buffer).
  */
-export async function keyboardOn(settings: SoundSettings, fast = false): Promise<void> {
-  const e = await ready(fast ? 'keys' : 'preview');
-  if (keysEngine && keysEngine !== e) allKeysUp();
+export async function keyboardOn(settings: SoundSettings): Promise<void> {
+  const e = await ready('keys');
   applyTo(e, settings);
   e.keys ??= buildKeys();
   refreshKeys(e, e.keys, settings);

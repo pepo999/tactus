@@ -28,7 +28,7 @@ export const keyboardScreen: Screen = (context: AppContext) => {
   // a long-lived note must not be cut by something else: stop the other music, but let a running metronome go on under the keys
   if (!isMetronomeRunning()) stopPlayback();
   let started: Promise<void> | undefined;
-  const ensureSound = (): Promise<void> => (started ??= keyboardOn(context.settings().sound, options().fast));
+  const ensureSound = (): Promise<void> => (started ??= keyboardOn(context.settings().sound));
   void ensureSound();
 
   // ---- the keys
@@ -159,15 +159,6 @@ export const keyboardScreen: Screen = (context: AppContext) => {
     ...KEY_COLORS.map((id) => h('option', { value: id }, text.colorChoices[id])),
   );
   const namesSwitch = h('input', { type: 'checkbox', onchange: (event) => { change({ names: (event.target as HTMLInputElement).checked }); render(); } });
-  const fastSwitch = h('input', {
-    type: 'checkbox',
-    onchange: (event) => {
-      change({ fast: (event.target as HTMLInputElement).checked });
-      releaseAll();
-      started = undefined;
-      void ensureSound();
-    },
-  });
   const sounds = soundControls(context);
   const closeButton = h('button', { class: 'chip', onclick: () => toggleSheet(false) }, text.close);
   const sheet = h(
@@ -176,8 +167,6 @@ export const keyboardScreen: Screen = (context: AppContext) => {
     h('div', { class: 'kb-sheet-head' }, h('h2', {}, text.options), closeButton),
     h('label', { class: 'row' }, h('span', {}, `${text.colors}:`), colorSelect),
     h('label', { class: 'row check' }, namesSwitch, h('span', {}, text.names)),
-    h('label', { class: 'row check' }, fastSwitch, h('span', {}, text.fast)),
-    h('p', { class: 'muted small' }, text.fastHint),
     h('section', { class: 'kb-sound' }, temperamentControl(context, () => { refreshControls(); render(); })),
     h('section', { class: 'kb-sound' }, ...sounds.volume),
     h('section', { class: 'kb-sound' }, ...sounds.synth),
@@ -267,7 +256,6 @@ export const keyboardScreen: Screen = (context: AppContext) => {
     wider.toggleAttribute('disabled', o.fullKeyWidth >= MAX_KEY_WIDTH);
     colorSelect.value = o.colors;
     (namesSwitch as HTMLInputElement).checked = o.names;
-    (fastSwitch as HTMLInputElement).checked = o.fast;
     sounds.refresh();
     gearButton.setAttribute('aria-expanded', String(!sheet.hidden));
   }

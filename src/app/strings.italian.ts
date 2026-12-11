@@ -461,8 +461,6 @@ export const italian = {
     names: 'Nomi delle note',
     narrower: 'Tasti più stretti',
     wider: 'Tasti più larghi',
-    fast: 'Risposta rapida',
-    fastHint: 'Meno ritardo del suono, ma su alcuni telefoni può gracchiare e suonare più piano.',
     temperament: 'Accordatura in uso',
     turn: 'Gira il telefono per avere più tasti',
     close: 'Chiudi',

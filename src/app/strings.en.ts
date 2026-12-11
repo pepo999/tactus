@@ -459,8 +459,6 @@ export const english: Strings = {
     names: 'Note names',
     narrower: 'Narrower keys',
     wider: 'Wider keys',
-    fast: 'Fast response',
-    fastHint: 'Less delay before the sound, but it may crackle and sound quieter on some phones.',
     temperament: 'Temperament in use',
     turn: 'Turn the phone for more keys',
     close: 'Close',

@@ -25,11 +25,9 @@ export interface KeyboardSettings {
   readonly fullKeyWidth: number;
   /** MIDI number of the leftmost white key shown. */
   readonly first: number;
-  /** "Fast response": a smaller audio buffer for the keyboard (off by default; it may crackle and sound quieter on some phones). */
-  readonly fast: boolean;
 }
 
-export const DEFAULT_KEYBOARD_SETTINGS: KeyboardSettings = { colors: 'classic', names: false, fullKeyWidth: DEFAULT_KEY_WIDTH, first: DEFAULT_FIRST_KEY, fast: false };
+export const DEFAULT_KEYBOARD_SETTINGS: KeyboardSettings = { colors: 'classic', names: false, fullKeyWidth: DEFAULT_KEY_WIDTH, first: DEFAULT_FIRST_KEY };
 
 const WHITE_PITCH_CLASSES = new Set([0, 2, 4, 5, 7, 9, 11]);
 export const isBlackKey = (midi: number): boolean => !WHITE_PITCH_CLASSES.has(((midi % 12) + 12) % 12);
@@ -46,6 +44,5 @@ export function parseKeyboardSettings(data: unknown): KeyboardSettings {
     names: source.names === true,
     fullKeyWidth: typeof width === 'number' && Number.isFinite(width) && width !== OLD_DEFAULT_KEY_WIDTH ? Math.min(MAX_KEY_WIDTH, Math.max(MIN_KEY_WIDTH, Math.round(width))) : DEFAULT_KEY_WIDTH,
     first: start,
-    fast: source.fast === true,
   };
 }
