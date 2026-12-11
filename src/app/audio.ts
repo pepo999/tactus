@@ -515,6 +515,27 @@ export function keyUp(key: number): void {
   });
 }
 
+/**
+ * TEMPORARY, for the audio test page: changes the keyboard engine's chain to find a glitch. 'limiter-off' sends the master gain
+ * straight to the output; 'quiet' puts the master gain at -26 dB (limiter still in); returns the function that puts it back.
+ */
+export function keysDebug(mode: 'limiter-off' | 'quiet'): () => void {
+  const e = keysEngine;
+  const master = e?.master;
+  if (!e || !master) return () => undefined;
+  if (mode === 'quiet') {
+    master.gain.cancelScheduledValues(0);
+    master.gain.setValueAtTime(0.05, e.context.currentTime);
+    return () => setLevel(e);
+  }
+  master.disconnect();
+  master.connect(e.context.destination);
+  return () => {
+    master.disconnect();
+    master.connect(e.vibrato ?? (e.limiter as Tone.Limiter));
+  };
+}
+
 /** Releases every key (the page was hidden, the screen was left...). */
 export function allKeysUp(): void {
   const pool = keysEngine?.keys;

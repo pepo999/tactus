@@ -5,7 +5,7 @@
  * cause; if only the Tone chains do, the fault is in our chain. Delete this file and its deep link when the question is settled.
  */
 import * as Tone from 'tone';
-import { keyDown, keyUp, keyboardOff, keyboardOn, stopPlayback } from '../audio';
+import { keyDown, keyUp, keyboardOff, keyboardOn, keysDebug, stopPlayback } from '../audio';
 import type { AppContext, Screen } from '../context';
 import { h } from '../dom';
 import { icon } from '../icons';
@@ -23,7 +23,7 @@ interface Variant {
   /** Starts the note on the context and returns what stops it. */
   readonly start: (ctx: AudioContext) => Stop;
   /** The app's own keyboard engine: no context of its own is made here. */
-  readonly appEngine?: boolean;
+  readonly appEngine?: 'plain' | 'limiter-off' | 'quiet';
 }
 
 /** Native oscillator notes (one per frequency, a chord if several) with a short fade in and out, through `tail` to the output. */
@@ -118,7 +118,9 @@ const VARIANTS: readonly Variant[] = [
   { id: 'O', label: 'O. SIX plain oscillators (two C chords), no Tone', hint: 'playback', start: (c) => nativeNote(c, (n) => n, [...CHORD, 523.25, 659.25, 784]) },
   { id: 'J', label: 'J. Like D plus a master gain and 11 idle synths connected (12 in all, as the keyboard)', hint: 'playback', start: (c) => toneNote(c, { limited: true, idle: 11 }) },
   { id: 'K', label: 'K. Like D plus a master gain, Tone look-ahead 0.02 s (as the keyboard)', hint: 'playback', start: (c) => toneNote(c, { limited: true, lookAhead: 0.02 }) },
-  { id: 'I', label: 'I. The app keyboard engine (your sound settings, no keyboard screen)', hint: 'playback', start: () => () => undefined, appEngine: true },
+  { id: 'I', label: 'I. The app keyboard engine (your sound settings, no keyboard screen)', hint: 'playback', start: () => () => undefined, appEngine: 'plain' },
+  { id: 'I2', label: 'I2. As I, but the limiter bypassed (master gain straight to the output)', hint: 'playback', start: () => () => undefined, appEngine: 'limiter-off' },
+  { id: 'I3', label: 'I3. As I, but the master gain at -26 dB (limiter still in)', hint: 'playback', start: () => () => undefined, appEngine: 'quiet' },
   { id: 'A', label: 'A. Plain oscillator, no Tone', hint: 'playback', start: (c) => nativeNote(c, (n) => n) },
   { id: 'B', label: 'B. Plain oscillator + native compressor', hint: 'playback', start: (c) => nativeNote(c, (n) => n.connect(new DynamicsCompressorNode(c, { threshold: -2, ratio: 20, knee: 0, attack: 0.003, release: 0.01 }))) },
   { id: 'C', label: 'C. Tone synth, no limiter', hint: 'playback', start: (c) => toneNote(c, { limited: false }) },
@@ -151,9 +153,15 @@ export const audioTestScreen: Screen = (context: AppContext) => {
     if (variant.appEngine) {
       await Promise.all([...contexts.values()].filter((other) => other.state === 'running').map((other) => other.suspend()));
       await keyboardOn(context.settings().sound, false);
-      info.textContent = `${variant.label}: middle C through keyDown/keyUp`;
+      const sound = context.settings().sound;
+      const summary = sound.oscillators.filter((o) => o.on).map((o) => `${o.waveform} vol ${o.volume}`).join(', ');
+      info.textContent = `${variant.label}. On: ${summary}; master volume ${context.settings().masterVolume}; vibrato ${sound.vibrato.depthCents} cents`;
+      const undo = variant.appEngine === 'plain' ? () => undefined : keysDebug(variant.appEngine);
       keyDown(APP_KEY, 261.63);
-      return () => keyUp(APP_KEY);
+      return () => {
+        keyUp(APP_KEY);
+        undo();
+      };
     }
     const ctx = contextFor(variant);
     // only this context runs, so the test is not disturbed by the others
@@ -164,7 +172,7 @@ export const audioTestScreen: Screen = (context: AppContext) => {
   };
 
   const buttons = VARIANTS.map((variant) => {
-    const button = h('button', { class: 'wide', type: 'button' }, variant.label);
+    const button = h('button', { class: 'wide', type: 'button', style: 'min-height:4.5rem;font-size:1rem' }, variant.label);
     let pending: Promise<Stop> | undefined;
     let held = false;
     const release = (): void => {
