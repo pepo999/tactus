@@ -373,11 +373,16 @@ interface KeyPool {
   readonly applied: string[];
   offsets: { on: boolean; semitones: number; cents: number }[];
   readonly table: VoiceTable;
+  /** Which voices are joined to the master gain, and the timers that take a released voice off it again. */
+  readonly joined: boolean[][];
+  readonly leaving: (number | undefined)[][];
+  /** The release time of each oscillator's envelope, in seconds. */
+  readonly releases: number[];
 }
 
 function buildKeys(): KeyPool {
   // the voices of an oscillator are made by `refreshKeys` only while that oscillator is on
-  return { synths: [[], [], [], []], applied: ['', '', '', ''], offsets: [], table: createVoiceTable(KEY_VOICES) };
+  return { synths: [[], [], [], []], applied: ['', '', '', ''], offsets: [], table: createVoiceTable(KEY_VOICES), joined: [[], [], [], []], leaving: [[], [], [], []], releases: [0, 0, 0, 0] };
 }
 
 /**
@@ -393,23 +398,31 @@ function refreshKeys(e: Engine, pool: KeyPool, settings: SoundSettings): void {
     let row = pool.synths[index];
     if (!row) return;
     if (!o.on) {
-      for (const synth of row) synth.dispose();
+      row.forEach((synth, voice) => {
+        window.clearTimeout(pool.leaving[index]?.[voice]);
+        synth.dispose();
+      });
       row.length = 0;
+      pool.joined[index] = [];
+      pool.leaving[index] = [];
       pool.applied[index] = '';
       return;
     }
     if (row.length === 0) {
       for (let i = 0; i < KEY_VOICES; i++) {
         const synth = new Tone.Synth({ context: master.context, oscillator: oscillatorFor(o.waveform), envelope: o.envelope });
-        synth.connect(master);
+        // not joined to the master gain until a key uses it: a synth that is not joined costs nothing, and 12 per oscillator all joined was too much for the phone
         row.push(synth);
       }
+      pool.joined[index] = row.map(() => false);
+      pool.leaving[index] = row.map(() => undefined);
       pool.applied[index] = shape;
     } else if (pool.applied[index] !== shape) {
       for (const synth of row) synth.set({ oscillator: oscillatorFor(o.waveform), envelope: o.envelope });
       pool.applied[index] = shape;
     }
     for (const synth of row) synth.volume.value = levelOf(o, onCount);
+    pool.releases[index] = o.envelope.release;
   });
   pool.offsets = settings.oscillators.map((o) => ({ on: o.on, semitones: o.semitones, cents: o.cents }));
 }
@@ -469,7 +482,14 @@ export function keyDown(key: number, frequency: number): void {
   keyUp(key); // a key that is already down (another finger) is released and struck again
   const { voice } = take(pool.table, key);
   pool.offsets.forEach((offset, index) => {
-    if (offset.on) pool.synths[index]?.[voice]?.triggerAttack(frequency * semitoneRatio(offset.semitones, offset.cents), now);
+    const synth = pool.synths[index]?.[voice];
+    if (!offset.on || !synth) return;
+    window.clearTimeout(pool.leaving[index]?.[voice]);
+    if (!pool.joined[index]?.[voice]) {
+      synth.connect(e.master as Tone.Gain);
+      (pool.joined[index] as boolean[])[voice] = true;
+    }
+    synth.triggerAttack(frequency * semitoneRatio(offset.semitones, offset.cents), now);
   });
 }
 
@@ -481,7 +501,18 @@ export function keyUp(key: number): void {
   const voice = release(pool.table, key);
   if (voice === undefined) return;
   const now = e.context.now();
-  for (const row of pool.synths) row[voice]?.triggerRelease(now);
+  pool.synths.forEach((row, index) => {
+    const synth = row[voice];
+    if (!synth) return;
+    synth.triggerRelease(now);
+    // once the release has died away the voice leaves the output again (a key that takes it meanwhile cancels this)
+    window.clearTimeout(pool.leaving[index]?.[voice]);
+    (pool.leaving[index] as (number | undefined)[])[voice] = window.setTimeout(() => {
+      if (!pool.joined[index]?.[voice]) return;
+      synth.disconnect();
+      (pool.joined[index] as boolean[])[voice] = false;
+    }, ((pool.releases[index] ?? 0) + 0.2) * 1000);
+  });
 }
 
 /** Releases every key (the page was hidden, the screen was left...). */
