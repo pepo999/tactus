@@ -6,7 +6,7 @@
  * has a fixed key width, full screen its own saved width changed with "-" / "+".
  */
 import { DEFAULT_TUNING, KEY_COLORS, KEY_WIDTH_STEP, MAX_KEY_WIDTH, MIN_KEY_WIDTH, isBlackKey, keyDeviations, temperedFrequency, type KeyboardSettings } from '../../core';
-import { allKeysUp, isMetronomeRunning, keyDown, keyUp, keyboardOn, stopPlayback } from '../audio';
+import { allKeysUp, isMetronomeRunning, keyDown, keyUp, keyboardOff, keyboardOn, stopPlayback } from '../audio';
 import type { AppContext, Screen } from '../context';
 import { h } from '../dom';
 import { icon } from '../icons';
@@ -286,6 +286,7 @@ export const keyboardScreen: Screen = (context: AppContext) => {
     class: 'back',
     onclick: () => {
       releaseAll();
+      keyboardOff();
       document.removeEventListener('visibilitychange', onHidden);
       document.removeEventListener('fullscreenchange', onFullscreenChange);
       window.removeEventListener('blur', releaseAll);

@@ -417,6 +417,35 @@ export async function keyboardOn(settings: SoundSettings, fast = false): Promise
   refreshKeys(e.keys, settings);
   setVoices(KEYBOARD_VOICES);
   keysEngine = e;
+  quietOthers(e);
+}
+
+/**
+ * Every engine has its own audio context, and each one is a running output stream even when nothing plays. On some phones several
+ * streams to the same output make the mixer underrun at random (owner: a single held triangle note glitched in the keyboard). While
+ * the keyboard is open the other contexts are suspended; a running metronome keeps its context. `ready` wakes any of them again
+ * the moment it is needed (`Tone.start` resumes the current context), and `keyboardOff` wakes them all on leaving the screen.
+ */
+const suspendedForKeys = new Set<Engine>();
+
+function quietOthers(keep: Engine): void {
+  for (const other of everyEngine()) {
+    if (other === keep || other.metronomeOn) continue;
+    const raw = other.context.rawContext as AudioContext;
+    if (raw.state !== 'running') continue;
+    suspendedForKeys.add(other);
+    void raw.suspend().catch(() => undefined);
+  }
+}
+
+/** Leaving the keyboard: the contexts that were suspended for it run again. */
+export function keyboardOff(): void {
+  allKeysUp();
+  for (const other of suspendedForKeys) {
+    const raw = other.context.rawContext as AudioContext;
+    if (raw.state === 'suspended') void raw.resume().catch(() => undefined);
+  }
+  suspendedForKeys.clear();
 }
 
 /** A key goes down: its note starts at once on every oscillator that is on and sounds until `keyUp`. `frequency` is the written note (tuning and temperament applied by the caller). */
