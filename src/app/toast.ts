@@ -15,6 +15,7 @@ export const tierName = (tier: BadgeTier): string => (tier === 'special' ? '' : 
 export function badgeTitle(kind: string, skill: string): string {
   if (kind === 'days') return it.badges.days;
   if (kind === 'fun') return it.badges.fun[skill as keyof typeof it.badges.fun].name;
+  if (skill.startsWith('canon:')) return it.badges.canonNames[skill.slice(6) as keyof typeof it.badges.canonNames];
   // no "Senza errori" / "Perfetto" prefix (owner): the goal line of the badge says it
   return skillName(skill);
 }

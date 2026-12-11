@@ -377,10 +377,11 @@ describe('writing a whole exercise', () => {
   const solvers = { 1: solveSpecies1, 2: solveSpecies2, 3: solveSpecies3, 4: solveSpecies4, 5: solveSpecies5 } as const;
 
   it.each([1, 2, 3, 4, 5] as const)('species %i: the editor builds exactly what the solver found', (species) => {
-    const solution = solvers[species]({ cantus, position: 'above', seed: 3 });
+    // the editor puts the cantus firmus in the register of its voice, so the solver works on that one
+    let state = createEditor(cantus, species, 'above');
+    const solution = solvers[species]({ cantus: state.cantus, position: 'above', seed: 3 });
     expect(solution).toBeDefined();
     const counterpointVoice = solution?.exercise.voices[0] as Voice;
-    let state = createEditor(cantus, species, 'above');
     state = fill(state, counterpointVoice);
     expect(isComplete(state)).toBe(true);
     const built = toExercise(state) as Exercise;
@@ -395,12 +396,13 @@ describe('writing a whole tonal florid exercise', () => {
     for (const [tonic, scale, seed] of [['C', 'major', 4], ['A', 'minor', 5], ['D', 'minor', 6]] as const) {
       const tonalCantus = generateCantusFirmus({ tonality: key(parsePitchClass(tonic), scale), length: 10, seed, style: 'tonal' });
       for (const position of ['above', 'below'] as const) {
-        const solution = solveSpecies5({ cantus: tonalCantus, position, seed: 3, style: 'tonal' });
+        const arrangement = { voices: 2 as const, cantusVoice: position === 'above' ? 1 : 0, style: 'tonal' as const };
+        const editor = createEditor(tonalCantus, 5, arrangement);
+        const solution = solveSpecies5({ cantus: editor.cantus, position, seed: 3, style: 'tonal' });
         expect(solution).toBeDefined();
         const voiceIndex = position === 'above' ? 0 : 1;
         const written = solution?.exercise.voices[voiceIndex] as Voice;
-        const arrangement = { voices: 2 as const, cantusVoice: position === 'above' ? 1 : 0, style: 'tonal' as const };
-        const state = fill(createEditor(tonalCantus, 5, arrangement), written);
+        const state = fill(editor, written);
         expect(isComplete(state)).toBe(true);
         const built = toExercise(state) as Exercise;
         expect(built.voices[voiceIndex]?.events.map(formatEvent)).toEqual(written.events.map(formatEvent));

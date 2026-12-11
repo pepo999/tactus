@@ -14,6 +14,8 @@ import {
   type Species,
   type Tonality,
   type Voice,
+  cantusDrift,
+  CLEAR_DRIFT,
 } from '../../core';
 import { generateCantus, MAX_CANTUS_LENGTH, MIN_CANTUS_LENGTH } from '../../generator';
 import {
@@ -204,7 +206,17 @@ export function exerciseScreen(initialSpecies: Species = 1, initialVoices: 2 | 3
       redraw();
     }
 
-    function regenerate(): void {
+    /**
+     * With two voices, a cantus firmus that clearly climbs belongs in the lower voice (low octave, bass clef, the counterpoint above) and
+     * one that clearly sinks in the upper voice; one with no clear direction stays where it is.
+     */
+    function positionFor(cantus: Exercise): 'above' | 'below' | undefined {
+      const drift = cantusDrift(cantus);
+      return drift >= CLEAR_DRIFT ? 'above' : drift <= -CLEAR_DRIFT ? 'below' : undefined;
+    }
+
+    /** `byDirection`: after the cantus firmus is made, move it to the position its direction asks for, if it can be completed there. */
+    function regenerate(byDirection = false): void {
       seed = Math.floor(Math.random() * 1_000_000);
       const layout = arrangement();
       const tonality = tonalityOf(setup.mode, setup.tonic);
@@ -212,7 +224,25 @@ export function exerciseScreen(initialSpecies: Species = 1, initialVoices: 2 | 3
       runSlow(
         it.exercise.loading.cantus,
         () => runInWorker({ kind: 'cantus', style, tonality, length, seed, voices: layout.voices, cantusVoice: layout.cantusVoice, species: wanted.species, active: layout.active ?? activeOf() }),
-        (cantus) => startOver(createEditor(cantus, wanted.species, wanted.arrangement)),
+        (cantus) => {
+          const better = byDirection && voices === 2 ? positionFor(cantus) : undefined;
+          if (!better || better === position) {
+            startOver(createEditor(cantus, wanted.species, wanted.arrangement));
+            return;
+          }
+          const other = arrangementOf(better);
+          runSlow(
+            it.exercise.loading.cantus,
+            () => runInWorker({ kind: 'completable', style, cantus, voices: other.voices, cantusVoice: other.cantusVoice, species: wanted.species, active: other.active ?? activeOf() }),
+            (ok) => {
+              if (ok) {
+                position = better;
+                syncSetup();
+              }
+              startOver(createEditor(cantus, wanted.species, ok ? arrangement() : wanted.arrangement));
+            },
+          );
+        },
       );
     }
 
@@ -807,7 +837,7 @@ export function exerciseScreen(initialSpecies: Species = 1, initialVoices: 2 | 3
     if (voices === 2) position = Math.random() < 0.5 ? 'above' : 'below';
     else cantusVoice = Math.floor(Math.random() * voices);
     syncSetup();
-    regenerate();
+    regenerate(true);
   }
   const newCantusButton = h('button', { class: 'chip', onclick: newRandomCantus }, it.exercise.newCantus);
 

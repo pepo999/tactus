@@ -21,11 +21,14 @@ export function voiceRangeOf(voices: number, voice: number): readonly [low: numb
   return index === undefined ? undefined : VOICE_RANGES[index];
 }
 
-/** The mean pitch the cantus firmus should have in each voice of three or four voices (soprano, alto, tenor, bass): the treble clef for the upper half, the bass clef for the lower. */
-const VOICE_REGISTERS: Readonly<Record<number, readonly number[]>> = { 3: [67, 62, 48], 4: [67, 62, 52, 45] };
+/**
+ * The mean pitch the cantus firmus should have in each voice of two, three or four voices (soprano, alto, tenor, bass): the treble clef
+ * for the upper half, the bass clef for the lower. With two voices: the upper voice sits around G4 (treble clef), the lower around D3 (bass clef).
+ */
+const VOICE_REGISTERS: Readonly<Record<number, readonly number[]>> = { 2: [67, 50], 3: [67, 62, 48], 4: [67, 62, 52, 45] };
 
 /**
- * With more than two voices the cantus firmus is moved by whole octaves to the register of its voice, so a cantus firmus in the
+ * The cantus firmus is moved by whole octaves to the register of its voice, so a cantus firmus in the
  * bass is low (written in the bass clef, at the bottom) and one in the soprano is high. Only the octave changes: every rule
  * and the solver look at intervals, so nothing else is affected, and doing it again changes nothing.
  */
@@ -47,3 +50,18 @@ export function placeCantus(cantus: Exercise, voices: number, cantusVoice: numbe
   return exercise({ ...cantus, voices: cantus.voices.map((v) => (v.role === 'cantusFirmus' ? cantusFirmusVoice(moved) : v)) });
 }
 
+
+/**
+ * Where a cantus firmus is heading: the mean pitch of its second half minus that of its first half, in semitones. Positive = it
+ * climbs towards the end, negative = it sinks. (It starts and ends on the tonic, so the ends say nothing; where the bulk lies does.)
+ */
+export function cantusDrift(cantus: Exercise): number {
+  const pitches = cantusFirmusOf(cantus).events.flatMap((event) => (event.kind === 'note' ? [midi(event.pitch)] : []));
+  if (pitches.length < 4) return 0;
+  const mean = (values: readonly number[]): number => values.reduce((sum, value) => sum + value, 0) / values.length;
+  const half = Math.floor(pitches.length / 2);
+  return mean(pitches.slice(pitches.length - half)) - mean(pitches.slice(0, half));
+}
+
+/** A drift of at least this many semitones counts as "clearly" going up or down. */
+export const CLEAR_DRIFT = 2;

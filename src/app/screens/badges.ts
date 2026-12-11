@@ -30,7 +30,7 @@ function shownTier(slot: BadgeSlot, state: BadgeState): { tier: BadgeTier; earne
 }
 
 type Section = keyof typeof it.badges.sections;
-const SECTIONS: readonly Section[] = ['counterpoint', 'harmony', 'ear', 'practice', 'themes'];
+const SECTIONS: readonly Section[] = ['counterpoint', 'canon', 'harmony', 'ear', 'practice', 'themes'];
 /** Sections where every tier is a medal of its own (a row of three for each badge); in the others one medal changes metal as the badge improves. */
 const SEPARATE_TIERS: readonly Section[] = ['harmony', 'ear', 'practice'];
 
@@ -41,6 +41,7 @@ const isTonalSlot = (slot: BadgeSlot): boolean => slot.skill.startsWith('tonal')
 function sectionOf(slot: BadgeSlot): Section | undefined {
   if (slot.kind === 'days') return 'practice';
   if (slot.kind === 'intervals' || slot.skill === 'dictation') return 'ear';
+  if (slot.skill.startsWith('canon:')) return 'canon';
   if (slot.kind === 'fun') return slot.skill === 'parnassum' || slot.skill === TONAL_SPECIAL ? 'counterpoint' : 'themes';
   return slot.skill.startsWith('counterpoint') || slot.skill.startsWith('tonal') ? 'counterpoint' : 'harmony';
 }
@@ -59,7 +60,7 @@ export const badgesScreen: Screen = (context) => {
     const n = String(goal);
     switch (slot.kind) {
       case 'perfect': return it.badges.perfectGoal.replace('{n}', n);
-      case 'clean': return it.badges.cleanGoal.replace('{n}', n);
+      case 'clean': return (slot.skill.startsWith('canon:') ? it.badges.canonGoal[slot.skill.slice(6) as keyof typeof it.badges.canonGoal] : it.badges.cleanGoal).replace('{n}', n);
       case 'intervals': return it.badges.intervalsGoal.replace('{n}', n);
       case 'days': return it.badges.daysGoal.replace('{n}', n);
       default: return it.badges.fun[slot.skill as keyof typeof it.badges.fun].goal.replace('{theme}', it.settings.themes[slot.skill as keyof typeof it.settings.themes] ?? '').replace('{n}', slot.skill === 'parnassum' || slot.skill === TONAL_SPECIAL ? n : duration(goal));
@@ -135,7 +136,8 @@ export const badgesScreen: Screen = (context) => {
     'main',
     { class: 'screen has-bottom-bar' },
     h('header', { class: 'bar' }, h('button', { class: 'back', onclick: () => context.back() }, icon('arrowLeft')), h('h1', {}, it.badges.title)),
-    ...SECTIONS.flatMap((section) => [
+    // the canon badges belong to the tonal setting: they are shown only while it is the one chosen in the settings
+    ...SECTIONS.filter((section) => section !== 'canon' || tonalStyle).flatMap((section) => [
       h('div', { class: 'badge-divider' }, h('span', {}, section === 'counterpoint' && tonalStyle ? it.badges.sections.tonal : it.badges.sections[section])),
       sectionBody(section),
     ]),

@@ -67,16 +67,25 @@ export const COUNTERPOINT_MAX_POINTS = 3 * 15;
 /** The points that earn Ad Parnassum (Claude's choice: the owner suggested about 40 of 45, e.g. all golds but a few silvers). */
 export const PARNASSUM_POINTS = 40;
 
+/**
+ * The canon badges (tonal setting only; owner: an inversion one and a crab one, no others for now). Their skills are the progress skills
+ * `canon:<kind>`; the streak is of canons that passed with no errors, the goals are lower than for the species because a canon is
+ * harder (Claude's choice: 2, 4 and 6 in a row).
+ */
+export const CANON_SKILLS: readonly string[] = ['canon:inversion', 'canon:retrograde'];
+export const CANON_THRESHOLDS: readonly [number, number, number] = [2, 4, 6];
+
 /** The progress skill of Armonia with decorations ("Fioriture"); its own family entry, and its own "senza errori" medal. */
 export const HARMONY_ORNAMENTS_SKILL = 'harmony:ornaments';
 
 /** Every badge there is, grouped as the badge screen shows them. */
 export function badgeSlots(): BadgeSlot[] {
-  const slot = (kind: Exclude<BadgeKind, 'fun'>, skill: string): BadgeSlot => ({ id: `${kind}/${skill}`, kind, skill, thresholds: THRESHOLDS[kind] });
+  const slot = (kind: Exclude<BadgeKind, 'fun'>, skill: string, thresholds: readonly number[] = THRESHOLDS[kind]): BadgeSlot => ({ id: `${kind}/${skill}`, kind, skill, thresholds });
   return [
     // counterpoint has only the no-errors badges (owner: the 100 ones made the page too long)
     ...COUNTERPOINT_SKILLS.map((skill) => slot('clean', skill)),
     ...TONAL_SKILLS.map((skill) => slot('clean', skill)),
+    ...CANON_SKILLS.map((skill) => slot('clean', skill, CANON_THRESHOLDS)),
     slot('perfect', 'dictation'),
     slot('clean', 'harmony'),
     slot('clean', HARMONY_ORNAMENTS_SKILL),

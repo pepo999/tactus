@@ -1322,7 +1322,6 @@ details[open] > summary {
 
 /* ---- the keyboard ("Tastiera") */
 .kb-screen { display: flex; flex-direction: column; gap: 0.5rem; }
-.kb-actions { display: flex; gap: 0.4rem; margin-left: auto; }
 .kb-button { display: inline-flex; align-items: center; justify-content: center; }
 .kb-range { height: 1.4rem; touch-action: none; user-select: none; border: 1px solid var(--border); border-radius: var(--radius); overflow: hidden; }
 .kb-range-svg { width: 100%; height: 100%; display: block; }
@@ -1346,13 +1345,13 @@ details[open] > summary {
 .kb-fs-buttons { display: none; }
 .kb-turn { text-align: center; }
 .kb-screen.kb-full { position: fixed; inset: 0; z-index: 50; height: 100dvh; padding: 0; gap: 0; background: var(--bg, #000); }
-.kb-screen.kb-full > header { display: none; }
 .kb-screen.kb-full > .kb-range { position: absolute; top: 0.6rem; left: 0.6rem; right: 13.4rem; z-index: 55; height: 1.8rem; background: var(--surface); opacity: 0.85; }
 .kb-screen.kb-full .kb-stage { height: 100dvh; display: flex; flex-direction: column; justify-content: center; }
 .kb-screen.kb-full .kb-keys { border-radius: 0; flex: none; }
 .kb-screen.kb-full .kb-fs-buttons { display: flex; justify-content: flex-end; position: absolute; top: 0.5rem; left: 0.5rem; right: 0.5rem; z-index: 55; pointer-events: none; }
 .kb-fs-right { display: flex; gap: 0.4rem; }
-.kb-screen.kb-full .kb-sheet { top: 0; max-height: none; height: 100dvh; border-radius: 0; z-index: 70; box-sizing: border-box; }
+.kb-screen.kb-full .kb-sheet { z-index: 70; }
+.kb-fs-buttons .back { width: auto; height: auto; min-width: 2.75rem; min-height: 2.75rem; }
 .kb-fs-buttons .kb-button { pointer-events: auto; opacity: 0.7; }
 .kb-size { min-width: 2.4rem; font-size: 1.2rem; line-height: 1; }
 .kb-sound { margin-top: 1rem; border-top: 1px solid var(--border); padding-top: 0.5rem; }
@@ -1386,19 +1385,19 @@ details[open] > summary {
 }
 
 /* the keyboard options sheet: the close button is at the top and stays in view while the sheet scrolls */
-.kb-sheet-head {
-  position: sticky;
-  top: 0;
-  z-index: 1;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 1rem;
-  padding-bottom: 0.5rem;
-  background: var(--surface);
+.kb-sheet-title {
+  margin: 0 0 0.5rem;
 }
-.kb-sheet-head h2 {
-  margin: 0;
+/* the close button at the bottom of the sheet: it stays in view while the sheet scrolls */
+.kb-sheet-foot {
+  position: sticky;
+  bottom: -1rem;
+  display: flex;
+  justify-content: center;
+  margin: 0.75rem -1rem -1rem;
+  padding: 0.6rem 1rem 1rem;
+  background: var(--surface);
+  border-top: 1px solid var(--border);
 }
 
 /* "Save as PDF": the print page is built off screen and shown alone while printing */

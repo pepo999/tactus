@@ -12,7 +12,7 @@ import { h } from '../dom';
 import { icon } from '../icons';
 import { createGestures, type GestureAction } from '../keyboard/gestures';
 import { enterFullscreen, exitFullscreen } from '../keyboard/fullscreen';
-import { NORMAL_VISIBLE_WHITE_KEYS, WHITE_KEY_COUNT, keyHeight, barWindow, clampFirst, firstFromBar, keyAt, layoutKeys, whiteIndex, whiteMidi, type KeyBox } from '../keyboard/layout';
+import { WHITE_KEY_COUNT, keyHeight, barWindow, clampFirst, firstFromBar, keyAt, layoutKeys, whiteIndex, whiteMidi, type KeyBox } from '../keyboard/layout';
 import { noteLabel } from '../noteLabel';
 import { soundControls } from '../soundControls';
 import { temperamentControl } from '../temperamentControl';
@@ -33,8 +33,8 @@ export const keyboardScreen: Screen = (context: AppContext) => {
 
   // ---- the keys
   let keys: KeyBox[] = [];
-  /** The width of a white key now: from the fixed height in the normal view, the saved one in full screen. */
-  const keyWidth = (): number => (root.classList.contains('kb-full') ? options().fullKeyWidth : viewWidth() / NORMAL_VISIBLE_WHITE_KEYS);
+  /** The width of a white key: the saved one (the keyboard is always shown full screen). */
+  const keyWidth = (): number => options().fullKeyWidth;
   const down = new Map<number, number>();
   const elements = new Map<number, HTMLElement>();
   const keysEl = h('div', { class: 'kb-keys', 'aria-label': text.title });
@@ -160,16 +160,18 @@ export const keyboardScreen: Screen = (context: AppContext) => {
   );
   const namesSwitch = h('input', { type: 'checkbox', onchange: (event) => { change({ names: (event.target as HTMLInputElement).checked }); render(); } });
   const sounds = soundControls(context);
-  const closeButton = h('button', { class: 'chip', onclick: () => toggleSheet(false) }, text.close);
+  const closeButton = h('button', { class: 'chip', type: 'button', onclick: () => toggleSheet(false) }, text.close);
   const sheet = h(
     'div',
     { class: 'kb-sheet', hidden: '' },
-    h('div', { class: 'kb-sheet-head' }, h('h2', {}, text.options), closeButton),
+    h('h2', { class: 'kb-sheet-title' }, text.options),
     h('label', { class: 'row' }, h('span', {}, `${text.colors}:`), colorSelect),
     h('label', { class: 'row check' }, namesSwitch, h('span', {}, text.names)),
     h('section', { class: 'kb-sound' }, temperamentControl(context, () => { refreshControls(); render(); })),
     h('section', { class: 'kb-sound' }, ...sounds.volume),
     h('section', { class: 'kb-sound' }, ...sounds.synth),
+    // the close button stays at the bottom of the sheet, in view while the sheet scrolls
+    h('div', { class: 'kb-sheet-foot' }, closeButton),
   );
   function toggleSheet(open = sheet.hidden): void {
     if (open) releaseAll();
@@ -177,22 +179,19 @@ export const keyboardScreen: Screen = (context: AppContext) => {
     refreshControls();
   }
 
-  // ---- the buttons: the header ones, and the two that stay in full screen
+  // ---- the buttons, over the keys at the top
   const iconButton = (name: Parameters<typeof icon>[0], label: string, onclick: () => void): HTMLButtonElement =>
     h('button', { class: 'tool kb-button', 'aria-label': label, title: label, onclick }, icon(name));
-  const fullButton = iconButton('fullscreen', text.fullscreen, () => void goFull());
   const gearButton = iconButton('gear', text.options, () => toggleSheet());
   const textButton = (label: string, aria: string, onclick: () => void): HTMLButtonElement =>
     h('button', { class: 'tool kb-button kb-size', 'aria-label': aria, title: aria, onclick }, label);
   const narrower = textButton('−', text.narrower, () => setFullWidth(options().fullKeyWidth - KEY_WIDTH_STEP));
   const wider = textButton('+', text.wider, () => setFullWidth(options().fullKeyWidth + KEY_WIDTH_STEP));
-  const exitButton = iconButton('fullscreenExit', text.exitFullscreen, () => void leaveFull());
-  const fsGear = iconButton('gear', text.options, () => toggleSheet());
   const turnLine = h('p', { class: 'kb-turn muted small', hidden: '' }, text.turn);
 
-  // ---- full screen
-  const root = h('main', { class: 'screen kb-screen' });
-  let full: Awaited<ReturnType<typeof enterFullscreen>> | undefined;
+  // ---- full screen: the keyboard always fills the screen (the browser's full screen when it allows it, else the page covers the viewport)
+  const root = h('main', { class: 'screen kb-screen kb-full' });
+  let full: Awaited<ReturnType<typeof enterFullscreen>> | undefined = { kind: 'pseudo', landscapeLocked: false };
   let wake: { release(): Promise<void> } | undefined;
 
   async function holdScreenOn(): Promise<void> {
@@ -218,35 +217,34 @@ export const keyboardScreen: Screen = (context: AppContext) => {
     render();
   }
 
+  /** Asks for the browser's full screen and the landscape lock (the tap on the menu entry is the gesture they need); where refused the page already covers the viewport. */
   async function goFull(): Promise<void> {
-    releaseAll();
     full = await enterFullscreen(root);
-    root.classList.add('kb-full');
     void holdScreenOn();
     afterResize();
   }
 
-  async function leaveFull(): Promise<void> {
-    releaseAll();
-    full = undefined;
-    root.classList.remove('kb-full');
+  /** Gives back the screen lock, the browser's full screen and the orientation. */
+  async function endFull(): Promise<void> {
     const lock = wake;
     wake = undefined;
     if (lock) await lock.release();
     await exitFullscreen();
-    afterResize();
   }
 
   const onFullscreenChange = (): void => {
-    // the user swiped the browser's full screen away
-    if (full?.kind === 'native' && !document.fullscreenElement) void leaveFull();
+    // the user swiped the browser's full screen away: the page goes on covering the viewport
+    if (full?.kind === 'native' && !document.fullscreenElement) {
+      full = { kind: 'pseudo', landscapeLocked: false };
+      afterResize();
+    }
   };
 
   function afterResize(): void {
     const first = clampFirst(options().first, keyWidth(), viewWidth());
     if (first !== options().first) change({ first });
-    // in full screen, upright: the keys are few, so say that turning the phone gives more
-    turnLine.hidden = !(full && window.innerHeight > window.innerWidth);
+    // upright the keys are few, so say that turning the phone gives more
+    turnLine.hidden = window.innerHeight <= window.innerWidth;
     render();
   }
 
@@ -270,8 +268,11 @@ export const keyboardScreen: Screen = (context: AppContext) => {
   document.addEventListener('fullscreenchange', onFullscreenChange);
   window.addEventListener('blur', releaseAll);
   window.addEventListener('resize', onResize);
+  // the arrow takes the user back to the Tools menu; it is inside a header so the system back button can press it too
   const back = h('button', {
-    class: 'back',
+    class: 'tool kb-button back',
+    'aria-label': text.back,
+    title: text.back,
     onclick: () => {
       releaseAll();
       keyboardOff();
@@ -279,24 +280,24 @@ export const keyboardScreen: Screen = (context: AppContext) => {
       document.removeEventListener('fullscreenchange', onFullscreenChange);
       window.removeEventListener('blur', releaseAll);
       window.removeEventListener('resize', onResize);
-      void leaveFull();
+      void endFull();
       context.back();
     },
   }, icon('arrowLeft'));
 
   root.append(
-    h('header', { class: 'bar' }, back, h('h1', {}, text.title), h('div', { class: 'kb-actions' }, fullButton, gearButton)),
     rangeEl,
     h('div', { class: 'kb-stage' }, keysEl),
     turnLine,
     sheet,
-    h('div', { class: 'kb-fs-buttons' }, h('div', { class: 'kb-fs-right' }, narrower, wider, exitButton, fsGear)),
+    h('header', { class: 'kb-fs-buttons' }, h('div', { class: 'kb-fs-right' }, narrower, wider, back, gearButton)),
   );
   refreshControls();
   // the first drawing waits for the page to lay the element out
   requestAnimationFrame(() => {
     change({ first: clampFirst(options().first, keyWidth(), viewWidth()) });
     render();
+    void goFull();
   });
   render();
   return root;

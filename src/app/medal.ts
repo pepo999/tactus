@@ -12,7 +12,10 @@ import { iconMarkup, type IconName } from './icons';
 import { it } from './strings.it';
 
 /** Where the middle of what an icon draws lies in its 24 x 24 box, when it is not (12, 12), so the symbol can be centred. */
-const ICON_CENTRE: Readonly<Partial<Record<IconName, readonly [number, number]>>> = { mountain: [12, 13.5], stairs: [12, 12.5], calendar: [12, 11.8], noteCrotchet: [9.1, 12], ear: [12, 12.7], earRight: [12, 12.7] };
+const ICON_CENTRE: Readonly<Partial<Record<IconName, readonly [number, number]>>> = { mountain: [12, 13.5], stairs: [12, 12.5], calendar: [12, 11.8], noteCrotchet: [9.1, 12], ear: [12, 12.7], earRight: [12, 12.7], clefDown: [11.7, 12], crab: [12, 10.3] };
+
+/** Symbols drawn bigger than the usual 1.7 in the inner circle. */
+const SYMBOL_SCALE: Readonly<Partial<Record<IconName, number>>> = { clefDown: 2.2, crab: 2.3 };
 
 interface Metal {
   readonly light: string;
@@ -27,6 +30,8 @@ const METALS: Readonly<Record<Exclude<BadgeTier, 'special'>, Metal>> = {
 
 /** The colour of the ring, the banner and the tails for each kind of badge. */
 const BANDS: Readonly<Record<BadgeKind, string>> = { perfect: '#c0392b', clean: '#2e8b57', intervals: '#2f6fb5', days: '#d9822b', fun: '#6b4bb7' };
+/** The canon badges have a colour of their own (a deep teal), so the canon group is told from counterpoint (red) and Armonia (green). */
+const CANON_BAND = '#1f7a8c';
 
 /** The inner circle of a fun badge: its own picture (a pattern behind the symbol), the colour of the symbol, and optionally a fill for it. */
 interface Special {
@@ -44,6 +49,25 @@ const dots = (cx: number, cy: number, points: readonly (readonly [number, number
   points.map(([x, y, r]) => `<circle cx="${cx + x}" cy="${cy + y}" r="${r}" fill="${colour}"/>`).join('');
 
 const SPECIALS: Readonly<Record<string, Special>> = {
+  // Inversio: a purple field with a treble clef turned upside down, in white
+  'canon:inversion': {
+    ink: '#ffffff',
+    stars: { lit: '#ffd54a', off: '#6c4fb3' },
+    art: (id, cx, cy, r) => ({
+      defs: `<radialGradient id="${id}a" cx="0.5" cy="0.35" r="0.8"><stop offset="0" stop-color="#9b6bdc"/><stop offset="1" stop-color="#3a1a78"/></radialGradient>`,
+      shapes: `<rect x="${cx - r}" y="${cy - r}" width="${2 * r}" height="${2 * r}" fill="url(#${id}a)"/>`,
+    }),
+  },
+  // Cancrizans: a blue field with an orange crab
+  'canon:retrograde': {
+    ink: '#8a3a05',
+    fill: '#ff9a2e',
+    stars: { lit: '#ffd54a', off: '#2d5f94' },
+    art: (id, cx, cy, r) => ({
+      defs: `<linearGradient id="${id}a" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1c63b8"/><stop offset="1" stop-color="#7fc4ee"/></linearGradient>`,
+      shapes: `<rect x="${cx - r}" y="${cy - r}" width="${2 * r}" height="${2 * r}" fill="url(#${id}a)"/>${dots(cx, cy, [[-22, 16, 1.2], [20, 20, 0.9], [-12, 24, 0.8], [24, 6, 0.7]], 'rgba(255,255,255,0.45)')}`,
+    }),
+  },
   // Night: a deep blue sky with small stars
   dark: {
     ink: '#f4e9a8',
@@ -127,6 +151,8 @@ export function symbolOf(kind: BadgeKind, skill: string): IconName {
     const symbols: Record<string, IconName> = { dark: 'moon', trippy: 'peace', light: 'nib', dreamy: 'cloud', wood: 'fholes', dracula: 'drop', parnassum: 'mountain', astra: 'stairs' };
     return symbols[skill] ?? 'star';
   }
+  if (skill === 'canon:inversion') return 'clefDown';
+  if (skill === 'canon:retrograde') return 'crab';
   return skill.startsWith('counterpoint') || skill.startsWith('tonal') ? 'semibreve' : skill.startsWith('harmony') ? 'chord' : 'noteCrotchet';
 }
 
@@ -134,6 +160,7 @@ export function symbolOf(kind: BadgeKind, skill: string): IconName {
 export function bannerText(kind: BadgeKind, skill: string): string {
   if (kind === 'perfect' || kind === 'clean') {
     const [family, species, voices] = skill.split(':');
+    if (family === 'canon') return it.badges.canonNames[species as keyof typeof it.badges.canonNames];
     return family === 'counterpoint' ? `M ${species}s-${voices}v` : family === 'tonal' ? `T ${species}s-${voices}v` : family === 'harmony' ? (skill === HARMONY_ORNAMENTS_SKILL ? it.badges.short.harmonyOrnaments : it.badges.short.harmony) : it.badges.short.dictation;
   }
   if (kind === 'intervals') return skill.endsWith('melodic') ? it.badges.short.melodic : it.badges.short.harmonic;
@@ -163,10 +190,10 @@ export interface MedalOptions {
 export function badgeMedal({ kind, skill, tier, locked }: MedalOptions): HTMLSpanElement {
   const id = `m${++counter}`;
   const metal = tier === 'special' ? METALS.gold : METALS[tier];
-  const special = kind === 'fun' ? SPECIALS[skill] : undefined;
+  const special = SPECIALS[skill];
   const ink = special ? special.ink : '#3b2a14';
   // one colour per group, whatever the kind of badge: counterpoint red, Armonia green, ear training (Dettato too) blue
-  const band = skill.startsWith('counterpoint') || skill.startsWith('tonal') ? BANDS.perfect : skill === 'dictation' ? BANDS.intervals : BANDS[kind];
+  const band = skill.startsWith('canon:') ? CANON_BAND : skill.startsWith('counterpoint') || skill.startsWith('tonal') ? BANDS.perfect : skill === 'dictation' ? BANDS.intervals : BANDS[kind];
   const level = LEVELS[tier];
   const cx = 60;
   const cy = 56;
@@ -175,7 +202,7 @@ export function badgeMedal({ kind, skill, tier, locked }: MedalOptions): HTMLSpa
   const [centreX, centreY] = ICON_CENTRE[symbol] ?? [12, 12];
   // Ad Parnassum: the mountain fills the circle, its silhouette meeting the border (it is clipped by the circle)
   const big = symbol === 'mountain' || symbol === 'stairs';
-  const scale = big ? 2.6 : 1.7;
+  const scale = big ? 2.6 : (SYMBOL_SCALE[symbol] ?? 1.7);
   // centred in the circle, whatever the banner covers
   const symbolCy = cy;
   const art = special?.art(id, cx, cy, innerR);

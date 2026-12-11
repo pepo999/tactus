@@ -7,6 +7,8 @@ import { LOGO_HEIGHT, LOGO_STROKE, LOGO_WIDTH, logoPaths } from './logo';
 export type IconName =
   | 'print'
   | 'stairs'
+  | 'clefDown'
+  | 'crab'
   | 'semibreve'
   | 'chord'
   | 'ear'
@@ -154,6 +156,10 @@ const DRAWINGS: Readonly<Record<IconName, () => string>> = {
   cloud: () => `<path d="M7 18a4 4 0 0 1-.6-7.9A5.5 5.5 0 0 1 17 9.2 4.4 4.4 0 0 1 17.5 18Z"/>`,
   // one f-hole of a violin, a cursive f standing upright
   fholes: () => `<g transform="translate(3.800 0.300)"><path d="M10.800 4.200C8.400 3.400 7.200 5.200 7.800 7.800L9 15C9.500 18 7.600 20.200 5.600 19.600M6.600 10.400H10.400"/></g>`,
+  // a treble clef turned upside down (the inversion badge: a melody turned round an axis)
+  clefDown: () => `<g transform="rotate(180 12 12)"><path d="M12.600 19.400V5.200C12.600 3.400 13.600 2.200 14.600 2.200C15.800 2.200 16 4.200 14.800 6.400C13.400 9 9 11 8 14.600C7.200 17.800 9.600 19.400 12 19C14.800 18.600 15.600 15.400 13.800 13.800C12.200 12.400 9.800 13.600 10.400 15.400"/><path d="M12.600 19.400C12.600 21.400 10.400 22 9.800 20.800"/><circle cx="9.600" cy="20.400" r="0.900" fill="currentColor"/></g>`,
+  // a crab seen from above: the shell, a raised claw on each side, three legs a side and the eyes on stalks
+  crab: () => `<path d="M7 12.200 3.800 10.200M6.700 14 3.400 14.800M7.800 15.900 5.400 18.600M17 12.200 20.200 10.200M17.300 14 20.600 14.800M16.200 15.900 18.600 18.600" fill="none"/><path d="M8.600 10.800 6.200 7.600M15.400 10.800 17.800 7.600" fill="none"/><path d="M6.200 7.600 3.500 4.800A2.300 2.300 0 0 1 6.400 3.200L7.300 4.700 8.600 3.300A2.300 2.300 0 0 1 9.800 6.500Z"/><path d="M17.800 7.600 20.500 4.800A2.300 2.300 0 0 0 17.600 3.200L16.700 4.700 15.400 3.300A2.300 2.300 0 0 0 14.200 6.500Z"/><ellipse cx="12" cy="13.400" rx="5.800" ry="4.300"/><path d="M10.400 9.400V8M13.600 9.400V8" fill="none"/><circle cx="10.400" cy="7.500" r="0.900"/><circle cx="13.600" cy="7.500" r="0.900"/>`,
   drop: () => `<path d="M12 3C12 3 5.500 10.500 5.500 15a6.500 6.500 0 0 0 13 0C18.500 10.500 12 3 12 3Z"/><path d="M9 15.500a3 3 0 0 0 2.500 2.800" fill="none"/>`,
   moon: () => `<path d="M20 14.5A8.5 8.5 0 0 1 9.5 4 8.5 8.5 0 1 0 20 14.5Z"/><path d="M17 5v3M15.5 6.5h3"/>`,
   // a mountain with two summits and no base line, the higher one in the middle; a yellow halo round its top like a crown, its back part cut where the summit passes in front of it

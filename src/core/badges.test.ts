@@ -198,6 +198,29 @@ describe('fun badges', () => {
   });
 });
 
+describe('canon badges', () => {
+  const canon = (kind: string, over: Partial<ProgressEntry> = {}): ProgressEntry => entry({ skill: `canon:${kind}`, ...over });
+
+  it('Inversio and Cancrizans have three tiers each, at 2, 4 and 6 canons without errors in a row', () => {
+    const slots = badgeSlots().filter((slot) => slot.skill.startsWith('canon:'));
+    expect(slots.map((slot) => slot.id)).toEqual(['clean/canon:inversion', 'clean/canon:retrograde']);
+    expect(slots.map((slot) => slot.thresholds)).toEqual([[2, 4, 6], [2, 4, 6]]);
+    const run = Array.from({ length: 7 }, (_, i) => canon('inversion', { t: at(0, 8) + i * 1000 }));
+    const { awarded } = play(run);
+    expect(awarded.filter((k) => k.startsWith('clean/canon:inversion'))).toEqual(['clean/canon:inversion#bronze', 'clean/canon:inversion#silver', 'clean/canon:inversion#gold']);
+  });
+
+  it('a canon with an error breaks the run, and the two kinds are counted apart', () => {
+    const { awarded } = play([canon('retrograde'), canon('inversion'), canon('retrograde', { errors: ['dissonance'] }), canon('retrograde'), canon('inversion')]);
+    expect(awarded.filter((k) => k.startsWith('clean/canon:'))).toEqual(['clean/canon:inversion#bronze']);
+  });
+
+  it('the other canon kinds and the species do not count', () => {
+    const { awarded } = play([canon('simple'), canon('simple'), canon('augmentation'), canon('augmentation')]);
+    expect(awarded).toEqual([]);
+  });
+});
+
 describe('interval streak', () => {
   it('is the streak the intervals badge counts, one for each family', () => {
     const right = (skill: string) => entry({ skill, score: 100, passed: true });
