@@ -346,7 +346,7 @@ function applyTo(e: Engine, settings: SoundSettings): Sound {
     synth.volume.value = levelOf(o, onCount);
   });
   current.offsets = settings.oscillators.map((o) => ({ on: o.on, semitones: o.semitones, cents: o.cents }));
-  if (e.keys) refreshKeys(e.keys, settings);
+  if (e.keys) refreshKeys(e, e.keys, settings);
   return {
     play(frequency, durationSeconds, time) {
       current.offsets.forEach((offset, index) => {
@@ -375,25 +375,37 @@ interface KeyPool {
   readonly table: VoiceTable;
 }
 
-function buildKeys(e: Engine, settings: SoundSettings): KeyPool {
-  const master = e.master as Tone.Gain;
-  const synths = settings.oscillators.map((o) =>
-    Array.from({ length: KEY_VOICES }, () => {
-      const synth = new Tone.Synth({ oscillator: oscillatorFor(o.waveform), envelope: o.envelope });
-      synth.connect(master);
-      return synth;
-    }),
-  );
-  return { synths, applied: settings.oscillators.map((o) => JSON.stringify([o.waveform, o.envelope])), offsets: [], table: createVoiceTable(KEY_VOICES) };
+function buildKeys(): KeyPool {
+  // the voices of an oscillator are made by `refreshKeys` only while that oscillator is on
+  return { synths: [[], [], [], []], applied: ['', '', '', ''], offsets: [], table: createVoiceTable(KEY_VOICES) };
 }
 
-/** Gives the sound settings to the pool, setting the waveform and envelope only when they changed (as for the PolySynths). */
-function refreshKeys(pool: KeyPool, settings: SoundSettings): void {
+/**
+ * Gives the sound settings to the pool. An oscillator that is on has its `KEY_VOICES` synths (each one keeps signal nodes running
+ * while connected, so 4 x 12 of them, whatever was on, was a load the phone could not carry: owner's tests, the keyboard glitched
+ * on the real engine and not with 12 synths); one that is off has none. The waveform and envelope are set only when they changed.
+ */
+function refreshKeys(e: Engine, pool: KeyPool, settings: SoundSettings): void {
+  const master = e.master as Tone.Gain;
   const onCount = settings.oscillators.filter((o) => o.on).length;
   settings.oscillators.forEach((o, index) => {
     const shape = JSON.stringify([o.waveform, o.envelope]);
-    const row = pool.synths[index] as Tone.Synth[];
-    if (pool.applied[index] !== shape) {
+    let row = pool.synths[index];
+    if (!row) return;
+    if (!o.on) {
+      for (const synth of row) synth.dispose();
+      row.length = 0;
+      pool.applied[index] = '';
+      return;
+    }
+    if (row.length === 0) {
+      for (let i = 0; i < KEY_VOICES; i++) {
+        const synth = new Tone.Synth({ context: master.context, oscillator: oscillatorFor(o.waveform), envelope: o.envelope });
+        synth.connect(master);
+        row.push(synth);
+      }
+      pool.applied[index] = shape;
+    } else if (pool.applied[index] !== shape) {
       for (const synth of row) synth.set({ oscillator: oscillatorFor(o.waveform), envelope: o.envelope });
       pool.applied[index] = shape;
     }
@@ -413,8 +425,8 @@ export async function keyboardOn(settings: SoundSettings, fast = false): Promise
   const e = await ready(fast ? 'keys' : 'preview');
   if (keysEngine && keysEngine !== e) allKeysUp();
   applyTo(e, settings);
-  e.keys ??= buildKeys(e, settings);
-  refreshKeys(e.keys, settings);
+  e.keys ??= buildKeys();
+  refreshKeys(e, e.keys, settings);
   setVoices(KEYBOARD_VOICES);
   keysEngine = e;
   quietOthers(e);
