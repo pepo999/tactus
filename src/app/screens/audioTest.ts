@@ -26,23 +26,28 @@ interface Variant {
   readonly appEngine?: boolean;
 }
 
-/** A native oscillator note with a short fade in and out, ending in `tail`. */
-function nativeNote(ctx: AudioContext, tail: (node: AudioNode) => AudioNode): Stop {
-  const osc = new OscillatorNode(ctx, { type: 'triangle', frequency: FREQUENCY });
-  const gain = new GainNode(ctx, { gain: 0 });
-  osc.connect(gain);
-  tail(gain).connect(ctx.destination);
-  const now = ctx.currentTime;
-  gain.gain.setValueAtTime(0, now);
-  gain.gain.linearRampToValueAtTime(LEVEL, now + FADE);
-  osc.start(now);
-  return () => {
-    const t = ctx.currentTime;
-    gain.gain.cancelScheduledValues(t);
-    gain.gain.setValueAtTime(gain.gain.value, t);
-    gain.gain.linearRampToValueAtTime(0, t + FADE);
-    osc.stop(t + FADE + 0.01);
-  };
+/** Native oscillator notes (one per frequency, a chord if several) with a short fade in and out, through `tail` to the output. */
+function nativeNote(ctx: AudioContext, tail: (node: AudioNode) => AudioNode, frequencies: readonly number[] = [FREQUENCY]): Stop {
+  const mix = new GainNode(ctx, { gain: 1 });
+  tail(mix).connect(ctx.destination);
+  const stops = frequencies.map((frequency) => {
+    const osc = new OscillatorNode(ctx, { type: 'triangle', frequency });
+    const gain = new GainNode(ctx, { gain: 0 });
+    osc.connect(gain);
+    gain.connect(mix);
+    const now = ctx.currentTime;
+    gain.gain.setValueAtTime(0, now);
+    gain.gain.linearRampToValueAtTime(LEVEL / Math.sqrt(frequencies.length), now + FADE);
+    osc.start(now);
+    return () => {
+      const t = ctx.currentTime;
+      gain.gain.cancelScheduledValues(t);
+      gain.gain.setValueAtTime(gain.gain.value, t);
+      gain.gain.linearRampToValueAtTime(0, t + FADE);
+      osc.stop(t + FADE + 0.01);
+    };
+  });
+  return () => stops.forEach((stop) => stop());
 }
 
 /** A looped one-second buffer of a triangle wave: 440 whole cycles, so the loop has no seam. */
@@ -74,7 +79,7 @@ function bufferNote(ctx: AudioContext): Stop {
  * The app's own kind of note (a Tone synth with a long sustain), built on this context only, through a master gain and a limiter.
  * `idle` more synths are built and connected but never played (the keyboard keeps 12 per oscillator); `lookAhead` is Tone's.
  */
-function toneNote(ctx: AudioContext, options: { limited: boolean; idle?: number; lookAhead?: number }): Stop {
+function toneNote(ctx: AudioContext, options: { limited: boolean; idle?: number; lookAhead?: number; frequencies?: readonly number[] }): Stop {
   const context = new Tone.Context({ context: ctx, ...(options.lookAhead === undefined ? {} : { lookAhead: options.lookAhead }) });
   const master = new Tone.Gain({ context, gain: 1 });
   let limiter: Tone.Limiter | undefined;
@@ -91,20 +96,26 @@ function toneNote(ctx: AudioContext, options: { limited: boolean; idle?: number;
     synth.connect(master);
     return synth;
   };
-  const synth = make();
+  const frequencies = options.frequencies ?? [FREQUENCY];
+  const played = frequencies.map(() => make());
   const idle = Array.from({ length: options.idle ?? 0 }, make);
-  synth.triggerAttack(FREQUENCY, context.now());
+  played.forEach((synth, i) => synth.triggerAttack(frequencies[i] as number, context.now()));
   return () => {
-    synth.triggerRelease(context.now());
+    for (const synth of played) synth.triggerRelease(context.now());
     window.setTimeout(() => {
-      for (const one of [synth, ...idle]) one.dispose();
+      for (const one of [...played, ...idle]) one.dispose();
       master.dispose();
       limiter?.dispose();
     }, 500);
   };
 }
 
+const CHORD = [261.63, 329.63, 392];
+
 const VARIANTS: readonly Variant[] = [
+  { id: 'M', label: 'M. THREE plain oscillators (a C chord), no Tone', hint: 'playback', start: (c) => nativeNote(c, (n) => n, CHORD) },
+  { id: 'N', label: 'N. THREE Tone synths (a C chord) + master gain + limiter', hint: 'playback', start: (c) => toneNote(c, { limited: true, frequencies: CHORD }) },
+  { id: 'O', label: 'O. SIX plain oscillators (two C chords), no Tone', hint: 'playback', start: (c) => nativeNote(c, (n) => n, [...CHORD, 523.25, 659.25, 784]) },
   { id: 'J', label: 'J. Like D plus a master gain and 11 idle synths connected (12 in all, as the keyboard)', hint: 'playback', start: (c) => toneNote(c, { limited: true, idle: 11 }) },
   { id: 'K', label: 'K. Like D plus a master gain, Tone look-ahead 0.02 s (as the keyboard)', hint: 'playback', start: (c) => toneNote(c, { limited: true, lookAhead: 0.02 }) },
   { id: 'I', label: 'I. The app keyboard engine (your sound settings, no keyboard screen)', hint: 'playback', start: () => () => undefined, appEngine: true },
