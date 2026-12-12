@@ -313,7 +313,7 @@ export const italian = {
   },
   menu: {
     title: 'Contrappunto',
-    hint: 'Scegli la specie e il numero di voci.',
+    hint: 'Scegli il numero di voci e la specie.',
     styleLine: { modal: 'Nello stile del Cinquecento. Il tipo di contrappunto si può cambiare nelle impostazioni.', tonal: 'Nello stile del Settecento. Il tipo di contrappunto si può cambiare nelle impostazioni.' },
     soon: 'in arrivo',
     voices: { 2: 'Due voci', 3: 'Tre voci', 4: 'Quattro voci' },

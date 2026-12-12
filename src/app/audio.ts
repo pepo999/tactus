@@ -435,12 +435,30 @@ function refreshKeys(e: Engine, pool: KeyPool, settings: SoundSettings): void {
 /** The engine the keyboard sounds on. */
 let keysEngine: Engine | undefined;
 
+/** True when the engine's context is running (it gets up to 0.5 s and one `resume` to be). */
+async function isRunning(e: Engine): Promise<boolean> {
+  const raw = e.context.rawContext as AudioContext;
+  for (let i = 0; i < 5; i++) {
+    if (raw.state === 'running') return true;
+    if (raw.state === 'closed') return false;
+    await raw.resume().catch(() => undefined);
+    await new Promise((done) => setTimeout(done, 100));
+  }
+  return raw.state === 'running';
+}
+
 /**
  * Prepares the keyboard: makes the audio context ready (call it from a tap, for the browser's gesture rule), builds the voices once and
  * sets the level. It sounds on the 'keys' engine (a 50 ms output buffer).
  */
 export async function keyboardOn(settings: SoundSettings): Promise<void> {
-  const e = await ready('keys');
+  let e = await ready('keys');
+  // self-heal (owner: after glitches at low battery the keyboard stayed silent until the app was restarted): a context that
+  // does not run after the wake-up is given a moment, then every engine is built again
+  if (!(await isRunning(e))) {
+    await resetAudio();
+    e = await ready('keys');
+  }
   applyTo(e, settings);
   e.keys ??= buildKeys();
   refreshKeys(e, e.keys, settings);

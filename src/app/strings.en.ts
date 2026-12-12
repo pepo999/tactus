@@ -311,7 +311,7 @@ export const english: Strings = {
   },
   menu: {
     title: 'Counterpoint',
-    hint: 'Choose the species and the number of voices.',
+    hint: 'Choose the number of voices and the species.',
     styleLine: { modal: 'In the style of the sixteenth century. The type of counterpoint can be changed in the settings.', tonal: 'In the style of the eighteenth century. The type of counterpoint can be changed in the settings.' },
     soon: 'coming soon',
     voices: { 2: 'Two voices', 3: 'Three voices', 4: 'Four voices' },

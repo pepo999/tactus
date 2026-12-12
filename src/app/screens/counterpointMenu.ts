@@ -15,17 +15,17 @@ const VOICE_CHOICES = [2, 3, 4] as const;
 
 export const counterpointMenuScreen: Screen = (context) => {
   const current = (): CounterpointStyle => context.settings().counterpointStyle;
-  /** Each species with its voice chips; the chips of what the style does not offer yet are disabled. */
-  const chipsOf = new Map<Species, HTMLElement>();
+  /** One card per number of voices, with its five species; what the style does not offer yet is disabled. */
+  const chipsOf = new Map<number, HTMLElement>();
   function fillChips(): void {
-    for (const species of SPECIES) {
-      chipsOf.get(species)?.replaceChildren(
-        ...VOICE_CHOICES.map((voices) => {
+    for (const voices of VOICE_CHOICES) {
+      chipsOf.get(voices)?.replaceChildren(
+        ...SPECIES.map((species) => {
           const ready = styleOffers(current(), species, voices);
           return h(
             'button',
             { class: 'chip', ...(ready ? { onclick: () => context.open(exerciseScreen(species, voices)) } : { disabled: '' }) },
-            ready ? it.menu.voices[voices] : `${it.menu.voices[voices]} · ${it.menu.soon}`,
+            ready ? it.menu.shortSpecies[species] : `${it.menu.shortSpecies[species]} · ${it.menu.soon}`,
           );
         }),
       );
@@ -37,15 +37,10 @@ export const counterpointMenuScreen: Screen = (context) => {
   const nameLine = h('p', { class: 'menu-style-name' }, styleName());
   const textLine = h('p', { class: 'muted small' }, it.menu.styleLine[current()]);
   const styleLine = h('div', {}, nameLine, textLine);
-  const sections = SPECIES.map((species) => {
+  const sections = VOICE_CHOICES.map((voices) => {
     const chips = h('div', { class: 'chips' });
-    chipsOf.set(species, chips);
-    return h(
-      'section',
-      { class: 'card' },
-      h('div', { class: 'menu-heading' }, h('h2', {}, it.menu.species[species].title), h('span', { class: 'menu-subtitle' }, it.menu.species[species].subtitle)),
-      chips,
-    );
+    chipsOf.set(voices, chips);
+    return h('section', { class: 'card' }, h('div', { class: 'menu-heading' }, h('h2', {}, it.menu.voices[voices])), chips);
   });
   fillChips();
   /** The canon is a tonal exercise: its entry is shown only while the tonal style is in use. */
