@@ -183,6 +183,15 @@ export const transcribeScreen: Screen = (context) => {
     player.stop();
     say();
     if (!resume) {
+      // a new recording over a melody starts from scratch: everything is guessed again (the choices only last until the first melody)
+      if (melody) {
+        choice.bpm = undefined;
+        choice.beats = 4;
+        choice.unit = 4;
+        choice.free = true;
+        choice.key = 'auto';
+        updateSettings();
+      }
       frames = [];
       lastVoiced = -1;
       offset = 0;
@@ -389,14 +398,10 @@ export const transcribeScreen: Screen = (context) => {
     for (const part of sheetParts) part.hidden = !melody;
     shiftRow.hidden = !melody;
     // with a melody the card shows the melody's own values (and a re-recording keeps them); without one, the choices
-    if (melody) {
-      choice.free = melody.free === true;
-      choice.beats = melody.beats;
-      choice.unit = melody.unit ?? 4;
-    }
     tempoInput.value = choice.bpm === undefined ? '' : String(choice.bpm);
     tempoInput.placeholder = melody && choice.bpm === undefined ? `${text.auto} · ${melody.bpm}` : text.auto;
-    setupMetre.show(choice.free, choice.beats ?? 4, choice.unit);
+    if (melody) setupMetre.show(melody.free === true, melody.beats, melody.unit ?? 4);
+    else setupMetre.show(choice.free, choice.beats ?? 4, choice.unit);
     const autoOption = keySelect.querySelector('option[value="auto"]') as HTMLOptionElement;
     autoOption.textContent = melody && choice.key === 'auto' ? `${text.auto}${melody.key ? ` · ${keyLabel(melody.key)}` : ''}` : text.auto;
     keySelect.value = choice.key === 'auto' ? 'auto' : keyValue(choice.key === 'none' ? undefined : choice.key);
