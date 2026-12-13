@@ -373,7 +373,7 @@ export const transcribeScreen: Screen = (context) => {
   };
   const shiftBack = h('button', { class: 'tool', 'aria-label': text.shiftBack, title: text.shiftBack, onclick: shift(-1) }, icon('arrowLeft'));
   const shiftForward = h('button', { class: 'tool', 'aria-label': text.shiftForward, title: text.shiftForward, onclick: shift(1) }, h('span', { style: 'display:inline-flex;transform:scaleX(-1)' }, icon('arrowLeft')));
-  const shiftRow = h('div', { class: 'row wide' }, h('span', {}, text.shiftStep), shiftSelect, shiftBack, shiftForward);
+  const shiftRow = h('div', { class: 'row wide' }, h('span', {}, text.shiftStep), shiftSelect);
   const settingsCard = h(
     'details',
     { class: 'card', open: '' },
@@ -593,7 +593,7 @@ export const transcribeScreen: Screen = (context) => {
   };
   document.addEventListener('visibilitychange', stopWhenHidden);
   const sheetCard = h('section', { class: 'card' }, sheet);
-  const toolsCard = h('section', { class: 'card' }, h('div', { class: 'tools' }, up, down, sharp, natural, flat, restButton, undoButton, redoButton), valueRow);
+  const toolsCard = h('section', { class: 'card' }, h('div', { class: 'tools' }, up, down, sharp, natural, flat, restButton, undoButton, redoButton, shiftBack, shiftForward), valueRow);
   const playRow = h('div', { class: 'play-row' }, h('div', { class: 'chips play' }, playAll, pauseButton, stopButton));
   const saveCard = h('section', { class: 'card' }, h('div', { class: 'row wide', style: 'display:flex;gap:0.5rem;align-items:stretch' }, nameInput, saveButton));
   sheetParts.push(sheetCard, toolsCard, playRow, saveCard);

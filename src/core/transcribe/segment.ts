@@ -127,5 +127,27 @@ export function segmentNotes(frames: readonly Frame[], options: SegmentOptions =
     open.peak = Math.max(open.peak, frame.level);
   }
   if (open) close((open as Open).lastVoiced + step / 2);
-  return notes;
+  return dropGlides(notes);
+}
+
+/** A note this short that runs straight into the next one, within this interval, is a slide into it, not a note of its own. */
+export const GLIDE_SECONDS = 0.14;
+export const GLIDE_JOIN_SECONDS = 0.06;
+export const GLIDE_SEMITONES = 3;
+
+/**
+ * Singers slide into a note from below or above (a scoop): the detector sees a very short note of another pitch just before the
+ * real one. Such a note is taken out and the note after it starts where the slide began.
+ */
+export function dropGlides(notes: readonly RawNote[]): RawNote[] {
+  const result: RawNote[] = [];
+  for (let i = 0; i < notes.length; i++) {
+    const note = notes[i] as RawNote;
+    const next = notes[i + 1];
+    if (next && note.end - note.start <= GLIDE_SECONDS && next.start - note.end <= GLIDE_JOIN_SECONDS && Math.abs(next.midi - note.midi) <= GLIDE_SEMITONES && next.end - next.start > note.end - note.start) {
+      result.push({ ...next, start: note.start });
+      i++;
+    } else result.push(note);
+  }
+  return result;
 }
