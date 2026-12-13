@@ -546,7 +546,7 @@ export function allKeysUp(): void {
 
 /** Plays a short middle C so the user can hear the current settings. */
 export async function playTestNote(settings: SoundSettings, cents = 0): Promise<void> {
-  await ready('preview');
+  quietOthers(await ready('preview'));
   const sound = applySound(settings);
   setVoices(1);
   sound.play(temperedFrequency(60, tuning, cents), 1);
@@ -571,6 +571,8 @@ export async function playNotes(notes: readonly TimedNote[], settings: SoundSett
   // a stop or a newer start that came while we waited for the audio context wins
   if (!runs.isCurrent(token)) return;
   silence();
+  // the other engines' contexts are idle output streams: on some phones several streams make the mixer underrun (see `quietOthers`)
+  quietOthers(e);
   const sound = applySound(settings);
   setVoices(new Set(notes.map((timed) => timed.voiceIndex)).size);
   if (e.instrument) warmUp(e.instrument, notes, Tone.now());

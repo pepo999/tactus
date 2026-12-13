@@ -5,6 +5,7 @@ import { icon } from '../icons';
 import { it } from '../strings.it';
 import { keyboardScreen } from './keyboard';
 import { metronomeScreen } from './metronome';
+import { transcribeScreen } from './transcribe';
 import { tunerScreen } from './tuner';
 
 export const toolsMenuScreen: Screen = (context) => {
@@ -23,5 +24,6 @@ export const toolsMenuScreen: Screen = (context) => {
     entry(it.tools.metronome.title, it.tools.metronome.subtitle, () => context.open(metronomeScreen)),
     entry(it.tools.tuner.title, it.tools.tuner.subtitle, () => context.open(tunerScreen)),
     entry(it.tools.keyboard.title, it.tools.keyboard.subtitle, () => context.open(keyboardScreen)),
+    entry(it.tools.transcribe.title, it.tools.transcribe.subtitle, () => context.open(transcribeScreen)),
   );
 };

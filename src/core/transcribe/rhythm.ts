@@ -1,0 +1,180 @@
+/**
+ * Transcription, step 4: tempo, metre and rhythm. Times in seconds become positions on a grid of steps (a crotchet is `perBeat`
+ * steps: 1 crotchet, 2 quavers, 4 semiquavers). The beat grid starts at `origin`: the first note, or, when a click with a
+ * count-in was used, the first downbeat. A setting the user fixed is never guessed (`bpm`, `beats`); the others are. Pure.
+ */
+import type { TunedNote } from './tune';
+
+export type PerBeat = 1 | 2 | 4;
+
+export interface RhythmChoice {
+  /** Quarter notes per minute; undefined = guess. */
+  readonly bpm?: number;
+  /** Beats in a bar (3 or 4); undefined = guess. */
+  readonly beats?: 3 | 4;
+  /** The grid: steps per crotchet. */
+  readonly perBeat: PerBeat;
+  /** Seconds of the first downbeat when a click was used; undefined = the first note. */
+  readonly origin?: number;
+}
+
+export const MIN_BPM = 40;
+export const MAX_BPM = 200;
+/** The tempo the guess prefers when the notes fit several (an octave in tempo cannot be told by the onsets alone). */
+export const PREFERRED_BPM = 90;
+
+const BAR_NOTES = [3, 4] as const;
+
+interface Onset {
+  readonly time: number;
+  readonly weight: number;
+}
+
+const onsetsOf = (notes: readonly Pick<TunedNote, 'start' | 'end'>[]): Onset[] =>
+  notes.map((note) => ({ time: note.start, weight: Math.min(1, (note.end - note.start) / 0.3) + 0.2 }));
+
+/** How well the onsets sit on the grid at this tempo, 0..1 (before the prior). */
+function fit(onsets: readonly Onset[], origin: number, bpm: number, perBeat: PerBeat): number {
+  const stepSeconds = 60 / bpm / perBeat;
+  const sigma = Math.min(0.35, Math.max(0.15, 0.06 / stepSeconds));
+  let total = 0;
+  let weights = 0;
+  for (const onset of onsets) {
+    const x = (onset.time - origin) / stepSeconds;
+    const error = Math.abs(x - Math.round(x));
+    total += onset.weight * Math.exp(-((error / sigma) ** 2));
+    weights += onset.weight;
+  }
+  return weights === 0 ? 0 : total / weights;
+}
+
+export function guessTempo(notes: readonly Pick<TunedNote, 'start' | 'end'>[], perBeat: PerBeat, origin?: number): number {
+  const onsets = onsetsOf(notes);
+  if (onsets.length < 2) return PREFERRED_BPM;
+  const t0 = origin ?? (onsets[0] as Onset).time;
+  const score = (bpm: number): number => fit(onsets, t0, bpm, perBeat) - 0.12 * (Math.log2(bpm / PREFERRED_BPM) / 0.5) ** 2;
+  let best = PREFERRED_BPM;
+  let bestScore = -Infinity;
+  for (let bpm = MIN_BPM; bpm <= MAX_BPM; bpm += 1) {
+    const s = score(bpm);
+    if (s > bestScore) {
+      best = bpm;
+      bestScore = s;
+    }
+  }
+  for (let bpm = best - 1; bpm <= best + 1; bpm += 0.1) {
+    const s = score(bpm);
+    if (s > bestScore) {
+      best = bpm;
+      bestScore = s;
+    }
+  }
+  return Math.round(best);
+}
+
+/** 3 or 4 beats to the bar: where the long notes and the end of the piece fall against the downbeats. */
+export function guessBeats(notes: readonly Pick<TunedNote, 'start' | 'end'>[], bpm: number, origin?: number): 3 | 4 {
+  if (notes.length < 3) return 4;
+  const t0 = origin ?? (notes[0] as TunedNote).start;
+  const beat = 60 / bpm;
+  const scores = BAR_NOTES.map((beats) => {
+    let total = 0;
+    let weights = 0;
+    for (const note of notes) {
+      const b = (note.start - t0) / beat;
+      const lengthBeats = Math.min(4, (note.end - note.start) / beat);
+      weights += lengthBeats;
+      if (Math.abs(b - Math.round(b)) < 0.2 && Math.round(b) % beats === 0) total += lengthBeats;
+    }
+    const last = notes[notes.length - 1] as Pick<TunedNote, 'end'>;
+    const span = (last.end - t0) / beat;
+    const endFit = Math.abs(span / beats - Math.round(span / beats)) < 0.12 ? 0.15 : 0;
+    return (weights === 0 ? 0 : total / weights) + endFit;
+  });
+  return (scores[0] as number) > (scores[1] as number) + 0.08 ? 3 : 4;
+}
+
+export interface GridItem {
+  /** Position in grid steps from the origin. */
+  readonly start: number;
+  readonly length: number;
+  /** MIDI number; undefined = a rest. */
+  readonly midi?: number;
+  readonly uncertain?: boolean;
+}
+
+export interface Rhythm {
+  readonly bpm: number;
+  readonly beats: 3 | 4;
+  readonly perBeat: PerBeat;
+  readonly guessed: { readonly bpm: boolean; readonly beats: boolean };
+  /** Notes and rests, without gaps, from step 0 (the first note starts at step 0). */
+  readonly items: GridItem[];
+}
+
+/** Whole steps: the steps of a bar. */
+export const stepsPerBar = (beats: 3 | 4, perBeat: PerBeat): number => beats * perBeat;
+
+/**
+ * Notes and rests on the grid. A gap shorter than a step is absorbed by the note before; a note is at least one step. Overlaps are
+ * cut so a note ends where the next one starts.
+ */
+export function quantise(notes: readonly TunedNote[], bpm: number, perBeat: PerBeat, origin?: number): GridItem[] {
+  if (notes.length === 0) return [];
+  const t0 = origin ?? (notes[0] as TunedNote).start;
+  const stepSeconds = 60 / bpm / perBeat;
+  const starts = notes.map((note) => Math.max(0, Math.round((note.start - t0) / stepSeconds)));
+  const items: GridItem[] = [];
+  notes.forEach((note, index) => {
+    const start = starts[index] as number;
+    const nextStart = starts[index + 1];
+    // a note after another at the same step moves on (the notes are in time order)
+    const from = Math.max(start, (items[items.length - 1] ? (items[items.length - 1] as GridItem).start + (items[items.length - 1] as GridItem).length : 0));
+    if (nextStart !== undefined && nextStart <= from) return; // swallowed by the next onset
+    let end = Math.max(from + 1, Math.round((note.end - t0) / stepSeconds));
+    if (nextStart !== undefined) {
+      if (nextStart - end < 1) end = nextStart; // the gap is less than a step: the note holds on
+      end = Math.min(end, nextStart);
+    }
+    const last = items[items.length - 1];
+    const previousEnd = last ? last.start + last.length : 0;
+    if (from > previousEnd) items.push({ start: previousEnd, length: from - previousEnd });
+    items.push({ start: from, length: Math.max(1, end - from), midi: note.midi, ...(note.uncertain ? { uncertain: true } : {}) });
+  });
+  return items;
+}
+
+/** Tempo, metre (the ones not fixed are guessed) and the notes and rests on the grid. */
+export function transcribeRhythm(notes: readonly TunedNote[], choice: RhythmChoice): Rhythm {
+  const bpm = choice.bpm ?? guessTempo(notes, choice.perBeat, choice.origin);
+  const beats = choice.beats ?? guessBeats(notes, bpm, choice.origin);
+  return {
+    bpm,
+    beats,
+    perBeat: choice.perBeat,
+    guessed: { bpm: choice.bpm === undefined, beats: choice.beats === undefined },
+    items: quantise(notes, bpm, choice.perBeat, choice.origin),
+  };
+}
+
+/**
+ * Moves the melody against the bar lines by `steps` (positive = later). The first note may not go before step 0 and may go up to
+ * the last step of the second bar. Gives the same items if the move is not allowed in full: it stops at the limit.
+ */
+export function shiftItems(items: readonly GridItem[], steps: number, beats: 3 | 4, perBeat: PerBeat): GridItem[] {
+  const first = items.find((item) => item.midi !== undefined);
+  if (!first) return [...items];
+  const limit = 2 * stepsPerBar(beats, perBeat) - 1;
+  const lead = items[0] && items[0].midi === undefined ? items[0].length : 0;
+  const target = Math.max(0, Math.min(limit, lead + steps));
+  const delta = target - lead;
+  if (delta === 0) return [...items];
+  const body = lead > 0 ? items.slice(1) : [...items];
+  const rebuilt: GridItem[] = target > 0 ? [{ start: 0, length: target }] : [];
+  let at = target;
+  for (const item of body) {
+    rebuilt.push({ ...item, start: at });
+    at += item.length;
+  }
+  return rebuilt;
+}
