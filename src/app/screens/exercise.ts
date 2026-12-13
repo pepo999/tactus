@@ -656,11 +656,10 @@ export function exerciseScreen(initialSpecies: Species = 1, initialVoices: 2 | 3
       return;
     }
     if (speciesOfVoice(state, voice) === 5 && content?.kind === 'empty') {
-      // a note of the chosen value; the cursor goes on to the next empty cell, so the next tap writes the next note
+      // a note of the chosen value; the written note stays selected
       const next = placeNoteWithValue(state, ref, hit.diatonic, noteValue);
       commit(next);
       const placed = cellAt(next, ref)?.content;
-      selected = nextEmptyCell(next, ref) ?? ref;
       updateOverlay();
       updateControls();
       if (placed?.kind === 'note' && !playing) soundOf(placed.pitch);

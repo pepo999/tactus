@@ -389,7 +389,6 @@ export const canonScreenWith = (voices: number): Screen => (context) => {
       const next = placeNote(state, ref, hit.diatonic, noteValue);
       commit(next);
       const placed = cellAt(next, ref)?.content;
-      if (state.spec.level === 'florid') selected = nextEmptyCell(next, ref) ?? ref;
       updateOverlay();
       updateControls();
       if (placed?.kind === 'note' && !playing) void playNotes(tempered(context, [{ voiceIndex: 0, midi: midi(placed.pitch), pitch: placed.pitch, startSeconds: 0, durationSeconds: PREVIEW_SECONDS }], state.tonality), context.settings().sound);
