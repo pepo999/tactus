@@ -36,6 +36,9 @@ function write(storage: KeyValueStorage, key: string, value: unknown): boolean {
 export const loadTranscribeWork = (storage: KeyValueStorage): Melody | undefined => parseMelody(read(storage, TRANSCRIBE_WORK_KEY));
 export const saveTranscribeWork = (storage: KeyValueStorage, melody: Melody): boolean => write(storage, TRANSCRIBE_WORK_KEY, melody);
 
+/** Forgets the melody being worked on. */
+export const clearTranscribeWork = (storage: KeyValueStorage): boolean => write(storage, TRANSCRIBE_WORK_KEY, null);
+
 export function loadNotepad(storage: KeyValueStorage): NoteEntry[] {
   const data = read(storage, NOTEPAD_KEY);
   if (!Array.isArray(data)) return [];

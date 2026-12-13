@@ -75,6 +75,19 @@ export function guessTempo(notes: readonly Pick<TunedNote, 'start' | 'end'>[], p
   return Math.round(best);
 }
 
+/**
+ * The grid to write on: quavers, unless a clear share of the notes follow each other closer than about a semiquaver at the tempo
+ * (then semiquavers). Singers' timing is off by 0.05-0.1 s, so a finer grid is only used when the tune asks for it.
+ */
+export function guessGrid(notes: readonly Pick<TunedNote, 'start' | 'end'>[], bpm?: number): PerBeat {
+  if (notes.length < 4) return 2;
+  const tempo = bpm ?? guessTempo(notes, 2);
+  const quaver = 30 / tempo;
+  let quick = 0;
+  for (let i = 1; i < notes.length; i++) if (((notes[i] as { start: number }).start - (notes[i - 1] as { start: number }).start) < 0.7 * quaver) quick++;
+  return quick / (notes.length - 1) >= 0.15 ? 4 : 2;
+}
+
 /** 3 or 4 beats to the bar: where the long notes and the end of the piece fall against the downbeats. */
 export function guessBeats(notes: readonly Pick<TunedNote, 'start' | 'end' | 'midi'>[], bpm: number, origin?: number): 3 | 4 {
   if (notes.length < 3) return 4;

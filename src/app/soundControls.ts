@@ -110,7 +110,7 @@ export function soundControls(context: AppContext): { readonly volume: HTMLEleme
     const ownMatch = own.find((p) => sameSound(p.settings, sound()));
     presetSelect.value = builtInMatch ? `b:${builtInMatch.id}` : ownMatch ? `u:${ownMatch.name}` : '';
     custom.hidden = presetSelect.value !== '';
-    deleteButton.hidden = !ownMatch || Boolean(builtInMatch);
+    deleteButton.toggleAttribute('disabled', !ownMatch || Boolean(builtInMatch));
     saveButton.toggleAttribute('disabled', Boolean(builtInMatch || ownMatch));
   }
 

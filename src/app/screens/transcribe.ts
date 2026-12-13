@@ -6,6 +6,7 @@
 import { midi, playbackEvents, toSeconds, type Pitch } from '../../core';
 import {
   guessKey,
+  guessGrid,
   regrid,
   makeFrame,
   segmentNotes,
@@ -39,7 +40,7 @@ import { printSheet } from '../printSheet';
 import { it, language } from '../strings.it';
 import { tempered } from '../temper';
 import { notationOf, tonalityOf, tonicOfClass } from '../transcribeModel';
-import { freeName, loadNotepad, loadTranscribeWork, saveNotepad, saveTranscribeWork, type NoteEntry } from '../transcribeStore';
+import { clearTranscribeWork, freeName, loadNotepad, loadTranscribeWork, saveNotepad, saveTranscribeWork, type NoteEntry } from '../transcribeStore';
 
 const text = it.transcribe;
 /** Recording stops by itself after this many seconds without a note, and at this length. */
@@ -78,7 +79,7 @@ export const transcribeScreen: Screen = (context) => {
   let armedDelete: string | undefined;
 
   // what the user fixed before recording
-  const choice: { bpm: number | undefined; beats: number | undefined; unit: 2 | 4 | 8; free: boolean; key: 'auto' | 'none' | GuessedKey; perBeat: PerBeat } = { bpm: undefined, beats: 4, unit: 4, free: true, key: 'auto', perBeat: 2 };
+  const choice: { bpm: number | undefined; beats: number | undefined; unit: 2 | 4 | 8; free: boolean; key: 'auto' | 'none' | GuessedKey} = { bpm: undefined, beats: 4, unit: 4, free: true, key: 'auto' };
   let noteIndex = 2; // the value of the next note written on a rest: index in `text.values`
   let dotted = false;
   let shiftSize: 'crotchet' | 'quaver' | 'semiquaver' = 'crotchet';
@@ -238,18 +239,27 @@ export const transcribeScreen: Screen = (context) => {
     transcribe();
   }
 
+  const sheetParts: HTMLElement[] = [];
+  const details = h('pre', { class: 'muted', style: 'white-space:pre-wrap;font-size:0.75rem;user-select:text' });
+
   function transcribe(): void {
-    const tuned = tuneNotes(segmentNotes(frames));
+    const raw = segmentNotes(frames);
+    const tuned = tuneNotes(raw);
     frames = [];
     if (tuned.length === 0) {
       say(text.noNotes);
       return;
     }
-    const rhythm = transcribeRhythm(tuned, { ...(choice.bpm ? { bpm: choice.bpm } : {}), beats: choice.beats ?? 4, unit: choice.unit, perBeat: choice.unit === 8 && choice.perBeat === 1 ? 2 : choice.perBeat });
+    const rhythm = transcribeRhythm(tuned, { ...(choice.bpm ? { bpm: choice.bpm } : {}), beats: choice.beats ?? 4, unit: choice.unit, perBeat: guessGrid(tuned, choice.bpm) });
     const found = choice.key === 'auto' ? guessKey(tuned) : undefined;
     const key = choice.key === 'auto' ? found : choice.key === 'none' ? undefined : choice.key;
     guessed = { bpm: rhythm.guessed.bpm, beats: rhythm.guessed.beats, key: choice.key === 'auto', keyUnclear: choice.key === 'auto' && !found };
     selectedStart = undefined;
+    details.textContent = [
+      `tempo ${rhythm.bpm} (${rhythm.guessed.bpm ? 'guessed' : 'fixed'}), ${rhythm.beats}/${rhythm.unit}, grid ${rhythm.perBeat}/beat`,
+      'raw pitch (semitones), start-end (s), level -> written note',
+      ...raw.map((n, i) => `${n.midi.toFixed(2)}  ${n.start.toFixed(2)}-${n.end.toFixed(2)}  ${n.level.toFixed(3)} -> ${(tuned[i] as { midi: number }).midi}`),
+    ].join('\n');
     commit({ items: rhythm.items, bpm: rhythm.bpm, beats: rhythm.beats, perBeat: rhythm.perBeat, ...(choice.unit !== 4 ? { unit: choice.unit } : {}), ...(choice.free ? { free: true as const } : {}), ...(key ? { key } : {}) });
     view.scrollToStart();
   }
@@ -267,7 +277,8 @@ export const transcribeScreen: Screen = (context) => {
     onchange: () => {
       const value = Math.round(Number(tempoInput.value));
       choice.bpm = tempoInput.value === '' || !(value >= 40 && value <= 200) ? undefined : value;
-      if (choice.bpm === undefined) tempoInput.value = '';
+      if (choice.bpm !== undefined && melody) commit({ ...melody, bpm: choice.bpm });
+      else updateSettings();
     },
   }) as HTMLInputElement;
   /** Two dropdowns for the time signature: the beats (or no measures) over the note value (2, 4 or 8). */
@@ -296,39 +307,6 @@ export const transcribeScreen: Screen = (context) => {
     choice.free = pick.free;
     choice.beats = pick.beats;
     choice.unit = pick.unit;
-  });
-  setupMetre.show(true, 4, 4);
-  const keyOptions = (auto: boolean): HTMLOptionElement[] => [
-    ...(auto ? [option('auto', text.auto)] : []),
-    option('none', text.noKey),
-    ...[0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11].flatMap((pc) => (['major', 'minor'] as const).map((scale) => option(`${pc}:${scale}`, keyLabel({ tonic: pc, scale })))),
-  ];
-  const keySelect = h('select', { onchange: () => (choice.key = keySelect.value === 'auto' ? 'auto' : (keyOfValue(keySelect.value) ?? 'none')) }, ...keyOptions(true)) as HTMLSelectElement;
-  const gridSelect = h(
-    'select',
-    { onchange: () => (choice.perBeat = Number(gridSelect.value) as PerBeat) },
-    ...([1, 2, 4] as const).map((value) => option(String(value), text.grids[value])),
-  ) as HTMLSelectElement;
-  gridSelect.value = '2';
-  const row = (label: string, control: HTMLElement) => h('label', { class: 'row wide stack' }, h('span', {}, label), control);
-  const setupCard = h('details', { class: 'card', open: '' }, h('summary', {}, text.setup), row(text.tempo, tempoInput), row(text.metre, setupMetre.element), row(text.key, keySelect), row(text.grid, gridSelect));
-  const recordCard = h('section', { class: 'card' }, h('div', { class: 'actions' }, recordButton), rollBox, timer);
-
-  // ---------------------------------------------------------------- the melody's own settings (after recording)
-  const bpmInput = h('input', {
-    type: 'number',
-    min: '40',
-    max: '200',
-    inputmode: 'numeric',
-    class: 'tempo-input',
-    'aria-label': text.tempo,
-    onchange: () => {
-      const value = Math.round(Number(bpmInput.value));
-      if (melody && value >= 40 && value <= 200) commit({ ...melody, bpm: value });
-      else updateSettings();
-    },
-  }) as HTMLInputElement;
-  const melodyMetre = metrePicker((pick) => {
     if (!melody) return;
     const { free: _free, unit: _unit, ...rest } = melody;
     if (pick.free) return commit({ ...melody, free: true });
@@ -336,18 +314,44 @@ export const transcribeScreen: Screen = (context) => {
     const finer = pick.unit === 8 && melody.perBeat === 1;
     commit({ ...rest, ...(pick.unit !== 4 ? { unit: pick.unit as 2 | 8 } : {}), beats: pick.beats, ...(finer ? { items: regrid(melody.items, 1, 2), perBeat: 2 as const } : {}) });
   });
-  const melodyKeySelect = h(
+  const keyOptions = (auto: boolean): HTMLOptionElement[] => [
+    ...(auto ? [option('auto', text.auto)] : []),
+    option('none', text.noKey),
+    ...[0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11].flatMap((pc) => (['major', 'minor'] as const).map((scale) => option(`${pc}:${scale}`, keyLabel({ tonic: pc, scale })))),
+  ];
+  const keySelect = h(
     'select',
     {
       onchange: () => {
-        if (!melody) return;
+        choice.key = keySelect.value === 'auto' ? 'auto' : (keyOfValue(keySelect.value) ?? 'none');
+        if (!melody || choice.key === 'auto') return updateSettings();
         const { key: _old, ...rest } = melody;
-        const key = keyOfValue(melodyKeySelect.value);
-        commit(key ? { ...rest, key } : rest);
+        commit(choice.key === 'none' ? rest : { ...rest, key: choice.key });
       },
     },
-    ...keyOptions(false),
+    ...keyOptions(true),
   ) as HTMLSelectElement;
+  const row = (label: string, control: HTMLElement) => h('label', { class: 'row wide stack' }, h('span', {}, label), control);
+  /** The bin: forgets the recording, the melody and the choices made before recording. */
+  function resetAll(): void {
+    stopPlayback();
+    player.stop();
+    frames = [];
+    guessed = undefined;
+    selectedStart = undefined;
+    details.textContent = '';
+    choice.bpm = undefined;
+    choice.beats = 4;
+    choice.unit = 4;
+    choice.free = true;
+    choice.key = 'auto';
+    commit(undefined);
+    clearTranscribeWork(localStorage);
+    updateSettings();
+  }
+  const recordCard = h('section', { class: 'card' }, h('div', { class: 'actions' }, recordButton), rollBox, timer);
+
+  // ---------------------------------------------------------------- the settings, before and after recording
   const guessLine = h('p', { class: 'muted small', hidden: '' });
   const shiftSelect = h(
     'select',
@@ -369,23 +373,35 @@ export const transcribeScreen: Screen = (context) => {
   };
   const shiftBack = h('button', { class: 'tool', 'aria-label': text.shiftBack, title: text.shiftBack, onclick: shift(-1) }, icon('arrowLeft'));
   const shiftForward = h('button', { class: 'tool', 'aria-label': text.shiftForward, title: text.shiftForward, onclick: shift(1) }, h('span', { style: 'display:inline-flex;transform:scaleX(-1)' }, icon('arrowLeft')));
+  const shiftRow = h('div', { class: 'row wide' }, h('span', {}, text.shiftStep), shiftSelect, shiftBack, shiftForward);
   const settingsCard = h(
     'details',
     { class: 'card', open: '' },
-    h('summary', {}, text.melodySettings),
-    row(text.tempo, bpmInput),
-    row(text.metre, melodyMetre.element),
-    row(text.key, melodyKeySelect),
-    h('div', { class: 'row wide' }, h('span', {}, text.shiftStep), shiftSelect, shiftBack, shiftForward),
+    h('summary', {}, text.setup),
+    row(text.tempo, tempoInput),
+    row(text.metre, setupMetre.element),
+    row(text.key, keySelect),
+    shiftRow,
     guessLine,
   );
 
   function updateSettings(): void {
-    settingsCard.hidden = !melody;
+    for (const part of sheetParts) part.hidden = !melody;
+    shiftRow.hidden = !melody;
+    // with a melody the card shows the melody's own values (and a re-recording keeps them); without one, the choices
+    if (melody) {
+      choice.free = melody.free === true;
+      choice.beats = melody.beats;
+      choice.unit = melody.unit ?? 4;
+    }
+    tempoInput.value = choice.bpm === undefined ? '' : String(choice.bpm);
+    tempoInput.placeholder = melody && choice.bpm === undefined ? `${text.auto} · ${melody.bpm}` : text.auto;
+    setupMetre.show(choice.free, choice.beats ?? 4, choice.unit);
+    const autoOption = keySelect.querySelector('option[value="auto"]') as HTMLOptionElement;
+    autoOption.textContent = melody && choice.key === 'auto' ? `${text.auto}${melody.key ? ` · ${keyLabel(melody.key)}` : ''}` : text.auto;
+    keySelect.value = choice.key === 'auto' ? 'auto' : keyValue(choice.key === 'none' ? undefined : choice.key);
+    guessLine.hidden = true;
     if (!melody) return;
-    bpmInput.value = String(melody.bpm);
-    melodyMetre.show(melody.free === true, melody.beats, melody.unit ?? 4);
-    melodyKeySelect.value = keyValue(melody.key);
     const names: string[] = [];
     if (guessed?.bpm) names.push(text.guessedNames.bpm);
     if (guessed?.beats) names.push(text.guessedNames.beats);
@@ -576,6 +592,11 @@ export const transcribeScreen: Screen = (context) => {
     if (document.hidden && microphone) finish();
   };
   document.addEventListener('visibilitychange', stopWhenHidden);
+  const sheetCard = h('section', { class: 'card' }, sheet);
+  const toolsCard = h('section', { class: 'card' }, h('div', { class: 'tools' }, up, down, sharp, natural, flat, restButton, undoButton, redoButton), valueRow);
+  const playRow = h('div', { class: 'play-row' }, h('div', { class: 'chips play' }, playAll, pauseButton, stopButton));
+  const saveCard = h('section', { class: 'card' }, h('div', { class: 'row wide', style: 'display:flex;gap:0.5rem;align-items:stretch' }, nameInput, saveButton));
+  sheetParts.push(sheetCard, toolsCard, playRow, saveCard);
   const leave = (): void => {
     stopPlayback();
     player.stop();
@@ -598,6 +619,7 @@ export const transcribeScreen: Screen = (context) => {
       { class: 'bar' },
       h('button', { class: 'back', onclick: leave }, icon('arrowLeft')),
       h('h1', {}, text.title),
+      h('button', { class: 'back print-btn', 'aria-label': text.reset, title: text.reset, onclick: resetAll }, icon('trash')),
       h('button', { class: 'back print-btn', 'aria-label': it.exercise.savePdf, title: it.exercise.savePdf, onclick: () => { const model = view.model(); if (model) void printSheet({ title: text.title, lines: [], model }); } }, icon('print')),
     ),
     h(
@@ -605,14 +627,14 @@ export const transcribeScreen: Screen = (context) => {
       { class: 'exercise-page' },
       h('div', { class: 'exercise-body' },
         h('p', { class: 'muted' }, text.hint),
-        setupCard,
+        settingsCard,
         recordCard,
         message,
-        settingsCard,
-        h('section', { class: 'card' }, sheet),
-        h('section', { class: 'card' }, h('div', { class: 'tools' }, up, down, sharp, natural, flat, restButton, undoButton, redoButton), valueRow),
-        h('div', { class: 'play-row' }, h('div', { class: 'chips play' }, playAll, pauseButton, stopButton)),
-        h('section', { class: 'card' }, h('div', { class: 'row wide', style: 'display:flex;gap:0.5rem;align-items:stretch' }, nameInput, saveButton)),
+        h('details', { class: 'card' }, h('summary', {}, text.details), details),
+        sheetCard,
+        toolsCard,
+        playRow,
+        saveCard,
         h('section', { class: 'card' }, h('h2', {}, text.notepad), notepadList),
       ),
     ),
