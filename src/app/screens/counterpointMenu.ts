@@ -13,7 +13,7 @@ import type { CounterpointStyle } from '../../rules';
 const SPECIES: readonly Species[] = [1, 2, 3, 4, 5];
 const VOICE_CHOICES = [2, 3, 4] as const;
 /** The numbers of voices a canon is built for. */
-const CANON_VOICES: readonly number[] = [2, 3];
+const CANON_VOICES: readonly number[] = [2, 3, 4];
 
 export const counterpointMenuScreen: Screen = (context) => {
   const current = (): CounterpointStyle => context.settings().counterpointStyle;

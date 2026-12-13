@@ -1030,6 +1030,14 @@ export const THEORY_CANON_IT: SpeciesTheory = {
       ],
     },
     {
+      heading: 'Il canone a quattro voci',
+      items: [
+        'Sotto “Quattro voci” il pulsante “Canone” apre il canone a quattro voci: la proposta e tre risposte, ciascuna con la sua entrata dopo la precedente. Nelle impostazioni “Voci” passa da due a tre a quattro. Scrivi solo la proposta (e le parti libere); le tre risposte compaiono da sole sui loro righi.',
+        'Per ora l’app offre solo canoni all’unisono, con entrate a distanza di una battuta o di due: sono gli unici che il generatore è riuscito a costruire in modo affidabile (in Do e Fa maggiore). In altre tonalità, soprattutto minori, tocca a te trovare una proposta che funzioni.',
+        'La verifica è quella del canone a tre voci, con quattro voci: ogni coppia di voci, poi gli accordi di ogni battuta quando tutte sono entrate. Con quattro voci l’unisono in mezzo è solo un suggerimento e l’accordo completo non è sempre possibile, quindi gli accordi incompleti sono tollerati, ma non più di due di seguito. Non c’è una soluzione da mostrare: scrivi, ascolta e premi “Correggi”.',
+      ],
+    },
+    {
       heading: 'Come si usa la schermata, passo per passo',
       items: [
         '1. In alto c’è “Impostazioni del canone” (si apre toccandola). Per cominciare puoi lasciare quello che c’è: semibrevi, risposta all’ottava sotto, tonale, entrata dopo 1 battuta, 10 battute, 1 battuta di coda. Ogni impostazione è spiegata nella sezione successiva.',

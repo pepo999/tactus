@@ -10,6 +10,7 @@ import {
   canonLayoutN,
   deriveFollowers,
   followerCount,
+  scalePitchClasses,
   seededRandom,
   tonicOf,
   toEvents,
@@ -20,7 +21,8 @@ import {
   type Tonality,
   type VoiceEvent,
 } from '../core';
-import { checkExercise } from '../rules';
+import { checkExercise, raisedLeadingTone } from '../rules';
+import { raisedSixth } from '../rules/tonal/cantusFirmus';
 import { canonChordsPrefix } from '../rules/canon/chords';
 import { canonPairs } from '../rules/canon/pairs';
 
@@ -47,7 +49,6 @@ const BELOW = 8;
 const ABOVE = 10;
 const MOVES = [-4, -3, -2, -1, 1, 2, 3, 4];
 
-const pitchAt = (index: number): Pitch => ({ step: (((index % 7) + 7) % 7) as Pitch['step'], alter: 0, octave: Math.floor(index / 7) });
 
 export const multiStats = { attempts: 0, nodes: 0 };
 
@@ -61,6 +62,21 @@ export function generateMultiCanon(options: MultiCanonOptions): MultiCanonSoluti
   const bars = spec.bars;
   const tonic = tonicOf(tonality);
   const tonicIndex = 4 * 7 + tonic.step;
+  // a note is a code: twice the diatonic index, plus one for the raised sixth / seventh of a minor key
+  const scale = scalePitchClasses(tonality);
+  const raisedOf = [raisedLeadingTone(tonality), raisedSixth(tonality)].filter((p): p is NonNullable<typeof p> => p !== undefined && p !== null);
+  const indexOf = (code: number): number => code >> 1;
+  const pitchAt = (code: number): Pitch => {
+    const index = indexOf(code);
+    const step = (((index % 7) + 7) % 7) as Pitch['step'];
+    const raised = (code & 1) === 1 ? raisedOf.find((p) => p.step === step) : undefined;
+    const alter = raised ? raised.alter : ((scale.find((pc) => pc.step === step) ?? { alter: 0 }) as { alter: Pitch['alter'] }).alter;
+    return { step, alter, octave: Math.floor(index / 7) };
+  };
+  const variants = (index: number): number[] => {
+    const step = (((index % 7) + 7) % 7) as Pitch['step'];
+    return raisedOf.some((p) => p.step === step) ? [index * 2, index * 2 + 1] : [index * 2];
+  };
   multiStats.attempts = 0;
   multiStats.nodes = 0;
 
@@ -142,9 +158,9 @@ export function generateMultiCanon(options: MultiCanonOptions): MultiCanonSoluti
       const slot = slots[i] as { who: number };
       const line = slot.who === -1 ? leaderIdx : (freeIdx[slot.who] as number[]);
       const previous = line[line.length - 1];
-      const around = previous === undefined ? (slot.who === -1 ? [0, 2, 4].map((d) => tonicIndex + d) : Array.from({ length: 15 }, (_, j) => tonicIndex - 4 + j)) : MOVES.map((d) => previous + d);
+      const around = previous === undefined ? (slot.who === -1 ? [0, 2, 4].map((d) => (tonicIndex + d) * 2) : Array.from({ length: 15 }, (_, j) => tonicIndex - 4 + j).flatMap(variants)) : MOVES.flatMap((d) => variants(indexOf(previous) + d));
       const options2 = around
-        .filter((c) => c >= tonicIndex - BELOW && c <= tonicIndex + ABOVE)
+        .filter((c) => indexOf(c) >= tonicIndex - BELOW && indexOf(c) <= tonicIndex + ABOVE)
         .map((c) => ({ c, r: random.next() }))
         .sort((a, b) => a.r - b.r)
         .map((x) => x.c);

@@ -1,4 +1,4 @@
-import { canonLayoutN, type CanonLevel, type CanonSpec } from './canon';
+import { canonLayoutN, type CanonLevel, type CanonSpec, type FollowerSpec, type InversionAxis, type Register } from './canon';
 
 /**
  * The canon setups the app offers (design: docs/canon-design.md, 5.5). Only setups the generator solved every time in the
@@ -82,24 +82,42 @@ function isRetrogradeOffered(spec: CanonSpec): boolean {
   return spec.bars === 10 && listed(RETROGRADE_WHOLE);
 }
 
+const straight = (interval: number, delay: number): FollowerSpec => ({ interval, delay });
+const inverted = (axis: InversionAxis, register: Register, delay: number): FollowerSpec => ({ interval: 0, inversion: { axis, register }, delay });
+
 /**
- * Three voices (semibreves, tonal answers, entries on whole bars, no inversion or retrograde): the generator (`generateMultiCanon`)
- * found a canon in C major in the 6 s of the measurement for these pairs (first interval, its delay, second interval, its delay),
- * not in A minor (its search is weak there: that is no proof that none exists, the leader is written by the user and the rules
- * judge it). Bars 8-14 and a coda of 1-4 bars are allowed wherever the layout exists.
+ * Canons in three and four voices (semibreves, tonal answers, entries on whole bars, no retrograde, augmentation or diminution):
+ * the followers (interval or inversion, and entry in eighths from the leader's start) that the generator (`generateMultiCanon`)
+ * found canons for in the measurement (`docs/canon-multivoice-design.md`: C and G major in every run, F major too; minor keys
+ * only in some runs, a weak search and no proof that none exists: the leader is written by the user and the rules judge it).
+ * Bars 8-14 and a coda of 1-4 bars are allowed wherever the layout exists.
  */
-const MULTI_SETUPS: readonly (readonly [number, number, number, number])[] = [
-  [-3, 8, -7, 24],
-  [4, 8, 7, 24],
-  [4, 8, -7, 24],
+export const MULTI_PLANS: readonly (readonly FollowerSpec[])[] = [
+  // three voices
+  [straight(-3, 8), straight(-7, 24)],
+  [straight(4, 8), straight(7, 24)],
+  [straight(4, 8), straight(-7, 24)],
+  // three voices with inversions (measured: C and G major in every run; U2 also in A and D minor)
+  [inverted(1, 'below', 8), inverted(3, 'above', 24)],
+  [inverted(3, 'below', 8), inverted(5, 'above', 24)],
+  [inverted(3, 'below', 8), inverted(3, 'above', 24)],
+  [inverted(3, 'below', 8), straight(0, 16)],
+  // four voices with inversions (measured in C and G major only)
+  [straight(0, 8), inverted(3, 'below', 16), inverted(3, 'above', 24)],
+  // four voices: rounds at the unison, a bar or two bars apart
+  [straight(0, 8), straight(0, 16), straight(0, 24)],
+  [straight(0, 16), straight(0, 32), straight(0, 48)],
 ];
 
+const sameFollower = (a: FollowerSpec, b: FollowerSpec): boolean =>
+  a.delay === b.delay && (a.inversion || b.inversion ? a.inversion?.axis === b.inversion?.axis && a.inversion?.register === b.inversion?.register : a.interval === b.interval);
+
 function isMultiOffered(spec: CanonSpec): boolean {
-  const second = spec.more?.[0];
-  if (!second || spec.more?.length !== 1) return false;
-  if (spec.level !== 'whole' || spec.transposition !== 'tonal' || spec.retrograde || spec.scale !== 1 || spec.inversion || second.inversion) return false;
+  if (!spec.more || spec.more.length < 1 || spec.more.length > 2) return false;
+  if (spec.level !== 'whole' || spec.transposition !== 'tonal' || spec.retrograde || spec.scale !== 1) return false;
   if (spec.bars < 8 || spec.bars > 14 || spec.coda < 1) return false;
-  return MULTI_SETUPS.some(([i1, d1, i2, d2]) => spec.interval === i1 && spec.delay === d1 && second.interval === i2 && second.delay === d2);
+  const followers: FollowerSpec[] = [{ interval: spec.interval, ...(spec.inversion ? { inversion: spec.inversion } : {}), delay: spec.delay }, ...spec.more];
+  return MULTI_PLANS.some((plan) => plan.length === followers.length && plan.every((f, i) => sameFollower(f, followers[i] as FollowerSpec)));
 }
 
 /** True when the setup is one the generator is known to solve reliably (and its layout exists). */

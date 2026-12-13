@@ -3,9 +3,10 @@
  * and the melody can then be edited, played, saved as PDF and kept in a notepad. The pure work (frames, notes, tuning, key, tempo,
  * metre, grid, layout) is in `core/transcribe`; this file connects it to the microphone and the page.
  */
-import { midi, playbackEvents, toSeconds, type Pitch } from '../../core';
+import { midi, playbackEvents, scalePitchClasses, toSeconds, type Pitch } from '../../core';
 import {
   guessKey,
+  KEY_SCALES,
   guessGrid,
   regrid,
   makeFrame,
@@ -40,7 +41,7 @@ import { printSheet } from '../printSheet';
 import { it, language } from '../strings.it';
 import { tempered } from '../temper';
 import { notationOf, tonalityOf, tonicOfClass } from '../transcribeModel';
-import { clearTranscribeWork, freeName, loadNotepad, loadTranscribeWork, saveNotepad, saveTranscribeWork, type NoteEntry } from '../transcribeStore';
+import { freeName, loadNotepad, loadTranscribeWork, saveNotepad, saveTranscribeWork, type NoteEntry } from '../transcribeStore';
 
 const text = it.transcribe;
 /** Recording stops by itself after this many seconds without a note, and at this length. */
@@ -62,15 +63,30 @@ function tonicLabel(pc: number): string {
   return (it.exercise.tonicLetters[0] === 'Do' ? SOLFEGE : KEY_NAMES)[pc] as string;
 }
 
-const keyLabel = (key: GuessedKey): string => `${tonicLabel(key.tonic)} ${key.scale === 'major' ? text.major : text.minor}`;
-const keyValue = (key: GuessedKey | undefined): string => (key ? `${key.tonic}:${key.scale}` : 'none');
-const keyOfValue = (value: string): GuessedKey | undefined => {
-  const [tonic, scale] = value.split(':');
-  return value === 'none' || (scale !== 'major' && scale !== 'minor') ? undefined : { tonic: Number(tonic), scale };
+const SCALE_NAMES: Readonly<Record<GuessedKey['scale'], string>> = {
+  major: it.exercise.modes.ionian,
+  minor: it.exercise.modes.aeolian,
+  dorian: it.exercise.modes.dorian,
+  phrygian: it.exercise.modes.phrygian,
+  lydian: it.exercise.modes.lydian,
+  mixolydian: it.exercise.modes.mixolydian,
 };
+const keyLabel = (key: GuessedKey): string => `${tonicLabel(key.tonic)} ${SCALE_NAMES[key.scale]}`;
+/** A scale on a tonic is offered only when its signature needs no double accidental. */
+function scaleFits(tonic: number, scale: GuessedKey['scale']): boolean {
+  try {
+    return scalePitchClasses(tonalityOf({ tonic, scale })).every((p) => Math.abs(p.alter) <= 1);
+  } catch {
+    return false;
+  }
+}
+
+/** An empty bar of rests: the page always has a sheet to write on, so the tool works as a plain melody editor without a recording. */
+const blankMelody = (): Melody => ({ items: [{ start: 0, length: 8 }], bpm: 90, beats: 4, perBeat: 2, free: true });
+const hasNotes = (melody: Melody | undefined): boolean => melody?.items.some((item) => item.midi !== undefined) === true;
 
 export const transcribeScreen: Screen = (context) => {
-  let melody: Melody | undefined = loadTranscribeWork(localStorage);
+  let melody: Melody | undefined = loadTranscribeWork(localStorage) ?? blankMelody();
   let history: History<Melody | undefined> = emptyHistory();
   /** The start (in steps) of the selected note or rest. */
   let selectedStart: number | undefined;
@@ -184,7 +200,7 @@ export const transcribeScreen: Screen = (context) => {
     say();
     if (!resume) {
       // a new recording over a melody starts from scratch: everything is guessed again (the choices only last until the first melody)
-      if (melody) {
+      if (hasNotes(melody)) {
         choice.bpm = undefined;
         choice.beats = 4;
         choice.unit = 4;
@@ -254,6 +270,13 @@ export const transcribeScreen: Screen = (context) => {
   function transcribe(): void {
     const raw = segmentNotes(frames);
     const tuned = tuneNotes(raw);
+    // what the microphone gave, to tell a quiet signal from one whose pitch was not recognised (shown in the details)
+    const loud = frames.filter((f) => f.level >= 0.0015);
+    const pitched = frames.filter((f) => f.midi !== undefined);
+    const unclear = loud.filter((f) => f.midi === undefined);
+    const lowest = pitched.length > 0 ? Math.min(...pitched.map((f) => f.midi as number)) : undefined;
+    const highest = pitched.length > 0 ? Math.max(...pitched.map((f) => f.midi as number)) : undefined;
+    const audio = `frames ${frames.length}: with a pitch ${pitched.length}, loud but no pitch ${unclear.length}, quiet ${frames.length - loud.length}; max level ${Math.max(0, ...frames.map((f) => f.level)).toFixed(4)}; pitch range ${lowest === undefined ? '-' : `${lowest.toFixed(1)}..${(highest as number).toFixed(1)}`}`;
     frames = [];
     if (tuned.length === 0) {
       say(text.noNotes);
@@ -265,6 +288,7 @@ export const transcribeScreen: Screen = (context) => {
     guessed = { bpm: rhythm.guessed.bpm, beats: rhythm.guessed.beats, key: choice.key === 'auto', keyUnclear: choice.key === 'auto' && !found };
     selectedStart = undefined;
     details.textContent = [
+      audio,
       `tempo ${rhythm.bpm} (${rhythm.guessed.bpm ? 'guessed' : 'fixed'}), ${rhythm.beats}/${rhythm.unit}, grid ${rhythm.perBeat}/beat`,
       'raw pitch (semitones), start-end (s), level -> written note',
       ...raw.map((n, i) => `${n.midi.toFixed(2)}  ${n.start.toFixed(2)}-${n.end.toFixed(2)}  ${n.level.toFixed(3)} -> ${(tuned[i] as { midi: number }).midi}`),
@@ -274,26 +298,35 @@ export const transcribeScreen: Screen = (context) => {
   }
 
   // ---------------------------------------------------------------- the setup before recording
+  /** The tempo shown: the melody's own after a recording (so it can be changed), else the choice made (empty = Auto). */
+  const shownTempo = (): number | undefined => (hasNotes(melody) && melody ? melody.bpm : choice.bpm);
+  const setTempo = (value: number | undefined): void => {
+    choice.bpm = value === undefined ? undefined : Math.min(200, Math.max(40, Math.round(value)));
+    if (choice.bpm !== undefined && hasNotes(melody) && melody) commit({ ...melody, bpm: choice.bpm });
+    else updateSettings();
+  };
   const tempoInput = h('input', {
     type: 'number',
     min: '40',
     max: '200',
     inputmode: 'numeric',
     class: 'tempo-input',
-    style: 'width:8rem',
     placeholder: text.auto,
     'aria-label': text.tempo,
-    onchange: () => {
-      const value = Math.round(Number(tempoInput.value));
-      choice.bpm = tempoInput.value === '' || !(value >= 40 && value <= 200) ? undefined : value;
-      if (choice.bpm !== undefined && melody) commit({ ...melody, bpm: choice.bpm });
-      else updateSettings();
-    },
+    onchange: () => setTempo(tempoInput.value === '' || !Number.isFinite(Number(tempoInput.value)) ? undefined : Number(tempoInput.value)),
   }) as HTMLInputElement;
+  const tempoStep = (delta: number) => () => setTempo((shownTempo() ?? 90) + delta);
+  const tempoControl = h(
+    'div',
+    { class: 'tempo' },
+    h('button', { class: 'tool', type: 'button', 'aria-label': it.tempo.slower, onclick: tempoStep(-1) }, '−'),
+    tempoInput,
+    h('button', { class: 'tool', type: 'button', 'aria-label': it.tempo.faster, onclick: tempoStep(1) }, '+'),
+  );
   /** Two dropdowns for the time signature: the beats (or no measures) over the note value (2, 4 or 8). */
   function metrePicker(onPick: (pick: { free: boolean; beats: number; unit: 2 | 4 | 8 }) => void) {
-    const top = h('select', { 'aria-label': text.beatsLabel }, option('none', text.noMeasures), ...Array.from({ length: 11 }, (_, i) => option(String(i + 2), String(i + 2)))) as HTMLSelectElement;
-    const bottom = h('select', { 'aria-label': text.unitLabel }, option('2', '2'), option('4', '4'), option('8', '8')) as HTMLSelectElement;
+    const top = h('select', { 'aria-label': text.beatsLabel, style: 'flex:1;min-width:0' }, option('none', text.noMeasures), ...Array.from({ length: 11 }, (_, i) => option(String(i + 2), String(i + 2)))) as HTMLSelectElement;
+    const bottom = h('select', { 'aria-label': text.unitLabel, style: 'flex:1;min-width:0' }, option('2', '2'), option('4', '4'), option('8', '8')) as HTMLSelectElement;
     const read = (): void => {
       const unit = Number(bottom.value) as 2 | 4 | 8;
       // half-note metres stay small (2/2, 3/2, 4/2)
@@ -310,7 +343,7 @@ export const transcribeScreen: Screen = (context) => {
       bottom.disabled = free;
       Array.from(top.options).forEach((o) => (o.disabled = unit === 2 && Number(o.value) > 4));
     };
-    return { element: h('div', { class: 'row wide' }, top, h('span', {}, '/'), bottom), show };
+    return { element: h('div', { class: 'row wide', style: 'display:flex;flex-wrap:nowrap;align-items:center;gap:0.5rem' }, top, h('span', {}, '/'), bottom), show };
   }
   const setupMetre = metrePicker((pick) => {
     choice.free = pick.free;
@@ -323,23 +356,32 @@ export const transcribeScreen: Screen = (context) => {
     const finer = pick.unit === 8 && melody.perBeat === 1;
     commit({ ...rest, ...(pick.unit !== 4 ? { unit: pick.unit as 2 | 8 } : {}), beats: pick.beats, ...(finer ? { items: regrid(melody.items, 1, 2), perBeat: 2 as const } : {}) });
   });
-  const keyOptions = (auto: boolean): HTMLOptionElement[] => [
-    ...(auto ? [option('auto', text.auto)] : []),
-    option('none', text.noKey),
-    ...[0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11].flatMap((pc) => (['major', 'minor'] as const).map((scale) => option(`${pc}:${scale}`, keyLabel({ tonic: pc, scale })))),
-  ];
-  const keySelect = h(
+  /** The tonality: a mode dropdown (Auto, no key signature, then the scales) and a tonic dropdown, enabled once a scale is chosen. */
+  const modeSelect = h(
     'select',
-    {
-      onchange: () => {
-        choice.key = keySelect.value === 'auto' ? 'auto' : (keyOfValue(keySelect.value) ?? 'none');
-        if (!melody || choice.key === 'auto') return updateSettings();
-        const { key: _old, ...rest } = melody;
-        commit(choice.key === 'none' ? rest : { ...rest, key: choice.key });
-      },
-    },
-    ...keyOptions(true),
+    { 'aria-label': text.key, onchange: () => pickKey() },
+    option('auto', text.auto),
+    option('none', text.noKey),
+    ...KEY_SCALES.map((scale) => option(scale, SCALE_NAMES[scale])),
   ) as HTMLSelectElement;
+  const tonicSelect = h(
+    'select',
+    { 'aria-label': it.exercise.tonic, onchange: () => pickKey() },
+    ...[0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11].map((pc) => option(String(pc), tonicLabel(pc))),
+  ) as HTMLSelectElement;
+  function pickKey(): void {
+    const scale = modeSelect.value;
+    if (scale === 'auto' || scale === 'none') choice.key = scale;
+    else {
+      const tonic = Number(tonicSelect.value);
+      choice.key = { tonic, scale: scale as GuessedKey['scale'] };
+    }
+    if (!melody || choice.key === 'auto') return updateSettings();
+    const { key: _old, ...rest } = melody;
+    commit(choice.key === 'none' ? rest : { ...rest, key: choice.key });
+  }
+  const keyControl = h('div', { class: 'row wide', style: 'display:flex;flex-wrap:nowrap;align-items:center;gap:0.5rem' }, modeSelect, tonicSelect);
+  modeSelect.style.cssText = tonicSelect.style.cssText = 'flex:1;min-width:0';
   const row = (label: string, control: HTMLElement) => h('label', { class: 'row wide stack' }, h('span', {}, label), control);
   /** The bin: forgets the recording, the melody and the choices made before recording. */
   function resetAll(): void {
@@ -354,8 +396,7 @@ export const transcribeScreen: Screen = (context) => {
     choice.unit = 4;
     choice.free = true;
     choice.key = 'auto';
-    commit(undefined);
-    clearTranscribeWork(localStorage);
+    commit(blankMelody());
     updateSettings();
   }
   const recordCard = h('section', { class: 'card' }, h('div', { class: 'actions' }, recordButton), rollBox, timer);
@@ -387,9 +428,9 @@ export const transcribeScreen: Screen = (context) => {
     'details',
     { class: 'card', open: '' },
     h('summary', {}, text.setup),
-    row(text.tempo, tempoInput),
+    row(text.tempo, tempoControl),
     row(text.metre, setupMetre.element),
-    row(text.key, keySelect),
+    row(text.key, keyControl),
     shiftRow,
     guessLine,
   );
@@ -398,13 +439,19 @@ export const transcribeScreen: Screen = (context) => {
     for (const part of sheetParts) part.hidden = !melody;
     shiftRow.hidden = !melody;
     // with a melody the card shows the melody's own values (and a re-recording keeps them); without one, the choices
-    tempoInput.value = choice.bpm === undefined ? '' : String(choice.bpm);
-    tempoInput.placeholder = melody && choice.bpm === undefined ? `${text.auto} · ${melody.bpm}` : text.auto;
+    const tempo = shownTempo();
+    tempoInput.value = tempo === undefined ? '' : String(tempo);
     if (melody) setupMetre.show(melody.free === true, melody.beats, melody.unit ?? 4);
     else setupMetre.show(choice.free, choice.beats ?? 4, choice.unit);
-    const autoOption = keySelect.querySelector('option[value="auto"]') as HTMLOptionElement;
-    autoOption.textContent = melody && choice.key === 'auto' ? `${text.auto}${melody.key ? ` · ${keyLabel(melody.key)}` : ''}` : text.auto;
-    keySelect.value = choice.key === 'auto' ? 'auto' : keyValue(choice.key === 'none' ? undefined : choice.key);
+    const withNotes = hasNotes(melody) && melody;
+    const shownKey = choice.key === 'auto' ? (withNotes ? withNotes.key : undefined) : choice.key === 'none' ? undefined : choice.key;
+    const autoOption = modeSelect.querySelector('option[value="auto"]') as HTMLOptionElement;
+    autoOption.textContent = withNotes && choice.key === 'auto' ? `${text.auto}${withNotes.key ? ` · ${keyLabel(withNotes.key)}` : ''}` : text.auto;
+    modeSelect.value = choice.key === 'auto' || choice.key === 'none' ? choice.key : choice.key.scale;
+    if (shownKey) tonicSelect.value = String(shownKey.tonic);
+    const scale = shownKey?.scale ?? (choice.key !== 'auto' && choice.key !== 'none' ? choice.key.scale : undefined);
+    Array.from(tonicSelect.options).forEach((o) => (o.disabled = scale !== undefined && !scaleFits(Number(o.value), scale)));
+    tonicSelect.disabled = choice.key === 'auto' || choice.key === 'none';
     guessLine.hidden = true;
     if (!melody) return;
     const names: string[] = [];
@@ -482,7 +529,7 @@ export const transcribeScreen: Screen = (context) => {
   const valueRow = h('div', { class: 'values', role: 'group', 'aria-label': it.exercise.value }, ...valueButtons, dotButton);
 
   function updateControls(): void {
-    const has = melody !== undefined;
+    const has = hasNotes(melody);
     const note = selectedNote();
     for (const button of [up, down, sharp, flat, natural]) button.disabled = !note;
     restButton.disabled = itemIndex() < 0;
@@ -491,7 +538,7 @@ export const transcribeScreen: Screen = (context) => {
     dotButton.classList.toggle('active', dotted);
     valueButtons.forEach((button, index) => {
       const steps = melody ? stepsOf(index, melody.perBeat, dotted) : 0;
-      (button as HTMLButtonElement).disabled = !has || !Number.isInteger(steps) || steps < 1;
+      (button as HTMLButtonElement).disabled = melody === undefined || !Number.isInteger(steps) || steps < 1;
       button.classList.toggle('active', noteIndex === index);
     });
     const status = player.state();

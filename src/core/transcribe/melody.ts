@@ -3,7 +3,7 @@
  * (none = no key signature). Reading is strict: anything that is not what the editor could have produced gives undefined, so a
  * damaged save is dropped and never a crash.
  */
-import type { GuessedKey } from './key';
+import { KEY_SCALES, type GuessedKey, type KeyScaleName } from './key';
 import type { GridItem, PerBeat } from './rhythm';
 import { MAX_BPM, MIN_BPM } from './rhythm';
 import { normalizeItems } from './score';
@@ -39,8 +39,8 @@ export function parseMelody(data: unknown): Melody | undefined {
   if (perBeat !== 1 && perBeat !== 2 && perBeat !== 4) return undefined;
   let tonality: GuessedKey | undefined;
   if (key !== undefined && key !== null) {
-    if (!isObject(key) || !isInt(key.tonic, 0, 11) || (key.scale !== 'major' && key.scale !== 'minor')) return undefined;
-    tonality = { tonic: key.tonic, scale: key.scale };
+    if (!isObject(key) || !isInt(key.tonic, 0, 11) || !KEY_SCALES.includes(key.scale as KeyScaleName)) return undefined;
+    tonality = { tonic: key.tonic, scale: key.scale as KeyScaleName };
   }
   const list: GridItem[] = [];
   let at = 0;

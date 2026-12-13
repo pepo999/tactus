@@ -83,8 +83,8 @@ describe('the three-voice canon editor', () => {
   });
 
   it('offers only the measured three-voice setups', () => {
-    expect(offeredValues(DEFAULT_CANON3_SPEC, 'voices').sort()).toEqual([2, 3]);
-    expect(offeredValues(DEFAULT_CANON3_SPEC, 'place2').sort((a, b) => Number(a) - Number(b))).toEqual([-7, 7]);
+    expect(offeredValues(DEFAULT_CANON3_SPEC, 'voices').sort()).toEqual([2, 3, 4]);
+    expect(offeredValues(DEFAULT_CANON3_SPEC, 'place2').sort((a, b) => Number(a) - Number(b))).toEqual([-7, 0, 7]);
     expect(offeredValues(DEFAULT_CANON3_SPEC, 'coda')).toEqual(expect.arrayContaining([1, 2, 3, 4]));
   });
 });

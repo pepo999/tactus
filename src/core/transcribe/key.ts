@@ -5,10 +5,14 @@
  */
 import type { TunedNote } from './tune';
 
+/** The scales of the key choice: the guess finds major or minor only, the user may pick any of Fux's modes too. */
+export type KeyScaleName = 'major' | 'minor' | 'dorian' | 'phrygian' | 'lydian' | 'mixolydian';
+export const KEY_SCALES: readonly KeyScaleName[] = ['major', 'minor', 'dorian', 'phrygian', 'lydian', 'mixolydian'];
+
 export interface GuessedKey {
   /** 0 = C ... 11 = B. */
   readonly tonic: number;
-  readonly scale: 'major' | 'minor';
+  readonly scale: KeyScaleName;
 }
 
 const MAJOR = [6.35, 2.23, 3.48, 2.33, 4.38, 4.09, 2.52, 5.19, 2.39, 3.66, 2.29, 2.88];

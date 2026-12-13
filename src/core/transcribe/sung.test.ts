@@ -20,3 +20,21 @@ describe('a real singing of Frere Jacques', () => {
     expect(key).toEqual({ tonic: 0, scale: 'major' });
   });
 });
+
+// Frere Jacques played on a piano (crotchets 0.5 s, quavers 0.25 s) and heard through a phone microphone: the notes are found late and alternately early
+const PIANO = take([[48.08,1.64,2.14],[50.16,2.27,2.67],[52.08,2.67,3.17],[48.12,3.30,3.50],[48.10,3.73,4.20],[50.16,4.40,4.73],[52.08,4.73,5.23],[48.12,5.36,5.56],[52.08,5.80,6.30],[53.12,6.46,6.80],[55.07,6.89,7.44],[52.08,7.83,8.33],[53.12,8.50,8.83],[55.07,8.96,9.43],[55.16,9.80,10.00],[57.17,10.10,10.23],[55.12,10.33,10.50],[53.14,10.60,10.80],[52.08,10.80,11.26],[48.10,11.40,11.63],[55.16,11.80,12.03],[57.12,12.16,12.26],[55.12,12.40,12.50],[53.12,12.60,12.76],[52.09,12.86,13.26],[48.07,13.36,13.60],[50.18,13.76,14.23],[43.04,14.33,14.76],[48.06,14.93,15.53],[50.17,15.80,16.26],[48.04,16.83,17.70]]);
+
+describe('a piano heard through a microphone', () => {
+  it('gets the tempo (about 115) and writes the first bars as crotchets without rests', async () => {
+    const { transcribeRhythm, guessGrid } = await import('./rhythm');
+    const tuned = tuneNotes(dropGlides(PIANO));
+    const rhythm = transcribeRhythm(tuned, { perBeat: guessGrid(tuned) });
+    expect(rhythm.bpm).toBeGreaterThanOrEqual(104);
+    expect(rhythm.bpm).toBeLessThanOrEqual(124);
+    const notes = rhythm.items.filter((item) => item.midi !== undefined).slice(0, 8);
+    expect(notes.map((item) => item.midi)).toEqual([48, 50, 52, 48, 48, 50, 52, 48]);
+    expect(new Set(notes.map((item) => item.length)).size).toBe(1);
+    expect(rhythm.items.slice(0, 12).some((item) => item.midi === undefined)).toBe(false);
+    expect(guessKey(tuned)).toEqual({ tonic: 0, scale: 'major' });
+  });
+});

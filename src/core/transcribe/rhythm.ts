@@ -51,21 +51,36 @@ function fit(onsets: readonly Onset[], origin: number, bpm: number, perBeat: Per
   return weights === 0 ? 0 : total / weights;
 }
 
-export function guessTempo(notes: readonly Pick<TunedNote, 'start' | 'end'>[], perBeat: PerBeat, origin?: number): number {
-  const onsets = onsetsOf(notes);
-  if (onsets.length < 2) return PREFERRED_BPM;
-  const t0 = origin ?? (onsets[0] as Onset).time;
-  const score = (bpm: number): number => 0.5 * fit(onsets, t0, bpm, 1) + 0.5 * fit(onsets, t0, bpm, perBeat) - 0.12 * (Math.log2(bpm / PREFERRED_BPM) / 0.5) ** 2;
+/**
+ * The tempo from the gaps between onsets, not from where the onsets sit on a clock: a played or sung onset is late or early by
+ * 50-130 ms (a piano note takes a moment to be heard as a pitch), but the gap over two notes is much steadier. For each tempo the
+ * gaps between neighbouring onsets and between onsets two apart are compared with whole numbers of quavers; the fit is corrected
+ * for what a random tempo would score (a fast grid fits anything) and a mild prior prefers 90 bpm. 40-200 quarter notes a minute.
+ */
+export function guessTempo(notes: readonly Pick<TunedNote, 'start' | 'end'>[], _perBeat: PerBeat, _origin?: number): number {
+  const starts = notes.map((note) => note.start);
+  if (starts.length < 3) return PREFERRED_BPM;
+  const score = (bpm: number): number => {
+    const quaver = 30 / bpm;
+    let total = 0;
+    for (const [lag, sigma, weight] of [[1, 0.08, 0.3], [2, 0.06, 0.7]] as const) {
+      const chance = Math.min(0.95, (Math.sqrt(Math.PI) * sigma) / quaver);
+      let fit = 0;
+      let count = 0;
+      for (let i = 0; i + lag < starts.length; i++) {
+        const gap = (starts[i + lag] as number) - (starts[i] as number);
+        if (gap > 2.5) continue;
+        const k = Math.max(1, Math.round(gap / quaver));
+        fit += Math.exp(-(((gap - k * quaver) / sigma) ** 2));
+        count++;
+      }
+      if (count > 0) total += weight * Math.max(0, (fit / count - chance) / (1 - chance));
+    }
+    return total - 0.15 * (Math.log2(bpm / PREFERRED_BPM) / 0.5) ** 2;
+  };
   let best = PREFERRED_BPM;
   let bestScore = -Infinity;
-  for (let bpm = MIN_BPM; bpm <= MAX_BPM; bpm += 1) {
-    const s = score(bpm);
-    if (s > bestScore) {
-      best = bpm;
-      bestScore = s;
-    }
-  }
-  for (let bpm = best - 1; bpm <= best + 1; bpm += 0.1) {
+  for (let bpm = MIN_BPM; bpm <= MAX_BPM; bpm += 0.5) {
     const s = score(bpm);
     if (s > bestScore) {
       best = bpm;
@@ -171,7 +186,8 @@ export function quantise(notes: readonly TunedNote[], bpm: number, perBeat: PerB
     let end = Math.max(from + 1, Math.round((note.end - t0) / stepSeconds));
     end = Math.min(end, from + Math.max(1, Math.round((note.end - note.start) / stepSeconds + 0.35)));
     if (nextStart !== undefined) {
-      if (nextStart - end < 1) end = nextStart; // the gap is less than a step: the note holds on
+      // a gap shorter than about half a beat is not a rest (a note is heard to stop a little before the next one, a piano's most of all): the note holds on
+      if (nextStart - end < Math.max(1, 0.6 * perBeat)) end = nextStart;
       end = Math.min(end, nextStart);
     }
     const last = items[items.length - 1];

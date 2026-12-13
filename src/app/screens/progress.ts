@@ -143,13 +143,15 @@ export const progressScreen: Screen = (context) => {
   // canon: all kinds together, or one
   const CANON_KINDS = ['all', 'simple', 'inversion', 'retrograde', 'augmentation', 'diminution'] as const;
   let canonKind: (typeof CANON_KINDS)[number] = 'all';
-  const CANON_VOICES = ['all', '2', '3'] as const;
+  const CANON_VOICES = ['all', '2', '3', '4'] as const;
+  /** The number of voices of a canon skill: `canon:<kind>` is two voices, `canon:<kind>:3` and `:4` more. */
+  const canonVoicesOf = (skill: string): string => (/:[34]$/.test(skill) ? skill.slice(-1) : '2');
   let canonVoices: (typeof CANON_VOICES)[number] = 'all';
   const canonBox = h('div', {});
   function drawCanon(): void {
-    const entries = log.filter((entry) => entry.skill.startsWith('canon:') && (canonKind === 'all' || entry.skill === `canon:${canonKind}` || entry.skill === `canon:${canonKind}:3`) && (canonVoices === 'all' || entry.skill.endsWith(':3') === (canonVoices === '3')));
+    const entries = log.filter((entry) => entry.skill.startsWith('canon:') && (canonKind === 'all' || entry.skill === `canon:${canonKind}` || entry.skill === `canon:${canonKind}:3` || entry.skill === `canon:${canonKind}:4`) && (canonVoices === 'all' || canonVoicesOf(entry.skill) === canonVoices));
     canonBox.replaceChildren(
-      h('div', { class: 'progress-selects' }, select(text.kind, [...CANON_KINDS], (value) => (value === 'all' ? text.levels.all : text.canonKinds[value as keyof typeof text.canonKinds]), canonKind, (value) => { canonKind = value as typeof canonKind; drawCanon(); }), select(text.canonVoicesLabel, [...CANON_VOICES], (value) => (value === 'all' ? text.levels.all : text.canonVoiceNames[value as '2' | '3']), canonVoices, (value) => { canonVoices = value as typeof canonVoices; drawCanon(); })),
+      h('div', { class: 'progress-selects' }, select(text.kind, [...CANON_KINDS], (value) => (value === 'all' ? text.levels.all : text.canonKinds[value as keyof typeof text.canonKinds]), canonKind, (value) => { canonKind = value as typeof canonKind; drawCanon(); }), select(text.canonVoicesLabel, [...CANON_VOICES], (value) => (value === 'all' ? text.levels.all : text.canonVoiceNames[value as '2' | '3' | '4']), canonVoices, (value) => { canonVoices = value as typeof canonVoices; drawCanon(); })),
       ...(entries.length > 0 ? [chart(entries, true)] : []),
       summaryLine(entries, 10),
     );

@@ -14,3 +14,13 @@ describe('parseMelody', () => {
       expect(parseMelody(bad)).toBeUndefined();
   });
 });
+
+describe('modal keys', () => {
+  it('reads every scale of the key choice and refuses others', async () => {
+    const { parseMelody } = await import('./melody');
+    const base = { items: [{ start: 0, length: 8 }], bpm: 90, beats: 4, perBeat: 2 };
+    for (const scale of ['major', 'minor', 'dorian', 'phrygian', 'lydian', 'mixolydian'])
+      expect(parseMelody({ ...base, key: { tonic: 2, scale } })?.key?.scale).toBe(scale);
+    expect(parseMelody({ ...base, key: { tonic: 2, scale: 'locrian' } })).toBeUndefined();
+  });
+});

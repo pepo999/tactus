@@ -1,5 +1,5 @@
 /** The transcribed melody as the page needs it: the key as a `Tonality`, the notation events and the voice to play. Pure. */
-import { counterpoint, duration, key as makeKey, note, rest, type Tonality, type Voice, type VoiceEvent } from '../core';
+import { counterpoint, duration, key as makeKey, modal, note, rest, type Tonality, type Voice, type VoiceEvent } from '../core';
 import { layoutBars, spellMidi, type BarPiece, type GuessedKey, type Melody } from '../core/transcribe';
 import type { NotationSource } from './notation/model';
 import { buildNotation, type BuildOptions } from './notation/model';
@@ -23,7 +23,11 @@ const TONICS: readonly { step: 0 | 1 | 2 | 3 | 4 | 5 | 6; alter: -1 | 0 | 1 }[] 
 export const tonicOfClass = (pc: number): { step: 0 | 1 | 2 | 3 | 4 | 5 | 6; alter: -1 | 0 | 1 } => TONICS[((pc % 12) + 12) % 12] as { step: 0 | 1 | 2 | 3 | 4 | 5 | 6; alter: -1 | 0 | 1 };
 
 /** The key of the melody as a tonality; with no key signature the page is written in C major (the notes carry their own accidentals). */
-export const tonalityOf = (guess: GuessedKey | undefined): Tonality => makeKey(tonicOfClass(guess?.tonic ?? 0), guess?.scale ?? 'major');
+export const tonalityOf = (guess: GuessedKey | undefined): Tonality => {
+  const tonic = tonicOfClass(guess?.tonic ?? 0);
+  const scale = guess?.scale ?? 'major';
+  return scale === 'major' || scale === 'minor' ? makeKey(tonic, scale) : modal(scale, tonic);
+};
 
 export interface Laid {
   readonly pieces: readonly BarPiece[];
