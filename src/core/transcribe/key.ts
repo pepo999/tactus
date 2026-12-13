@@ -35,6 +35,13 @@ const correlation = (a: readonly number[], b: readonly number[]): number => {
   return da === 0 || db === 0 ? 0 : num / Math.sqrt(da * db);
 };
 
+const MAJOR_DEGREES = [0, 2, 4, 5, 7, 9, 11];
+/** The natural minor and the raised seventh. */
+const MINOR_DEGREES = [0, 2, 3, 5, 7, 8, 10];
+/** The raised sixth and seventh of the minor are possible but less sure: half the penalty. */
+const MINOR_RAISED = [9, 11];
+const OUTSIDE_WEIGHT = 1.5;
+
 /** How much better the best key must be than the best of the OTHER key (not the relative or neighbouring one) to be returned. */
 export const KEY_MARGIN = 0.03;
 
@@ -55,6 +62,14 @@ export function rankKeys(notes: readonly Pick<TunedNote, 'start' | 'end' | 'midi
       const profile = scale === 'major' ? MAJOR : MINOR;
       const turned = histogram.map((_, pc) => profile[(pc - tonic + 12) % 12] as number);
       let score = correlation(histogram, turned);
+      // length sounding outside the key's scale counts against it (a tune with E flat and no E is not in F major)
+      const total = histogram.reduce((a, b) => a + b, 0);
+      const inside = scale === 'major' ? MAJOR_DEGREES : MINOR_DEGREES;
+      const outside = histogram.reduce((sum, length, pc) => {
+        const degree = (pc - tonic + 12) % 12;
+        return sum + (inside.includes(degree) ? 0 : scale === 'minor' && MINOR_RAISED.includes(degree) ? length / 2 : length);
+      }, 0);
+      if (total > 0) score -= OUTSIDE_WEIGHT * (outside / total);
       // the last note is usually the tonic; the first often is
       const last = notes[notes.length - 1];
       if (last && (((last.midi - tonic) % 12) + 12) % 12 === 0) score += 0.08;

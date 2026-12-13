@@ -271,7 +271,7 @@ export const transcribeScreen: Screen = (context) => {
     const raw = segmentNotes(frames);
     const tuned = tuneNotes(raw);
     // what the microphone gave, to tell a quiet signal from one whose pitch was not recognised (shown in the details)
-    const loud = frames.filter((f) => f.level >= 0.0015);
+    const loud = frames.filter((f) => f.level >= 0.0003);
     const pitched = frames.filter((f) => f.midi !== undefined);
     const unclear = loud.filter((f) => f.midi === undefined);
     const lowest = pitched.length > 0 ? Math.min(...pitched.map((f) => f.midi as number)) : undefined;

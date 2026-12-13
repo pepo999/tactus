@@ -38,3 +38,15 @@ describe('a piano heard through a microphone', () => {
     expect(guessKey(tuned)).toEqual({ tonic: 0, scale: 'major' });
   });
 });
+
+// A clarinet (YouTube) playing Twinkle twinkle in B flat major: the third harmonic (81) shows up for a moment at some note changes
+const CLARINET = take([[58.30,4.54,5.01],[58.25,5.17,5.64],[65.19,5.90,6.44],[65.19,6.54,7.07],[67.13,7.34,7.71],[67.13,7.98,8.37],[65.18,8.64,9.41],[63.21,10.04,10.41],[63.19,10.81,11.04],[62.11,11.51,11.67],[81.21,12.14,12.27],[62.09,12.27,12.41],[60.17,12.84,13.21],[60.21,13.54,13.91],[65.27,15.61,15.97],[65.26,16.27,16.74],[63.14,17.01,17.34],[63.13,17.71,17.91],[62.10,18.44,18.57],[81.26,19.21,19.31],[62.09,19.31,19.44],[60.17,19.84,20.34],[65.26,21.27,21.61],[65.24,21.94,22.41],[62.09,24.14,24.34],[81.16,24.87,24.97],[62.08,24.97,25.14],[60.15,25.54,25.97]]);
+
+describe('a clarinet with harmonics', () => {
+  it('drops the high blips and finds B flat major', async () => {
+    const { dropOutliers } = await import('./segment');
+    const notes = dropGlides(dropOutliers(CLARINET));
+    expect(notes.some((n) => n.midi > 75)).toBe(false);
+    expect(guessKey(tuneNotes(notes))).toEqual({ tonic: 10, scale: 'major' });
+  });
+});

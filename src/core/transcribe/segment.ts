@@ -127,7 +127,7 @@ export function segmentNotes(frames: readonly Frame[], options: SegmentOptions =
     open.peak = Math.max(open.peak, frame.level);
   }
   if (open) close((open as Open).lastVoiced + step / 2);
-  return dropGlides(notes);
+  return dropGlides(dropOutliers(notes));
 }
 
 /** A note this short that runs straight into the next one, within this interval, is a slide into it, not a note of its own. */
@@ -150,4 +150,19 @@ export function dropGlides(notes: readonly RawNote[]): RawNote[] {
     } else result.push(note);
   }
   return result;
+}
+
+/** A note this short that sits far from the notes around it is a harmonic or a key click (a clarinet's third harmonic, 19 semitones up), not a note. */
+export const OUTLIER_SECONDS = 0.2;
+export const OUTLIER_SEMITONES = 7;
+export const OUTLIER_NEIGHBOUR_SECONDS = 0.3;
+
+export function dropOutliers(notes: readonly RawNote[]): RawNote[] {
+  return notes.filter((note, i) => {
+    if (note.end - note.start > OUTLIER_SECONDS) return true;
+    const near = [notes[i - 1], notes[i + 1]].filter(
+      (n): n is RawNote => n !== undefined && (n.end <= note.start ? note.start - n.end : n.start - note.end) <= OUTLIER_NEIGHBOUR_SECONDS,
+    );
+    return near.length === 0 || near.some((n) => Math.abs(n.midi - note.midi) < OUTLIER_SEMITONES);
+  });
 }
