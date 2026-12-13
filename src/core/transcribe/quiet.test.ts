@@ -16,6 +16,6 @@ describe('quiet input', () => {
     expect(Math.round(makeFrame(tone(233.1, 0.0002), RATE, 0).midi as number)).toBe(58);
   });
   it('hears no pitch in quiet noise', () => {
-    for (const amp of [0.001, 0.0003]) for (let i = 0; i < 200; i++) expect(makeFrame(noise(amp), RATE, 0).midi).toBeUndefined();
+    for (const amp of [0.01, 0.001, 0.0003]) for (let i = 0; i < 200; i++) expect(makeFrame(noise(amp), RATE, 0).midi).toBeUndefined();
   });
 });

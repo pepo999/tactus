@@ -162,6 +162,32 @@ export interface Rhythm {
 /** Whole steps: the steps of a bar. */
 export const stepsPerBar = (beats: number, perBeat: PerBeat, unit: 2 | 4 | 8 = 4): number => (beats * perBeat * 4) / unit;
 
+/** After a note of at least a beat, a silence heard before the next note shorter than this many beats is not written as a rest: the note holds on (a clarinet's long note stops early at the end of a phrase). */
+const HELD_GAP_BEATS = 1;
+
+/** A gap of at least this many beats, heard in every place where the same two notes follow each other (two or more times), is a rest. */
+const FIGURE_GAP_BEATS = 0.4;
+
+/**
+ * Short rests cannot be told from a legato gap by their length alone (see CLAUDE.md), but a tune repeats its figures: when the same
+ * pair of pitches is followed by a clear silence EVERY time it occurs (at least twice), that silence is written. Gives the indices of
+ * the notes followed by such a rest.
+ */
+export function repeatedGaps(notes: readonly TunedNote[], beatSeconds: number): Set<number> {
+  const byPair = new Map<string, number[]>();
+  for (let i = 0; i + 1 < notes.length; i++) {
+    const key = `${(notes[i] as TunedNote).midi}>${(notes[i + 1] as TunedNote).midi}`;
+    byPair.set(key, [...(byPair.get(key) ?? []), i]);
+  }
+  const result = new Set<number>();
+  for (const indices of byPair.values()) {
+    if (indices.length < 2) continue;
+    const gaps = indices.map((i) => ((notes[i + 1] as TunedNote).start - (notes[i] as TunedNote).end) / beatSeconds);
+    if (gaps.every((gap) => gap >= FIGURE_GAP_BEATS)) for (const i of indices) result.add(i);
+  }
+  return result;
+}
+
 /**
  * Notes and rests on the grid. A gap shorter than a step is absorbed by the note before; a note is at least one step. Overlaps are
  * cut so a note ends where the next one starts.
@@ -177,6 +203,7 @@ export function quantise(notes: readonly TunedNote[], bpm: number, perBeat: PerB
     return position;
   });
   const items: GridItem[] = [];
+  const figureRests = repeatedGaps(notes, 60 / bpm);
   notes.forEach((note, index) => {
     const start = starts[index] as number;
     const nextStart = starts[index + 1];
@@ -187,7 +214,11 @@ export function quantise(notes: readonly TunedNote[], bpm: number, perBeat: PerB
     end = Math.min(end, from + Math.max(1, Math.round((note.end - note.start) / stepSeconds + 0.35)));
     if (nextStart !== undefined) {
       // a gap shorter than about half a beat is not a rest (a note is heard to stop a little before the next one, a piano's most of all): the note holds on
-      if (nextStart - end < Math.max(1, 0.6 * perBeat)) end = nextStart;
+      const next = notes[index + 1] as TunedNote;
+      const heardGap = (next.start - note.end) / (stepSeconds * perBeat); // in beats, as heard
+      if (figureRests.has(index) && nextStart - end >= 1) {
+        // a short rest the tune repeats: written as a rest
+      } else if (nextStart - end < Math.max(1, 0.6 * perBeat) || (heardGap < HELD_GAP_BEATS && (note.end - note.start) / (stepSeconds * perBeat) >= 0.9)) end = nextStart;
       end = Math.min(end, nextStart);
     }
     const last = items[items.length - 1];
