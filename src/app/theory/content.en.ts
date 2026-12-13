@@ -971,7 +971,7 @@ export const THEORY_CANON_IT: SpeciesTheory = {
       heading: 'The four-voice canon',
       items: [
         'Under “Four voices” the “Canon” button opens the four-voice canon: the leader and three followers, each entering after the previous one. “Voices” in the settings switches between two, three and four. You write only the leader (and the free parts); the three followers appear on their own staves.',
-        'For now the app offers only rounds at the unison, with entries one bar apart or two bars apart: that is the only kind the generator was able to build reliably (in C and F major). In other keys, minor especially, it is up to you to find a leader that works.',
+        'The app offers three kinds of setup, the ones the generator was able to build reliably: rounds at the unison with the entries one bar apart or two bars apart, and one with inversions (the first follower at the unison after one bar, the second inverted below after two bars, the third inverted above after three). They were measured in major keys (C, G, F); in minor keys and the others it is up to you to find a leader that works.',
         'The check is that of the three-voice canon with four voices: every pair of voices, then the chords on every bar once all have entered. With four voices a unison in the middle is only a suggestion and a complete chord is not always possible, so incomplete chords are tolerated, but not more than two in a row. There is no solution to show: write, listen and press “Check”.',
       ],
     },

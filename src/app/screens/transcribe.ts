@@ -496,6 +496,10 @@ export const transcribeScreen: Screen = (context) => {
     const index = itemIndex();
     if (melody && index >= 0) commit(withItems(toRest(melody.items, index)));
   });
+  const eraseButton = iconTool('clear', it.exercise.tools.clear, () => {
+    const index = itemIndex();
+    if (melody && index >= 0) commit(withItems(toRest(melody.items, index)));
+  });
   const undoButton = iconTool('undo', it.exercise.tools.undo, () => goTo(undo(history, melody)));
   const redoButton = iconTool('redo', it.exercise.tools.redo, () => goTo(redo(history, melody)));
   function goTo(step: { history: History<Melody | undefined>; state: Melody | undefined } | undefined): void {
@@ -532,7 +536,7 @@ export const transcribeScreen: Screen = (context) => {
     const has = hasNotes(melody);
     const note = selectedNote();
     for (const button of [up, down, sharp, flat, natural]) button.disabled = !note;
-    restButton.disabled = itemIndex() < 0;
+    restButton.disabled = eraseButton.disabled = itemIndex() < 0;
     undoButton.disabled = !canUndo(history);
     redoButton.disabled = !canRedo(history);
     dotButton.classList.toggle('active', dotted);
@@ -645,7 +649,7 @@ export const transcribeScreen: Screen = (context) => {
   };
   document.addEventListener('visibilitychange', stopWhenHidden);
   const sheetCard = h('section', { class: 'card' }, sheet);
-  const toolsCard = h('section', { class: 'card' }, h('div', { class: 'tools' }, up, down, sharp, natural, flat, restButton, undoButton, redoButton, shiftBack, shiftForward), valueRow);
+  const toolsCard = h('section', { class: 'card' }, h('div', { class: 'tools' }, up, down, sharp, natural, flat, restButton, eraseButton, undoButton, redoButton), valueRow, h('div', { class: 'tools' }, shiftBack, shiftForward));
   const playRow = h('div', { class: 'play-row' }, h('div', { class: 'chips play' }, playAll, pauseButton, stopButton));
   const saveCard = h('section', { class: 'card' }, h('div', { class: 'row wide', style: 'display:flex;gap:0.5rem;align-items:stretch' }, nameInput, saveButton));
   sheetParts.push(sheetCard, toolsCard, playRow, saveCard);

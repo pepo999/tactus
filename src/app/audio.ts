@@ -138,6 +138,8 @@ function use(kind: EngineKind): Engine {
 }
 /** Makes an engine current and wakes its context (browsers want a user gesture for that). */
 async function ready(kind: EngineKind): Promise<Engine> {
+  // a rebuild after the microphone is still under way: wait for it, or the sound would go to engines that are about to be replaced
+  if (resetting) await resetting;
   use(kind);
   await Tone.start();
   return use(kind);
@@ -782,7 +784,17 @@ export async function previewClick(voice: MetronomeVoice): Promise<void> {
  * opening the microphone puts the audio in a call-like mode, and the output stream that existed before stays in it afterwards
  * (owner's report: thin, distorted sound until the app was restarted). A new context gets a normal output stream.
  */
-export async function resetAudio(): Promise<void> {
+let resetting: Promise<void> | undefined;
+/** Rebuilds every engine; calls that overlap share one rebuild, and `ready` waits for it. */
+export function resetAudio(): Promise<void> {
+  if (!resetting) {
+    resetting = rebuildAudio().finally(() => {
+      resetting = undefined;
+    });
+  }
+  return resetting;
+}
+async function rebuildAudio(): Promise<void> {
   stopPlayback();
   const old = everyEngine();
   for (const e of old) {
