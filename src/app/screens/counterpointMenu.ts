@@ -4,7 +4,7 @@ import type { Screen } from '../context';
 import { h } from '../dom';
 import { icon } from '../icons';
 import { it } from '../strings.it';
-import { canonScreen } from './canon';
+import { canonScreenWith } from './canon';
 import { exerciseScreen } from './exercise';
 import { styleOffers } from './counterpointStyleOffer';
 import { COUNTERPOINT_STYLE_CHANGED } from '../settings';
@@ -12,11 +12,18 @@ import type { CounterpointStyle } from '../../rules';
 
 const SPECIES: readonly Species[] = [1, 2, 3, 4, 5];
 const VOICE_CHOICES = [2, 3, 4] as const;
+/** The numbers of voices a canon is built for. */
+const CANON_VOICES: readonly number[] = [2, 3];
 
 export const counterpointMenuScreen: Screen = (context) => {
   const current = (): CounterpointStyle => context.settings().counterpointStyle;
   /** One card per number of voices, with its five species; what the style does not offer yet is disabled. */
   const chipsOf = new Map<number, HTMLElement>();
+  /** The canon is a tonal exercise: its button closes the row of each group (only the voices it is built for are open). */
+  const canonChip = (voices: number): HTMLElement =>
+    CANON_VOICES.includes(voices)
+      ? h('button', { class: 'chip', onclick: () => context.open(canonScreenWith(voices)) }, it.canon.title)
+      : h('button', { class: 'chip', disabled: '' }, `${it.canon.title} · ${it.menu.soon}`);
   function fillChips(): void {
     for (const voices of VOICE_CHOICES) {
       chipsOf.get(voices)?.replaceChildren(
@@ -28,6 +35,7 @@ export const counterpointMenuScreen: Screen = (context) => {
             ready ? it.menu.shortSpecies[species] : `${it.menu.shortSpecies[species]} · ${it.menu.soon}`,
           );
         }),
+        ...(current() === 'tonal' ? [canonChip(voices)] : []),
       );
     }
   }
@@ -38,18 +46,11 @@ export const counterpointMenuScreen: Screen = (context) => {
   const textLine = h('p', { class: 'muted small' }, it.menu.styleLine[current()]);
   const styleLine = h('div', {}, nameLine, textLine);
   const sections = VOICE_CHOICES.map((voices) => {
-    const chips = h('div', { class: 'chips' });
+    const chips = h('div', { class: 'chips menu-chips' });
     chipsOf.set(voices, chips);
     return h('section', { class: 'card' }, h('div', { class: 'menu-heading' }, h('h2', {}, it.menu.voices[voices])), chips);
   });
   fillChips();
-  /** The canon is a tonal exercise: its entry is shown only while the tonal style is in use. */
-  const canonSection = h(
-    'section',
-    { class: 'card', hidden: current() === 'tonal' ? undefined : '' },
-    h('div', { class: 'menu-heading' }, h('h2', {}, it.canon.title), h('span', { class: 'menu-subtitle' }, it.canon.menuSubtitle)),
-    h('div', { class: 'chips' }, h('button', { class: 'chip', onclick: () => context.open(canonScreen) }, it.tools.start)),
-  );
   const page = h(
     'main',
     { class: 'screen' },
@@ -57,7 +58,6 @@ export const counterpointMenuScreen: Screen = (context) => {
     styleLine,
     h('p', { class: 'muted menu-choose' }, it.menu.hint),
     ...sections,
-    canonSection,
   );
   // the style can also be changed in the settings: the menu stays built under the other screens
   const onChanged = (): void => {
@@ -68,7 +68,6 @@ export const counterpointMenuScreen: Screen = (context) => {
     nameLine.textContent = styleName();
     textLine.textContent = it.menu.styleLine[current()];
     fillChips();
-    canonSection.hidden = current() !== 'tonal';
   };
   document.addEventListener(COUNTERPOINT_STYLE_CHANGED, onChanged);
   return page;

@@ -143,11 +143,13 @@ export const progressScreen: Screen = (context) => {
   // canon: all kinds together, or one
   const CANON_KINDS = ['all', 'simple', 'inversion', 'retrograde', 'augmentation', 'diminution'] as const;
   let canonKind: (typeof CANON_KINDS)[number] = 'all';
+  const CANON_VOICES = ['all', '2', '3'] as const;
+  let canonVoices: (typeof CANON_VOICES)[number] = 'all';
   const canonBox = h('div', {});
   function drawCanon(): void {
-    const entries = log.filter((entry) => entry.skill.startsWith('canon:') && (canonKind === 'all' || entry.skill === `canon:${canonKind}`));
+    const entries = log.filter((entry) => entry.skill.startsWith('canon:') && (canonKind === 'all' || entry.skill === `canon:${canonKind}` || entry.skill === `canon:${canonKind}:3`) && (canonVoices === 'all' || entry.skill.endsWith(':3') === (canonVoices === '3')));
     canonBox.replaceChildren(
-      h('div', { class: 'progress-selects' }, select(text.kind, [...CANON_KINDS], (value) => (value === 'all' ? text.levels.all : text.canonKinds[value as keyof typeof text.canonKinds]), canonKind, (value) => { canonKind = value as typeof canonKind; drawCanon(); })),
+      h('div', { class: 'progress-selects' }, select(text.kind, [...CANON_KINDS], (value) => (value === 'all' ? text.levels.all : text.canonKinds[value as keyof typeof text.canonKinds]), canonKind, (value) => { canonKind = value as typeof canonKind; drawCanon(); }), select(text.canonVoicesLabel, [...CANON_VOICES], (value) => (value === 'all' ? text.levels.all : text.canonVoiceNames[value as '2' | '3']), canonVoices, (value) => { canonVoices = value as typeof canonVoices; drawCanon(); })),
       ...(entries.length > 0 ? [chart(entries, true)] : []),
       summaryLine(entries, 10),
     );

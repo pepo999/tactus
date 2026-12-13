@@ -533,8 +533,8 @@ describe('for the screen', () => {
   });
 
   it('picks the clefs by the notes, or by the interval while empty', () => {
-    expect(canonClefs(make())).toEqual({ leader: 'treble', follower: 'bass' });
-    expect(canonClefs(make({ interval: 4 }))).toEqual({ leader: 'treble', follower: 'treble' });
+    expect(canonClefs(make())).toEqual({ leader: 'treble', follower: 'bass', more: [] });
+    expect(canonClefs(make({ interval: 4 }))).toEqual({ leader: 'treble', follower: 'treble', more: [] });
     expect(canonClefs(writeWhole(make())).follower).toBe('bass');
   });
 });

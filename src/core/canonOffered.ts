@@ -1,4 +1,4 @@
-import { canonLayout, type CanonLevel, type CanonSpec } from './canon';
+import { canonLayoutN, type CanonLevel, type CanonSpec } from './canon';
 
 /**
  * The canon setups the app offers (design: docs/canon-design.md, 5.5). Only setups the generator solved every time in the
@@ -82,9 +82,31 @@ function isRetrogradeOffered(spec: CanonSpec): boolean {
   return spec.bars === 10 && listed(RETROGRADE_WHOLE);
 }
 
+/**
+ * Three voices (semibreves, tonal answers, entries on whole bars, no inversion or retrograde): the generator (`generateMultiCanon`)
+ * found a canon in C major in the 6 s of the measurement for these pairs (first interval, its delay, second interval, its delay),
+ * not in A minor (its search is weak there: that is no proof that none exists, the leader is written by the user and the rules
+ * judge it). Bars 8-14 and a coda of 1-4 bars are allowed wherever the layout exists.
+ */
+const MULTI_SETUPS: readonly (readonly [number, number, number, number])[] = [
+  [-3, 8, -7, 24],
+  [4, 8, 7, 24],
+  [4, 8, -7, 24],
+];
+
+function isMultiOffered(spec: CanonSpec): boolean {
+  const second = spec.more?.[0];
+  if (!second || spec.more?.length !== 1) return false;
+  if (spec.level !== 'whole' || spec.transposition !== 'tonal' || spec.retrograde || spec.scale !== 1 || spec.inversion || second.inversion) return false;
+  if (spec.bars < 8 || spec.bars > 14 || spec.coda < 1) return false;
+  return MULTI_SETUPS.some(([i1, d1, i2, d2]) => spec.interval === i1 && spec.delay === d1 && second.interval === i2 && second.delay === d2);
+}
+
 /** True when the setup is one the generator is known to solve reliably (and its layout exists). */
 export function isCanonOffered(spec: CanonSpec): boolean {
-  if (!canonLayout(spec)) return false;
+  if (!canonLayoutN(spec)) return false;
+  if (spec.more?.length) return isMultiOffered(spec);
+  if (spec.coda > 2) return false;
   if (spec.retrograde) return isRetrogradeOffered(spec);
   if (spec.coda === 0 || spec.bars < 8 || spec.bars > 14) return false;
   const listed = (table: Delays): boolean => table[spec.interval]?.includes(spec.delay) === true;

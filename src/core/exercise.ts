@@ -20,7 +20,7 @@ export interface Exercise {
   readonly source: Source;
   /** The metre of a harmony exercise with one chord per beat; absent in every other exercise (and in harmony with one chord per bar). */
   readonly metre?: Metre;
-  /** Set on a canon: the setup the follower was derived from. A canon has two counterpoint voices and no cantus firmus. */
+  /** Set on a canon: the setup the follower was derived from. A canon has two or more counterpoint voices and no cantus firmus. */
   readonly canon?: CanonSpec;
 }
 
@@ -37,8 +37,9 @@ export function exercise(fields: Exercise): Exercise {
   }
   if (fields.canon) {
     const species = fields.canon.level === 'whole' ? 1 : 5;
-    if (voices.length !== 2 || voices.some((voice) => voice.role !== 'counterpoint' || voice.species !== species)) {
-      throw new RangeError(`A canon needs exactly two counterpoint voices in species ${species}`);
+    const wanted = 2 + (fields.canon.more?.length ?? 0);
+    if (voices.length !== wanted || voices.some((voice) => voice.role !== 'counterpoint' || voice.species !== species)) {
+      throw new RangeError(`A canon needs exactly ${wanted} counterpoint voices in species ${species}`);
     }
   } else {
     const cantusCount = voices.filter((voice) => voice.role === 'cantusFirmus').length;

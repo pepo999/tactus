@@ -4,12 +4,16 @@
  * layout says. If anything here is wrong nothing else is checked.
  */
 import {
-  canonLayout,
-  canonVoices,
+  canonLayoutN,
+  canonOrder,
   deriveFollower,
+  followerView,
+  followerCount,
+  layoutView,
   leaderNotes,
   tonicOf,
   type CanonLayout,
+  type CanonLayoutN,
   type CanonSpec,
   type Exercise,
   type Pitch,
@@ -37,15 +41,34 @@ export interface Alteration {
   readonly actual: Pitch;
 }
 
-/** What the other canon rules need to know, available when the structure is right. */
-export interface CanonContext {
-  readonly spec: CanonSpec;
+/** One follower of a canon: where it lies in the exercise and which leader note each of its notes answers. */
+export interface FollowerContext {
+  /** 0 for the first follower. */
+  readonly k: number;
+  readonly voiceIndex: number;
+  /** The two-voice layout between the leader and this follower. */
   readonly layout: CanonLayout;
-  readonly leaderIndex: number;
-  readonly followerIndex: number;
   /** Follower event index (first piece of a note) -> leader event index of the note it answers. */
   readonly leaderOf: ReadonlyMap<number, number>;
   /** Every event of the follower that lies in its canonic part. */
+  readonly followerCanonic: ReadonlySet<number>;
+  readonly alterations: readonly Alteration[];
+}
+
+/** What the other canon rules need to know, available when the structure is right. */
+export interface CanonContext {
+  readonly spec: CanonSpec;
+  /** The layout of the first follower (the whole layout is `layoutN`). */
+  readonly layout: CanonLayout;
+  readonly layoutN: CanonLayoutN;
+  readonly leaderIndex: number;
+  /** The voice of the first follower. */
+  readonly followerIndex: number;
+  /** Every follower, in the order of the setup. */
+  readonly followers: readonly FollowerContext[];
+  /** Follower event index (first piece of a note) -> leader event index of the note it answers (the first follower's; see `followers`). */
+  readonly leaderOf: ReadonlyMap<number, number>;
+  /** Every event of the first follower that lies in its canonic part. */
   readonly followerCanonic: ReadonlySet<number>;
   readonly alterations: readonly Alteration[];
 }
@@ -107,21 +130,22 @@ function analyseUncached(exercise: Exercise): Analysis {
     problems: notes.map((note) => violation('canonStructure', 'error', [note], { reason })),
   });
   if (!spec) return fail('layout', [{ voiceIndex: 0, eventIndex: 0 }]);
-  const layout = canonLayout(spec);
-  if (!layout) return fail('layout', [{ voiceIndex: 0, eventIndex: 0 }]);
-  const { leader: leaderIndex, follower: followerIndex } = canonVoices(spec);
+  const layoutN = canonLayoutN(spec);
+  if (!layoutN) return fail('layout', [{ voiceIndex: 0, eventIndex: 0 }]);
+  const order = canonOrder(spec);
+  const leaderIndex = order.leader;
   const leaderEvents = exercise.voices[leaderIndex]?.events ?? [];
-  const followerVoice = exercise.voices[followerIndex];
   const leaderVoice = exercise.voices[leaderIndex];
-  if (!leaderVoice || !followerVoice) return fail('layout', [{ voiceIndex: 0, eventIndex: 0 }]);
+  if (exercise.voices.length !== followerCount(spec) + 1 || !leaderVoice) return fail('layout', [{ voiceIndex: 0, eventIndex: 0 }]);
+  const layout = layoutView(layoutN, 0);
 
   // the time grid: every event a whole number of eighths, every voice as long as the piece
-  for (const voiceIndex of [leaderIndex, followerIndex]) {
+  for (const voiceIndex of [leaderIndex, ...order.followers]) {
     const events = exercise.voices[voiceIndex]?.events ?? [];
     const total = events.reduce((sum, event) => sum + lengthOf(event), 0);
     const offGrid = events.findIndex((event) => !Number.isInteger(lengthOf(event)));
     if (offGrid >= 0) return fail('rhythm', [{ voiceIndex, eventIndex: offGrid }]);
-    if (total !== layout.total) return fail('rhythm', [{ voiceIndex, eventIndex: events.length - 1 }]);
+    if (total !== layoutN.total) return fail('rhythm', [{ voiceIndex, eventIndex: events.length - 1 }]);
   }
 
   // the leader never rests
@@ -142,21 +166,50 @@ function analyseUncached(exercise: Exercise): Analysis {
 
   // the leader's canonic part ends at the boundary
   const leader = mergedNotes(exercise, leaderIndex);
-  const crossing = leader.filter((n) => n.start < layout.leaderCanonic && n.start + n.length > layout.leaderCanonic);
+  const crossing = leader.filter((n) => n.start < layoutN.leaderCanonic && n.start + n.length > layoutN.leaderCanonic);
   if (crossing.length > 0) return failEach('boundary', crossing.map((n) => ({ voiceIndex: leaderIndex, eventIndex: n.eventIndex })));
 
   // a diminution halves every time value: a leader note off the quaver pair grid cannot be answered
-  const canonicLeader = leader.filter((n) => n.start < layout.leaderCanonic);
+  const canonicLeader = leader.filter((n) => n.start < layoutN.leaderCanonic);
   if (spec.scale === 0.5) {
     const odd = canonicLeader.filter((n) => n.start % 2 !== 0 || n.length % 2 !== 0);
     if (odd.length > 0) return failEach('quaverInDiminution', odd.map((n) => ({ voiceIndex: leaderIndex, eventIndex: n.eventIndex })));
   }
 
-  // the follower is the exact answer (only the accidental may differ)
   const timedLeader = leaderNotes(leaderEvents, layout);
-  const derived = deriveFollower(timedLeader, spec, exercise.tonality, layout);
+  const followers: FollowerContext[] = [];
+  for (let k = 0; k < order.followers.length; k++) {
+    const found = analyseFollower(exercise, spec, layoutN, k, order.followers[k] as number, leaderIndex, canonicLeader, timedLeader);
+    if ('problems' in found) return found;
+    followers.push(found);
+  }
+  const first = followers[0] as FollowerContext;
+  return {
+    problems: [],
+    context: { spec, layout, layoutN, leaderIndex, followerIndex: first.voiceIndex, followers, leaderOf: first.leaderOf, followerCanonic: first.followerCanonic, alterations: first.alterations },
+  };
+}
+
+/** One follower: the exact answer (only the accidental may differ), nothing before its entry, its free stretch. */
+function analyseFollower(
+  exercise: Exercise,
+  spec: CanonSpec,
+  layoutN: CanonLayoutN,
+  k: number,
+  followerIndex: number,
+  leaderIndex: number,
+  canonicLeader: readonly MergedNote[],
+  timedLeader: readonly TimedPitch[],
+): FollowerContext | Analysis {
+  const fail = (reason: string, notes: readonly NoteRef[]): Analysis => ({ problems: [violation('canonStructure', 'error', notes, { reason })] });
+  const view = followerView(spec, k);
+  const layout = layoutView(layoutN, k);
+  const followerVoice = exercise.voices[followerIndex];
+  const derived = deriveFollower(timedLeader, view, exercise.tonality, layout);
   if (!derived.ok) {
-    return failEach('unrepresentable', derived.unrepresentable.map((index) => ({ voiceIndex: leaderIndex, eventIndex: (canonicLeader[index] as MergedNote).eventIndex })));
+    return {
+      problems: derived.unrepresentable.map((index) => violation('canonStructure', 'error', [{ voiceIndex: leaderIndex, eventIndex: (canonicLeader[index] as MergedNote).eventIndex }], { reason: 'unrepresentable' })),
+    };
   }
   const follower = mergedNotes(exercise, followerIndex);
   const early = follower.find((n) => n.start < layout.followerStart);
@@ -180,14 +233,14 @@ function analyseUncached(exercise: Exercise): Analysis {
   }
 
   // the free stretch of the follower
-  const free = freeFollowerProblems(exercise, spec, layout, followerIndex);
+  const free = freeFollowerProblems(exercise, view, layout, followerIndex);
   if (free.length > 0) return { problems: free };
 
   const leaderOf = new Map<number, number>();
   const alterations: Alteration[] = [];
   actual.forEach((have, i) => {
     const want = wanted[i] as TimedPitch;
-    const source = canonicLeaderRef(want.source ?? 0);
+    const source = (canonicLeader[want.source ?? 0] as MergedNote).eventIndex;
     leaderOf.set(have.eventIndex, source);
     if (have.pitch.alter !== want.pitch.alter) {
       alterations.push({
@@ -198,17 +251,14 @@ function analyseUncached(exercise: Exercise): Analysis {
       });
     }
   });
-  function canonicLeaderRef(sourceIndex: number): number {
-    return (canonicLeader[sourceIndex] as MergedNote).eventIndex;
-  }
   const followerStarts = eventStarts(exercise, followerIndex);
   const followerCanonic = new Set(
-    followerVoice.events.flatMap((_, index) => {
+    (followerVoice?.events ?? []).flatMap((_, index) => {
       const start = followerStarts[index] as number;
       return start >= layout.followerStart && start < layout.followerEnd ? [index] : [];
     }),
   );
-  return { problems: [], context: { spec, layout, leaderIndex, followerIndex, leaderOf, followerCanonic, alterations } };
+  return { k, voiceIndex: followerIndex, layout, leaderOf, followerCanonic, alterations };
 }
 
 /** The follower's own notes after its canonic part: semibreves (level whole) or the florid bars, with a half bar first when it starts mid-bar. */

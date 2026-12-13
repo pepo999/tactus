@@ -31,9 +31,24 @@ export interface CanonSpec {
   readonly delay: number;
   /** 8-14. */
   readonly bars: number;
-  /** Free bars at the end of both voices. */
-  readonly coda: 0 | 1 | 2;
+  /** Free bars at the end of every voice (0-2 in two voices; three voices allow more, up to `MAX_CODA`). */
+  readonly coda: number;
+  /** Followers after the first (the first one lives in the fields above): absent or empty = a canon in two voices. */
+  readonly more?: readonly FollowerSpec[];
 }
+
+/** A follower after the first: it imitates the leader, with its own interval and its own entry. */
+export interface FollowerSpec {
+  /** As `CanonSpec.interval`; ignored with `inversion`. */
+  readonly interval: number;
+  readonly inversion?: { readonly axis: InversionAxis; readonly register: Register };
+  /** The entry, in eighths from the LEADER's start: a whole number of bars, more than the previous follower's. */
+  readonly delay: number;
+}
+
+export const MAX_CODA = 4;
+/** The largest number of voices of a canon (one leader and three followers). */
+export const MAX_CANON_VOICES = 4;
 
 /** Where each voice is canonic and where it is free, in eighths (8 = one bar). Computed, never stored. */
 export interface CanonLayout {
@@ -62,12 +77,38 @@ export type Derived =
 
 export const BAR = 8;
 const MIN_CANONIC = 24;
+const STEPS = 7;
+
+/** The number of followers of a canon (1 for a canon in two voices). */
+export const followerCount = (spec: CanonSpec): number => 1 + (spec.more?.length ?? 0);
+
+/**
+ * The two-voice spec of follower `k` (0 = the first): every follower is derived, and its structure checked, as a canon of its
+ * own between the leader and itself. Followers after the first are straight or inverted, at scale 1, never retrograde.
+ */
+export function followerView(spec: CanonSpec, k: number): CanonSpec {
+  const { more, ...own } = spec;
+  if (k === 0) return own;
+  const extra = more?.[k - 1];
+  if (!extra) throw new RangeError(`The canon has no follower ${k}`);
+  return {
+    level: spec.level,
+    interval: extra.interval,
+    transposition: spec.transposition,
+    ...(extra.inversion ? { inversion: extra.inversion } : {}),
+    retrograde: false,
+    scale: 1,
+    delay: extra.delay,
+    bars: spec.bars,
+    coda: spec.coda,
+  };
+}
 
 /** The layout of a setup, or `undefined` when the setup is impossible. */
 export function canonLayout(spec: CanonSpec): CanonLayout | undefined {
   const { bars, coda, delay, scale, level } = spec;
   if (!Number.isInteger(bars) || bars < 8 || bars > 14) return undefined;
-  if (coda !== 0 && coda !== 1 && coda !== 2) return undefined;
+  if (!Number.isInteger(coda) || coda < 0 || coda > MAX_CODA) return undefined;
   if (!Number.isInteger(delay) || delay < 0 || delay % 4 !== 0) return undefined;
   if (delay === 0 && !spec.retrograde) return undefined;
   const granularity = level === 'whole' ? BAR : 4;
@@ -83,6 +124,42 @@ export function canonLayout(spec: CanonSpec): CanonLayout | undefined {
   }
   if (canonic < MIN_CANONIC || delay > canonic) return undefined;
   return { total, leaderCanonic: canonic, followerStart: delay, followerEnd: delay + scale * canonic, codaStart: end };
+}
+
+/** Where every voice of a canon in more than two voices is canonic: the leader up to `leaderCanonic`, follower k in `followers[k]`. */
+export interface CanonLayoutN {
+  readonly total: number;
+  readonly codaStart: number;
+  readonly leaderCanonic: number;
+  readonly followers: readonly { readonly start: number; readonly end: number }[];
+}
+
+/**
+ * The layout of a canon with any number of followers. The leader's canonic part is as long as the LAST entry allows, and every
+ * follower repeats all of it, so the leader has the longest free tail and the last follower only the coda. With one follower this
+ * is `canonLayout`. More followers need a straight or inverted canon at scale 1, entries on whole bars, each later than the last.
+ */
+export function canonLayoutN(spec: CanonSpec): CanonLayoutN | undefined {
+  const count = followerCount(spec);
+  if (count > MAX_CANON_VOICES - 1) return undefined;
+  const first = canonLayout(followerView(spec, 0));
+  if (!first) return undefined;
+  if (count === 1) return { total: first.total, codaStart: first.codaStart, leaderCanonic: first.leaderCanonic, followers: [{ start: first.followerStart, end: first.followerEnd }] };
+  if (spec.retrograde || spec.scale !== 1) return undefined;
+  const delays = [spec.delay, ...(spec.more ?? []).map((f) => f.delay)];
+  if (delays.some((d, i) => !Number.isInteger(d) || d % BAR !== 0 || (i > 0 && d <= (delays[i - 1] as number)))) return undefined;
+  const views = delays.map((_, k) => canonLayout(followerView(spec, k)));
+  if (views.some((view) => !view)) return undefined;
+  const canonic = Math.min(...views.map((view) => (view as CanonLayout).leaderCanonic));
+  if (canonic < MIN_CANONIC || (delays[delays.length - 1] as number) > canonic) return undefined;
+  return { total: first.total, codaStart: first.codaStart, leaderCanonic: canonic, followers: delays.map((d) => ({ start: d, end: d + canonic })) };
+}
+
+/** The two-voice layout of follower `k`, for the functions that derive and check one follower. */
+export function layoutView(layout: CanonLayoutN, k: number): CanonLayout {
+  const follower = layout.followers[k];
+  if (!follower) throw new RangeError(`The layout has no follower ${k}`);
+  return { total: layout.total, leaderCanonic: layout.leaderCanonic, followerStart: follower.start, followerEnd: follower.end, codaStart: layout.codaStart };
 }
 
 /** Time of the answer to a leader note: straight or retrograde, scaled, after the delay. */
@@ -115,7 +192,39 @@ export function canonVoices(spec: CanonSpec): { leader: 0 | 1; follower: 0 | 1 }
   return followerAbove ? { leader: 1, follower: 0 } : { leader: 0, follower: 1 };
 }
 
-/** Builds the checkable form of a canon: two counterpoint voices, the higher first. */
+/**
+ * Where a follower lies against the leader, in diatonic steps (positive: above): its interval, or for an inversion the
+ * distance from the tonic to the degree that answers it. It orders the staves; the notes themselves can cross it.
+ */
+function nominalOffset(follower: { interval: number; inversion?: { axis: InversionAxis; register: Register } }): number {
+  if (!follower.inversion) return follower.interval;
+  const to = follower.inversion.axis - 1;
+  return follower.inversion.register === 'above' ? to || STEPS : -(((STEPS - to) % STEPS) || STEPS);
+}
+
+function rolesByHeight(spec: CanonSpec): { role: number; offset: number }[] {
+  const count = followerCount(spec);
+  const roles = [{ role: 0, offset: 0 }, ...Array.from({ length: count }, (_, k) => ({ role: k + 1, offset: nominalOffset(k === 0 ? spec : (spec.more as readonly FollowerSpec[])[k - 1] as FollowerSpec) }))];
+  return roles.sort((a, b) => b.offset - a.offset || a.role - b.role);
+}
+
+/**
+ * The voices of a canon from the highest to the lowest (index 0 is the highest): `leader` is the leader's voice index, `followers[k]`
+ * the voice index of follower k. The order comes from the setup, never from the notes, so the staves do not move while writing;
+ * a tie goes to the leader, then to the earlier entry.
+ */
+export function canonOrder(spec: CanonSpec): { leader: number; followers: number[] } {
+  const roles = rolesByHeight(spec);
+  const voiceOf = (role: number): number => roles.findIndex((r) => r.role === role);
+  return { leader: voiceOf(0), followers: Array.from({ length: followerCount(spec) }, (_, k) => voiceOf(k + 1)) };
+}
+
+/** Where each voice lies against the leader (diatonic steps, positive above), by voice index: the nominal distances between voices. */
+export function canonOffsets(spec: CanonSpec): number[] {
+  return rolesByHeight(spec).map((r) => r.offset);
+}
+
+/** Builds the checkable form of a canon in two voices: two counterpoint voices, the higher first. */
 export function canonExercise(
   spec: CanonSpec,
   tonality: Tonality,
@@ -123,9 +232,25 @@ export function canonExercise(
   follower: readonly VoiceEvent[],
   source: Source,
 ): Exercise {
+  return canonExerciseN(spec, tonality, leader, [follower], source);
+}
+
+/** Builds the checkable form of a canon with any number of followers: counterpoint voices from the highest to the lowest (`canonOrder`). */
+export function canonExerciseN(
+  spec: CanonSpec,
+  tonality: Tonality,
+  leader: readonly VoiceEvent[],
+  followers: readonly (readonly VoiceEvent[])[],
+  source: Source,
+): Exercise {
+  if (followers.length !== followerCount(spec)) throw new RangeError(`The setup has ${followerCount(spec)} followers, got ${followers.length}`);
   const species = spec.level === 'whole' ? 1 : 5;
-  const { leader: leaderIndex } = canonVoices(spec);
-  const voices = leaderIndex === 0 ? [counterpoint(species, leader), counterpoint(species, follower)] : [counterpoint(species, follower), counterpoint(species, leader)];
+  const order = canonOrder(spec);
+  const voices = new Array<ReturnType<typeof counterpoint>>(followers.length + 1);
+  voices[order.leader] = counterpoint(species, leader);
+  followers.forEach((events, k) => {
+    voices[order.followers[k] as number] = counterpoint(species, events);
+  });
   return exercise({ tonality, voices, source, canon: spec });
 }
 
@@ -187,8 +312,6 @@ export function toEvents(notes: readonly TimedPitch[], from: number, to: number)
 }
 
 // ---- pitch maps ----
-
-const STEPS = 7;
 
 function tonicStep(tonality: Tonality): number {
   return tonicOf(tonality).step;
@@ -334,4 +457,9 @@ export function deriveFollower(leader: readonly TimedPitch[], spec: CanonSpec, t
   });
   mapped.sort((a, b) => a.start - b.start);
   return { ok: true, notes: spec.transposition === 'tonal' ? applyMinorInflections(mapped, tonality) : mapped };
+}
+
+/** Every follower's canonic notes: `deriveFollower` on the two-voice view of each one. */
+export function deriveFollowers(leader: readonly TimedPitch[], spec: CanonSpec, tonality: Tonality, layout: CanonLayoutN): Derived[] {
+  return layout.followers.map((_, k) => deriveFollower(leader, followerView(spec, k), tonality, layoutView(layout, k)));
 }

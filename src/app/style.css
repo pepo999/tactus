@@ -166,6 +166,15 @@ input[type='range'] {
   flex-wrap: wrap;
   gap: 0.5rem;
 }
+.menu-chips {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+}
+.menu-chips .chip {
+  text-align: center;
+  padding-left: 0.4rem;
+  padding-right: 0.4rem;
+}
 .chip {
   font: inherit;
   padding: 0.45rem 0.9rem;

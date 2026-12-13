@@ -2,13 +2,15 @@
  * The canon editor state as plain data for saving, and the way back. Reading is strict, as in `serialize.ts`: anything that
  * is not exactly what the editor could have produced gives undefined, so a damaged slot is dropped and never a crash.
  */
-import { canonLayout, diatonicIndex, duration, type CanonSpec, type Tonality } from '../../core';
+import { canonLayoutN, diatonicIndex, duration, layoutView, MAX_CODA, type CanonSpec, type FollowerSpec, type Tonality } from '../../core';
 import { floridTieAllowed } from '../../rules';
-import { adoptFollower, assertUsable, followLeader, toExercise, type CanonEditorState } from './canon';
+import { adoptFollowers, assertUsable, voicesOf, followLeader, toExercise, type CanonEditorState } from './canon';
 import { contentOf, isInt, isObject, tonalityOf, unitsOf, type Data } from './serialize';
 import type { Cell, Track } from './model';
 
+/** Version 1: one follower. Version 2 adds `more` (the other followers) and a longer coda; a two-voice canon is still written as version 1. */
 export const CANON_FORMAT_VERSION = 1;
+export const CANON_FORMAT_VERSION_MORE = 2;
 
 export interface SavedCanon {
   readonly version: number;
@@ -18,11 +20,14 @@ export interface SavedCanon {
   readonly leader: Track;
   /** The follower as drawn: the derived answer with the user's accidentals, and the free cells. */
   readonly follower: Track;
+  /** The other followers, version 2 only. */
+  readonly more?: readonly Track[];
 }
 
 export function serializeCanon(state: CanonEditorState): SavedCanon {
   return {
-    version: CANON_FORMAT_VERSION,
+    version: state.more.length > 0 ? CANON_FORMAT_VERSION_MORE : CANON_FORMAT_VERSION,
+    ...(state.more.length > 0 ? { more: state.more } : {}),
     spec: state.spec,
     tonality: state.tonality,
     seed: state.seed,
@@ -37,13 +42,28 @@ function specOf(value: unknown): CanonSpec | undefined {
   if (level !== 'whole' && level !== 'florid') return undefined;
   if (!isInt(interval, -14, 14) || (transposition !== 'real' && transposition !== 'tonal') || typeof retrograde !== 'boolean') return undefined;
   if (scale !== 1 && scale !== 2 && scale !== 0.5) return undefined;
-  if (!isInt(delay, 0, 112) || !isInt(bars, 8, 14) || (coda !== 0 && coda !== 1 && coda !== 2)) return undefined;
+  if (!isInt(delay, 0, 112) || !isInt(bars, 8, 14) || !isInt(coda, 0, MAX_CODA)) return undefined;
   let mirror: CanonSpec['inversion'];
   if (inversion !== undefined) {
     if (!isObject(inversion) || (inversion.axis !== 1 && inversion.axis !== 3 && inversion.axis !== 5) || (inversion.register !== 'above' && inversion.register !== 'below')) return undefined;
     mirror = { axis: inversion.axis, register: inversion.register };
   }
-  return { level, interval, transposition, ...(mirror ? { inversion: mirror } : {}), retrograde, scale, delay, bars, coda };
+  let more: FollowerSpec[] | undefined;
+  if (value.more !== undefined) {
+    if (!Array.isArray(value.more) || value.more.length < 1 || value.more.length > 2) return undefined;
+    more = [];
+    for (const item of value.more) {
+      if (!isObject(item) || !isInt(item.interval, -14, 14) || !isInt(item.delay, 0, 112)) return undefined;
+      let own: FollowerSpec['inversion'];
+      if (item.inversion !== undefined) {
+        const inv = item.inversion;
+        if (!isObject(inv) || (inv.axis !== 1 && inv.axis !== 3 && inv.axis !== 5) || (inv.register !== 'above' && inv.register !== 'below')) return undefined;
+        own = { axis: inv.axis, register: inv.register };
+      }
+      more.push({ interval: item.interval, ...(own ? { inversion: own } : {}), delay: item.delay });
+    }
+  }
+  return { level, interval, transposition, ...(mirror ? { inversion: mirror } : {}), retrograde, scale, delay, bars, coda, ...(more ? { more } : {}) };
 }
 
 function trackOf(value: unknown, bars: number): Track | undefined {
@@ -68,8 +88,8 @@ function trackOf(value: unknown, bars: number): Track | undefined {
 
 /** The saved structure, cell by cell, against what the layout allows. */
 function shapeOk(state: CanonEditorState): boolean {
-  const layout = canonLayout(state.spec);
-  if (!layout) return false;
+  const layoutN = canonLayoutN(state.spec);
+  if (!layoutN) return false;
   const { spec } = state;
   const lengthOf = (cell: Cell): number => (cell.duration.numerator * 8) / cell.duration.denominator;
   const walk = (track: Track): { cell: Cell; start: number; bar: number; index: number }[] => {
@@ -83,13 +103,15 @@ function shapeOk(state: CanonEditorState): boolean {
     );
   };
   const leader = walk(state.leader);
-  const follower = walk(state.follower);
+  const layout = layoutView(layoutN, 0);
   for (const { cell, start } of leader) {
     if (cell.content.kind === 'rest') return false;
     if (start < layout.leaderCanonic && start + lengthOf(cell) > layout.leaderCanonic) return false;
     if (spec.level === 'whole' && (lengthOf(cell) !== 8 || (cell.content.kind === 'note' && cell.content.tiedToNext))) return false;
   }
-  for (const { cell, start } of follower) {
+  const tracks = [state.follower, ...state.more];
+  for (const [k, track] of tracks.entries()) for (const { cell, start } of walk(track)) {
+    const layout = layoutView(layoutN, k);
     const end = start + lengthOf(cell);
     if (start < layout.followerStart && (cell.content.kind !== 'rest' || end > layout.followerStart)) return false;
     if (start >= layout.followerStart && start < layout.followerEnd) {
@@ -100,7 +122,7 @@ function shapeOk(state: CanonEditorState): boolean {
     if (spec.level === 'whole' && start >= layout.followerEnd && (cell.content.kind === 'note' && cell.content.tiedToNext)) return false;
   }
   // every tie joins a note to a note of the same pitch, from the last cell of a bar into the next bar, as the tonal fifth species allows
-  for (const track of [state.leader, state.follower]) {
+  for (const track of [state.leader, ...tracks]) {
     for (const [bar, cells] of track.entries()) {
       for (const [index, cell] of cells.entries()) {
         if (cell.content.kind !== 'note' || !cell.content.tiedToNext) continue;
@@ -118,18 +140,23 @@ function shapeOk(state: CanonEditorState): boolean {
 /** The state from saved data, or undefined if the data is not a state the editor could have made. */
 export function parseCanon(data: unknown): CanonEditorState | undefined {
   try {
-    if (!isObject(data) || (data as Data).version !== CANON_FORMAT_VERSION) return undefined;
+    if (!isObject(data) || ((data as Data).version !== CANON_FORMAT_VERSION && (data as Data).version !== CANON_FORMAT_VERSION_MORE)) return undefined;
     const spec = specOf(data.spec);
     const tonality = tonalityOf(data.tonality);
     if (!spec || !tonality || tonality.kind !== 'key' || !isInt(data.seed, 0, Number.MAX_SAFE_INTEGER)) return undefined;
     const leader = trackOf(data.leader, spec.bars);
     const follower = trackOf(data.follower, spec.bars);
     if (!leader || !follower) return undefined;
-    const base: CanonEditorState = { spec, tonality, seed: data.seed, leader, follower, overrides: [] };
+    const wanted = (spec.more?.length ?? 0);
+    const rawMore = data.more === undefined ? [] : data.more;
+    if (!Array.isArray(rawMore) || rawMore.length !== wanted || (data.version === CANON_FORMAT_VERSION) !== (wanted === 0)) return undefined;
+    const more = rawMore.map((track) => trackOf(track, spec.bars));
+    if (more.some((track) => !track)) return undefined;
+    const base: CanonEditorState = { spec, tonality, seed: data.seed, leader, follower, more: more as Track[], overrides: [] };
     if (!shapeOk(base)) return undefined;
     // saves of the time when a button generated the follower: a follower that was never generated or was out of date is derived again
     const old = data.generated === false || data.stale === true;
-    const state = old ? followLeader(base) : adoptFollower(base, follower);
+    const state = old ? followLeader(base) : adoptFollowers(base, [follower, ...(more as Track[])]);
     if (!state) return undefined;
     // the pure functions the screen uses must all work on it
     assertUsable(state);

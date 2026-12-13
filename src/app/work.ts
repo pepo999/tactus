@@ -89,12 +89,15 @@ export function saveHarmonyWork(storage: KeyValueStorage, state: EditorState): b
 // ---------------------------------------------------------------- canon (one slot: the exercise being written)
 
 export const CANON_STORAGE_KEY = 'counterpoint-trainer.canon';
+/** Two voices keep the old key; three voices have a slot of their own. */
+const canonKey = (voices: number): string => (voices === 2 ? CANON_STORAGE_KEY : `${CANON_STORAGE_KEY}.${voices}`);
 
 /** The canon saved last, or undefined (nothing saved, or damaged: dropped, never a crash). */
-export function loadCanonWork(storage: KeyValueStorage): CanonEditorState | undefined {
+export function loadCanonWork(storage: KeyValueStorage, voices = 2): CanonEditorState | undefined {
   try {
-    const raw = storage.getItem(CANON_STORAGE_KEY);
-    return raw === null ? undefined : parseCanon(JSON.parse(raw));
+    const raw = storage.getItem(canonKey(voices));
+    const state = raw === null ? undefined : parseCanon(JSON.parse(raw));
+    return state && state.more.length + 2 === voices ? state : undefined;
   } catch {
     return undefined;
   }
@@ -102,7 +105,7 @@ export function loadCanonWork(storage: KeyValueStorage): CanonEditorState | unde
 
 export function saveCanonWork(storage: KeyValueStorage, state: CanonEditorState): boolean {
   try {
-    storage.setItem(CANON_STORAGE_KEY, JSON.stringify(serializeCanon(state)));
+    storage.setItem(canonKey(state.more.length + 2), JSON.stringify(serializeCanon(state)));
     return true;
   } catch {
     return false;

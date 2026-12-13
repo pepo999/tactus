@@ -22,7 +22,7 @@ import {
 import type { CanonLevel, Exercise } from '../../core';
 import type { NoteRef, Rule, Violation } from '../types';
 import { eventStarts } from './clock';
-import { canonContext, type CanonContext } from './structure';
+import { canonContext, type CanonContext, type FollowerContext } from './structure';
 
 const COMMON: readonly Rule[] = [tonalForbiddenLeap, tonalNonDiatonicLine, tonalLeapNotRecovered, tonalConsecutiveLeaps, tonalLeapsInRow, sixthLeaps, tendencyToneLeap];
 
@@ -31,7 +31,11 @@ export const canonWholeLineRules: readonly Rule[] = [...COMMON, tonalMultipleCli
 
 /** Notes written by the user: the whole leader, and the follower after its canonic part. */
 function userWritten(exercise: Exercise, context: CanonContext): (voiceIndex: number, eventIndex: number) => boolean {
-  return (voiceIndex, eventIndex) => voiceIndex === context.leaderIndex || (eventStarts(exercise, voiceIndex)[eventIndex] as number) >= context.layout.followerEnd;
+  return (voiceIndex, eventIndex) => {
+    if (voiceIndex === context.leaderIndex) return true;
+    const follower = context.followers.find((f) => f.voiceIndex === voiceIndex);
+    return follower !== undefined && (eventStarts(exercise, voiceIndex)[eventIndex] as number) >= follower.layout.followerEnd;
+  };
 }
 
 function floridLineRules(exercise: Exercise, context: CanonContext): readonly Rule[] {
@@ -54,34 +58,38 @@ const sameNotes = (a: readonly number[], b: readonly number[]): boolean => a.len
 const keyOf = (notes: readonly NoteRef[]): number[] => [...new Set(notes.map((n) => n.eventIndex))].sort((x, y) => x - y);
 
 /**
- * Drops the findings of the follower that repeat a finding of the leader, adding their notes to it. A follower finding that
- * has no twin in the leader (the answer changed an interval, an alteration made a leap) stays as it is.
+ * Drops the findings of a follower that repeat a finding of the leader, adding their notes to it. A follower finding that
+ * has no twin in the leader (the answer changed an interval, an alteration made a leap) stays as it is. With more followers
+ * every one of them is merged into the leader's finding.
  */
 export function mergeEchoes(findings: readonly Violation[], context: CanonContext): Violation[] {
   const onVoice = (v: Violation, voiceIndex: number): boolean => v.notes.length > 0 && v.notes.every((n) => n.voiceIndex === voiceIndex);
   const replaced = new Map<Violation, Violation>();
   const dropped = new Set<Violation>();
-  for (const finding of findings) {
-    if (!onVoice(finding, context.followerIndex)) continue;
-    const images = finding.notes.map((n) => context.leaderOf.get(n.eventIndex));
-    if (images.some((image) => image === undefined)) continue;
-    const wanted = [...new Set(images as number[])].sort((x, y) => x - y);
-    const twin = findings.find((other) => !dropped.has(other) && other.ruleId === finding.ruleId && onVoice(other, context.leaderIndex) && sameNotes(keyOf(other.notes), wanted));
-    if (!twin) continue;
-    const base = replaced.get(twin) ?? twin;
-    replaced.set(twin, { ...base, notes: [...base.notes, ...finding.notes] });
-    dropped.add(finding);
+  for (const follower of context.followers) {
+    for (const finding of findings) {
+      if (dropped.has(finding) || !onVoice(finding, follower.voiceIndex)) continue;
+      const images = finding.notes.map((n) => follower.leaderOf.get(n.eventIndex));
+      if (images.some((image) => image === undefined)) continue;
+      const wanted = [...new Set(images as number[])].sort((x, y) => x - y);
+      const twin = findings.find((other) => !dropped.has(other) && other.ruleId === finding.ruleId && onVoice(other, context.leaderIndex) && sameNotes(keyOf(other.notes), wanted));
+      if (!twin) continue;
+      const base = replaced.get(twin) ?? twin;
+      replaced.set(twin, { ...base, notes: [...base.notes, ...finding.notes] });
+      dropped.add(finding);
+    }
   }
   return findings.filter((finding) => !dropped.has(finding)).map((finding) => replaced.get(finding) ?? finding);
 }
 
-/** The accidentals of the follower's canonic notes come from the leader, the real answer or the user: only those the user changed are judged. */
+/** The accidentals of the followers' canonic notes come from the leader, the real answer or the user: only those the user changed are judged. */
 function withoutDerivedAccidentals(findings: readonly Violation[], context: CanonContext): Violation[] {
-  const altered = new Set(context.alterations.map((a) => a.follower.eventIndex));
+  const altered = new Set(context.followers.flatMap((f) => f.alterations.map((a) => `${a.follower.voiceIndex}.${a.follower.eventIndex}`)));
+  const derived = (n: NoteRef): FollowerContext | undefined => context.followers.find((f) => f.voiceIndex === n.voiceIndex && f.followerCanonic.has(n.eventIndex));
   return findings.filter((finding) => {
     if (finding.ruleId !== 'tonalNonDiatonic' && finding.ruleId !== 'minorAlterations') return true;
-    const refs = finding.notes.filter((n) => n.voiceIndex === context.followerIndex && context.followerCanonic.has(n.eventIndex));
-    return refs.length === 0 || refs.some((n) => altered.has(n.eventIndex));
+    const refs = finding.notes.filter((n) => derived(n) !== undefined);
+    return refs.length === 0 || refs.some((n) => altered.has(`${n.voiceIndex}.${n.eventIndex}`));
   });
 }
 

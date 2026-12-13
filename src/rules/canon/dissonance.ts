@@ -76,3 +76,21 @@ const weakLower = weakDissonanceOf(1);
 
 /** The off-the-downbeat dissonance of both voices. */
 export const canonWeakDissonance: Rule = (exercise) => [...weakUpper(exercise), ...weakLower(exercise)];
+
+/** A unison in the middle: an error where both strike it on a downbeat; free when held; off the downbeat only a remark when left by step. */
+export const canonUnisonInMiddle: Rule = (exercise) =>
+  points(exercise)
+    .slice(1, -1)
+    .filter((p) => p.interval.number === 1)
+    .flatMap((p): Violation[] => {
+      const upper = upperStruck(exercise, p);
+      const lower = lowerStruck(exercise, p);
+      const where = [p.upper.ref, p.lower.ref];
+      if (CANON_CLOCK.downbeat(exercise, p)) return upper && lower ? [violation('unisonInMiddle', 'error', where)] : [];
+      if (!upper && !lower) return [];
+      const mover = upper ? p.upper : p.lower;
+      const next = exercise.voices[mover.ref.voiceIndex]?.events[mover.ref.eventIndex + 1];
+      const left = next?.kind === 'note' && intervalBetween(mover.note.pitch, next.pitch).number === 2 && directionBetween(mover.note.pitch, next.pitch) !== 'unison';
+      return left ? [violation('weakBeatUnison', 'remark', where)] : [violation('unisonInMiddle', 'error', where, { weak: 1 })];
+    });
+

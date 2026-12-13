@@ -22,8 +22,11 @@ import {
 import { perfectsAcrossSuspension5With, tonalSpecies5PerfectsWith } from '../tonal/species5';
 import type { Violation } from '../types';
 import { CANON_CLOCK, lowerStruck, upperStruck } from './clock';
-import { canonDissonance, canonWeakDissonance } from './dissonance';
+import { canonDissonance, canonUnisonInMiddle, canonWeakDissonance } from './dissonance';
+export { canonUnisonInMiddle };
+import { canonChordRules, canonChordsPrefix } from './chords';
 import { canonLines } from './lines';
+import { canonMultiCrossing, canonMultiOverlap, canonPairs, canonPairsHard } from './pairs';
 export { canonPrefixLines } from './lines';
 import { canonContext, canonStructure, mergedNotes } from './structure';
 
@@ -44,24 +47,7 @@ const nameOf = (p: Pitch): string => `${LETTERS[p.step] ?? '?'}${SIGNS[p.alter] 
 
 /** A remark for every accidental the user changed on the follower. */
 export const canonAlteration: Rule = (exercise) =>
-  (canonContext(exercise)?.alterations ?? []).map((a) => violation('canonAlteration', 'remark', [a.follower, a.leader], { from: nameOf(a.actual), to: nameOf(a.derived) }));
-
-/** A unison in the middle: an error where both strike it on a downbeat; free when held; off the downbeat only a remark when left by step. */
-export const canonUnisonInMiddle: Rule = (exercise) =>
-  points(exercise)
-    .slice(1, -1)
-    .filter((p) => p.interval.number === 1)
-    .flatMap((p): Violation[] => {
-      const upper = upperStruck(exercise, p);
-      const lower = lowerStruck(exercise, p);
-      const where = [p.upper.ref, p.lower.ref];
-      if (CANON_CLOCK.downbeat(exercise, p)) return upper && lower ? [violation('unisonInMiddle', 'error', where)] : [];
-      if (!upper && !lower) return [];
-      const mover = upper ? p.upper : p.lower;
-      const next = exercise.voices[mover.ref.voiceIndex]?.events[mover.ref.eventIndex + 1];
-      const left = next?.kind === 'note' && intervalBetween(mover.note.pitch, next.pitch).number === 2 && directionBetween(mover.note.pitch, next.pitch) !== 'unison';
-      return left ? [violation('weakBeatUnison', 'remark', where)] : [violation('unisonInMiddle', 'error', where, { weak: 1 })];
-    });
+  (canonContext(exercise)?.followers ?? []).flatMap((f) => f.alterations).map((a) => violation('canonAlteration', 'remark', [a.follower, a.leader], { from: nameOf(a.actual), to: nameOf(a.derived) }));
 
 /** Crossing is a suggestion (one finding per crossed stretch), only a remark in a canon at the unison or the second, where it cannot be avoided. */
 export const canonCrossing: Rule = (exercise) => {
@@ -108,3 +94,11 @@ export const canonPrefixHard: readonly Rule[] = [perfects, acrossSuspension, ant
 export const canonPrefixSoft: readonly Rule[] = [canonCrossing, voiceOverlapWith('suggestion'), simultaneousLeaps, crossRelation, consecutiveImperfect, voiceSpacing];
 
 export const canonRuleBook: RuleBook = { structure: canonStructure, rules: canonRules, prefix: canonPrefix };
+
+/**
+ * A canon in three or four voices: every pair of voices by the pair rules (a pair view is a two-voice canon), the chords from the
+ * last entry on, the lines with the echoes of every follower merged into the leader's finding.
+ */
+export const canonMultiRules: readonly Rule[] = [canonLeaderStart, canonPairs, canonChordRules, canonLines, canonMultiCrossing, canonMultiOverlap, canonAlteration];
+export const canonMultiPrefix: readonly Rule[] = [canonLeaderStart, canonPairsHard, canonChordsPrefix, canonLines];
+export const canonMultiRuleBook: RuleBook = { structure: canonStructure, rules: canonMultiRules, prefix: canonMultiPrefix };

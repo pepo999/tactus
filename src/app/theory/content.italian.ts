@@ -1021,6 +1021,15 @@ export const THEORY_CANON_IT: SpeciesTheory = {
       ],
     },
     {
+      heading: 'Il canone a tre voci',
+      items: [
+        'Nel menu, sotto “Tre voci”, il pulsante “Canone” apre il canone a tre voci: la proposta e due risposte che la imitano, una dopo l’altra. Le impostazioni “Intervallo della prima risposta” e “Entrata della prima risposta” valgono per la prima, “Intervallo della seconda risposta” e “Entrata della seconda risposta” per la seconda; le entrate sono sempre a battuta intera, e la seconda viene dopo la prima.',
+        'Si scrive come nel canone a due voci: scrivi solo la proposta (e le parti libere), le due risposte compaiono da sole sui loro righi. Le alterazioni si cambiano su ciascuna risposta. Le voci sono ordinate per altezza dall’alto in basso secondo gli intervalli scelti. Per ora il canone a tre voci è a semibrevi, risposta tonale; la coda libera può durare da 1 a 4 battute.',
+        'Il controllo, oltre alla copia fedele e alle regole di ogni coppia di voci, guarda gli accordi che le tre voci formano a ogni battuta, dopo che sono entrate tutte: accordo completo dove si può, nessuna terza raddoppiata sul sensibile, voci esterne a non più di due ottave, cadenza finale sulla tonica. Con tre voci un unisono nel mezzo è un errore, e il quarto tra due voci superiori è permesso se il basso le sostiene. Le quinte e le ottave nascoste tra una voce interna e una esterna sono ammesse se l’altra voce esterna procede per moto contrario.',
+        'Non tutte le impostazioni sono risolvibili: il programma ne offre tre, che ha saputo costruire (in Do maggiore); in altre tonalità, in particolare in minore, tocca a te trovare una proposta che funzioni. Non c’è la soluzione mostrata: scrivi, ascolta e premi “Correggi”.',
+      ],
+    },
+    {
       heading: 'Come si usa la schermata, passo per passo',
       items: [
         '1. In alto c’è “Impostazioni del canone” (si apre toccandola). Per cominciare puoi lasciare quello che c’è: semibrevi, risposta all’ottava sotto, tonale, entrata dopo 1 battuta, 10 battute, 1 battuta di coda. Ogni impostazione è spiegata nella sezione successiva.',

@@ -13,6 +13,7 @@ import type { Screen } from '../context';
 import { h } from '../dom';
 import { printSheet } from '../printSheet';
 import { icon, type IconName } from '../icons';
+import type { Clef } from '../notation/model';
 import {
   boundaryMarks,
   canCheck,
@@ -39,11 +40,13 @@ import {
   toggleTie,
   toolbarFor,
   voiceOfStaff,
+  voicesOf,
+  followerIndexOf,
   type CanonCellRef,
   type CanonEditorState,
   type CanonVoice,
 } from '../editor/canon';
-import { applyChoice, DEFAULT_CANON_SPEC, offeredValues, valueOf, type ChoiceField, type ChoiceValue } from '../editor/canonChoices';
+import { applyChoice, DEFAULT_CANON_SPEC, DEFAULT_CANON3_SPEC, offeredValues, valueOf, type ChoiceField, type ChoiceValue } from '../editor/canonChoices';
 import { locateCell } from '../editor/hit';
 import { canRedo, canUndo, emptyHistory, record, redo, undo, type History } from '../editor/history';
 import { unitsOfCell } from '../editor/model';
@@ -92,11 +95,12 @@ export function intervalLabel(steps: number): string {
 
 const sortedValues = (values: ChoiceValue[]): ChoiceValue[] => [...values].sort((a, b) => (typeof a === 'number' && typeof b === 'number' ? a - b : String(a).localeCompare(String(b))));
 
-export const canonScreen: Screen = (context) => {
-  const resumed = loadCanonWork(localStorage);
+/** The canon screen for two or three voices (three voices have their own saved slot and setup). */
+export const canonScreenWith = (voices: number): Screen => (context) => {
+  const resumed = loadCanonWork(localStorage, voices);
   const kept = resumed !== undefined && resumed.leader.flat().some((cell) => cell.content.kind === 'note');
   const freshTonality = (): Tonality => START_KEYS[Math.floor(Math.random() * START_KEYS.length)] as Tonality;
-  let state: CanonEditorState = kept ? resumed : (newCanonState(DEFAULT_CANON_SPEC, freshTonality(), randomSeed()) as CanonEditorState);
+  let state: CanonEditorState = kept ? resumed : (newCanonState(voices === 3 ? DEFAULT_CANON3_SPEC : DEFAULT_CANON_SPEC, freshTonality(), randomSeed()) as CanonEditorState);
   let history: History<CanonEditorState> = emptyHistory();
   let selected: CanonCellRef | undefined;
   let findings: { violations: Violation[]; score: number; passed: boolean; lost: string[] } | undefined;
@@ -135,9 +139,10 @@ export const canonScreen: Screen = (context) => {
   // ---- drawing
   function sources(): NotationSource[] {
     const clefs = canonClefs(state);
-    return [0, 1].map((staff) => {
+    return voicesOf(state.spec).map((_, staff) => {
       const voice = voiceOfStaff(state.spec, staff);
-      return { events: canonNotationEvents(state, voice), clef: clefs[voice] };
+      const clef = voice === 'leader' ? clefs.leader : voice === 'follower' ? clefs.follower : (clefs.more[followerIndexOf(voice) - 1] as Clef);
+      return { events: canonNotationEvents(state, voice), clef };
     });
   }
 
@@ -177,7 +182,7 @@ export const canonScreen: Screen = (context) => {
     overlay.replaceChildren();
     const geometry = view.geometry();
     if (!geometry) return;
-    for (const voice of ['leader', 'follower'] as const) {
+    for (const voice of voicesOf(state.spec)) {
       const staff = staffOfVoice(state.spec, voice);
       canonNotationEvents(state, voice).forEach((_, eventIndex) => {
         const ref = refOfEventIndex(state, voice, eventIndex);
@@ -202,6 +207,10 @@ export const canonScreen: Screen = (context) => {
     drawMark('leader', marksOf.leaderEnd.cell, it.canon.marks.leaderEnd);
     drawMark('follower', marksOf.followerStart.cell, it.canon.marks.followerStart);
     drawMark('follower', marksOf.followerEnd.cell, it.canon.marks.followerEnd);
+    for (const extra of marksOf.more) {
+      drawMark(extra.voice, extra.start.cell, it.canon.marks.followerStart);
+      drawMark(extra.voice, extra.end.cell, it.canon.marks.followerEnd);
+    }
   }
 
   // ---- the tools
@@ -321,7 +330,7 @@ export const canonScreen: Screen = (context) => {
     if (imperfectPenalty >= 0.5) lost.push(`${it.exercise.lostImperfect} ${percent(imperfectShare)} (${it.exercise.lostOf} ${percent(SCORING.imperfectTarget)}): −${Math.round(imperfectPenalty)}`);
     if (contraryPenalty >= 0.5) lost.push(`${it.exercise.lostContrary} ${percent(contraryShare)} (${it.exercise.lostOf} ${percent(SCORING.contraryTarget)}): −${Math.round(contraryPenalty)}`);
     const fingerprint = hashText(JSON.stringify([state.spec, state.tonality, state.seed]));
-    recordFirstCheck({ skill: `canon:${canonKind(state.spec)}`, score: score.score, passed: score.passed, errors: errorRules(violations), suggestions: suggestionCount(violations) }, fingerprint);
+    recordFirstCheck({ skill: `canon:${canonKind(state.spec)}${state.more.length > 0 ? ':3' : ''}`, score: score.score, passed: score.passed, errors: errorRules(violations), suggestions: suggestionCount(violations) }, fingerprint);
     findings = { violations, score: score.score, passed: score.passed, lost };
     redraw();
   }
@@ -363,7 +372,7 @@ export const canonScreen: Screen = (context) => {
     const box = svg.getBoundingClientRect();
     const x = ((event.clientX - box.left) * geometry.width) / box.width;
     const y = ((event.clientY - box.top) * geometry.height) / box.height;
-    for (const staff of [0, 1]) {
+    for (let staff = 0; staff < voicesOf(state.spec).length; staff++) {
       const hit = hitCell(state, geometry, staff, x, y);
       if (!hit) continue;
       const { ref } = hit;
@@ -395,6 +404,7 @@ export const canonScreen: Screen = (context) => {
   const row = (label: string | HTMLElement, control: HTMLElement) => h('label', { class: 'row wide stack' }, typeof label === 'string' ? h('span', {}, label) : label, control);
   const fieldSelects = new Map<ChoiceField, HTMLSelectElement>();
   const placeLabel = h('span', {}, it.canon.place);
+  const delayLabelEl = h('span', {}, it.canon.delay);
 
   function choiceLabel(field: ChoiceField, value: ChoiceValue): string {
     const text = it.canon;
@@ -407,7 +417,10 @@ export const canonScreen: Screen = (context) => {
       case 'scale': return text.scales[value as 1 | 2 | 0.5];
       case 'delay': return delayLabel(Number(value));
       case 'bars': return String(value);
-      case 'coda': return text.codaBars[value as 1 | 2];
+      case 'coda': return text.codaBars[value as 1 | 2 | 3 | 4];
+      case 'voices': return text.voiceCounts[value as 2 | 3];
+      case 'place2': return intervalLabel(Number(value));
+      case 'delay2': return delayLabel(Number(value));
     }
   }
 
@@ -417,7 +430,7 @@ export const canonScreen: Screen = (context) => {
         const raw = select.value;
         const value: ChoiceValue = ['level', 'transposition'].includes(field) || (field === 'place' && state.spec.inversion) ? raw : Number(raw);
         const spec = applyChoice(state.spec, field, value);
-        const changed = spec ? setSpec(state, { ...spec, inversion: spec.inversion }) : undefined;
+        const changed = spec ? setSpec(state, { ...spec, inversion: spec.inversion, more: spec.more }) : undefined;
         if (!changed) say(it.canon.noLayout);
         else commit(changed);
         syncSetup();
@@ -457,7 +470,12 @@ export const canonScreen: Screen = (context) => {
       select.replaceChildren(...values.map((value) => option(String(value), choiceLabel(field, value))));
       select.value = String(current);
     }
-    placeLabel.textContent = state.spec.inversion ? it.canon.register : it.canon.place;
+    const three = state.more.length > 0;
+    placeLabel.textContent = state.spec.inversion ? it.canon.register : three ? it.canon.placeFirst : it.canon.place;
+    delayLabelEl.textContent = three ? it.canon.delayFirst : it.canon.delay;
+    // with three voices only straight answers on whole bars are offered, and the second answer has its own two selects
+    for (const field of ['level', 'transposition', 'axis', 'retrograde', 'scale'] as const) (fieldSelects.get(field)?.closest('label') as HTMLElement).hidden = three;
+    for (const field of ['place2', 'delay2'] as const) (fieldSelects.get(field)?.closest('label') as HTMLElement).hidden = !three;
     const { scale, tonic } = tonalityOf();
     scaleSelect.value = scale;
     const tonics = tonicsFor(modeOf(scale));
@@ -469,13 +487,16 @@ export const canonScreen: Screen = (context) => {
     'details',
     { class: 'card' },
     h('summary', {}, it.canon.setup),
+    row(it.canon.voices, choiceSelect('voices')),
     row(it.canon.level, choiceSelect('level')),
     row(placeLabel, choiceSelect('place')),
     row(it.canon.transposition, choiceSelect('transposition')),
     row(it.canon.axis, choiceSelect('axis')),
     row(it.canon.retrograde, choiceSelect('retrograde')),
     row(it.canon.scale, choiceSelect('scale')),
-    row(it.canon.delay, choiceSelect('delay')),
+    row(delayLabelEl, choiceSelect('delay')),
+    row(it.canon.place2, choiceSelect('place2')),
+    row(it.canon.delay2, choiceSelect('delay2')),
     row(it.canon.bars, choiceSelect('bars')),
     row(it.canon.coda, choiceSelect('coda')),
     row(it.canon.tonality, h('span', { class: 'pair' }, scaleSelect, tonicSelect)),
@@ -509,3 +530,5 @@ export const canonScreen: Screen = (context) => {
     h('div', { class: 'exercise-page' }, body),
   );
 };
+
+export const canonScreen: Screen = canonScreenWith(2);

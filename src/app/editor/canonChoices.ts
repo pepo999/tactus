@@ -4,15 +4,17 @@
  * is offered with one bar of delay only, a diminution with ten bars...), so `applyChoice` takes the offered setup that is
  * nearest to the current one and has the chosen value.
  */
-import { isCanonOffered, type CanonSpec, type InversionAxis, type Register } from '../../core';
+import { isCanonOffered, MAX_CODA, type CanonSpec, type InversionAxis, type Register } from '../../core';
 
 /** The selects of the setup. `place` is the interval (straight canon) or, with an inversion, above / below. */
-export type ChoiceField = 'level' | 'place' | 'axis' | 'transposition' | 'retrograde' | 'scale' | 'delay' | 'bars' | 'coda';
+export type ChoiceField = 'voices' | 'level' | 'place' | 'axis' | 'transposition' | 'retrograde' | 'scale' | 'delay' | 'place2' | 'delay2' | 'bars' | 'coda';
 
 export type ChoiceValue = string | number;
 
 const DELAYS = Array.from({ length: 13 }, (_, i) => i * 4);
 const BARS = [8, 9, 10, 11, 12, 13, 14];
+const MULTI_INTERVALS = [-7, -3, 0, 4, 7];
+const MULTI_DELAYS = [8, 16, 24, 32];
 
 /** Every offered setup (coda 0 and the ones the generator cannot do are not in it). Built once. */
 let offered: readonly CanonSpec[] | undefined;
@@ -33,6 +35,16 @@ function allOffered(): readonly CanonSpec[] {
                   const spec: CanonSpec = { level, interval: 'interval' in place ? place.interval : 0, ...('inversion' in place ? { inversion: place.inversion } : {}), transposition, retrograde, scale, delay, bars, coda };
                   if (isCanonOffered(spec)) list.push(spec);
                 }
+  // three voices: straight tonal answers in semibreves, entries on whole bars
+  for (const interval of MULTI_INTERVALS)
+    for (const delay of MULTI_DELAYS)
+      for (const second of MULTI_INTERVALS)
+        for (const secondDelay of MULTI_DELAYS)
+          for (const bars of BARS)
+            for (let coda = 1; coda <= MAX_CODA; coda++) {
+              const spec: CanonSpec = { level: 'whole', interval, transposition: 'tonal', retrograde: false, scale: 1, delay, bars, coda, more: [{ interval: second, delay: secondDelay }] };
+              if (isCanonOffered(spec)) list.push(spec);
+            }
   offered = list;
   return list;
 }
@@ -40,7 +52,10 @@ function allOffered(): readonly CanonSpec[] {
 /** The value of a field in a setup. */
 export function valueOf(spec: CanonSpec, field: ChoiceField): ChoiceValue {
   switch (field) {
+    case 'voices': return 1 + (spec.more?.length ?? 0) + 1;
     case 'level': return spec.level;
+    case 'place2': return spec.more?.[0]?.interval ?? 0;
+    case 'delay2': return spec.more?.[0]?.delay ?? 0;
     case 'place': return spec.inversion ? spec.inversion.register : spec.interval;
     case 'axis': return spec.inversion?.axis ?? 0;
     case 'transposition': return spec.transposition;
@@ -53,7 +68,7 @@ export function valueOf(spec: CanonSpec, field: ChoiceField): ChoiceValue {
 }
 
 /** How much a change of each field costs when a choice has to move other fields: the level and the kind of canon are kept most. */
-const WEIGHTS: Readonly<Record<ChoiceField, number>> = { level: 16, retrograde: 8, scale: 8, axis: 8, place: 4, transposition: 4, delay: 2, bars: 1, coda: 1 };
+const WEIGHTS: Readonly<Record<ChoiceField, number>> = { voices: 40, level: 16, retrograde: 8, scale: 8, axis: 8, place: 4, place2: 4, transposition: 4, delay: 2, delay2: 2, bars: 1, coda: 1 };
 const FIELDS = Object.keys(WEIGHTS) as ChoiceField[];
 
 function distance(a: CanonSpec, b: CanonSpec): number {
@@ -70,6 +85,7 @@ function distance(a: CanonSpec, b: CanonSpec): number {
 export function offeredValues(spec: CanonSpec, field: ChoiceField): ChoiceValue[] {
   const values = new Set<ChoiceValue>();
   for (const candidate of allOffered()) {
+    if (field !== 'voices' && valueOf(candidate, 'voices') !== valueOf(spec, 'voices')) continue;
     // with an inversion the "place" select lists above / below, otherwise the intervals
     if (field === 'place' && (candidate.inversion === undefined) !== (spec.inversion === undefined)) continue;
     // an entry together with the leader (delay 0) belongs to the crab canon only
@@ -85,6 +101,7 @@ export function applyChoice(spec: CanonSpec, field: ChoiceField, value: ChoiceVa
   let best: CanonSpec | undefined;
   let bestDistance = Infinity;
   for (const candidate of allOffered()) {
+    if (field !== 'voices' && valueOf(candidate, 'voices') !== valueOf(spec, 'voices')) continue;
     if (field === 'place' && (candidate.inversion === undefined) !== (spec.inversion === undefined)) continue;
     if (valueOf(candidate, field) !== value) continue;
     const away = distance(spec, candidate);
@@ -101,6 +118,7 @@ function pickAxis(spec: CanonSpec, axis: number): CanonSpec | undefined {
   let best: CanonSpec | undefined;
   let bestDistance = Infinity;
   for (const candidate of allOffered()) {
+    if (valueOf(candidate, 'voices') !== valueOf(spec, 'voices')) continue;
     if ((candidate.inversion?.axis ?? 0) !== axis) continue;
     const away = distance(spec, candidate) + (spec.inversion && candidate.inversion && spec.inversion.register !== candidate.inversion.register ? 4 : 0);
     if (away < bestDistance) {
@@ -116,6 +134,9 @@ export function randomOffered(pick: number): CanonSpec {
   const list = allOffered();
   return list[Math.min(list.length - 1, Math.floor(pick * list.length))] as CanonSpec;
 }
+
+/** The three-voice canon the screen starts with: a fourth below after a bar, an octave below after three, ten bars, one free bar. */
+export const DEFAULT_CANON3_SPEC: CanonSpec = { level: 'whole', interval: -3, transposition: 'tonal', retrograde: false, scale: 1, delay: 8, bars: 10, coda: 1, more: [{ interval: -7, delay: 24 }] };
 
 /** The setup the screen starts with: straight, tonal, an octave below after a bar, ten bars, one free bar, semibreves. */
 export const DEFAULT_CANON_SPEC: CanonSpec = { level: 'whole', interval: -7, transposition: 'tonal', retrograde: false, scale: 1, delay: 8, bars: 10, coda: 1 };

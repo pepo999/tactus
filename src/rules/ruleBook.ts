@@ -16,7 +16,7 @@ import { tonalSpecies2Rhythm, tonalSpecies2Rules } from './tonal/species2';
 import { tonalSpecies3Rhythm, tonalSpecies3Rules } from './tonal/species3';
 import { tonalSpecies4Rhythm, tonalSpecies4Rules } from './tonal/species4';
 import { tonalSpecies5Rhythm, tonalSpecies5Rules } from './tonal/species5';
-import { canonRuleBook } from './canon/book';
+import { canonMultiRuleBook, canonRuleBook } from './canon/book';
 import type { Violation } from './types';
 
 export type Rule = (exercise: Exercise) => Violation[];
@@ -34,7 +34,7 @@ export interface RuleBook {
 /** The rule book of an exercise, or `undefined` when its shape is not supported in that style. */
 export function ruleBookFor(style: CounterpointStyle, exercise: Exercise): RuleBook | undefined {
   // A canon has its own rule book (tonal only): never judge it as a species exercise.
-  if (exercise.canon) return style === 'tonal' ? canonRuleBook : undefined;
+  if (exercise.canon) return style === 'tonal' ? ((exercise.canon.more?.length ?? 0) > 0 ? canonMultiRuleBook : canonRuleBook) : undefined;
   return style === 'tonal' ? tonalRuleBook(exercise) : modalRuleBook(exercise);
 }
 

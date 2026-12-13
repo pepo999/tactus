@@ -959,6 +959,15 @@ export const THEORY_CANON_IT: SpeciesTheory = {
       ],
     },
     {
+      heading: 'The three-voice canon',
+      items: [
+        'In the menu, under “Three voices”, the “Canon” button opens the three-voice canon: the leader and two followers that imitate it, one after the other. “First answer’s interval” and “First answer enters” are for the first follower, “Second answer’s interval” and “Second answer enters” for the second; entries are always on whole bars, and the second comes after the first.',
+        'You write as in the two-voice canon: only the leader (and the free parts); the two followers appear on their own staves. Accidentals are changed on each follower. The voices are ordered by height, from the top down, by the intervals you chose. For now the three-voice canon is in semibreves with tonal answers; the free coda can last 1 to 4 bars.',
+        'Besides the exact copy and the rules of every pair of voices, the check looks at the chords the three voices make on every bar once all have entered: a complete chord where possible, no doubled leading tone, outer voices no more than two octaves apart, a final cadence on the tonic. With three voices a unison in the middle is an error, and a fourth between two upper voices is allowed when the bass supports them. Hidden fifths and octaves between an inner and an outer voice are accepted when the other outer voice moves in contrary motion.',
+        'Not every setup is solvable: the app offers three that it was able to build (in C major); in other keys, minor especially, it is up to you to find a leader that works. There is no solution to show: write, listen and press “Check”.',
+      ],
+    },
+    {
       heading: 'How to use the screen, step by step',
       items: [
         '1. At the top there is “Canon settings” (tap it to open). To begin you can leave what is there: semibreves, the follower an octave below, tonal, entry after 1 bar, 10 bars, 1 bar of coda. Every setting is explained in the next section.',
