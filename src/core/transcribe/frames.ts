@@ -40,7 +40,7 @@ export const midiOfFrequency = (frequency: number, a4: number = DEFAULT_TUNING):
 
 /** The frame of one window of samples (`time` is the middle of the window). */
 export function makeFrame(samples: Float32Array, sampleRate: number, time: number, options: FrameOptions = {}): Frame {
-  const { a4 = DEFAULT_TUNING, minLevel = 0.004, minClarity = 0.8, minHz = 80, maxHz = 1200 } = options;
+  const { a4 = DEFAULT_TUNING, minLevel = 0.0015, minClarity = 0.8, minHz = 80, maxHz = 1200 } = options;
   const level = rmsOf(samples);
   if (level < minLevel) return { time, level };
   const reading = detectPitch(samples, sampleRate, { minHz, maxHz, minLevel });
