@@ -5,7 +5,23 @@
  */
 import type { GridItem, PerBeat } from './rhythm';
 
-export const stepsInBar = (beats: 3 | 4, perBeat: PerBeat): number => beats * perBeat;
+/** The lower number of a time signature: 4/4 is `beats` 4 over `unit` 4. */
+export type MetreUnit = 2 | 4 | 8;
+/** Steps in one beat of the metre (a quaver of 6/8, a minim of 3/2). A /8 metre needs a grid of quavers or finer. */
+export const unitSteps = (perBeat: PerBeat, unit: MetreUnit = 4): number => (perBeat * 4) / unit;
+export const stepsInBar = (beats: number, perBeat: PerBeat, unit: MetreUnit = 4): number => beats * unitSteps(perBeat, unit);
+/** True when the grid can show the metre (a /8 bar of a crotchet grid has half steps). */
+export const gridFits = (perBeat: PerBeat, unit: MetreUnit = 4): boolean => Number.isInteger(unitSteps(perBeat, unit));
+
+/** The beats of each group of the bar (where its strong beats are): 2+2, 3+2, 3+3 and so on. */
+export function beatGroups(beats: number, unit: MetreUnit = 4): number[] {
+  if (unit === 8 && beats % 3 === 0) return Array.from({ length: beats / 3 }, () => 3);
+  if (beats === 4) return [2, 2];
+  if (beats === 5) return [3, 2];
+  if (beats === 6) return [3, 3];
+  if (beats === 7) return unit === 8 ? [2, 2, 3] : [4, 3];
+  return [beats];
+}
 
 /** Contiguous items from step 0: gaps become rests, neighbouring rests merge, empty items go. Items must be in time order. */
 export function normalizeItems(items: readonly GridItem[]): GridItem[] {
@@ -93,33 +109,37 @@ function writable(perBeat: PerBeat): number[] {
   return [...values].sort((a, b) => b - a);
 }
 
-function fits(offset: number, length: number, beats: 3 | 4, perBeat: PerBeat): boolean {
-  const bar = beats * perBeat;
+function fits(offset: number, length: number, beats: number, perBeat: PerBeat, unit: MetreUnit): boolean {
+  const u = unitSteps(perBeat, unit);
+  const bar = beats * u;
   if (offset + length > bar) return false;
-  if (length >= perBeat) {
-    if (offset % perBeat !== 0) return false;
-    if (length % perBeat !== 0) return length === perBeat * 1.5 && (beats === 3 || offset % (2 * perBeat) === 0); // a dotted crotchet starts on a strong beat
-    if (beats === 4) {
-      const middle = 2 * perBeat;
-      const crosses = offset < middle && offset + length > middle;
-      if (crosses && !(offset === 0 && (length === bar || length === 3 * perBeat))) return false;
+  if (length >= u) {
+    if (offset % u !== 0) return false;
+    const starts: number[] = [];
+    let edge = 0;
+    for (const group of beatGroups(beats, unit)) {
+      starts.push(edge * u);
+      edge += group;
     }
-    if (beats === 3 && length === 3 * perBeat && offset !== 0) return false;
+    if (length % u !== 0 && !(length === u * 1.5 && ((beats === 3 && unit === 4) || starts.includes(offset)))) return false; // a dotted beat starts on a strong beat
+    // a note does not cross the middle of the bar (a group boundary), except the whole bar or, in 4/4, three beats from the start
+    const crosses = starts.some((edgeAt) => edgeAt > 0 && offset < edgeAt && offset + length > edgeAt);
+    if (crosses && !(offset === 0 && (length === bar || (beats === 4 && unit === 4 && length === 3 * u)))) return false;
     return true;
   }
   // inside a beat: must not cross it, and a dotted value starts on an even step
-  if (Math.floor(offset / perBeat) !== Math.floor((offset + length - 1) / perBeat)) return false;
+  if (Math.floor(offset / u) !== Math.floor((offset + length - 1) / u)) return false;
   const base = Number.isInteger(Math.log2(length)) ? length : (length * 2) / 3;
   return offset % base === 0;
 }
 
 /** Cuts a stretch of one bar into writable values, longest first and never across the middle of a 4/4 bar or a beat. */
-export function valuesFor(offset: number, length: number, beats: 3 | 4, perBeat: PerBeat): number[] {
+export function valuesFor(offset: number, length: number, beats: number, perBeat: PerBeat, unit: MetreUnit = 4): number[] {
   const parts: number[] = [];
   let at = offset;
   const stop = offset + length;
   while (at < stop) {
-    const part = writable(perBeat).find((c) => c <= stop - at && fits(at, c, beats, perBeat)) ?? 1;
+    const part = writable(perBeat).find((c) => c <= stop - at && fits(at, c, beats, perBeat, unit)) ?? 1;
     parts.push(part);
     at += part;
   }
@@ -127,8 +147,8 @@ export function valuesFor(offset: number, length: number, beats: 3 | 4, perBeat:
 }
 
 /** The items cut into bars; the last bar is completed with a rest. */
-export function layoutBars(items: readonly GridItem[], beats: 3 | 4, perBeat: PerBeat): BarPiece[] {
-  const bar = stepsInBar(beats, perBeat);
+export function layoutBars(items: readonly GridItem[], beats: number, perBeat: PerBeat, unit: MetreUnit = 4): BarPiece[] {
+  const bar = stepsInBar(beats, perBeat, unit);
   const total = Math.max(bar, Math.ceil(end(items) / bar) * bar);
   const padded = end(items) < total ? [...items, { start: end(items), length: total - end(items) }] : [...items];
   const pieces: BarPiece[] = [];
@@ -140,7 +160,7 @@ export function layoutBars(items: readonly GridItem[], beats: 3 | 4, perBeat: Pe
       const barIndex = Math.floor(at / bar);
       const offset = at - barIndex * bar;
       const inBar = Math.min(stop, (barIndex + 1) * bar) - at;
-      for (const length of valuesFor(offset, inBar, beats, perBeat)) {
+      for (const length of valuesFor(offset, inBar, beats, perBeat, unit)) {
         const o = at - barIndex * bar;
         mine.push({ bar: barIndex, offset: o, length });
         at += length;
@@ -157,4 +177,10 @@ export function layoutBars(items: readonly GridItem[], beats: 3 | 4, perBeat: Pe
     });
   });
   return pieces;
+}
+
+/** The same melody on a finer grid (a crotchet grid becomes a quaver grid): every start and length is multiplied. */
+export function regrid(items: readonly GridItem[], from: PerBeat, to: PerBeat): GridItem[] {
+  const factor = to / from;
+  return items.map((item) => ({ ...item, start: item.start * factor, length: item.length * factor }));
 }

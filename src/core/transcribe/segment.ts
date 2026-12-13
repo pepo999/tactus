@@ -115,7 +115,8 @@ export function segmentNotes(frames: readonly Frame[], options: SegmentOptions =
         open.dipTime = frame.time;
       }
     } else if (open.dipped && frame.level >= open.peak * RISE_FRACTION && frame.level >= open.dipLevel * 1.6) {
-      const at = open.dipTime;
+      // the new note starts where the level came back up: a little before this frame, not at the bottom of the dip (which is in the consonant)
+      const at = Math.max(open.dipTime, frame.time - 0.035);
       close(at);
       begin(frame, frame.midi);
       (open as Open | undefined)!.start = at;

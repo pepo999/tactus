@@ -6,6 +6,7 @@
  */
 import {
   Accidental,
+  Barline,
   Dot,
   Beam,
   Formatter,
@@ -148,6 +149,10 @@ export function renderNotation(container: HTMLElement, model: NotationModel, opt
           if (model.keySignature !== 'C') stave.addKeySignature(model.keySignature);
           if (model.timeSignature) stave.addTimeSignature(model.timeSignature);
         }
+        if (model.noBarlines) {
+          stave.setBegBarType(Barline.type.NONE);
+          stave.setEndBarType(Barline.type.NONE);
+        }
         stave.setContext(context).draw();
         return stave;
       });
@@ -167,7 +172,7 @@ export function renderNotation(container: HTMLElement, model: NotationModel, opt
       const last = staves[staves.length - 1];
       if (first && last && staves.length > 1) {
         if (isFirst) new StaveConnector(first, last).setType('singleLeft').setContext(context).draw();
-        new StaveConnector(first, last).setType('singleRight').setContext(context).draw();
+        if (!model.noBarlines) new StaveConnector(first, last).setType('singleRight').setContext(context).draw();
       }
 
       // One formatter for the whole bar of all voices, so simultaneous notes line up.

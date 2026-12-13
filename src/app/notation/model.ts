@@ -58,6 +58,8 @@ export interface NotationModel {
   readonly measureCount: number;
   /** The number to write above each bar (`null`: none, as for an upbeat bar); absent when the sheet shows no numbers. */
   readonly measureNumbers?: readonly (number | null)[];
+  /** Draw no bar lines (a free sheet whose bars are only used to lay out the notes). */
+  readonly noBarlines?: boolean;
 }
 
 /** The numbers of `count` bars: from 1, or from 0 when the first bar is an upbeat (which is not numbered). */
@@ -92,6 +94,8 @@ export interface BuildOptions {
   readonly mergeTies?: boolean;
   /** Write the number of each bar above the staff (an upbeat bar has none, the first full bar is 1). */
   readonly numberMeasures?: boolean;
+  /** Hide the bar lines. */
+  readonly noBarlines?: boolean;
 }
 
 /** The bar lengths and time signature of a harmony exercise with real measures (an upbeat makes the first bar shorter). */
@@ -170,7 +174,7 @@ export function vexKey(pitch: Pitch): string {
 export function buildNotation(
   sources: readonly NotationSource[],
   tonality: Tonality,
-  { measureLength = WHOLE, measureCount = 0, firstMeasureLength = measureLength, timeSignature, mergeTies = false, numberMeasures = false }: BuildOptions = {},
+  { measureLength = WHOLE, measureCount = 0, firstMeasureLength = measureLength, timeSignature, mergeTies = false, numberMeasures = false, noBarlines = false }: BuildOptions = {},
 ): NotationModel {
   const keyAlters = keyAlterations(tonality);
   const voices = sources.map((source, voiceIndex) => ({
@@ -185,6 +189,7 @@ export function buildNotation(
     keySignature: keySignatureFor(tonality),
     ...(timeSignature ? { timeSignature } : {}),
     measureCount: count,
+    ...(noBarlines ? { noBarlines } : {}),
     ...(numberMeasures ? { measureNumbers: measureNumbersFor(count, compareDurations(firstMeasureLength, measureLength) < 0) } : {}),
     voices: voices.map((voice) => ({
       ...voice,

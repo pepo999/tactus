@@ -340,7 +340,7 @@ export const english: Strings = {
     metronome: { title: 'Metronome', subtitle: 'A steady beat' },
     tuner: { title: 'Tuner', subtitle: 'Checks your pitch' },
     keyboard: { title: 'Keyboard', subtitle: 'Play with the chosen sound and tuning' },
-    transcribe: { title: 'Transcribe a melody', subtitle: 'A musical notepad for your ideas' },
+    transcribe: { title: 'Transcribe a melody', subtitle: 'Musical notepad' },
     start: 'Open',
   },
   ear: {
@@ -467,6 +467,9 @@ export const english: Strings = {
     key: 'Key',
     grid: 'Smallest value',
     auto: 'Automatic',
+    noMeasures: 'No measures',
+    beatsLabel: 'Beats per bar',
+    unitLabel: 'Beat note value',
     noKey: 'No key signature',
     major: 'major',
     minor: 'minor',

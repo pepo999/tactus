@@ -10,7 +10,7 @@ describe('parseMelody', () => {
     expect(parseMelody(JSON.parse(JSON.stringify(none)))).toEqual(none);
   });
   it('drops damaged data', () => {
-    for (const bad of [null, 5, { ...good, bpm: 10 }, { ...good, beats: 5 }, { ...good, perBeat: 3 }, { ...good, key: { tonic: 12, scale: 'major' } }, { ...good, items: [{ start: 1, length: 2, midi: 60 }] }, { ...good, items: [{ start: 0, length: 2 }, { start: 2, length: 2 }] }, { ...good, items: [{ start: 0, length: 2, midi: 300 }] }])
+    for (const bad of [null, 5, { ...good, bpm: 10 }, { ...good, beats: 13 }, { ...good, perBeat: 3 }, { ...good, key: { tonic: 12, scale: 'major' } }, { ...good, items: [{ start: 1, length: 2, midi: 60 }] }, { ...good, items: [{ start: 0, length: 2 }, { start: 2, length: 2 }] }, { ...good, items: [{ start: 0, length: 2, midi: 300 }] }])
       expect(parseMelody(bad)).toBeUndefined();
   });
 });

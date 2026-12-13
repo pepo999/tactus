@@ -11,8 +11,13 @@ import { normalizeItems } from './score';
 export interface Melody {
   readonly items: readonly GridItem[];
   readonly bpm: number;
-  readonly beats: 3 | 4;
+  /** The upper number of the time signature (2-12); the lower one is `unit`. */
+  readonly beats: number;
+  /** The lower number of the time signature; 4 when absent. */
+  readonly unit?: 2 | 8;
   readonly perBeat: PerBeat;
+  /** No measures: the sheet shows no bar lines, numbers or time signature (`beats` is then only the grid the notes are cut on). */
+  readonly free?: true;
   /** undefined = no key signature */
   readonly key?: GuessedKey;
 }
@@ -24,10 +29,13 @@ const isInt = (value: unknown, min: number, max: number): value is number => typ
 
 export function parseMelody(data: unknown): Melody | undefined {
   if (!isObject(data)) return undefined;
-  const { items, bpm, beats, perBeat, key } = data;
+  const { items, bpm, beats, perBeat, key, free, unit } = data;
   if (!Array.isArray(items) || items.length > MAX_ITEMS) return undefined;
   if (typeof bpm !== 'number' || !(bpm >= MIN_BPM && bpm <= MAX_BPM)) return undefined;
-  if (beats !== 3 && beats !== 4) return undefined;
+  if (!isInt(beats, 2, 12)) return undefined;
+  if (unit !== undefined && unit !== 2 && unit !== 4 && unit !== 8) return undefined;
+  if (unit === 8 && perBeat === 1) return undefined;
+  if (unit === 2 && beats > 4) return undefined;
   if (perBeat !== 1 && perBeat !== 2 && perBeat !== 4) return undefined;
   let tonality: GuessedKey | undefined;
   if (key !== undefined && key !== null) {
@@ -43,5 +51,5 @@ export function parseMelody(data: unknown): Melody | undefined {
     at += item.length;
   }
   if (JSON.stringify(normalizeItems(list)) !== JSON.stringify(list)) return undefined;
-  return { items: list, bpm: Math.round(bpm), beats, perBeat, ...(tonality ? { key: tonality } : {}) };
+  return { items: list, bpm: Math.round(bpm), beats, perBeat, ...(unit === 2 || unit === 8 ? { unit } : {}), ...(free === true ? { free: true as const } : {}), ...(tonality ? { key: tonality } : {}) };
 }

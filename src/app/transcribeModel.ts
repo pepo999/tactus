@@ -35,7 +35,7 @@ export interface Laid {
 
 export function layoutMelody(melody: Melody): Laid {
   const tonality = melody.key ? tonalityOf(melody.key) : undefined;
-  const pieces = layoutBars(melody.items, melody.beats, melody.perBeat);
+  const pieces = layoutBars(melody.items, melody.beats, melody.perBeat, melody.unit ?? 4);
   const events: VoiceEvent[] = pieces.map((piece) => {
     const length = duration(piece.length, 4 * melody.perBeat);
     return piece.midi === undefined ? rest(length) : note(spellMidi(piece.midi, tonality), length, piece.tiedToNext);
@@ -44,7 +44,9 @@ export function layoutMelody(melody: Melody): Laid {
     pieces,
     events,
     source: { events, clef: pieces.some((p) => p.midi !== undefined && p.midi < 57) && pieces.every((p) => p.midi === undefined || p.midi < 62) ? 'bass' : 'treble' },
-    options: { measureLength: { numerator: melody.beats, denominator: 4 }, timeSignature: `${melody.beats}/4`, numberMeasures: true },
+    options: melody.free
+      ? { measureLength: { numerator: melody.beats, denominator: melody.unit ?? 4 }, noBarlines: true }
+      : { measureLength: { numerator: melody.beats, denominator: melody.unit ?? 4 }, timeSignature: `${melody.beats}/${melody.unit ?? 4}`, numberMeasures: true },
     voice: counterpoint(5, events),
   };
 }

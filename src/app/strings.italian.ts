@@ -342,7 +342,7 @@ export const italian = {
     metronome: { title: 'Metronomo', subtitle: 'Un battito regolare' },
     tuner: { title: 'Accordatore', subtitle: 'Controlla l’intonazione' },
     keyboard: { title: 'Tastiera', subtitle: 'Suona con il suono e l’accordatura scelti' },
-    transcribe: { title: 'Trascrivi una melodia', subtitle: 'Un taccuino musicale per le tue idee' },
+    transcribe: { title: 'Trascrivi una melodia', subtitle: 'Taccuino musicale' },
     start: 'Apri',
   },
   ear: {
@@ -469,6 +469,9 @@ export const italian = {
     key: 'Tonalità',
     grid: 'Valore più piccolo',
     auto: 'Automatico',
+    noMeasures: 'Senza battute',
+    beatsLabel: 'Tempi della battuta',
+    unitLabel: 'Valore del tempo',
     noKey: 'Senza armatura',
     major: 'maggiore',
     minor: 'minore',
