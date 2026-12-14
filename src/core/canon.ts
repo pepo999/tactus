@@ -11,20 +11,17 @@ import { scalePitchClasses, tonicOf, type Tonality } from './tonality';
  * (integers; 8 = one bar, 4 = a minim).
  */
 
-export type CanonLevel = 'whole' | 'florid';
 export type Transposition = 'real' | 'tonal';
 /** The degree (1, 3 or 5) that answers the tonic in an inversion. */
 export type InversionAxis = 1 | 3 | 5;
 export type Register = 'above' | 'below';
-export type CanonKind = 'simple' | 'inversion' | 'retrograde' | 'augmentation' | 'diminution';
+export type CanonKind = 'simple' | 'inversion' | 'augmentation' | 'diminution';
 
 export interface CanonSpec {
-  readonly level: CanonLevel;
   /** Straight canons: signed diatonic steps from a leader note to its answer (0 unison, +4 fifth above, -7 octave below). Ignored when `inversion` is set. */
   readonly interval: number;
   readonly transposition: Transposition;
   readonly inversion?: { readonly axis: InversionAxis; readonly register: Register };
-  readonly retrograde: boolean;
   /** 2 augmentation, 0.5 diminution. */
   readonly scale: 1 | 2 | 0.5;
   /** The follower's entry, in eighths of a semibreve (a multiple of 4: a minim). */
@@ -84,7 +81,7 @@ export const followerCount = (spec: CanonSpec): number => 1 + (spec.more?.length
 
 /**
  * The two-voice spec of follower `k` (0 = the first): every follower is derived, and its structure checked, as a canon of its
- * own between the leader and itself. Followers after the first are straight or inverted, at scale 1, never retrograde.
+ * own between the leader and itself. Followers after the first are straight or inverted, at scale 1.
  */
 export function followerView(spec: CanonSpec, k: number): CanonSpec {
   const { more, ...own } = spec;
@@ -92,11 +89,9 @@ export function followerView(spec: CanonSpec, k: number): CanonSpec {
   const extra = more?.[k - 1];
   if (!extra) throw new RangeError(`The canon has no follower ${k}`);
   return {
-    level: spec.level,
     interval: extra.interval,
     transposition: spec.transposition,
     ...(extra.inversion ? { inversion: extra.inversion } : {}),
-    retrograde: false,
     scale: 1,
     delay: extra.delay,
     bars: spec.bars,
@@ -106,12 +101,12 @@ export function followerView(spec: CanonSpec, k: number): CanonSpec {
 
 /** The layout of a setup, or `undefined` when the setup is impossible. */
 export function canonLayout(spec: CanonSpec): CanonLayout | undefined {
-  const { bars, coda, delay, scale, level } = spec;
+  const { bars, coda, delay, scale } = spec;
   if (!Number.isInteger(bars) || bars < 8 || bars > 14) return undefined;
   if (!Number.isInteger(coda) || coda < 0 || coda > MAX_CODA) return undefined;
-  if (!Number.isInteger(delay) || delay < 0 || delay % 4 !== 0) return undefined;
-  if (delay === 0 && !spec.retrograde) return undefined;
-  const granularity = level === 'whole' ? BAR : 4;
+  // entries on a half bar or a whole bar; together with the leader the voices would only run in parallel
+  if (!Number.isInteger(delay) || delay <= 0 || delay % 4 !== 0) return undefined;
+  const granularity = 4;
   const total = bars * BAR;
   const end = (bars - coda) * BAR;
   let canonic: number;
@@ -145,7 +140,7 @@ export function canonLayoutN(spec: CanonSpec): CanonLayoutN | undefined {
   const first = canonLayout(followerView(spec, 0));
   if (!first) return undefined;
   if (count === 1) return { total: first.total, codaStart: first.codaStart, leaderCanonic: first.leaderCanonic, followers: [{ start: first.followerStart, end: first.followerEnd }] };
-  if (spec.retrograde || spec.scale !== 1) return undefined;
+  if (spec.scale !== 1) return undefined;
   const delays = [spec.delay, ...(spec.more ?? []).map((f) => f.delay)];
   if (delays.some((d, i) => !Number.isInteger(d) || d % BAR !== 0 || (i > 0 && d <= (delays[i - 1] as number)))) return undefined;
   const views = delays.map((_, k) => canonLayout(followerView(spec, k)));
@@ -162,15 +157,9 @@ export function layoutView(layout: CanonLayoutN, k: number): CanonLayout {
   return { total: layout.total, leaderCanonic: layout.leaderCanonic, followerStart: follower.start, followerEnd: follower.end, codaStart: layout.codaStart };
 }
 
-/** Time of the answer to a leader note: straight or retrograde, scaled, after the delay. */
-export function mapTime(spec: CanonSpec, layout: CanonLayout, start: number, length: number): { start: number; length: number } {
-  const from = spec.retrograde ? retrogradeTime(start, length, layout.leaderCanonic) : start;
-  return { start: spec.delay + spec.scale * from, length: spec.scale * length };
-}
-
-/** Retrograde: a note [start, start + length) of a canonic part of length `canonic` becomes the mirror image. */
-export function retrogradeTime(start: number, length: number, canonic: number): number {
-  return canonic - start - length;
+/** Time of the answer to a leader note: scaled, after the delay. */
+export function mapTime(spec: CanonSpec, start: number, length: number): { start: number; length: number } {
+  return { start: spec.delay + spec.scale * start, length: spec.scale * length };
 }
 
 /** Scales a time (start offset or length) by the factor of an augmentation or diminution. */
@@ -179,7 +168,6 @@ export function scaleTime(time: number, factor: 1 | 2 | 0.5): number {
 }
 
 export function canonKind(spec: CanonSpec): CanonKind {
-  if (spec.retrograde) return 'retrograde';
   if (spec.inversion) return 'inversion';
   if (spec.scale === 2) return 'augmentation';
   if (spec.scale === 0.5) return 'diminution';
@@ -244,12 +232,11 @@ export function canonExerciseN(
   source: Source,
 ): Exercise {
   if (followers.length !== followerCount(spec)) throw new RangeError(`The setup has ${followerCount(spec)} followers, got ${followers.length}`);
-  const species = spec.level === 'whole' ? 1 : 5;
   const order = canonOrder(spec);
   const voices = new Array<ReturnType<typeof counterpoint>>(followers.length + 1);
-  voices[order.leader] = counterpoint(species, leader);
+  voices[order.leader] = counterpoint(5, leader);
   followers.forEach((events, k) => {
-    voices[order.followers[k] as number] = counterpoint(species, events);
+    voices[order.followers[k] as number] = counterpoint(5, events);
   });
   return exercise({ tonality, voices, source, canon: spec });
 }
@@ -451,7 +438,7 @@ export function deriveFollower(leader: readonly TimedPitch[], spec: CanonSpec, t
   const bad = pitches.flatMap((p, index) => (p ? [] : [index]));
   if (bad.length > 0) return { ok: false, unrepresentable: bad };
   const mapped = leader.map((item, index): TimedPitch => {
-    const time = mapTime(spec, layout, item.start, item.length);
+    const time = mapTime(spec, item.start, item.length);
     if (!Number.isInteger(time.start) || !Number.isInteger(time.length)) throw new RangeError('The answer does not fall on the eighth-note grid');
     return { ...time, pitch: pitches[index] as Pitch, source: index };
   });

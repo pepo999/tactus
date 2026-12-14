@@ -27,10 +27,8 @@ const C = key(parsePitchClass('C'), 'major');
 const SOURCE = { kind: 'generated', seed: 1 } as const;
 
 const spec = (changes: Partial<CanonSpec> = {}): CanonSpec => ({
-  level: 'whole',
   interval: -7,
   transposition: 'tonal',
-  retrograde: false,
   scale: 1,
   delay: 16,
   bars: 10,
@@ -63,12 +61,20 @@ const ids = (violations: readonly Violation[], ruleId: RuleId) => violations.fil
 const reasons = (violations: readonly Violation[]) => ids(violations, 'canonStructure').map((v) => v.params.reason);
 const errors = (violations: readonly Violation[]) => violations.filter((v) => v.severity === 'error');
 
-/** Bars of a whole-level canon at the octave below, one bar apart by two: found by search, no errors. */
-const GOOD = 'G4 E4 E4 C4 B3 A3 B3 C4 D4 C4';
-const goodCanon = (names = GOOD) => build(spec(), line(names), line('C3', 8, 72));
+/** A florid canon at the fifth above, a bar apart, with no errors (the leader is the lower voice). */
+const FIFTH = spec({ interval: 4, delay: 8 });
+const LEADER: [string, number][] = 'C5:2 A4:2 E4:8 G4:2 A4:2 B4:4 G4:4 F4:2 A4:1 G4:1 F4:2 E4:2 F4:2 G4:1 F4:1 E4:8 G4:2 A4:2 G4:4 B4:8 A4:2 G4:2 A4:4 G4:4 C5:8'
+  .split(' ')
+  .map((token) => [token.split(':')[0] as string, Number(token.split(':')[1])]);
+const goodLeader = (): TimedPitch[] => line(LEADER.map(([name]) => name).join(' '), LEADER.map(([, length]) => length));
+const goodCanon = (leader = goodLeader()) => build(FIFTH, leader, line('C5', 8, 72));
+
+/** A leader in minims that ends on a semibreve C4: `names` are the notes before the last bar. */
+const minims = (names: string, last = 'C4'): TimedPitch[] => [...line(names, 4), ...line(last, 8, 4 * names.split(' ').length)];
+const WALK = 'E4 F4 G4 A4 G4 F4 E4 D4 E4 F4 G4 F4 E4 D4 C4 D4 E4 D4';
 
 describe('a canon without mistakes', () => {
-  it('has no errors and passes (level whole, octave below, delay two bars)', () => {
+  it('has no errors and passes (fifth above, one bar apart)', () => {
     const ex = goodCanon();
     const found = checkExercise(ex, 'tonal');
     expect(errors(found)).toEqual([]);
@@ -80,30 +86,22 @@ describe('a canon without mistakes', () => {
     const ex = goodCanon();
     expect(ruleBookFor('modal', ex)).toBeUndefined();
     expect(() => checkExercise(ex)).toThrow(UnsupportedExerciseError);
-    expect(ruleBookFor('tonal', ex)?.prefix?.length).toBeGreaterThan(0);
+    expect(ruleBookFor('tonal', ex)?.rules.length).toBeGreaterThan(0);
   });
 
   it.each([
-    ['florid, minims, octave below', spec({ level: 'florid', delay: 8 }), 'minims'],
-    ['inversion above, axis 5', spec({ inversion: { axis: 5, register: 'above' } }), 'whole'],
-    ['augmentation', spec({ scale: 2, delay: 8 }), 'whole'],
-    ['odd minim delay at level whole', spec({ delay: 12 }), 'whole'],
-  ] as const)('%s: the structure is right', (_name, s, kind) => {
+    ['octave below', spec({ delay: 8 })],
+    ['inversion above, axis 5', spec({ inversion: { axis: 5, register: 'above' } })],
+    ['augmentation', spec({ scale: 2, delay: 8 })],
+    ['half a bar late', spec({ delay: 12 })],
+  ] as const)('%s: the structure is right', (_name, s) => {
     const layout = canonLayout(s);
     if (!layout) throw new Error('no layout');
-    const walk = 'E4 F4 G4 A4 G4 F4 E4 D4 E4 F4 G4 F4 E4 D4 C4 D4 E4 D4 C4 C4'.split(' ');
-    const leader: TimedPitch[] =
-      kind === 'whole'
-        ? line(walk.slice(0, s.bars).join(' '))
-        : [...line(walk.slice(0, 2 * (s.bars - 1)).join(' '), 4), ...line('C4', 8, (s.bars - 1) * 8)];
-    // the follower's own notes: after its canonic part (a half bar first when it ends mid-bar)
+    const leader = minims(WALK);
+    // the follower's own notes: after its canonic part, in minims up to the last bar
     const rest: TimedPitch[] = [];
-    let at = layout.followerEnd;
-    if (at % 8 === 4) {
-      rest.push({ start: at, length: 4, pitch: parsePitch('G3') });
-      at += 4;
-    }
-    for (; at < layout.total; at += 8) rest.push({ start: at, length: 8, pitch: parsePitch('C3') });
+    for (let at = layout.followerEnd; at < layout.total - 8; at += 4) rest.push({ start: at, length: 4, pitch: parsePitch('G3') });
+    rest.push({ start: layout.total - 8, length: 8, pitch: parsePitch('C3') });
     const ex = build(s, leader, rest);
     expect(reasons(checkExercise(ex, 'tonal'))).toEqual([]);
   });
@@ -112,31 +110,29 @@ describe('a canon without mistakes', () => {
 describe('canonStructure', () => {
   it('reports a follower that differs from the exact answer in the step, and nothing else', () => {
     const ex = goodCanon();
-    const follower = ex.voices[1]?.events.map((e) => ({ ...e })) as VoiceEvent[];
+    const follower = ex.voices[0]?.events.map((e) => ({ ...e })) as VoiceEvent[]; // the follower is the upper voice here
     const note = follower[2] as VoiceEvent & { kind: 'note' };
     follower[2] = { ...note, pitch: { ...note.pitch, step: ((note.pitch.step + 1) % 7) as typeof note.pitch.step } };
-    const wrong = canonExercise(spec(), C, ex.voices[0]?.events as VoiceEvent[], follower, SOURCE);
+    const wrong = canonExercise(FIFTH, C, ex.voices[1]?.events as VoiceEvent[], follower, SOURCE);
     const found = checkExercise(wrong, 'tonal');
     expect(reasons(found)).toEqual(['follower']);
     expect(found).toHaveLength(1);
   });
 
   it('reports a rest in the leader', () => {
-    const leader = line(GOOD).filter((_, i) => i !== 3);
-    const ex = build(spec(), leader.slice(0, 3).concat(leader.slice(3)), line('C3', 8, 72));
+    const leader = goodLeader().filter((_, i) => i !== 3);
+    const ex = build(FIFTH, leader, line('C5', 8, 72));
     expect(reasons(checkExercise(ex, 'tonal'))).toContain('leaderRest');
   });
 
-  it('reports a leader that does not follow the level (a minim bar at level whole)', () => {
-    const s = spec();
-    const names = GOOD.split(' ');
-    const leader = [...line(names.slice(0, 3).join(' ')), ...line('E4 E4', 4, 24), ...line(names.slice(4).join(' '), 8, 32)];
-    expect(reasons(checkExercise(build(s, leader, line('C3', 8, 72)), 'tonal'))).toContain('leaderRhythm');
+  it('reports a leader that does not follow the florid patterns (a semibreve before the last bar)', () => {
+    const leader = [...line('C5', 8), ...line('E4', 4, 8), ...goodLeader().filter((n) => n.start >= 12)];
+    expect(reasons(checkExercise(build(FIFTH, leader, line('C5', 8, 72)), 'tonal'))).toContain('leaderRhythm');
   });
 
   it('reports a leader tie that crosses the end of the imitated part', () => {
     // florid, delay one bar: the imitated part of the leader is bars 0-7, that is [0, 64)
-    const s = spec({ level: 'florid', delay: 8 });
+    const s = spec({ delay: 8 });
     expect(canonLayout(s)?.leaderCanonic).toBe(64);
     const minims = Array.from({ length: 15 }, (_, i) => (i % 2 === 0 ? 'E4' : 'D4')).join(' ');
     const leader = [...line(minims, 4), { start: 60, length: 8, pitch: parsePitch('D4') }, ...line('E4', 4, 68), ...line('C4', 8, 72)];
@@ -145,7 +141,7 @@ describe('canonStructure', () => {
   });
 
   it('reports a leader quaver in a diminution before deriving anything', () => {
-    const s = spec({ level: 'florid', scale: 0.5, delay: 40, interval: 0 });
+    const s = spec({ scale: 0.5, delay: 40, interval: 0 });
     const layout = canonLayout(s);
     expect(layout?.leaderCanonic).toBe(64);
     const bar = (text: string, lengths: number[], from: number) => line(text, lengths, from);
@@ -165,22 +161,20 @@ describe('canonStructure', () => {
     const s = spec({ transposition: 'real', interval: 1, delay: 16 });
     const layout = canonLayout(s);
     if (!layout) throw new Error('no layout');
-    const leader = line('E#4 D4 E4 F4 G4 F4 E4 D4 C4 C4');
+    const leader = minims('E#4 D4 E4 F4 G4 F4 E4 D4 C4 D4 E4 D4 C4 D4 E4 F4 E4 D4');
     const leaderEvents = toEvents(leader, 0, layout.total);
     const ex = canonExercise(s, C, leaderEvents, toEvents(line('C3', 8, 72), 0, 80), SOURCE);
     expect(reasons(checkExercise(ex, 'tonal'))).toContain('unrepresentable');
   });
 
-  it('reports free bars of the follower that are not semibreves (level whole)', () => {
-    const s = spec();
-    const free = line('C3 C3', 4, 72);
-    const ex = build(s, line(GOOD), free);
+  it('reports a last bar of the follower that is not a semibreve', () => {
+    const ex = build(FIFTH, goodLeader(), line('C5 C5', 4, 72));
     expect(reasons(checkExercise(ex, 'tonal'))).toContain('freeRhythm');
   });
 });
 
 describe('canonDissonance and the rules of two moving voices', () => {
-  const florid = spec({ level: 'florid', delay: 4 });
+  const florid = spec({ delay: 4 });
   /** Two voices, the first the upper one (the follower is above only when the interval is positive). */
   const pair = (upper: string, upperLengths: number[], lower: string, lowerLengths: number[], tieUpper: number[] = [], s: CanonSpec = florid): Exercise => {
     const make = (text: string, lengths: number[], ties: number[]): VoiceEvent[] =>
@@ -229,7 +223,7 @@ describe('canonDissonance and the rules of two moving voices', () => {
     const crossing = found(ex, 'voiceCrossing');
     expect(crossing).toHaveLength(1);
     expect(crossing[0]?.severity).toBe('suggestion');
-    const unison = canonExercise(spec({ interval: 0, level: 'florid' }), C, ex.voices[0]?.events as VoiceEvent[], ex.voices[1]?.events as VoiceEvent[], SOURCE);
+    const unison = canonExercise(spec({ interval: 0 }), C, ex.voices[0]?.events as VoiceEvent[], ex.voices[1]?.events as VoiceEvent[], SOURCE);
     expect(found(unison, 'voiceCrossing')[0]?.severity).toBe('remark');
   });
 
@@ -241,7 +235,7 @@ describe('canonDissonance and the rules of two moving voices', () => {
 
 describe('the melodic rules and the echoes', () => {
   it('a leader mistake is reported once, with the leader and the follower notes', () => {
-    const ex = goodCanon('G4 E4 C4 B4 G4 E4 D4 C4 D4 C4');
+    const ex = build(spec({ delay: 16 }), minims('G4 A4 G4 E4 C4 B4 G4 E4 D4 C4 D4 E4 D4 C4 D4 E4 D4 B3'), line('C3', 8, 72));
     const leaps = ids(checkExercise(ex, 'tonal'), 'forbiddenLeap');
     expect(leaps).toHaveLength(1);
     expect(new Set(leaps[0]?.notes.map((n) => n.voiceIndex))).toEqual(new Set([0, 1]));
@@ -251,7 +245,7 @@ describe('the melodic rules and the echoes', () => {
   it('an interval changed by the tonal answer is a finding of the follower alone', () => {
     // a fourth above, tonal: F -> B (an augmented fourth), so the fifth F-C of the leader becomes the diminished B-F
     const s = spec({ interval: 3, delay: 8, bars: 8 });
-    const ex = build(s, line('C4 F4 C5 A4 G4 E4 D4 C4'), line('C4', 8, 56));
+    const ex = build(s, minims('C4 D4 E4 F4 C5 B4 A4 G4 A4 G4 F4 E4 D4 D4'), line('C4', 8, 56));
     const leaps = ids(checkExercise(ex, 'tonal'), 'forbiddenLeap');
     expect(leaps.length).toBeGreaterThan(0);
     expect(leaps.every((v) => v.notes.every((n) => n.voiceIndex === 0))).toBe(true);
@@ -260,17 +254,18 @@ describe('the melodic rules and the echoes', () => {
 
 describe('what a canon adds', () => {
   it('the leader starts on the first, third or fifth degree', () => {
-    expect(ids(checkExercise(goodCanon('D4 E4 E4 C4 B3 A3 B3 C4 D4 C4'), 'tonal'), 'canonLeaderStart')).toHaveLength(1);
+    const wrongStart = goodLeader().map((n, i) => (i === 0 ? { ...n, pitch: parsePitch('D5') } : n));
+    expect(ids(checkExercise(goodCanon(wrongStart), 'tonal'), 'canonLeaderStart')).toHaveLength(1);
     expect(ids(checkExercise(goodCanon(), 'tonal'), 'canonLeaderStart')).toEqual([]);
   });
 
   it('an accidental changed on the follower is a remark (no score change) and the structure still holds', () => {
     const ex = goodCanon();
-    const follower = ex.voices[1]?.events.map((e) => ({ ...e })) as VoiceEvent[];
+    const follower = ex.voices[0]?.events.map((e) => ({ ...e })) as VoiceEvent[]; // the follower is the upper voice here
     const index = follower.findIndex((e) => e.kind === 'note');
     const note = follower[index] as VoiceEvent & { kind: 'note' };
     follower[index] = { ...note, pitch: { ...note.pitch, alter: 1 } };
-    const altered = canonExercise(spec(), C, ex.voices[0]?.events as VoiceEvent[], follower, SOURCE);
+    const altered = canonExercise(FIFTH, C, ex.voices[1]?.events as VoiceEvent[], follower, SOURCE);
     const found = checkExercise(altered, 'tonal');
     expect(reasons(found)).toEqual([]);
     const remarks = ids(found, 'canonAlteration');

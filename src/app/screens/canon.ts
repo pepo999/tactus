@@ -46,7 +46,7 @@ import {
   type CanonEditorState,
   type CanonVoice,
 } from '../editor/canon';
-import { applyChoice, DEFAULT_CANON_SPEC, DEFAULT_CANON3_SPEC, DEFAULT_CANON4_SPEC, offeredValues, valueOf, type ChoiceField, type ChoiceValue } from '../editor/canonChoices';
+import { applyChoice, DEFAULT_CANON_SPEC, DEFAULT_CANON3_SPEC, DEFAULT_CANON4_SPEC, offeredValues, typeOf, valueOf, type CanonType, type ChoiceField, type ChoiceValue } from '../editor/canonChoices';
 import { locateCell } from '../editor/hit';
 import { canRedo, canUndo, emptyHistory, record, redo, undo, type History } from '../editor/history';
 import { unitsOfCell } from '../editor/model';
@@ -68,7 +68,7 @@ const PREVIEW_SECONDS = 0.7;
 type Scale = 'major' | 'minor';
 const modeOf = (scale: Scale) => (scale === 'major' ? 'ionian' : 'aeolian');
 const randomSeed = (): number => Math.floor(Math.random() * 1_000_000);
-/** The keys the generator was measured in (C major, A minor, G major, D minor): the screen starts in one of them. */
+/** A new canon starts in one of these: C major, A minor, G major, D minor. */
 const START_KEYS: readonly Tonality[] = [key({ step: 0, alter: 0 }, 'major'), key({ step: 5, alter: 0 }, 'minor'), key({ step: 4, alter: 0 }, 'major'), key({ step: 1, alter: 0 }, 'minor')];
 const option = (value: string, label: string): HTMLOptionElement => h('option', { value }, label);
 
@@ -79,7 +79,6 @@ function tonicName(tonic: PitchClass): string {
 /** "after 1½ bars": the delay (in eighths of a bar of eight) as words. */
 export function delayLabel(eighths: number): string {
   const bars = Math.floor(eighths / 8);
-  if (eighths === 0) return it.canon.delayNone;
   const half = eighths % 8 === 4;
   const text = it.canon;
   if (bars === 0) return text.delayHalf;
@@ -271,19 +270,17 @@ export const canonScreenWith = (voices: number): Screen => (context) => {
       icon(VALUE_ICONS[units]),
     ),
   );
-  const valueRow = h('div', { class: 'values', hidden: '', role: 'group', 'aria-label': it.exercise.value }, ...valueButtons);
+  const valueRow = h('div', { class: 'values', role: 'group', 'aria-label': it.exercise.value }, ...valueButtons);
 
   function updateControls(): void {
     const bar = toolbarFor(state, selected);
     const note = selectedNote();
     for (const button of [up, down]) button.disabled = !bar.pitch;
     for (const button of [sharp, natural, flat]) button.disabled = !bar.accidental || !note;
-    tieButton.hidden = state.spec.level !== 'florid';
     tieButton.disabled = !bar.tie;
     clearButton.disabled = !bar.clear;
     undoButton.disabled = !canUndo(history);
     redoButton.disabled = !canRedo(history);
-    valueRow.hidden = state.spec.level !== 'florid';
     ([8, 4, 2, 1] as const).forEach((units, index) => {
       const button = valueButtons[index] as HTMLButtonElement;
       button.classList.toggle('active', noteValue === units);
@@ -379,8 +376,8 @@ export const canonScreenWith = (voices: number): Screen => (context) => {
       const content = cellAt(state, ref)?.content;
       selected = ref;
       const samePitch = content?.kind === 'note' && content.pitch.octave * 7 + content.pitch.step === hit.diatonic;
-      // a tap on a note or a rest only selects it (the florid level: change it with the buttons); the follower's canonic notes are not written by tapping
-      if (!isWritable(state, ref) || samePitch || (state.spec.level === 'florid' && content !== undefined && content.kind !== 'empty')) {
+      // a tap on a note or a rest only selects it (change it with the buttons); the follower's canonic notes are not written by tapping
+      if (!isWritable(state, ref) || samePitch || (content !== undefined && content.kind !== 'empty')) {
         updateOverlay();
         updateControls();
         previewSelected();
@@ -411,22 +408,20 @@ export const canonScreenWith = (voices: number): Screen => (context) => {
   function choiceLabel(field: ChoiceField, value: ChoiceValue): string {
     const text = it.canon;
     switch (field) {
-      case 'level': return text.levels[value as 'whole' | 'florid'];
-      case 'place': return state.spec.inversion ? text.registers[value as 'above' | 'below'] : intervalLabel(Number(value));
-      case 'axis': return text.axes[value as 0 | 1 | 3 | 5];
+      case 'type': return text.types[value as CanonType];
       case 'transposition': return text.transpositions[value as 'tonal' | 'real'];
-      case 'retrograde': return text.retrogrades[value as 0 | 1];
-      case 'scale': return text.scales[value as 1 | 2 | 0.5];
-      case 'delay': return delayLabel(Number(value));
-      case 'bars': return String(value);
-      case 'coda': return text.codaBars[value as 1 | 2 | 3 | 4];
-      case 'voices': return text.voiceCounts[value as 2 | 3 | 4];
-      case 'place2': return state.spec.more?.[0]?.inversion ? text.registers[value as 'above' | 'below'] : intervalLabel(Number(value));
-      case 'delay2': return delayLabel(Number(value));
+      case 'axis':
       case 'axis2':
       case 'axis3': return text.axes[value as 0 | 1 | 3 | 5];
-      case 'place3': return state.spec.more?.[1]?.inversion ? text.registers[value as 'above' | 'below'] : intervalLabel(Number(value));
+      case 'delay':
+      case 'delay2':
       case 'delay3': return delayLabel(Number(value));
+      case 'bars': return String(value);
+      case 'coda': return text.codaBars[value as 1 | 2 | 3 | 4];
+      // an interval, or for an inversion the side of the leader it answers on
+      case 'place':
+      case 'place2':
+      case 'place3': return typeof value === 'string' ? text.registers[value as 'above' | 'below'] : intervalLabel(value);
     }
   }
 
@@ -434,7 +429,7 @@ export const canonScreenWith = (voices: number): Screen => (context) => {
     const select = h('select', {
       onchange: () => {
         const raw = select.value;
-        const value: ChoiceValue = ['level', 'transposition'].includes(field) || (field === 'place' && state.spec.inversion) || (field === 'place2' && state.spec.more?.[0]?.inversion) || (field === 'place3' && state.spec.more?.[1]?.inversion) ? raw : Number(raw);
+        const value: ChoiceValue = typeof valueOf(state.spec, field) === 'string' ? raw : Number(raw);
         const spec = applyChoice(state.spec, field, value);
         const changed = spec ? setSpec(state, { ...spec, inversion: spec.inversion, more: spec.more }) : undefined;
         if (!changed) say(it.canon.noLayout);
@@ -476,19 +471,20 @@ export const canonScreenWith = (voices: number): Screen => (context) => {
       select.replaceChildren(...values.map((value) => option(String(value), choiceLabel(field, value))));
       select.value = String(current);
     }
-    const three = state.more.length > 0;
-    placeLabel.textContent = state.spec.inversion ? it.canon.register : three ? it.canon.placeFirst : it.canon.place;
-    delayLabelEl.textContent = three ? it.canon.delayFirst : it.canon.delay;
-    // with three voices only straight answers on whole bars are offered, and the second answer has its own two selects
-    for (const field of ['level', 'transposition', 'retrograde', 'scale'] as const) (fieldSelects.get(field)?.closest('label') as HTMLElement).hidden = three;
-    // with more voices every follower may be an inversion of the leader
-    axisLabel.textContent = three ? it.canon.axisFirst : it.canon.axis;
+    const type = typeOf(state.spec);
+    const several = state.more.length > 0;
+    const shown = (field: ChoiceField, visible: boolean): void => {
+      (fieldSelects.get(field)?.closest('label') as HTMLElement).hidden = !visible;
+    };
+    placeLabel.textContent = state.spec.inversion ? it.canon.register : several ? it.canon.placeFirst : it.canon.place;
+    delayLabelEl.textContent = several ? it.canon.delayFirst : it.canon.delay;
+    axisLabel.textContent = several ? it.canon.axisFirst : it.canon.axis;
     place2Label.textContent = state.spec.more?.[0]?.inversion ? it.canon.register2 : it.canon.place2;
     place3Label.textContent = state.spec.more?.[1]?.inversion ? it.canon.register3 : it.canon.place3;
-    (fieldSelects.get('axis2')?.closest('label') as HTMLElement).hidden = !three;
-    (fieldSelects.get('axis3')?.closest('label') as HTMLElement).hidden = state.more.length < 2;
-    for (const field of ['place2', 'delay2'] as const) (fieldSelects.get(field)?.closest('label') as HTMLElement).hidden = !three;
-    for (const field of ['place3', 'delay3'] as const) (fieldSelects.get(field)?.closest('label') as HTMLElement).hidden = state.more.length < 2;
+    // the axis belongs to inversions; with more voices every answer may be one, and has its own selects
+    shown('axis', several || type === 'contrary');
+    for (const field of ['place2', 'axis2', 'delay2'] as const) shown(field, several);
+    for (const field of ['place3', 'axis3', 'delay3'] as const) shown(field, state.more.length > 1);
     const { scale, tonic } = tonalityOf();
     scaleSelect.value = scale;
     const tonics = tonicsFor(modeOf(scale));
@@ -500,13 +496,10 @@ export const canonScreenWith = (voices: number): Screen => (context) => {
     'details',
     { class: 'card' },
     h('summary', {}, it.canon.setup),
-    row(it.canon.voices, choiceSelect('voices')),
-    row(it.canon.level, choiceSelect('level')),
+    row(it.canon.type, choiceSelect('type')),
     row(placeLabel, choiceSelect('place')),
     row(it.canon.transposition, choiceSelect('transposition')),
     row(axisLabel, choiceSelect('axis')),
-    row(it.canon.retrograde, choiceSelect('retrograde')),
-    row(it.canon.scale, choiceSelect('scale')),
     row(delayLabelEl, choiceSelect('delay')),
     row(place2Label, choiceSelect('place2')),
     row(it.canon.axis2, choiceSelect('axis2')),

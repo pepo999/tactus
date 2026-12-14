@@ -1,5 +1,5 @@
 /**
- * The melodic rules of a canon: each voice is judged by the line rules of its level, and a finding of the follower that is
+ * The melodic rules of a canon: each voice is judged by the line rules of florid counterpoint, and a finding of the follower that is
  * the image of a finding of the leader is reported once, with both places marked (the follower repeats the leader, so a
  * leader's mistake would be counted twice).
  */
@@ -12,10 +12,9 @@ import {
   tonalForbiddenLeap,
   tonalLeapNotRecovered,
   tonalLeapsInRow,
-  tonalMultipleClimax,
   tonalNonDiatonicLine,
 } from '../tonal/species1';
-import type { CanonLevel, Exercise } from '../../core';
+import type { Exercise } from '../../core';
 import type { NoteRef, Rule, Violation } from '../types';
 import { eventStarts } from './clock';
 import { canonContext, type CanonContext, type FollowerContext } from './structure';
@@ -26,10 +25,7 @@ const canonForbiddenLeap: Rule = (exercise) =>
 
 const COMMON: readonly Rule[] = [canonForbiddenLeap, tonalNonDiatonicLine, tonalLeapNotRecovered, tonalConsecutiveLeaps, tonalLeapsInRow, duboisRepeatedNote, compoundOutline];
 /** Judged on the whole line only. */
-const WHOLE_LINE: readonly Rule[] = [augmentedOutline, lineRange];
-
-/** The line rules of the level whole (first species lines). */
-export const canonWholeLineRules: readonly Rule[] = [...COMMON, ...WHOLE_LINE, tonalMultipleClimax];
+const LINE: readonly Rule[] = [augmentedOutline, lineRange];
 
 /** Notes written by the user: the whole leader, and the follower after its canonic part. */
 function userWritten(exercise: Exercise, context: CanonContext): (voiceIndex: number, eventIndex: number) => boolean {
@@ -40,11 +36,11 @@ function userWritten(exercise: Exercise, context: CanonContext): (voiceIndex: nu
   };
 }
 
-function floridLineRules(exercise: Exercise, context: CanonContext): readonly Rule[] {
+function lineRules(exercise: Exercise, context: CanonContext): readonly Rule[] {
   const written = userWritten(exercise, context);
   return [
     ...COMMON,
-    ...WHOLE_LINE,
+    ...LINE,
     tonalMultipleClimax3,
     eighthMotionFor(written),
     limpingCrotchetsFor(written),
@@ -92,32 +88,10 @@ function withoutDerivedAccidentals(findings: readonly Violation[], context: Cano
   });
 }
 
-/** Every melodic rule of the level, on both voices, with the echoes merged. */
+/** Every melodic rule, on all voices, with the echoes merged. */
 export const canonLines: Rule = (exercise) => {
   const context = canonContext(exercise);
   if (!context) return [];
-  const rules = context.spec.level === 'whole' ? canonWholeLineRules : floridLineRules(exercise, context);
-  const found = withoutDerivedAccidentals(rules.flatMap((rule) => rule(exercise)), context);
+  const found = withoutDerivedAccidentals(lineRules(exercise, context).flatMap((rule) => rule(exercise)), context);
   return mergeEchoes(found, context);
 };
-
-/**
- * The line rules of a beginning, for the generator: the same rule functions, without the structure (a prefix is not a whole
- * canon) and without the ones a later note can still change (the high point). `written` marks the notes the search writes,
- * `derived` the follower's canonic notes (their accidentals come from the leader and are not judged).
- */
-export function canonPrefixLines(
-  level: CanonLevel,
-  written: (voiceIndex: number, eventIndex: number) => boolean,
-  derived: (voiceIndex: number, eventIndex: number) => boolean,
-): Rule {
-  const rules: readonly Rule[] = level === 'whole' ? COMMON : [...COMMON, eighthMotionFor(written), limpingCrotchetsFor(written)];
-  return (exercise) =>
-    rules
-      .flatMap((rule) => rule(exercise))
-      .filter((finding) => {
-        if (finding.ruleId !== 'tonalNonDiatonic' && finding.ruleId !== 'minorAlterations') return true;
-        const refs = finding.notes.filter((n) => derived(n.voiceIndex, n.eventIndex));
-        return refs.length === 0;
-      });
-}

@@ -126,7 +126,23 @@ export function createEditor(cantus: Exercise, species: Species, where: Counterp
   };
   const trackIn = (kind: Species): Track =>
     Array.from({ length: barCount }, (_, bar) => (cantus.metre ? cellsOf([slotUnits(bar)]) : cellsOf(defaultPattern(kind, bar, barCount))));
-  return { species, active, voices, cantusVoice, cantus, tracks: written.map((voice) => trackIn(voice === active ? species : 1)), ...(keepRegister ? { keepRegister } : {}), ...(style === 'tonal' ? { style } : {}), ...(ornaments ? { ornaments } : {}) };
+  const state: EditorState = { species, active, voices, cantusVoice, cantus, tracks: written.map((voice) => trackIn(voice === active ? species : 1)), ...(keepRegister ? { keepRegister } : {}), ...(style === 'tonal' ? { style } : {}), ...(ornaments ? { ornaments } : {}) };
+  return withFixedRest(state);
+}
+
+/**
+ * In the tonal setting the second, third and fourth species must open with a rest (Dubois): it is part of the exercise, on the sheet
+ * from the start, and nothing the user does can change it.
+ */
+export function isFixedRest(state: EditorState, ref: CellRef): boolean {
+  const species = speciesOfVoice(state, ref.voice);
+  return state.style === 'tonal' && ref.bar === 0 && ref.cell === 0 && species >= 2 && species <= 4;
+}
+
+/** The exercise with its fixed opening rest, if it has one (also for a saved exercise that had something else there). */
+export function withFixedRest(state: EditorState): EditorState {
+  const ref: CellRef = { voice: state.active, bar: 0, cell: 0 };
+  return isFixedRest(state, ref) ? putContent(state, ref, { kind: 'rest' }) : state;
 }
 
 /** The species a voice being written is in: the species of the exercise for the active voice, the first for the others. */
@@ -198,7 +214,12 @@ function replaceTrack(state: EditorState, ref: CellRef, change: (track: Track) =
   return { ...state, tracks: state.tracks.map((track, i) => (i === index ? change(track) : track)) };
 }
 
+/** Every edit of a cell goes through here: the fixed rest stays as it is. */
 function replaceCell(state: EditorState, ref: CellRef, content: CellContent): EditorState {
+  return isFixedRest(state, ref) ? state : putContent(state, ref, content);
+}
+
+function putContent(state: EditorState, ref: CellRef, content: CellContent): EditorState {
   return replaceTrack(state, ref, (track) =>
     track.map((cells, bar) =>
       bar === ref.bar ? cells.map((cell, index) => (index === ref.cell ? { ...cell, content } : cell)) : cells,
@@ -280,7 +301,7 @@ export function setAccidental(state: EditorState, ref: CellRef, choice: Accident
 /** Only the very first cell may be a rest (a minim or crotchet rest), and not in first species. */
 export function canRest(state: EditorState, ref: CellRef): boolean {
   const cell = cellAt(state, ref);
-  if (!cell || speciesAt(state, ref) === 1 || ref.bar !== 0 || ref.cell !== 0) return false;
+  if (!cell || isFixedRest(state, ref) || speciesAt(state, ref) === 1 || ref.bar !== 0 || ref.cell !== 0) return false;
   if (speciesAt(state, ref) === 5) return REST_UNITS.some((units) => rewrite(state, ref, units, { kind: 'rest' }) !== undefined);
   return cell.duration.numerator * 8 / cell.duration.denominator <= 4;
 }
@@ -597,8 +618,12 @@ export function isComplete(state: EditorState): boolean {
   return counterpointVoices(state).every((voice) => flat(state, voice).every(({ cell }) => cell.content.kind !== 'empty'));
 }
 
+/** The cells the user has filled (the fixed rest is not one of them). */
 export function filledCount(state: EditorState): number {
-  return counterpointVoices(state).reduce((sum, voice) => sum + flat(state, voice).filter(({ cell }) => cell.content.kind !== 'empty').length, 0);
+  return counterpointVoices(state).reduce(
+    (sum, voice) => sum + flat(state, voice).filter(({ ref, cell }) => cell.content.kind !== 'empty' && !isFixedRest(state, ref)).length,
+    0,
+  );
 }
 
 function eventOf(cell: Cell, emptyAsRest: boolean): VoiceEvent | undefined {

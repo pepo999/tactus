@@ -9,7 +9,6 @@ import {
   invertedDegree,
   leaderNotes,
   mapTime,
-  retrogradeTime,
   toEvents,
   transposeReal,
   transposeTonal,
@@ -26,10 +25,8 @@ const A_MINOR = key(parsePitchClass('A'), 'minor');
 const SOURCE = { kind: 'generated', seed: 1 } as const;
 
 const spec = (changes: Partial<CanonSpec> = {}): CanonSpec => ({
-  level: 'whole',
   interval: 4,
   transposition: 'tonal',
-  retrograde: false,
   scale: 1,
   delay: 8,
   bars: 10,
@@ -72,16 +69,10 @@ describe('canonLayout', () => {
     expect(canonLayout(spec({ delay: 6 }))).toBeUndefined();
     expect(canonLayout(spec({ delay: 0 }))).toBeUndefined();
     expect(canonLayout(spec({ bars: 7 }))).toBeUndefined();
-    expect(canonLayout(spec({ delay: 0, retrograde: true }))).toBeDefined();
   });
 
-  it('an odd number of minims at level whole ends the follower mid-bar', () => {
-    const layout = canonLayout(spec({ delay: 12 }));
-    expect(layout).toEqual({ total: 80, leaderCanonic: 56, followerStart: 12, followerEnd: 68, codaStart: 72 });
-  });
-
-  it('florid canonic parts end on a minim', () => {
-    expect(canonLayout(spec({ level: 'florid', delay: 4 }))?.leaderCanonic).toBe(68);
+  it('the canonic parts end on a minim', () => {
+    expect(canonLayout(spec({ delay: 4 }))?.leaderCanonic).toBe(68);
   });
 });
 
@@ -90,17 +81,11 @@ describe('time maps', () => {
   const layout = canonLayout(straight)!;
 
   it('straight, augmented and diminished', () => {
-    expect(mapTime(straight, layout, 16, 8)).toEqual({ start: 24, length: 8 });
+    expect(mapTime(straight, 16, 8)).toEqual({ start: 24, length: 8 });
     const aug = spec({ scale: 2 });
-    expect(mapTime(aug, canonLayout(aug)!, 16, 8)).toEqual({ start: 40, length: 16 });
+    expect(mapTime(aug, 16, 8)).toEqual({ start: 40, length: 16 });
     const dim = spec({ scale: 0.5, delay: 36 });
-    expect(mapTime(dim, canonLayout(dim)!, 16, 8)).toEqual({ start: 44, length: 4 });
-  });
-
-  it('retrograde mirrors the canonic part', () => {
-    expect(retrogradeTime(0, 8, 64)).toBe(56);
-    const retro = spec({ retrograde: true });
-    expect(mapTime(retro, canonLayout(retro)!, 8, 16)).toEqual({ start: 8 + 40, length: 16 });
+    expect(mapTime(dim, 16, 8)).toEqual({ start: 44, length: 4 });
   });
 
   it('leaderNotes merges ties and keeps only the canonic part', () => {
@@ -145,7 +130,6 @@ describe('canonKind and voices', () => {
     expect(canonKind(spec({ inversion: { axis: 5, register: 'above' } }))).toBe('inversion');
     expect(canonKind(spec({ scale: 2 }))).toBe('augmentation');
     expect(canonKind(spec({ scale: 0.5, delay: 36 }))).toBe('diminution');
-    expect(canonKind(spec({ retrograde: true, scale: 2, inversion: { axis: 1, register: 'below' } }))).toBe('retrograde');
   });
 
   it('the higher voice is first', () => {
@@ -161,8 +145,8 @@ describe('exercise with a canon', () => {
   it('needs two counterpoint voices of the right species and no cantus firmus', () => {
     expect(canonExercise(spec(), C_MAJOR, events, events, SOURCE).canon).toBeDefined();
     expect(() => exercise({ tonality: C_MAJOR, voices: [counterpoint(1, events), cantusFirmus(events)], source: SOURCE, canon: spec() })).toThrow(RangeError);
-    expect(() => exercise({ tonality: C_MAJOR, voices: [counterpoint(5, events), counterpoint(5, events)], source: SOURCE, canon: spec() })).toThrow(RangeError);
-    expect(() => exercise({ tonality: C_MAJOR, voices: [counterpoint(1, events), counterpoint(1, events), counterpoint(1, events)], source: SOURCE, canon: spec() })).toThrow(RangeError);
+    expect(() => exercise({ tonality: C_MAJOR, voices: [counterpoint(1, events), counterpoint(1, events)], source: SOURCE, canon: spec() })).toThrow(RangeError);
+    expect(() => exercise({ tonality: C_MAJOR, voices: [counterpoint(5, events), counterpoint(5, events), counterpoint(5, events)], source: SOURCE, canon: spec() })).toThrow(RangeError);
   });
 
   it('without a canon it still needs one cantus firmus', () => {
@@ -282,18 +266,7 @@ describe('inversion', () => {
   });
 });
 
-describe('time order and sources', () => {
-  it('retrograde reverses the notes and keeps their source', () => {
-    const s = spec({ retrograde: true, delay: 0, interval: 0 });
-    const layout = canonLayout(s)!;
-    const leader = timed('C4 D4 E4');
-    const result = deriveFollower(leader, s, C_MAJOR, layout);
-    expect(result.ok).toBe(true);
-    if (!result.ok) return;
-    expect(result.notes.map((n) => n.source)).toEqual([2, 1, 0]);
-    expect(result.notes.map((n) => n.start)).toEqual([layout.leaderCanonic - 24, layout.leaderCanonic - 16, layout.leaderCanonic - 8]);
-  });
-
+describe('sources', () => {
   it('transposeTonal drops the minor inflection', () => {
     expect(formatPitch(transposeTonal(parsePitch('G#4'), 0, A_MINOR)!)).toBe('G4');
   });

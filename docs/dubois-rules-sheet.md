@@ -75,13 +75,26 @@ Regular (exact intervals) or irregular (diatonic) answers, at any interval; by c
 diminution; finite canon with a coda. The style is the freer one of his double-choir counterpoint, so in the canon the line may
 use a major sixth (S) and may repeat figures (sequences).
 
+In the app the canon is florid only: the semibreve level and the whole-piece crab canon are gone. Retrograde by bar or phrase
+and counter-time are not built yet (`dubois-canon-design.md`).
+
 ## Cantus firmus
 Dubois gives a list of given melodies, no rules for writing one. The cantus rules keep the earlier ones, except that the major
 sixth is now forbidden in the melody, as everywhere.
 
+## The chords of a bar (species 3 and florid)
+| Rule | Where | Class |
+|---|---|---|
+| The first bar holds one chord | general rule 20, p. 7 | E |
+| Two chords in a bar of four crotchets take two crotchets each | third species, p. 14 | E |
+| The penultimate bar of four crotchets holds one chord | third species, p. 14 (not second species, whose cadences move from a fifth to a sixth) | E |
+
+Which notes make the chords (decided by Claude, to review): the held notes; in the moving voice the note on the first beat and
+every consonant note reached or left by a leap. Notes moved through by step are ambiguous and are never counted, so the rule
+only speaks when two chords are certain. A chord is any triad of the key, told by the note names.
+
 ## Not implemented (decided by Claude, to review)
-Modulation to related keys (the app stays in one key); seventh chords and their preparation; "two chords in a bar, never in the
-first one"; "the penultimate bar holds one chord"; the unresolved seventh tied with the bass (p. 20, 7 bis); the mixtures of
+Modulation to related keys (the app stays in one key); seventh chords and their preparation; the unresolved seventh tied with the bass (p. 20, 7 bis); the mixtures of
 species, five to eight voices and double choir; the infinite canon.
 
 ## Differences from Salzer & Schachter

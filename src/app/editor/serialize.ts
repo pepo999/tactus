@@ -20,7 +20,7 @@ import {
   type Tonality,
   type VoiceEvent,
 } from '../../core';
-import { counterpointVoices, createEditor, notationEvents, playbackVoices, toExercise, type Cell, type CellContent, type EditorState } from './model';
+import { counterpointVoices, createEditor, notationEvents, playbackVoices, toExercise, withFixedRest, type Cell, type CellContent, type EditorState } from './model';
 
 export const FORMAT_VERSION = 1;
 
@@ -194,7 +194,7 @@ export function parseEditorState(data: unknown): EditorState | undefined {
         );
       }
     }
-    const state: EditorState = { ...template, tracks };
+    const state = withFixedRest({ ...template, tracks });
     // the pure functions the screen uses must all work on it
     for (let voice = 0; voice < voices; voice++) if (voice !== cantusVoice) notationEvents(state, voice);
     playbackVoices(state, true);

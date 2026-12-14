@@ -300,6 +300,92 @@ export const duboisRepeatedNote: Rule = (exercise) =>
       .map((run) => violation('repeatedNote', 'error', run.map((n) => n.ref), { tonal: 1, count: run.length }));
   });
 
+// ---------------------------------------------------------------- the chords of a bar
+
+/** A note in its bar: where it starts (in semibreves from the start of the piece) and whether it is held from the bar before. */
+interface Sounding {
+  readonly ref: NoteRef;
+  readonly pitch: Pitch;
+  readonly start: number;
+  readonly tiedIn: boolean;
+}
+
+/** The notes of every voice that sound in each bar. */
+function barsOf(exercise: Exercise): Sounding[][][] {
+  const bars: Sounding[][][] = [];
+  exercise.voices.forEach((voice, voiceIndex) => {
+    let start = 0;
+    voice.events.forEach((event, eventIndex) => {
+      if (event.kind === 'note') {
+        const before = voice.events[eventIndex - 1];
+        const tiedIn = before?.kind === 'note' && before.tiedToNext;
+        const bar = (bars[barOf(start)] ??= exercise.voices.map(() => []));
+        bar[voiceIndex]!.push({ ref: { voiceIndex, eventIndex }, pitch: event.pitch, start, tiedIn });
+      }
+      start += event.duration.numerator / event.duration.denominator;
+    });
+  });
+  return bars;
+}
+
+/** Whether one triad of the key (by the names of the notes) holds all these notes. */
+const oneChord = (notes: readonly Sounding[]): boolean =>
+  [0, 1, 2, 3, 4, 5, 6].some((root) => notes.every((n) => (n.pitch.step - root + 7) % 7 === 0 || (n.pitch.step - root + 7) % 7 === 2 || (n.pitch.step - root + 7) % 7 === 4));
+
+/**
+ * The notes of a bar that certainly belong to a chord. A voice with one note in the bar holds it. In a moving voice: the note
+ * struck on the first beat, and every consonant note reached or left by a leap. A passing or neighbour note is never counted,
+ * nor a tied-over note (it may be a suspension), nor the note that only decorates one.
+ */
+function chordNotes(exercise: Exercise, bar: readonly (readonly Sounding[])[]): Sounding[] {
+  const lowest = exercise.voices.length - 1;
+  const held = bar.flatMap((notes) => (notes.length === 1 && !notes[0]!.tiedIn && onDownbeat(notes[0]!.start) ? [notes[0]!] : []));
+  return bar.flatMap((notes) => {
+    if (notes.length < 2) return notes.filter((n) => !n.tiedIn && onDownbeat(n.start));
+    const events = exercise.voices[notes[0]!.ref.voiceIndex]!.events;
+    return notes.filter((n, i) => {
+      if (n.tiedIn || (i === 1 && notes[0]!.tiedIn)) return false;
+      const clashes = (other: Sounding) => {
+        const interval = intervalBetween(n.pitch, other.pitch);
+        const upperFourth = interval.number % 7 === 4 && n.ref.voiceIndex !== lowest && other.ref.voiceIndex !== lowest;
+        return !isConsonance(interval) && !upperFourth;
+      };
+      if (held.some(clashes)) return false;
+      if (i === 0) return onDownbeat(n.start);
+      const leapt = (index: number) => {
+        const other = events[index];
+        return other?.kind === 'note' && intervalBetween(other.pitch, n.pitch).number > 2;
+      };
+      return leapt(n.ref.eventIndex - 1) || leapt(n.ref.eventIndex + 1);
+    });
+  });
+}
+
+/**
+ * The chords a bar may hold: one in the first bar; two, two crotchets each, in a bar of four crotchets; one again when the
+ * penultimate bar is made of four crotchets.
+ */
+export const chordsInBar: Rule = (exercise) => {
+  const bars = barsOf(exercise);
+  // the penultimate bar is known only once the piece is closed: every voice holds one semibreve in its last bar
+  const last = bars.length - 1;
+  const closed = bars[last]?.every((notes) => notes.length === 1 && length(exercise, notes[0]!.ref) === 1);
+  const penultimate = closed ? last - 1 : -1;
+  return bars.flatMap((bar, index): Violation[] => {
+    if (!bar) return [];
+    const real = chordNotes(exercise, bar);
+    // held notes that are no chord by themselves are for the other rules to report
+    if (oneChord(real) || !oneChord(bar.flatMap((notes) => (notes.length === 1 && !notes[0]!.tiedIn ? notes : [])))) return [];
+    const flag = (reason: 'first' | 'penultimate' | 'split') => [violation('chordsInBar', 'error', real.map((n) => n.ref), { reason })];
+    if (index === 0) return flag('first');
+    const crotchets = bar.find((notes) => notes.length === 4);
+    if (!crotchets) return [];
+    if (index === penultimate) return flag('penultimate');
+    const half = (second: boolean) => real.filter((n) => bar[n.ref.voiceIndex]!.length === 1 || (n.start - index >= 0.5 - 1e-9) === second);
+    return oneChord(half(false)) && oneChord(half(true)) ? [] : flag('split');
+  });
+};
+
 // ---------------------------------------------------------------- the end
 
 /** Fourth species and florid: the penultimate bar should hold a dissonant suspension when the given melody allows one. */

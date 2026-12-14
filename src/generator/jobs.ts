@@ -3,8 +3,7 @@
  * run them in a Web Worker (the page stays alive and can show a loader) and the tests can run them directly.
  * Nothing here knows about the page.
  */
-import { placeCantus, seededRandom, type CanonSpec, type Exercise, type Metre, type Species, type Tonality } from '../core';
-import { generateCanon, type CanonSolution } from './canon';
+import { placeCantus, seededRandom, type Exercise, type Metre, type Species, type Tonality } from '../core';
 import { DEFAULT_STYLE, type CounterpointStyle } from '../rules/style';
 import { GenerationError, generateCantusFirmus } from './cantusFirmus';
 import type { Solution } from './solver';
@@ -72,15 +71,7 @@ export interface HarmonySolutionJob {
 }
 
 export type HarmonyJob = HarmonyMelodyJob | HarmonySolutionJob;
-/** A canon with the leader written and the follower derived (`CanonSpec` without anything the user writes), or undefined when none is found in time. */
-export interface CanonJob {
-  readonly kind: 'canon';
-  readonly spec: CanonSpec;
-  readonly tonality: Tonality;
-  readonly seed: number;
-}
-
-export type Job = CantusJob | CompletableJob | SolutionJob | HarmonyJob | CanonJob;
+export type Job = CantusJob | CompletableJob | SolutionJob | HarmonyJob;
 
 export interface JobResults {
   readonly cantus: Exercise;
@@ -88,7 +79,6 @@ export interface JobResults {
   readonly solution: Solution | undefined;
   readonly harmonyMelody: HarmonyMelody | undefined;
   readonly harmonySolution: HarmonySolution | undefined;
-  readonly canon: CanonSolution | undefined;
 }
 
 export type ResultOf<J extends Job> = JobResults[J['kind']];
@@ -203,8 +193,6 @@ export function runJob(job: Job): JobResults[Job['kind']] {
     case 'harmonySolution':
       // the first search (no suggestions if possible) may use up its time; the offer was made with the errors-only search (seed 0), so that is the last resort, with its own time
       return solveHarmony({ melody: job.melody, seed: job.seed, deadline: Date.now() + 20_000 }) ?? solveHarmony({ melody: job.melody, errorsOnly: true, deadline: Date.now() + 20_000 });
-    case 'canon':
-      return generateCanon({ spec: job.spec, tonality: job.tonality, seed: job.seed });
   }
 }
 

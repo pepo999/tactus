@@ -80,6 +80,3 @@ function onChords(rules: readonly Rule[]): Rule {
 /** The chord rules that apply to any number of chords. */
 export const canonChordRules: Rule = (exercise) =>
   onChords([tonalChordDoubling, tonalFifthDoubled, tonalDoubleRepetition, tonalOuterSpacing, tonalUpperSpacing, tonalMultiPerfectInMiddle, tonalMultiClosing, tonalMultiCadence])(exercise);
-
-/** The chord rules whose findings only grow when a bar is added (for the generator): doubling and spacing. */
-export const canonChordsPrefix: Rule = onChords([tonalChordDoubling, tonalOuterSpacing]);

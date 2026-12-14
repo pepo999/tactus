@@ -21,6 +21,7 @@ import {
   tritoneRelation,
   unisonByClash,
   unisonNeighbour,
+  chordsInBar,
 } from './dubois';
 import {
   antiparallelPerfects,
@@ -155,6 +156,7 @@ export const tonalSpecies3Rules: readonly Rule[] = [
   tonalCadence,
   tonalPerfectMotion,
   antiparallelPerfects,
+  chordsInBar,
   separatedPerfects,
   unisonOctaveExchange,
   tonalUnisonInMiddle3,
@@ -193,6 +195,7 @@ export const tonalSpecies3Prefix: readonly Rule[] = [
   tonalOpening,
   tonalPerfectMotion,
   antiparallelPerfects,
+  chordsInBar,
   separatedPerfects,
   unisonOctaveExchange,
   unisonNeighbour,

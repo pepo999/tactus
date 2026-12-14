@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { diatonicIndex, isCanonOffered, key, parsePitchClass } from '../../core';
+import { diatonicIndex, canonLayoutN, key, parsePitchClass } from '../../core';
 import { checkExercise } from '../../rules';
 import { canCheck, cellAt, isComplete, isWritable, newCanonState, placeNote, staffOfVoice, toExercise, voiceOfStaff, voicesOf, type CanonEditorState } from './canon';
 import { DEFAULT_CANON4_SPEC, applyChoice, offeredValues } from './canonChoices';
@@ -14,9 +14,9 @@ function written(): CanonEditorState {
     const track = voice === 'leader' ? state.leader : voice === 'follower' ? state.follower : voice === 'follower2' ? state.more[0]! : state.more[1]!;
     track.forEach((cells, bar) =>
       cells.forEach((_, cell) => {
-        const ref = { voice, bar, cell };
-        if (!isWritable(state, ref) || cellAt(state, ref)?.content.kind !== 'empty') return;
-        state = placeNote(state, ref, diatonicIndex({ step: 0, alter: 0, octave: 4 }) + (bar % 3));
+        if (!isWritable(state, { voice, bar, cell })) return;
+        for (let i = cell; cellAt(state, { voice, bar, cell: i })?.content.kind === 'empty'; i++)
+          state = placeNote(state, { voice, bar, cell: i }, diatonicIndex({ step: 0, alter: 0, octave: 4 }) + (bar % 3), bar === state.spec.bars - 1 ? 8 : 4);
       }),
     );
   }
@@ -24,8 +24,8 @@ function written(): CanonEditorState {
 }
 
 describe('the four-voice canon editor', () => {
-  it('is offered, has four voices and a staff for each', () => {
-    expect(isCanonOffered(DEFAULT_CANON4_SPEC)).toBe(true);
+  it('has a layout, four voices and a staff for each', () => {
+    expect(canonLayoutN(DEFAULT_CANON4_SPEC)).toBeDefined();
     const state = newCanonState(DEFAULT_CANON4_SPEC, C, 1) as CanonEditorState;
     expect(voicesOf(state.spec)).toEqual(['leader', 'follower', 'follower2', 'follower3']);
     expect([0, 1, 2, 3].map((staff) => staffOfVoice(state.spec, voiceOfStaff(state.spec, staff)))).toEqual([0, 1, 2, 3]);
@@ -49,12 +49,12 @@ describe('the four-voice canon editor', () => {
     expect(JSON.stringify(toExercise(back!)?.voices)).toBe(JSON.stringify(toExercise(state)?.voices));
   });
 
-  it('only offers the rounds at the unison, and moves to them when the voices change', () => {
+  it('moves between types', () => {
     expect(offeredValues(DEFAULT_CANON4_SPEC, 'delay3')).toEqual(expect.arrayContaining([24, 48]));
-    const two = applyChoice(DEFAULT_CANON4_SPEC, 'voices', 2);
+    const two = applyChoice(DEFAULT_CANON4_SPEC, 'type', 'similar');
     expect(two?.more).toBeUndefined();
-    const four = applyChoice(two!, 'voices', 4);
+    const four = applyChoice(two!, 'type', 'four');
     expect(four?.more).toHaveLength(2);
-    expect(applyChoice(DEFAULT_CANON4_SPEC, 'delay', 16)?.more?.map((f) => f.delay)).toEqual([32, 48]);
+    expect(applyChoice(DEFAULT_CANON4_SPEC, 'delay', 16)?.more?.map((f) => f.delay)).toEqual([24, 32]);
   });
 });

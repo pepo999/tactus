@@ -1,6 +1,6 @@
 /**
  * The canon rule book (tonal setting only; the design is docs/canon-design.md, section 4). The structure (the follower is the
- * exact answer, the rhythm fits the level) is checked first; if it fails nothing else is. Then the rules of two voices that
+ * exact answer, the rhythm is florid) is checked first; if it fails nothing else is. Then the rules of two voices that
  * both move, the melodic rules of each voice with the echoes merged, and what a canon adds (the leader's first note, the
  * accidentals the user changed).
  */
@@ -22,11 +22,9 @@ import { perfectsAcrossSuspension5With, tonalSpecies5PerfectsWith } from '../ton
 import type { Violation } from '../types';
 import { CANON_CLOCK, lowerStruck, upperStruck } from './clock';
 import { canonDissonance, canonUnisonInMiddle, canonWeakDissonance } from './dissonance';
-export { canonUnisonInMiddle };
-import { canonChordRules, canonChordsPrefix } from './chords';
+import { canonChordRules } from './chords';
 import { canonLines } from './lines';
-import { canonMultiCrossing, canonMultiOverlap, canonPairs, canonPairsHard } from './pairs';
-export { canonPrefixLines } from './lines';
+import { canonMultiCrossing, canonMultiOverlap, canonPairs } from './pairs';
 import { canonContext, canonStructure, mergedNotes } from './structure';
 
 const points = (exercise: Exercise): HarmonicPoint[] => harmonicPoints(exercise, 0, 1);
@@ -85,23 +83,11 @@ export const canonRules: readonly Rule[] = [
   canonAlteration,
 ];
 
-/**
- * Rules whose findings on a beginning never disappear by adding notes, for the generator. Not here: the cadence, the closing
- * interval, the high point, the shares, and the dissonance rules that wait for the notes after the last one.
- */
-export const canonPrefix: readonly Rule[] = [canonLeaderStart, perfects, acrossSuspension, antiparallelPerfects, unisonOctaveExchange, tritoneRelation, canonLines];
-
-/** The rules of a beginning the generator adds to `canonPrefix`: the pair rules that wait for the next note (checked up to the last two notes) and the suggestions that only grow. */
-export const canonPendingRules: readonly Rule[] = [canonDissonance, canonWeakDissonance, canonUnisonInMiddle];
-export const canonPrefixHard: readonly Rule[] = [perfects, acrossSuspension, antiparallelPerfects, unisonOctaveExchange, tritoneRelation];
-export const canonPrefixSoft: readonly Rule[] = [canonCrossing, voiceOverlapWith('suggestion'), crossRelation, consecutiveImperfect, voiceSpacing];
-
-export const canonRuleBook: RuleBook = { structure: canonStructure, rules: canonRules, prefix: canonPrefix };
+export const canonRuleBook: RuleBook = { structure: canonStructure, rules: canonRules };
 
 /**
  * A canon in three or four voices: every pair of voices by the pair rules (a pair view is a two-voice canon), the chords from the
  * last entry on, the lines with the echoes of every follower merged into the leader's finding.
  */
 export const canonMultiRules: readonly Rule[] = [canonLeaderStart, canonPairs, canonChordRules, canonLines, canonMultiCrossing, canonMultiOverlap, canonAlteration];
-export const canonMultiPrefix: readonly Rule[] = [canonLeaderStart, canonPairsHard, canonChordsPrefix, canonLines];
-export const canonMultiRuleBook: RuleBook = { structure: canonStructure, rules: canonMultiRules, prefix: canonMultiPrefix };
+export const canonMultiRuleBook: RuleBook = { structure: canonStructure, rules: canonMultiRules };

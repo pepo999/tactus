@@ -20,6 +20,7 @@ export type RuleId =
   | 'tritoneRelation'
   | 'minorSecondClash'
   | 'unisonByClash'
+  | 'chordsInBar'
   | 'unisonNeighbour'
   | 'sixthAcrossBar'
   | 'shortPreparation'

@@ -1,52 +1,43 @@
 import { describe, expect, it } from 'vitest';
-import { canonLayout, isCanonOffered } from '../../core';
-import { applyChoice, DEFAULT_CANON_SPEC, offeredValues, randomOffered } from './canonChoices';
+import { canonLayoutN } from '../../core';
+import { applyChoice, CANON_TYPES, DEFAULT_CANON_SPEC, DEFAULT_CANON3_SPEC, DEFAULT_CANON4_SPEC, offeredValues, typeOf } from './canonChoices';
 
 describe('canon setup choices', () => {
-  it('the default setup is offered', () => {
-    expect(isCanonOffered(DEFAULT_CANON_SPEC)).toBe(true);
+  it('the default setups have a layout and their type', () => {
+    for (const spec of [DEFAULT_CANON_SPEC, DEFAULT_CANON3_SPEC, DEFAULT_CANON4_SPEC]) expect(canonLayoutN(spec)).toBeDefined();
+    expect([DEFAULT_CANON_SPEC, DEFAULT_CANON3_SPEC, DEFAULT_CANON4_SPEC].map(typeOf)).toEqual(['similar', 'three', 'four']);
   });
 
-  it('only offers what isCanonOffered allows', () => {
-    expect(offeredValues(DEFAULT_CANON_SPEC, 'coda')).toEqual(expect.arrayContaining([1, 2]));
-    expect(offeredValues(DEFAULT_CANON_SPEC, 'coda')).not.toContain(0);
-    expect(offeredValues(DEFAULT_CANON_SPEC, 'scale').sort()).toEqual([0.5, 1, 2]);
+  it('every type can be chosen from every other, with a layout', () => {
+    expect(offeredValues(DEFAULT_CANON_SPEC, 'type')).toEqual(CANON_TYPES);
+    for (const from of CANON_TYPES)
+      for (const to of CANON_TYPES) {
+        const spec = applyChoice(applyChoice(DEFAULT_CANON_SPEC, 'type', from)!, 'type', to);
+        expect(spec && canonLayoutN(spec)).toBeDefined();
+        expect(typeOf(spec!)).toBe(to);
+      }
   });
 
-  it('a choice that needs other changes moves them and stays offered', () => {
-    const inverted = applyChoice({ ...DEFAULT_CANON_SPEC, bars: 12, delay: 16 }, 'axis', 3);
-    expect(inverted?.inversion?.axis).toBe(3);
-    expect(inverted && isCanonOffered(inverted)).toBe(true);
-    const back = applyChoice(inverted as never, 'axis', 0);
-    expect(back?.inversion).toBeUndefined();
-    expect(back && isCanonOffered(back)).toBe(true);
-  });
-
-  it('keeps the other fields when it can', () => {
-    const next = applyChoice(DEFAULT_CANON_SPEC, 'place', 4);
-    expect(next).toMatchObject({ interval: 4, level: 'whole', bars: 10, delay: 8 });
-  });
-
-  it('returns undefined for a value no offered setup has', () => {
-    expect(applyChoice(DEFAULT_CANON_SPEC, 'coda', 0)).toBeUndefined();
-  });
-
-  it('retrograde can be chosen and brings the setup to one that is offered', () => {
-    expect(offeredValues(DEFAULT_CANON_SPEC, 'retrograde').sort()).toEqual([0, 1]);
-    const crab = applyChoice(DEFAULT_CANON_SPEC, 'retrograde', 1);
-    expect(crab).toMatchObject({ retrograde: true, interval: -7, coda: 1 });
-    expect(crab && isCanonOffered(crab)).toBe(true);
-    expect(offeredValues(crab as never, 'delay')).toContain(0);
+  it('offers every interval, both answers and only what has a layout', () => {
+    expect(offeredValues(DEFAULT_CANON_SPEC, 'place')).toHaveLength(15);
+    expect(offeredValues(DEFAULT_CANON_SPEC, 'transposition')).toEqual(['tonal', 'real']);
+    expect(offeredValues(DEFAULT_CANON_SPEC, 'coda')).toEqual([1, 2, 3, 4]);
+    for (const delay of offeredValues(DEFAULT_CANON_SPEC, 'delay')) expect(canonLayoutN(applyChoice(DEFAULT_CANON_SPEC, 'delay', delay)!)).toBeDefined();
     expect(offeredValues(DEFAULT_CANON_SPEC, 'delay')).not.toContain(0);
-    const florid = applyChoice({ ...DEFAULT_CANON_SPEC, level: 'florid' }, 'retrograde', 1);
-    expect(florid && isCanonOffered(florid)).toBe(true); // moves the level back to semibreves
-    expect(florid?.level).toBe('whole');
-    const back = applyChoice(crab as never, 'retrograde', 0);
-    expect(back?.retrograde).toBe(false);
-    expect(back && isCanonOffered(back)).toBe(true);
   });
 
-  it('a random offered setup has a layout', () => {
-    for (const pick of [0, 0.3, 0.7, 0.999]) expect(canonLayout(randomOffered(pick))).toBeDefined();
+  it('a choice that needs other changes moves them', () => {
+    const inverted = applyChoice(applyChoice(DEFAULT_CANON_SPEC, 'type', 'contrary')!, 'axis', 3);
+    expect(inverted?.inversion).toEqual({ axis: 3, register: 'below' });
+    expect(offeredValues(inverted!, 'place')).toEqual(['above', 'below']);
+    const diminished = applyChoice(DEFAULT_CANON_SPEC, 'type', 'diminution');
+    expect(diminished?.scale).toBe(0.5);
+    expect(diminished && canonLayoutN(diminished)).toBeDefined();
+  });
+
+  it('keeps the other fields when it can, and refuses what no setup has', () => {
+    expect(applyChoice(DEFAULT_CANON_SPEC, 'place', 4)).toMatchObject({ interval: 4, bars: 10, delay: 8 });
+    expect(applyChoice(DEFAULT_CANON_SPEC, 'coda', 9)).toBeUndefined();
+    expect(applyChoice(DEFAULT_CANON_SPEC, 'place2', 4)).toBeUndefined();
   });
 });

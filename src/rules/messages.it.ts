@@ -392,6 +392,12 @@ const MESSAGES: Record<RuleId, (violation: Violation) => string> = {
   lineRange: () => 'La linea supera l’undicesima di estensione.',
   repeatedFigure: () => 'La stessa piccola figura ripetuta subito: meglio variare.',
   minorSecondClash: () => 'Una nota di passaggio di minima a distanza di seconda minore dall’altra voce: urto aspro, meglio evitarlo.',
+  chordsInBar: (v) =>
+    v.params.reason === 'first'
+      ? 'Due accordi nella prima battuta: all’inizio la battuta deve farne sentire uno solo.'
+      : v.params.reason === 'penultimate'
+        ? 'Due accordi nella penultima battuta: deve averne uno solo, quello che porta alla fine.'
+        : 'Due accordi nella battuta: devono occupare due semiminime ciascuno.',
   unisonByClash: () => 'Unisono raggiunto da una seconda minore: meglio evitarlo.',
   unisonNeighbour: () => 'L’unisono non si ornamenta con una nota di volta.',
   sixthAcrossBar: () => 'La sesta minore si usa solo dentro la battuta, non a cavallo della stanghetta.',

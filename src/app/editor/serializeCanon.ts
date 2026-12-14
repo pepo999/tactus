@@ -39,8 +39,9 @@ export function serializeCanon(state: CanonEditorState): SavedCanon {
 function specOf(value: unknown): CanonSpec | undefined {
   if (!isObject(value)) return undefined;
   const { level, interval, transposition, inversion, retrograde, scale, delay, bars, coda } = value;
-  if (level !== 'whole' && level !== 'florid') return undefined;
-  if (!isInt(interval, -14, 14) || (transposition !== 'real' && transposition !== 'tonal') || typeof retrograde !== 'boolean') return undefined;
+  // older saves carried a level and a retrograde flag: a semibreve canon or a crab canon no longer exists, a florid one loads
+  if (level === 'whole' || retrograde === true) return undefined;
+  if (!isInt(interval, -14, 14) || (transposition !== 'real' && transposition !== 'tonal')) return undefined;
   if (scale !== 1 && scale !== 2 && scale !== 0.5) return undefined;
   if (!isInt(delay, 0, 112) || !isInt(bars, 8, 14) || !isInt(coda, 0, MAX_CODA)) return undefined;
   let mirror: CanonSpec['inversion'];
@@ -63,7 +64,7 @@ function specOf(value: unknown): CanonSpec | undefined {
       more.push({ interval: item.interval, ...(own ? { inversion: own } : {}), delay: item.delay });
     }
   }
-  return { level, interval, transposition, ...(mirror ? { inversion: mirror } : {}), retrograde, scale, delay, bars, coda, ...(more ? { more } : {}) };
+  return { interval, transposition, ...(mirror ? { inversion: mirror } : {}), scale, delay, bars, coda, ...(more ? { more } : {}) };
 }
 
 function trackOf(value: unknown, bars: number): Track | undefined {
@@ -107,7 +108,6 @@ function shapeOk(state: CanonEditorState): boolean {
   for (const { cell, start } of leader) {
     if (cell.content.kind === 'rest') return false;
     if (start < layout.leaderCanonic && start + lengthOf(cell) > layout.leaderCanonic) return false;
-    if (spec.level === 'whole' && (lengthOf(cell) !== 8 || (cell.content.kind === 'note' && cell.content.tiedToNext))) return false;
   }
   const tracks = [state.follower, ...state.more];
   for (const [k, track] of tracks.entries()) for (const { cell, start } of walk(track)) {
@@ -119,7 +119,6 @@ function shapeOk(state: CanonEditorState): boolean {
     }
     if (start >= layout.followerEnd && cell.content.kind === 'rest') return false;
     if (start < layout.followerEnd && start + lengthOf(cell) > layout.followerEnd) return false;
-    if (spec.level === 'whole' && start >= layout.followerEnd && (cell.content.kind === 'note' && cell.content.tiedToNext)) return false;
   }
   // every tie joins a note to a note of the same pitch, from the last cell of a bar into the next bar, as the tonal fifth species allows
   for (const track of [state.leader, ...tracks]) {
@@ -130,7 +129,7 @@ function shapeOk(state: CanonEditorState): boolean {
         if (index !== cells.length - 1 || next?.content.kind !== 'note') return false;
         if (diatonicIndex(next.content.pitch) !== diatonicIndex(cell.content.pitch) || next.content.pitch.alter !== cell.content.pitch.alter) return false;
         const units = lengthOf(cell);
-        if (spec.level !== 'florid' || !floridTieAllowed(bar, 8 - units, units, lengthOf(next), spec.bars, 'tonal')) return false;
+        if (!floridTieAllowed(bar, 8 - units, units, lengthOf(next), spec.bars, 'tonal')) return false;
       }
     }
   }

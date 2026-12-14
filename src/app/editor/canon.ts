@@ -283,20 +283,18 @@ interface Answer {
 }
 
 /**
- * The follower's canonic notes for the leader as written so far: only the answers whose leader note exists. A retrograde
- * canon has no answer until the leader's canonic part is complete, an inversion none until its first note is written. A leader
- * note whose answer would need a double accidental, or fall off the eighth grid, has no answer and is reported.
+ * The follower's canonic notes for the leader as written so far: only the answers whose leader note exists; an inversion
+ * has none until the leader's first note is written. A leader note whose answer would need a double accidental, or fall off the eighth grid, has no answer and is reported.
  */
 function answerTo(state: CanonEditorState, k = 0): Answer {
   const { tonality } = state;
   const spec = followerView(state.spec, k);
   const layout = layoutView(layoutNOf(state), k);
   const leader = flat(state, 'leader');
-  if (spec.retrograde && leader.some((l) => l.start < layout.leaderCanonic && l.cell.content.kind !== 'note')) return { notes: [] };
   const timed = leaderNotes(leader.map((l) => eventOf(l.cell, true) as VoiceEvent), layout);
   const refOf = (item: TimedPitch): CanonCellRef[] => leader.filter((l) => l.start === item.start).map((l) => l.ref);
   const offGrid = timed.filter((item) => {
-    const time = mapTime(spec, layout, item.start, item.length);
+    const time = mapTime(spec, item.start, item.length);
     return !Number.isInteger(time.start) || !Number.isInteger(time.length);
   });
   let usable = timed.filter((item) => !offGrid.includes(item));
@@ -428,7 +426,7 @@ function patternsFor(spec: CanonSpec, layout: CanonLayout, voice: CanonVoice, ba
  * completed into an allowed pattern, or a note would cross the end of the canonic part.
  */
 function rewrite(state: CanonEditorState, ref: CanonCellRef, units: number, content: CellContent): CanonEditorState | undefined {
-  if (state.spec.level !== 'florid' || !isWritable(state, ref)) return undefined;
+  if (!isWritable(state, ref)) return undefined;
   const from = windowStart(state, ref.voice, ref.bar);
   const cells = trackOf(state, ref.voice)[ref.bar];
   if (from === undefined || !cells) return undefined;
@@ -461,7 +459,7 @@ function keepTiesValid(state: CanonEditorState, voice: CanonVoice, bar: number):
 // ---------------------------------------------------------------- editing
 
 /**
- * Writes a note in a cell. An empty cell of the florid level takes a note of the value `units`, or, if that value is not
+ * Writes a note in a cell. An empty cell takes a note of the value `units`, or, if that value is not
  * possible there, the length of the empty cell or the longest value that is. A note already there just moves (a tied note
  * with its tie). Only the user's cells: not the follower's canonic part.
  */
@@ -470,7 +468,6 @@ export function placeNote(state: CanonEditorState, ref: CanonCellRef, diatonic: 
   if (!cell || !isWritable(state, ref)) return state;
   const pitch = spellIn(state.tonality, diatonic);
   if (cell.content.kind === 'note') return followLeader(setChainPitch(state, ref, pitch));
-  if (state.spec.level !== 'florid') return followLeader(replaceCell(state, ref, { kind: 'note', pitch, tiedToNext: false }));
   const content: CellContent = { kind: 'note', pitch, tiedToNext: false };
   for (const value of [units ?? unitsOfCell(cell), unitsOfCell(cell), 8, 4, 2, 1]) {
     const changed = rewrite(state, ref, value, content);
@@ -513,7 +510,7 @@ export function setAccidental(state: CanonEditorState, ref: CanonCellRef, choice
 
 export const setAlteration = setAccidental;
 
-/** Empties a cell (a tie into it is cut); in the florid level the empty time becomes plain cells again. */
+/** Empties a cell (a tie into it is cut); the empty time becomes plain cells again. */
 export function clearCell(state: CanonEditorState, ref: CanonCellRef): CanonEditorState {
   if (!isWritable(state, ref)) return state;
   const all = flat(state, ref.voice);
@@ -523,7 +520,6 @@ export function clearCell(state: CanonEditorState, ref: CanonCellRef): CanonEdit
   const cut =
     before && beforeContent?.kind === 'note' && beforeContent.tiedToNext ? replaceCell(state, before.ref, { ...beforeContent, tiedToNext: false }) : state;
   const cleared = replaceCell(cut, ref, { kind: 'empty' });
-  if (state.spec.level !== 'florid') return followLeader(cleared);
   const from = windowStart(state, ref.voice, ref.bar) as number;
   const cells = trackOf(cleared, ref.voice)[ref.bar] as Cell[];
   const prefix = offsetsOf(piecesOf(cells)).filter((start) => start < from).length;
@@ -559,7 +555,6 @@ export function canTie(state: CanonEditorState, ref: CanonCellRef): boolean {
   const cell = cellAt(state, ref);
   if (!cell || cell.content.kind !== 'note' || !isWritable(state, ref)) return false;
   if (cell.content.tiedToNext) return true; // an existing tie can always be removed
-  if (state.spec.level !== 'florid') return false;
   const track = trackOf(state, ref.voice);
   if (ref.cell !== (track[ref.bar]?.length ?? 0) - 1) return false;
   const next = track[ref.bar + 1]?.[0];
@@ -596,16 +591,16 @@ export function toggleTie(state: CanonEditorState, ref: CanonCellRef): CanonEdit
   return followLeader(setChainPitch(tied, nextRef, content.pitch));
 }
 
-/** Florid level: whether a note or an empty cell can take this value now. */
+/** Whether a note or an empty cell can take this value now. */
 export function canSetValue(state: CanonEditorState, ref: CanonCellRef, units: number): boolean {
   const content = cellAt(state, ref)?.content;
-  if (!content || state.spec.level !== 'florid' || !isWritable(state, ref) || content.kind === 'rest') return false;
+  if (!content || !isWritable(state, ref) || content.kind === 'rest') return false;
   if (content.kind === 'note' && (content.tiedToNext || chainOf(state, ref).length > 1)) return false; // untie first
   const probe: CellContent = content.kind === 'empty' ? { kind: 'note', pitch: { step: 0, alter: 0, octave: 4 }, tiedToNext: false } : content;
   return rewrite(state, ref, units, probe) !== undefined;
 }
 
-/** Gives a note another length (florid level); an empty cell is not changed. */
+/** Gives a note another length; an empty cell is not changed. */
 export function setValue(state: CanonEditorState, ref: CanonCellRef, units: number): CanonEditorState {
   const content = cellAt(state, ref)?.content;
   if (content?.kind !== 'note' || !canSetValue(state, ref, units)) return state;
@@ -636,7 +631,7 @@ export function toolbarFor(state: CanonEditorState, ref: CanonCellRef | undefine
   if (isAlterable(state, ref)) return { ...none, accidental: true };
   if (!isWritable(state, ref)) return none;
   const isNote = cell.content.kind === 'note';
-  return { pitch: isNote, accidental: isNote, tie: canTie(state, ref), value: state.spec.level === 'florid', clear: cell.content.kind !== 'empty' };
+  return { pitch: isNote, accidental: isNote, tie: canTie(state, ref), value: true, clear: cell.content.kind !== 'empty' };
 }
 
 /** Runs every pure function of the screen on the state, so a state that cannot be used throws (used when reading saved data). */
@@ -722,8 +717,6 @@ export function toExercise(state: CanonEditorState): Exercise | undefined {
   return canonExerciseN(state.spec, state.tonality, leader, followers as VoiceEvent[][], { kind: 'generated', seed: state.seed });
 }
 
-const speciesOf = (spec: CanonSpec): 1 | 5 => (spec.level === 'whole' ? 1 : 5);
-
 /** The staff (0 = the higher voice, as in the exercise) of a voice, and the other way round. */
 export function staffOfVoice(spec: CanonSpec, voice: CanonVoice): number {
   const order = canonOrder(spec);
@@ -738,7 +731,7 @@ export function voiceOfStaff(spec: CanonSpec, staff: number): CanonVoice {
 export function playbackVoices(state: CanonEditorState, leaderOnly: boolean): { voices: Voice[]; indexes: number[] } {
   const all = voicesOf(state.spec);
   const voices = new Array<Voice>(all.length);
-  for (const voice of all) voices[staffOfVoice(state.spec, voice)] = counterpoint(speciesOf(state.spec), eventsOf(state, voice, true) as VoiceEvent[]);
+  for (const voice of all) voices[staffOfVoice(state.spec, voice)] = counterpoint(5, eventsOf(state, voice, true) as VoiceEvent[]);
   return { voices, indexes: leaderOnly ? [staffOfVoice(state.spec, 'leader')] : all.map((_, i) => i) };
 }
 
@@ -819,7 +812,6 @@ export function hitCell(state: CanonEditorState, geometry: NotationGeometry, sta
 
 function leaderBarValid(cells: readonly Cell[], bar: number, spec: CanonSpec, layout: CanonLayout): boolean {
   if (cells.some((cell) => cell.content.kind === 'rest')) return false;
-  if (spec.level === 'whole') return cells.length === 1 && unitsOfCell(cells[0] as Cell) === BAR && !tied(cells[0] as Cell);
   const pieces = piecesOf(cells);
   if (pieces.reduce((sum, p) => sum + p.units, 0) !== BAR) return false;
   return fitsSomePattern(pieces, patternsFor(spec, layout, 'leader', bar, 0)) && cells.every((cell) => [8, 4, 2, 1].includes(unitsOfCell(cell)));
@@ -841,7 +833,7 @@ function cleanTies(track: Track, spec: CanonSpec, layout: CanonLayout, voice: Ca
       const start = track.slice(0, bar).length * BAR + cells.slice(0, index).reduce((sum, c) => sum + unitsOfCell(c), 0);
       const crosses = voice === 'leader' && start < layout.leaderCanonic && layout.leaderCanonic < (bar + 1) * BAR + (next ? unitsOfCell(next) : 0);
       const ok =
-        spec.level === 'florid' && isLast && next?.content.kind === 'note' && !crosses && floridTieAllowed(bar, BAR - units, units, unitsOfCell(next), spec.bars, 'tonal') && sameNote(next, content.pitch);
+        isLast && next?.content.kind === 'note' && !crosses && floridTieAllowed(bar, BAR - units, units, unitsOfCell(next), spec.bars, 'tonal') && sameNote(next, content.pitch);
       return ok ? cell : { ...cell, content: { ...content, tiedToNext: false } };
     }),
   );
@@ -853,7 +845,7 @@ function sameNote(cell: Cell, pitch: Pitch): boolean {
 
 /**
  * Changes the options (and, if given, the key). The leader stays where it still fits: a bar that is still valid under the new
- * layout keeps its notes, the others become empty cells. A different level or key starts an empty sheet. When the layout is the
+ * layout keeps its notes, the others become empty cells. A different key starts an empty sheet. When the layout is the
  * same the follower stays; otherwise its free cells are rebuilt empty and the user's notes that sit at the same place and length are kept. In every
  * case the follower is derived again from the leader (`followLeader`; the user's accidentals stay where the derived note is unchanged). `undefined` when the setup has no layout (the caller keeps the old state).
  */
@@ -868,7 +860,7 @@ export function setSpec(state: CanonEditorState, change: SpecChange, tonality: T
   if (!layoutN) return undefined;
   const layout = layoutView(layoutN, 0);
   if (sameJson(spec, state.spec) && sameJson(tonality, state.tonality)) return state;
-  if (spec.level !== state.spec.level || !sameJson(tonality, state.tonality)) return newCanonState(spec, tonality, state.seed);
+  if (!sameJson(tonality, state.tonality)) return newCanonState(spec, tonality, state.seed);
 
   const leader = cleanTies(
     emptyLeader(spec, layout).map((blank, bar) => {

@@ -663,6 +663,14 @@ export const THEORY_TONAL_MULTI_SPECIES3_IT: SpeciesTheory = {
         'Two fifths or octaves need four crotchets between them; with fewer they are accepted only if the second is not on a first beat and is a passing or neighbour note or comes by contrary motion.',
       ],
     },
+    {
+      heading: 'Chords in a bar',
+      items: [
+        'The first bar sounds one chord only.',
+        'Elsewhere a bar of four crotchets may hold two, only if they take two crotchets each; the penultimate bar holds one.',
+        'What counts is the note on the first beat and the consonances reached or left by leap: passing and neighbour notes do not.',
+      ],
+    },
     { heading: 'Melody', items: [MULTI_LINE_IT, 'A minor sixth does not cross the barline (error); a third across it that goes on the same way is a suggestion.'] },
     MULTI_SCORE_IT,
   ],
@@ -726,6 +734,14 @@ export const THEORY_TONAL_MULTI_SPECIES5_IT: SpeciesTheory = {
     {
       heading: 'Motion between the voices',
       items: [...MULTI_MOTION_IT, 'Fifths and octaves at a distance as in the third species; with a dissonant suspension between them they are still parallel.'],
+    },
+    {
+      heading: 'Chords in a bar',
+      items: [
+        'The first bar sounds one chord only.',
+        'Elsewhere a bar of four crotchets may hold two, only if they take two crotchets each; the penultimate bar holds one.',
+        'What counts is the note on the first beat and the consonances reached or left by leap: passing and neighbour notes do not.',
+      ],
     },
     { heading: 'Melody', items: [MULTI_LINE_IT, 'Quavers come in pairs by step. More than two bars with the same values or the same figure is a suggestion.'] },
     MULTI_SCORE_IT,
@@ -820,6 +836,14 @@ export const THEORY_TONAL_IT: Readonly<Record<1 | 2 | 3 | 4 | 5, SpeciesTheory>>
         ],
       },
       {
+        heading: 'Chords in a bar',
+        items: [
+          'The first bar sounds one chord only.',
+          'Elsewhere a bar of four crotchets may hold two, only if they take two crotchets each; the penultimate bar holds one.',
+          'What counts is the note on the first beat and the consonances reached or left by leap: passing and neighbour notes do not.',
+        ],
+      },
+      {
         heading: 'The line',
         items: [
           'The minor sixth only inside a bar: across the barline it is an error.',
@@ -890,6 +914,14 @@ export const THEORY_TONAL_IT: Readonly<Record<1 | 2 | 3 | 4 | 5, SpeciesTheory>>
         ],
       },
       {
+        heading: 'Chords in a bar',
+        items: [
+          'The first bar sounds one chord only.',
+          'Elsewhere a bar of four crotchets may hold two, only if they take two crotchets each; the penultimate bar holds one.',
+          'What counts is the note on the first beat and the consonances reached or left by leap: passing and neighbour notes do not.',
+        ],
+      },
+      {
         heading: 'The line',
         items: [
           'Beginning and end as in the first species; the last note before the semibreve makes the cadence.',
@@ -904,7 +936,7 @@ export const THEORY_TONAL_IT: Readonly<Record<1 | 2 | 3 | 4 | 5, SpeciesTheory>>
 export const THEORY_CANON_IT: SpeciesTheory = {
   title: 'Canon',
   summary:
-    'The canon is hard and comes after the five species, so it is explained here step by step. You write a melody, the leader; the follower imitates it by itself, after a delay and at an interval, and appears on the other staff while you write. You write the leader, the free parts of both voices and, if you wish, change the accidentals of the follower; then you press “Check”. The check looks at the faithful copy and, above all, at the counterpoint between the two voices. Under the explanation there are canons built by the program: for each family one correct and one with a deliberate mistake, marked in red.',
+    'The canon is hard and comes after the five species, so it is explained here step by step. You write a melody, the leader; the follower imitates it by itself, after a delay and at an interval, and appears on the other staff while you write. You write the leader, the free parts of both voices and, if you wish, change the accidentals of the follower; then you press “Check”. The check looks at the faithful copy and, above all, at the counterpoint between the two voices. Under the explanation there are some example canons: for each family one correct and one with a deliberate mistake, marked in red.',
   sections: [
     {
       heading: 'What a canon is',
@@ -912,31 +944,31 @@ export const THEORY_CANON_IT: SpeciesTheory = {
         'A canon is a melody imitated by a second voice, note for note, while the first goes on. The first voice is the leader, the second the follower.',
         'The difficulty is that the two voices sing the same melody out of step: every note you write in the leader must go with the notes the follower is singing at that moment, which were written earlier. So choose each note with two things in mind: the melody, and what the follower will sound against it.',
         'The canon lasts 8 to 14 bars. The last bar is a semibreve in both voices and the canon ends on an octave or a unison on the tonic.',
-        'Two levels of note values: semibreves (one note per bar) or florid (minims, crotchets, pairs of quavers and ties, as in tonal fifth species). The follower has the same values as the leader, except in augmentation and diminution.',
+        'The values are those of florid counterpoint: minims, crotchets, pairs of quavers and ties, as in tonal fifth species. The follower has the same values as the leader, except in augmentation and diminution.',
       ],
     },
     {
       heading: 'The three-voice canon',
       items: [
-        'In the menu, under “Three voices”, the “Canon” button opens the three-voice canon: the leader and two followers that imitate it, one after the other. “First answer’s interval” and “First answer enters” are for the first follower, “Second answer’s interval” and “Second answer enters” for the second; entries are always on whole bars, and the second comes after the first.',
-        'You write as in the two-voice canon: only the leader (and the free parts); the two followers appear on their own staves. Accidentals are changed on each follower. The voices are ordered by height, from the top down, by the intervals you chose. For now the three-voice canon is in semibreves with tonal answers; the free coda can last 1 to 4 bars.',
+        'In the menu, under “Three voices”, the “Canon” button opens the three-voice canon: the leader and two followers that imitate it, one after the other (it can also be chosen with “Type of canon” in the settings). “First answer’s interval” and “First answer enters” are for the first follower, “Second answer’s interval” and “Second answer enters” for the second; entries are always on whole bars, and the second comes after the first.',
+        'You write as in the two-voice canon: only the leader (and the free parts); the two followers appear on their own staves. Accidentals are changed on each follower. The voices are ordered by height, from the top down, by the intervals you chose. The free coda can last 1 to 4 bars.',
         'Besides the exact copy and the rules of every pair of voices, the check looks at the chords the three voices make on every bar once all have entered: chords consonant with the bass, tripled notes and doubled fifths (suggestions), outer voices no more than two octaves apart, cadence and ending on the tonic. With three voices a unison in the middle is an error, and a fourth between two upper voices is allowed when the bass supports them. A hidden fifth or octave that is not between the outer voices is accepted if one of the two voices moves by step, otherwise it is a suggestion.',
-        'Not every setup is solvable: the app offers three that it was able to build (in C major); in other keys, minor especially, it is up to you to find a leader that works. There is no solution to show: write, listen and press “Check”.',
+        'Every setup that makes sense can be chosen, but not every one is comfortable: if one turns out too hard, change the intervals or the entries. There is no solution to show: write, listen and press “Check”.',
       ],
     },
     {
       heading: 'The four-voice canon',
       items: [
-        'Under “Four voices” the “Canon” button opens the four-voice canon: the leader and three followers, each entering after the previous one. “Voices” in the settings switches between two, three and four. You write only the leader (and the free parts); the three followers appear on their own staves.',
-        'The app offers three kinds of setup, the ones the generator was able to build reliably: rounds at the unison with the entries one bar apart or two bars apart, and one with inversions (the first follower at the unison after one bar, the second inverted below after two bars, the third inverted above after three). They were measured in major keys (C, G, F); in minor keys and the others it is up to you to find a leader that works.',
+        'Under “Four voices” the “Canon” button opens the four-voice canon: the leader and three followers, each entering after the previous one. You write only the leader (and the free parts); the three followers appear on their own staves.',
+        'The starting point is a canon at the unison with the entries one bar apart, the easiest to build; the interval, the entry and the inversion of every follower can be changed, knowing that many combinations are very hard.',
         'The check is that of the three-voice canon with four voices: every pair of voices, then the chords on every bar once all have entered. With four voices a unison in the middle between tenor and bass is only a suggestion. There is no solution to show: write, listen and press “Check”.',
       ],
     },
     {
       heading: 'How to use the screen, step by step',
       items: [
-        '1. At the top there is “Canon settings” (tap it to open). To begin you can leave what is there: semibreves, the follower an octave below, tonal, entry after 1 bar, 10 bars, 1 bar of coda. Every setting is explained in the next section.',
-        '2. Below are the two staves: on the leader’s staff the dashed circles are the empty cells, one per bar. Tap the staff at the line or space you want: the note goes in the nearest cell, spelled as the key requires, and a short sound plays. In the florid level first choose the value (semibreve, minim, crotchet, quaver) in the row of values, then tap; the “Tie” button ties the last note of a bar to the first of the next where that is allowed.',
+        '1. At the top there is “Canon settings” (tap it to open). To begin you can leave what is there: similar motion, the follower an octave below, tonal, entry after 1 bar, 10 bars, 1 bar of coda. Every setting is explained in the next section.',
+        '2. Below are the two staves: on the leader’s staff the dashed circles are the empty cells. Choose the value (semibreve, minim, crotchet, quaver) in the row of values and tap the staff at the line or space you want: the note goes in the nearest cell, spelled as the key requires, and a short sound plays. The “Tie” button ties the last note of a bar to the first of the next where that is allowed.',
         '3. Look at the follower’s staff: its first bar (or bars) is a rest, the wait for the entry; then, for every note you write in the leader, the matching note of the follower appears. Where the leader is not written yet the follower stays a dashed circle. You cannot write or clear the imitated notes of the follower: they always follow the leader.',
         '4. To change a note: tap it to select it (the cursor appears) and use the up and down arrows, the sharp, natural and flat buttons, “Clear”. “Undo” and “Redo” (the two curved arrows) go back and forward one step, also after a change of settings; there is no confirmation, undo is your safety net.',
         '5. To listen: “Listen to all” plays both voices, “Listen to the leader” only the leader; the speed is set in the tempo box, with the unit (semibreve, minim, crotchet) next to it. Empty cells are silent, so you can listen to a half-written canon.',
@@ -949,23 +981,22 @@ export const THEORY_CANON_IT: SpeciesTheory = {
     {
       heading: 'The settings, one by one',
       items: [
-        'Values: “Semibreves” (one note per bar, the simplest level) or “Florid” (mixed values). Changing the values or the key clears the sheet and starts again (with “Undo” you get it back); the other settings keep the leader’s bars that still fit and clear the others.',
+        'Type of canon: “Similar motion”, “Contrary motion”, “Augmentation”, “Diminution”, “Three voices”, “Four voices”; the first four are in growing order of difficulty. The other settings shown depend on the type. Changing the key clears the sheet and starts again (with “Undo” you get it back); the other settings keep the leader’s bars that still fit and clear the others.',
         'Interval of the follower: the pitch at which the follower imitates, from the unison to the seventh, above or below the leader. A canon at the octave is the easiest to hear; at the unison or the second the voices cross all the time (the crossing is then only a remark). With inversion this setting becomes “The follower is above / below the leader”.',
-        'Type of answer: “Tonal” moves every note by the same number of scale degrees, so the intervals may change kind (a perfect fourth may become augmented) and the follower stays in the key; “Real” moves every note by the same number of semitones, the intervals stay identical but the follower may leave the key and accidentals are needed. At the octave the two answers are the same. Not every combination is offered: the list shows only those the program can solve well, and choosing a value may move the other settings to the nearest combination offered.',
-        'Contrary motion (inversion): the follower turns the leader’s movements upside down: where the leader rises three degrees the follower falls three degrees. The turning is around an axis: on the 1st degree the tonic answers with the tonic (fourth and fifth swap); on the 3rd the tonic answers with the mediant (in major it is the exact mirror of the scale); on the 5th the tonic answers with the dominant (the third stays still, the most used scheme). If the leader has an accidental its inversion is altered too. Inversion is offered with the tonal answer and, as a rule, with a delay of one bar.',
-        'Retrograde (crab): the follower plays the leader backwards, from the last imitated note to the first, each with its own length. That is why the follower stays empty until the leader’s imitated part is completely written. With “together with the leader” (zero delay, retrograde only) the two voices start together: the classic crab canon. It can be combined with an interval and with inversion; in retrograde, with only one bar of coda few settings are offered, because the cadence is often out of reach.',
-        'Note values of the follower: “Normal”; “Augmentation”, the follower’s notes last twice as long (a semibreve becomes two tied semibreves), so the leader is imitated only in its first part; “Diminution”, the notes last half as long: the follower runs twice as fast and could reach a note the leader has not sung yet, so the delay must be at least half the length of the canon (coda excluded) and quavers are not possible in the leader.',
-        'Entry of the follower: the delay, in half bars (0, half a bar, 1 bar, 1½ bars…). With half a bar the follower enters on the weak beat: the two voices move at different times, held notes and suspensions appear and have to be checked. The delay cannot exceed the leader’s imitated part, and the imitated part must last at least three bars: settings that do not allow that are not offered.',
+        'Type of answer: “Tonal” moves every note by the same number of scale degrees, so the intervals may change kind (a perfect fourth may become augmented) and the follower stays in the key; “Real” moves every note by the same number of semitones, the intervals stay identical but the follower may leave the key and accidentals are needed. At the octave the two answers are the same. Choosing a value may move the other settings as much as needed for the canon to be possible.',
+        'Contrary motion (inversion): the follower turns the leader’s movements upside down: where the leader rises three degrees the follower falls three degrees. The turning is around an axis: on the 1st degree the tonic answers with the tonic (fourth and fifth swap); on the 3rd the tonic answers with the mediant (in major it is the exact mirror of the scale); on the 5th the tonic answers with the dominant (the third stays still, the most used scheme). If the leader has an accidental its inversion is altered too.',
+        'Augmentation and diminution: in augmentation the follower’s notes last twice as long, so the leader is imitated only in its first part; in diminution they last half as long: the follower runs twice as fast and could reach a note the leader has not sung yet, so the delay must be at least half the length of the canon (coda excluded) and quavers are not possible in the leader.',
+        'Entry of the follower: the delay, in half bars (half a bar, 1 bar, 1½ bars…). With half a bar the follower enters on the weak beat: the two voices move at different times, held notes and suspensions appear and have to be checked. The delay cannot exceed the leader’s imitated part, and the imitated part must last at least three bars.',
         'Bars: the total length, 8 to 14 bars.',
-        'Free coda: the final bars (1 or 2) that are not imitated in either voice: they are there to close with the cadence.',
-        'Key: major or minor and the tonic. The program was tested mostly on C major, A minor, G major and D minor: in other keys some combinations may be more awkward.',
+        'Free coda: the final bars (1 to 4) that are not imitated in any voice: they are there to close with the cadence.',
+        'Key: major or minor and the tonic.',
       ],
     },
     {
       heading: 'Why a leader note may have no answer',
       items: [
         'The follower shows only the notes whose leader exists: if you write out of order you will see the follower in patches. That is normal.',
-        'In a canon by contrary motion the follower appears only once the leader’s first note is there, because the axis starts from it. In retrograde, only when the whole imitated part is written.',
+        'In a canon by contrary motion the follower appears only once the leader’s first note is there, because the axis starts from it.',
         'If a leader note would give an answer with a double sharp or double flat (with a real answer, for instance), that note stays without an answer and a line under the sheet says so; the rest of the follower appears all the same. Change the note, the type of answer, the interval or the key, and the answer comes back.',
         'In a diminution a quaver of the leader would give an answer too short, off the quaver grid: here too the note stays without an answer and a line says so.',
         '“Check” stays off while a note has no answer or a cell is empty.',
@@ -974,8 +1005,8 @@ export const THEORY_CANON_IT: SpeciesTheory = {
     {
       heading: 'The free parts',
       items: [
-        'The last part of the leader has no note to imitate, because the follower no longer has time to take it up: in a simple canon it is as long as the delay. The follower also has a free stretch at the end (sometimes half a bar or more, with augmentation). On top there is the coda: 1 to 2 final bars, free in both voices.',
-        'You write the free parts yourself, with the values allowed for the level, and the rules of counterpoint apply. They are there to bring the two voices to the cadence.',
+        'The last part of the leader has no note to imitate, because the follower no longer has time to take it up: in a simple canon it is as long as the delay. The follower also has a free stretch at the end (sometimes half a bar or more, with augmentation). On top there is the coda: 1 to 4 final bars, free in every voice.',
+        'You write the free parts yourself, with the values of florid counterpoint, and the rules of counterpoint apply. They are there to bring the voices to the cadence.',
         'The program does not let you write a value that crosses one of these marks; a rhythm of the free parts that cannot be completed in an allowed way is a structure error.',
         'The cadence: the penultimate sonority has the leading tone (raised in minor) in one voice and the 2nd degree in the other, both going to the final tonic, by step. With only one bar of coda the follower reaches the penultimate bar still imitating: as a rule its last imitated note must be the 2nd degree or the leading tone, and the other voice supplies the other note. If you cannot manage it, change the leader note that this answer corresponds to.',
       ],
@@ -994,7 +1025,7 @@ export const THEORY_CANON_IT: SpeciesTheory = {
       heading: 'What “Check” looks at: errors, suggestions, remarks',
       items: [
         'Error: breaks a rule; each takes away 38 points. Suggestion: a matter of style; each takes away 4 points. Remark: tells you how things stand (for example an accidental of yours, a unison left by step) and does not change the score.',
-        'Structure (error): first of all the program checks that the rhythms are those of the level, that no note crosses an end-of-imitation mark, that the leader has no rests. If the structure is wrong it looks at nothing else.',
+        'Structure (error): first of all the program checks that the rhythms are those of florid counterpoint, that no note crosses an end-of-imitation mark, that the leader has no rests. If the structure is wrong it looks at nothing else.',
         'Start (error): the leader begins on the 1st, 3rd or 5th degree of the scale.',
         'Dissonances (errors): two notes that begin together must be consonant (the fourth is a dissonance). On the strong beat, though, one voice may hold a dissonant note while the other strikes: it is a suspension, allowed if the note was consonant when it was struck, is a second, fourth or seventh and resolves by a step down onto a consonance; 4-5 below is a suggestion, 2-1 above and 7-8 with the held voice below are errors. Off the strong beat a dissonance struck against a held note is allowed only as a passing or neighbour note (the minim only as a passing note; the quaver by step in and out) and must have consonances on both sides.',
         'Fifths and octaves (errors): parallel or by contrary motion, hidden (reached by similar motion: an error on the strong beat, a suggestion elsewhere), from a unison to an octave or the reverse. The same fifths or octaves on consecutive strong beats with few notes between them are errors or suggestions depending on how many notes lie between and whether one is reached by a leap; with three or more notes between they are free. The final octave of the cadence is the exception.',
@@ -1007,14 +1038,14 @@ export const THEORY_CANON_IT: SpeciesTheory = {
     {
       heading: 'How to fix the most common mistakes',
       items: [
-        'Dissonance between two notes struck together: in a canon the new note of the leader sounds against an old note of the follower. With a delay of one bar in semibreves, every pair of neighbouring leader notes, the second against the first moved by the canon’s interval, must be a consonance. Example: follower an octave below after one bar: a leader move by step gives a second or a seventh (error); thirds and sixths work, and so does a rising fifth; a falling fifth gives a fourth (error). Change the note that causes the trouble, usually with a leap of a third.',
-        'Dissonance on the strong beat with held notes (augmentation, half a bar of delay, florid): check that the held note was consonant when it was struck, that it is a second, fourth or seventh and that the other voice steps down onto a consonance; if that is not possible, change the note or the value.',
+        'Dissonance between two notes struck together: in a canon the new note of the leader sounds against an old note of the follower. As you write, look at what the follower is singing at that moment and choose a third, a sixth, a fifth or an octave for the supporting points; join the other notes by step, as passing notes.',
+        'Dissonance on the strong beat with held notes: check that the held note was consonant when it was struck, that it is a second, fourth or seventh and that the other voice steps down onto a consonance; if that is not possible, change the note or the value.',
         'Parallel fifths or octaves between leader and follower: change one of the two notes, usually the second, so that the interval becomes a third or a sixth.',
         'The cadence: look at the penultimate bar; one voice must have the leading tone and the other the 2nd degree, then both go to the tonic by step. If the follower’s imitated note is already one of the two, put the other in the leader; otherwise change the leader note that determines it. In minor raise the leading tone with the ♯ button.',
         'In minor, raised 6th and 7th: use the raised 7th only to rise to the tonic and the raised 6th only to rise to the raised 7th; elsewhere use the natural notes. In the tonal answer the program does it by itself where needed.',
         'A message about the follower that the leader does not have (for example an augmented fourth) comes from the transposition: alter it (see above) or change the leader at that point.',
         'Too many suggestions: they often come from a leader with too many leaps or repeated notes; a more singable leader, by step and with few unrecovered leaps, gives fewer suggestions in the follower too.',
-        'Structure error: check that every bar is in the values of the level (a semibreve in the semibreve level, a fifth-species figure in the florid one) and that no note or tie crosses the dashed marks.',
+        'Structure error: check that every bar is a fifth-species figure and that no note or tie crosses the dashed marks.',
       ],
     },
     {
@@ -1032,7 +1063,6 @@ export const THEORY_CANON_IT: SpeciesTheory = {
 export const THEORY_CANON_FAMILIES: readonly string[] = [
   'Simple canon (at the fifth above, tonal)',
   'By contrary motion (axis 1, the follower below)',
-  'Retrograde (at the octave below)',
   'By augmentation (at the octave below)',
   'By diminution (at the octave below)',
 ];

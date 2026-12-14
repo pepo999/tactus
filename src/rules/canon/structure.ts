@@ -154,15 +154,8 @@ function analyseUncached(exercise: Exercise): Analysis {
 
   // the leader's rhythm, whole piece (the free tail included)
   const leaderStarts = eventStarts(exercise, leaderIndex);
-  if (spec.level === 'whole') {
-    const bad = leaderEvents.flatMap((event, eventIndex) =>
-      lengthOf(event) !== BAR || (leaderStarts[eventIndex] as number) % BAR !== 0 || (event.kind === 'note' && event.tiedToNext) ? [{ voiceIndex: leaderIndex, eventIndex }] : [],
-    );
-    if (bad.length > 0) return failEach('leaderRhythm', bad);
-  } else {
-    const problems = floridBarProblems(leaderVoice, leaderIndex, timedEvents(exercise, leaderIndex), spec.bars, 'tonal');
-    if (problems.length > 0) return { problems: problems.map((p) => violation('canonStructure', 'error', p.notes, { reason: 'leaderRhythm' })) };
-  }
+  const problems = floridBarProblems(leaderVoice, leaderIndex, timedEvents(exercise, leaderIndex), spec.bars, 'tonal');
+  if (problems.length > 0) return { problems: problems.map((p) => violation('canonStructure', 'error', p.notes, { reason: 'leaderRhythm' })) };
 
   // the leader's canonic part ends at the boundary
   const leader = mergedNotes(exercise, leaderIndex);
@@ -261,7 +254,7 @@ function analyseFollower(
   return { k, voiceIndex: followerIndex, layout, leaderOf, followerCanonic, alterations };
 }
 
-/** The follower's own notes after its canonic part: semibreves (level whole) or the florid bars, with a half bar first when it starts mid-bar. */
+/** The follower's own notes after its canonic part: florid bars, with a half bar first when it starts mid-bar. */
 function freeFollowerProblems(exercise: Exercise, spec: CanonSpec, layout: CanonLayout, voiceIndex: number): Violation[] {
   const voice = exercise.voices[voiceIndex];
   if (!voice) return [];
@@ -271,14 +264,6 @@ function freeFollowerProblems(exercise: Exercise, spec: CanonSpec, layout: Canon
   const inFree = voice.events.flatMap((event, index) => ((starts[index] as number) >= layout.followerEnd ? [{ event, index }] : []));
   const half = layout.followerEnd % BAR === 0 ? 0 : BAR - (layout.followerEnd % BAR);
   const fullFrom = Math.ceil(layout.followerEnd / BAR);
-  if (spec.level === 'whole') {
-    for (const { event, index } of inFree) {
-      const start = starts[index] as number;
-      const expected = start === layout.followerEnd && half > 0 ? half : BAR;
-      if (event.kind !== 'note' || event.tiedToNext || lengthOf(event) !== expected) return fail(index);
-    }
-    return [];
-  }
   const halfPieces = inFree.filter(({ index }) => (starts[index] as number) < fullFrom * BAR);
   if (half > 0) {
     const pattern = halfPieces.map(({ index }) => timed[index]?.units).join(',');

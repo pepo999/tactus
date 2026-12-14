@@ -3,7 +3,7 @@
  * one medal that gets better (bronze, silver, gold); Ad Parnassum, the last one, is alone on its row. Tapping a medal opens a sheet
  * with what it is for, the date of each tier earned and how far the next one is.
  */
-import { TONAL_SPECIAL, badgeSlots, currentStreak, tierKey, tiersOf, type BadgeSlot, type BadgeState, type BadgeTier } from '../../core';
+import { CANON_SKILLS, TONAL_SPECIAL, badgeSlots, currentStreak, tierKey, tiersOf, type BadgeSlot, type BadgeState, type BadgeTier } from '../../core';
 import type { Screen } from '../context';
 import { h } from '../dom';
 import { icon } from '../icons';
@@ -137,7 +137,7 @@ export const badgesScreen: Screen = (context) => {
     { class: 'screen has-bottom-bar' },
     h('header', { class: 'bar' }, h('button', { class: 'back', onclick: () => context.back() }, icon('arrowLeft')), h('h1', {}, it.badges.title)),
     // the canon badges belong to the tonal setting: they are shown only while it is the one chosen in the settings
-    ...SECTIONS.filter((section) => section !== 'canon' || tonalStyle).flatMap((section) => [
+    ...SECTIONS.filter((section) => section !== 'canon' || (tonalStyle && CANON_SKILLS.length > 0)).flatMap((section) => [
       h('div', { class: 'badge-divider' }, h('span', {}, section === 'counterpoint' && tonalStyle ? it.badges.sections.tonal : it.badges.sections[section])),
       sectionBody(section),
     ]),

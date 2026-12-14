@@ -6,11 +6,11 @@ import { CANON_STORAGE_KEY, loadCanonWork, saveCanonWork } from '../work';
 import type { KeyValueStorage } from '../settings';
 
 const C = key(parsePitchClass('C'), 'major');
-const spec = (changes: Partial<CanonSpec> = {}): CanonSpec => ({ level: 'whole', interval: -7, transposition: 'tonal', retrograde: false, scale: 1, delay: 8, bars: 10, coda: 1, ...changes });
+const spec = (changes: Partial<CanonSpec> = {}): CanonSpec => ({ interval: -7, transposition: 'tonal', scale: 1, delay: 8, bars: 10, coda: 1, ...changes });
 const make = (changes: Partial<CanonSpec> = {}): CanonEditorState => newCanonState(spec(changes), C, 11) as CanonEditorState;
 const roundTrip = (state: CanonEditorState) => parseCanon(JSON.parse(JSON.stringify(serializeCanon(state))));
 const written = (state: CanonEditorState): CanonEditorState =>
-  [28, 29, 30, 31, 32, 31, 30, 29].reduce((s, d, bar) => placeNote(s, { voice: 'leader', bar, cell: 0 }, d), state);
+  [28, 29, 30, 31, 32, 31, 30, 29].reduce((s, d, bar) => placeNote(placeNote(s, { voice: 'leader', bar, cell: 0 }, d, 4), { voice: 'leader', bar, cell: 1 }, d, 4), state);
 const generated = (state: CanonEditorState): CanonEditorState => written(state);
 const damaged = (change: (data: any) => void) => {
   const data = JSON.parse(JSON.stringify(serializeCanon(generated(make()))));
@@ -22,7 +22,7 @@ describe('saving a canon', () => {
   it('comes back identical: empty, half written, complete and altered', () => {
     const empty = make();
     expect(roundTrip(empty)).toEqual(empty);
-    const some = placeNote(empty, { voice: 'leader', bar: 3, cell: 0 }, 30);
+    const some = placeNote(empty, { voice: 'leader', bar: 3, cell: 0 }, 30, 4);
     expect(roundTrip(some)).toEqual(some);
     const done = generated(make());
     expect(roundTrip(done)).toEqual(done);
@@ -33,7 +33,7 @@ describe('saving a canon', () => {
   });
 
   it('comes back identical for the other setups', () => {
-    for (const changes of [{ delay: 4 }, { scale: 2 as const }, { interval: 0, inversion: { axis: 5 as const, register: 'below' as const } }, { level: 'florid' as const, delay: 4 }, { retrograde: true, delay: 0 }]) {
+    for (const changes of [{ delay: 4 }, { scale: 2 as const }, { interval: 0, inversion: { axis: 5 as const, register: 'below' as const } }]) {
       const state = make(changes);
       expect(roundTrip(state)).toEqual(state);
     }
@@ -42,7 +42,9 @@ describe('saving a canon', () => {
   it('drops damaged data and never throws', () => {
     for (const bad of [undefined, null, 5, 'x', [], {}, { version: 2 }]) expect(parseCanon(bad)).toBeUndefined();
     expect(damaged((d) => (d.version = 9))).toBeUndefined();
-    expect(damaged((d) => (d.spec.level = 'medium'))).toBeUndefined();
+    expect(damaged((d) => (d.spec.level = 'whole'))).toBeUndefined(); // an old semibreve canon
+    expect(damaged((d) => (d.spec.retrograde = true))).toBeUndefined(); // an old crab canon
+    expect(damaged((d) => (d.spec.level = 'florid'))).toBeDefined(); // an old florid one loads
     expect(damaged((d) => (d.spec.delay = 0))).toBeUndefined(); // no layout
     expect(damaged((d) => (d.spec.scale = 3))).toBeUndefined();
     expect(damaged((d) => (d.spec.inversion = { axis: 2, register: 'above' }))).toBeUndefined();
@@ -51,7 +53,7 @@ describe('saving a canon', () => {
     expect(damaged((d) => (d.seed = -1))).toBeUndefined();
     expect(damaged((d) => (d.leader = d.leader.slice(1)))).toBeUndefined();
     expect(damaged((d) => (d.leader[0] = []))).toBeUndefined();
-    expect(damaged((d) => (d.leader[0][0].duration = { numerator: 1, denominator: 2 }))).toBeUndefined(); // the bar does not add up
+    expect(damaged((d) => (d.leader[0][0].duration = { numerator: 1, denominator: 4 }))).toBeUndefined(); // the bar does not add up
     expect(damaged((d) => (d.leader[0][0].content = { kind: 'rest' }))).toBeUndefined(); // no rests in the leader
     expect(damaged((d) => (d.leader[0][0].content.pitch.alter = 3))).toBeUndefined();
     expect(damaged((d) => (d.leader[0][0].content.tiedToNext = 'no'))).toBeUndefined();
@@ -62,7 +64,7 @@ describe('saving a canon', () => {
     expect(damaged((d) => (d.follower[0][0].content = { kind: 'empty' }))).toBeUndefined(); // the entry rest
     expect(damaged((d) => (d.follower[2][0].content = { kind: 'empty' }))).toBeUndefined(); // an answer is missing
     expect(damaged((d) => (d.follower[2][0].content = { kind: 'rest' }))).toBeUndefined();
-    const partial = JSON.parse(JSON.stringify(serializeCanon(placeNote(make(), { voice: 'leader', bar: 0, cell: 0 }, 28))));
+    const partial = JSON.parse(JSON.stringify(serializeCanon(placeNote(make(), { voice: 'leader', bar: 0, cell: 0 }, 28, 4))));
     partial.follower[3][0].content = { kind: 'note', pitch: { step: 0, alter: 0, octave: 3 }, tiedToNext: false };
     expect(parseCanon(partial)).toBeUndefined(); // an answer whose leader note is not written
   });
@@ -80,8 +82,8 @@ describe('saving a canon', () => {
   });
 
   it('refuses ties where the editor makes none', () => {
-    expect(damaged((d) => (d.leader[1][0].content.tiedToNext = true))).toBeUndefined(); // whole level
-    const florid = JSON.parse(JSON.stringify(serializeCanon(make({ level: 'florid' }))));
+    expect(damaged((d) => (d.leader[1][0].content.tiedToNext = true))).toBeUndefined(); // a tie inside the bar
+    const florid = JSON.parse(JSON.stringify(serializeCanon(make())));
     florid.generated = false; // an old save: the follower is derived again, only the ties are in question
     florid.leader[1] = [
       { duration: { numerator: 1, denominator: 2 }, content: { kind: 'note', pitch: { step: 0, alter: 0, octave: 4 }, tiedToNext: false } },

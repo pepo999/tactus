@@ -3,9 +3,34 @@
  * exercise wraps on a phone. Pure arithmetic, in pixels.
  */
 
-/** Width of a bar that holds `notes` notes, at its widest voice. */
-export function barWidth(notes: number): number {
-  return Math.max(54, 26 * notes + 24);
+/** Room an accidental takes before its note. */
+export const ACCIDENTAL_WIDTH = 16;
+
+/** Width of a bar that holds `notes` notes, at its widest voice, and `accidentals` places with an accidental. */
+export function barWidth(notes: number, accidentals = 0): number {
+  return Math.max(54, 26 * notes + 24) + ACCIDENTAL_WIDTH * accidentals;
+}
+
+/** What of a note or rest decides when it starts in its bar, and whether it needs room for an accidental. */
+export interface TimedItem {
+  readonly code: string;
+  readonly dots?: number;
+  readonly accidental?: string;
+}
+
+const SIXTEENTHS: Readonly<Record<string, number>> = { w: 16, h: 8, q: 4, '8': 2, '16': 1 };
+
+/** The number of different moments of a bar that have an accidental in some voice (accidentals sounding together share the room). */
+export function accidentalPlaces(voices: readonly (readonly TimedItem[])[]): number {
+  const places = new Set<number>();
+  for (const items of voices) {
+    let at = 0;
+    for (const item of items) {
+      if (item.accidental) places.add(at);
+      at += (SIXTEENTHS[item.code] ?? 0) * (2 - 0.5 ** (item.dots ?? 0));
+    }
+  }
+  return places.size;
 }
 
 export interface SystemPlan {

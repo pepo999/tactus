@@ -23,6 +23,7 @@ import {
   tritoneRelation,
   unisonByClash,
   unisonNeighbour,
+  chordsInBar,
 } from './dubois';
 import {
   antiparallelPerfects,
@@ -338,6 +339,7 @@ export const tonalSpecies5Rules: readonly Rule[] = [
   closingInterval,
   tonalCadence,
   tonalPerfectMotion,
+  chordsInBar,
   separatedPerfects,
   perfectsAcrossSuspension5,
   antiparallelPerfects,
@@ -380,6 +382,7 @@ export const tonalSpecies5Prefix: readonly Rule[] = [
   eighthMotion,
   tonalOpening,
   tonalPerfectMotion,
+  chordsInBar,
   separatedPerfects,
   perfectsAcrossSuspension5,
   antiparallelPerfects,

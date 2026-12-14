@@ -36,7 +36,7 @@ export function exercise(fields: Exercise): Exercise {
     throw new RangeError('An exercise needs at least one voice');
   }
   if (fields.canon) {
-    const species = fields.canon.level === 'whole' ? 1 : 5;
+    const species = 5;
     const wanted = 2 + (fields.canon.more?.length ?? 0);
     if (voices.length !== wanted || voices.some((voice) => voice.role !== 'counterpoint' || voice.species !== species)) {
       throw new RangeError(`A canon needs exactly ${wanted} counterpoint voices in species ${species}`);

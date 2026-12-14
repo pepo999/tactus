@@ -111,7 +111,7 @@ function valueClass(units: readonly number[]): string {
   return sizes.every((size) => size === 4) ? 'minim' : sizes.every((size) => size === 2) ? 'crotchet' : 'mixed';
 }
 
-export function makeSkeleton(bars: number, withRest: boolean, random: Random, style: CounterpointStyle = DEFAULT_STYLE): Slot[] {
+function makeSkeleton(bars: number, withRest: boolean, random: Random, style: CounterpointStyle = DEFAULT_STYLE): Slot[] {
   const slots: Slot[] = [];
   const patterns: string[] = [];
   let tiedIn = false;

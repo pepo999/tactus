@@ -50,6 +50,7 @@ import {
   eventIndexOf,
   isComplete,
   filledCount,
+  isFixedRest,
   notationEvents,
   nextEmptyCell,
   placeNote,
@@ -85,7 +86,6 @@ import { violationMessage } from '../violationText';
 import { choiceOf, modeChoicesFor, randomChoice, samePitchClass, tonalityOf, tonicsFor, type ModeChoice } from '../tonalityChoice';
 import { loadWork, saveWorkSlot, slotKey, type SavedWork, type WorkSlots } from '../work';
 import { COUNTERPOINT_STYLE_CHANGED } from '../settings';
-import { styleOffers } from './counterpointStyleOffer';
 
 const PREVIEW_SECONDS = 0.7;
 /** The loader appears only if the work takes longer than this, so quick changes do not flash it. */
@@ -105,11 +105,12 @@ export function exerciseScreen(initialSpecies: Species = 1, initialVoices: 2 | 3
     // ---- what the user is working on
     /** Modal (Fux) or tonal rules, from the settings; it changes when the user changes it there or on the menu. */
     let style: CounterpointStyle = context.settings().counterpointStyle;
-    let species: Species = initialSpecies;
+    /** Chosen on the counterpoint menu, like the number of voices: neither changes while the screen is open. */
+    const species: Species = initialSpecies;
     /** The tempo box, built with the page; it shows the unit of the species on the page. */
     let tempoBox: HTMLElement | undefined;
     let position: 'above' | 'below' = 'above';
-    let voices: 2 | 3 | 4 = initialVoices;
+    const voices: 2 | 3 | 4 = initialVoices;
     /** With three or four voices: which one sings the cantus firmus (0 = highest). */
     let cantusVoice = voices - 1;
     /** With more voices and a species after the first: the voice that moves in the species (never the cantus firmus). */
@@ -173,7 +174,7 @@ export function exerciseScreen(initialSpecies: Species = 1, initialVoices: 2 | 3
       redraw();
     }
 
-    /** Takes up an exercise saved for another species or number of voices. */
+    /** Takes up a saved exercise. */
     function adopt(saved: SavedWork): void {
       setup = choiceOf(saved.editor.cantus.tonality);
       length = barCount(saved.editor);
@@ -183,7 +184,7 @@ export function exerciseScreen(initialSpecies: Species = 1, initialVoices: 2 | 3
       startOver(saved.editor);
     }
 
-    /** Goes to the exercise of the chosen species and voices: the one saved there, or what `otherwise` makes. */
+    /** Goes to the saved exercise of the style in use, or to what `otherwise` makes. */
     function openSlot(otherwise: () => void): void {
       stopPlayback();
       player.stop();
@@ -636,7 +637,9 @@ export function exerciseScreen(initialSpecies: Species = 1, initialVoices: 2 | 3
         break;
       }
     }
-    if (!hit) {
+    const tapped = hit && refOfEventIndex(state, hit.eventIndex, voice);
+    // the fixed opening rest cannot be selected
+    if (!hit || (tapped && isFixedRest(state, tapped))) {
       selected = undefined;
       updateOverlay();
       updateControls();
@@ -672,17 +675,6 @@ export function exerciseScreen(initialSpecies: Species = 1, initialVoices: 2 | 3
   // ---- the page
   tempoBox = tempoControl(context, 'tempo', false, tempoUnitAccess(context, () => `species${species}`));
   const titleHeading = h('h1', {}, it.exercise.title);
-  const speciesSelect = h(
-    'select',
-    {
-      onchange: (event) => {
-        // the work of the species being left stays saved; each species and number of voices has its own
-        species = Number((event.target as HTMLSelectElement).value) as Species;
-        openSlot(keepOrRegenerate);
-      },
-    },
-    ...([1, 2, 3, 4, 5] as const).map((s) => option(String(s), it.menu.shortSpecies[s])),
-  );
   const positionSelect = h(
     'select',
     {
@@ -695,17 +687,6 @@ export function exerciseScreen(initialSpecies: Species = 1, initialVoices: 2 | 3
     },
     option('above', it.exercise.above),
     option('below', it.exercise.below),
-  );
-  const voicesSelect = h(
-    'select',
-    {
-      onchange: (event) => {
-        voices = Number((event.target as HTMLSelectElement).value) as 2 | 3 | 4;
-        cantusVoice = voices - 1;
-        openSlot(regenerate);
-      },
-    },
-    ...([2, 3, 4] as const).map((n) => option(String(n), it.menu.shortVoices[n])),
   );
   const cantusVoiceSelect = h('select', {
     onchange: (event) => {
@@ -730,8 +711,6 @@ export function exerciseScreen(initialSpecies: Species = 1, initialVoices: 2 | 3
   /** Shows what the current choices need: the position with two voices, the voice of the cantus firmus with more. */
   function syncSetup(): void {
     titleHeading.textContent = `${it.menu.shortSpecies[species]} - ${it.menu.shortVoices[voices]}`;
-    speciesSelect.value = String(species);
-    voicesSelect.value = String(voices);
     positionRow.hidden = voices !== 2;
     cantusVoiceRow.hidden = voices === 2;
     cantusVoiceSelect.replaceChildren(...Array.from({ length: voices }, (_, voice) => option(String(voice), it.exercise.voiceNames[voices]?.[voice] ?? '')));
@@ -743,7 +722,6 @@ export function exerciseScreen(initialSpecies: Species = 1, initialVoices: 2 | 3
     showTonics();
     lengthSelect.value = String(length);
     positionSelect.value = position;
-    markOffers();
   }
 
   const modeSelect = h(
@@ -796,30 +774,16 @@ export function exerciseScreen(initialSpecies: Species = 1, initialVoices: 2 | 3
   lengthSelect.value = String(length);
   syncSetup();
 
-  /** The style was changed (settings or menu): the mode choices and the species on offer follow it, and its own saved work comes back. */
-  function markOffers(): void {
-    Array.from(speciesSelect.options).forEach((o) => (o.disabled = !styleOffers(style, Number(o.value) as Species, voices)));
-    Array.from(voicesSelect.options).forEach((o) => (o.disabled = !styleOffers(style, species, Number(o.value) as 2 | 3 | 4)));
-  }
-  markOffers();
+  /** The style was changed (settings or menu): the mode choices follow it, and its own saved work comes back. */
   function applyStyle(next: CounterpointStyle): void {
     if (next === style) return;
     stopPlayback();
     player.stop();
     style = next;
-    if (!styleOffers(style, species, voices)) {
-      species = 1;
-      voices = 2;
-      cantusVoice = 1;
-      say(it.exercise.styleLimited);
-    }
     const modes = modeChoicesFor(style);
     modeSelect.replaceChildren(...modes.map((mode) => option(mode, it.exercise.modes[mode])));
     if (!modes.includes(setup.mode)) setup = randomChoice(Math.floor(Math.random() * 1_000_000_000), style);
-    markOffers();
-    const wasSaid = message.textContent;
     openSlot(regenerate);
-    if (wasSaid === it.exercise.styleLimited) say(wasSaid);
   }
   const onStyleChanged = (): void => {
     if (!page.isConnected) {
@@ -846,8 +810,6 @@ export function exerciseScreen(initialSpecies: Species = 1, initialVoices: 2 | 3
       'details',
       { class: 'card' },
       h('summary', {}, it.exercise.setup),
-      row(it.exercise.species, speciesSelect),
-      row(it.exercise.voicesLabel, voicesSelect),
       positionRow,
       cantusVoiceRow,
       activeVoiceRow,

@@ -1056,10 +1056,30 @@ generating cantus firmus.** Never duplicate rules between checker and generator.
   app only offers one that can).
 
 ### Next steps to implement Dubois fully (owner's decisions, 2026-12-14; not built yet)
-- Order: (1) the small rules (two chords in a bar never in the first one; the penultimate bar holds one chord); (2) a new canon
+- Order: (1) the small rules (DONE 2026-12-14: `chordsInBar` in `rules/tonal/dubois.ts`, species 3 and florid: one chord in the first
+  bar, two chords split two and two, one chord in a penultimate bar of crotchets; see the rule sheet); (2) a new canon
   following Dubois' ladder of imitations, with the cantus firmus form (leader and follower(s), maybe a free voice, over a given
   cantus firmus) and his freer style (sequences, final 6/4); (3) mixed species in three and four voices; (4) modulation to
   related keys. Two to four voices only for now. Claude designs steps 2 and 3 (no architect agent).
 - Semibreve canons are to be removed (all of Dubois' imitations are florid). The whole-piece crab canon is replaced by his
   retrograde bar by bar / phrase by phrase.
 - Mixed species: "Correggi" only if a "Mostra soluzione" would be too slow or costly; the owner would like the solution later.
+- Tonal opening rest (owner's request, 2026-12-14): in tonal species 2, 3 and 4 the active voice's first cell is a rest put there by the
+  editor, which the user cannot select or change (`isFixedRest` / `withFixedRest` in `app/editor/model.ts`; a saved exercise gets it on
+  load; it does not count as something written). Not in modal (Fux: optional) nor in tonal florid (the rest is only a suggestion).
+
+## Canon after Dubois, stage A (built 2026-12-14; supersedes every note above about the canon's semibreve level, the crab
+## canon, the canon generators, the offered tables and the worker examples)
+- Design: `docs/dubois-canon-design.md`. The canon is florid only (`CanonSpec` has no `level` or `retrograde`); old saved semibreve
+  or crab canons are dropped, old florid ones load.
+- The setup starts with "Tipo di canone" (similar, contrary, augmentation, diminution, three voices, four voices;
+  `editor/canonChoices.ts`); every setup that has a layout can be chosen, others move as needed. There is no canon generator and
+  no `core/canonOffered.ts`.
+- The "?" examples are four fixed canons (`app/theory/canonExamples.ts`), checked by `theory/examples.test.ts`; they are no longer
+  built in the worker.
+- Not built: stage B (retrograde by bar / two-bar phrase, counter-time), C (cantus firmus forms in three voices, "Nuovo canto
+  fermo"), D (four voices). The crab badge ("Cancrizans") cannot be earned until stage B.
+- The counterpoint exercise's settings no longer choose the species or the number of voices (owner: they are chosen on the
+  Contrappunto menu): position or voices of the cantus firmus and of the species voice, mode, tonic, length.
+- The canon badges are switched off (owner: new ones will be designed around the new canon types): `CANON_SKILLS` in
+  `core/badges.ts` is empty, the medal drawings and texts are kept.

@@ -6,7 +6,7 @@
  * or octave other than between the outer voices is accepted when one of the two moves by step and otherwise is a suggestion,
  * and with four voices tenor and bass may meet in unison, with reserve.
  */
-import { canonOffsets, intervalBetween, type CanonLevel, type CanonSpec, type Exercise, type Pitch } from '../../core';
+import { canonOffsets, intervalBetween, type CanonSpec, type Exercise, type Pitch } from '../../core';
 import { isStep } from '../analysis';
 import { remap, unique } from '../multiSpecies';
 import { duboisCrossingOf, tritoneRelationOf } from '../tonal/dubois';
@@ -17,16 +17,8 @@ import type { Rule, Violation } from '../types';
 import { CANON_CLOCK, eventStarts, lengthOf } from './clock';
 import { canonDissonance, canonUnisonInMiddle, canonWeakDissonance } from './dissonance';
 
-const STUBS = new Map<CanonLevel, CanonSpec>();
 /** A valid two-voice spec, carried by a view only so that the rules know the exercise is a canon (it has no cantus firmus). */
-function stub(level: CanonLevel): CanonSpec {
-  let found = STUBS.get(level);
-  if (!found) {
-    found = { level, interval: 0, transposition: 'tonal', retrograde: false, scale: 1, delay: 8, bars: 10, coda: 1 };
-    STUBS.set(level, found);
-  }
-  return found;
-}
+const STUB: CanonSpec = { interval: 0, transposition: 'tonal', scale: 1, delay: 8, bars: 10, coda: 1 };
 
 const VIEWS = new WeakMap<Exercise, Map<string, Exercise>>();
 
@@ -40,7 +32,7 @@ export function pairView(exercise: Exercise, a: number, b: number): Exercise {
   const key = `${a}:${b}`;
   let view = views.get(key);
   if (!view) {
-    view = { tonality: exercise.tonality, voices: [exercise.voices[a], exercise.voices[b]] as Exercise['voices'], source: exercise.source, canon: stub(exercise.canon?.level ?? 'whole') };
+    view = { tonality: exercise.tonality, voices: [exercise.voices[a], exercise.voices[b]] as Exercise['voices'], source: exercise.source, canon: STUB };
     views.set(key, view);
   }
   return view;
@@ -53,8 +45,6 @@ const acrossSuspension = perfectsAcrossSuspension5With(CANON_CLOCK.downbeat);
 const PAIR_RULES: readonly Rule[] = [canonDissonance, canonWeakDissonance, perfects, acrossSuspension, antiparallelPerfects, unisonOctaveExchange, canonUnisonInMiddle, crossRelation, consecutiveImperfect];
 /** The false tritone relation, between the outer voices only. */
 const outerTritone = (exercise: Exercise): Violation[] => tritoneRelationOf(0, exercise.voices.length - 1)(exercise);
-/** The same without the ones that wait for the next note, for a beginning (the generator). */
-const HARD_RULES: readonly Rule[] = [perfects, acrossSuspension, antiparallelPerfects, unisonOctaveExchange];
 
 const HIDDEN = ['hiddenFifths', 'hiddenOctaves'];
 const DISSONANCE_IDS = ['dissonance', 'weakBeatDissonance', 'syncopation'];
@@ -122,9 +112,6 @@ function runPairs(exercise: Exercise, rules: readonly Rule[]): Violation[] {
 
 /** Every pair rule on every pair of voices. */
 export const canonPairs: Rule = (exercise) => [...runPairs(exercise, PAIR_RULES), ...outerTritone(exercise)];
-/** The pair rules whose findings on a beginning never disappear (for the generator). */
-export const canonPairsHard: Rule = (exercise) => [...runPairs(exercise, HARD_RULES), ...outerTritone(exercise)];
-
 /** Crossing: an error in the first and last bar, tolerated inside, only a remark between two voices a unison or a second apart (a round, where it cannot be avoided). */
 export const canonMultiCrossing: Rule = (exercise) => {
   const spec = exercise.canon;

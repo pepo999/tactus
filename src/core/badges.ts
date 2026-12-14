@@ -68,11 +68,10 @@ export const COUNTERPOINT_MAX_POINTS = 3 * 15;
 export const PARNASSUM_POINTS = 40;
 
 /**
- * The canon badges (tonal setting only; owner: an inversion one and a crab one, no others for now). Their skills are the progress skills
- * `canon:<kind>`; the streak is of canons that passed with no errors, the goals are lower than for the species because a canon is
- * harder (Claude's choice: 2, 4 and 6 in a row).
+ * No canon badges for now (owner: new ones will be designed around the new canon types). A canon skill listed here (the progress
+ * skill `canon:<kind>`) gets a "without errors" badge again.
  */
-export const CANON_SKILLS: readonly string[] = ['canon:inversion', 'canon:retrograde'];
+export const CANON_SKILLS: readonly string[] = [];
 export const CANON_THRESHOLDS: readonly [number, number, number] = [2, 4, 6];
 
 /** The progress skill of Armonia with decorations ("Fioriture"); its own family entry, and its own "senza errori" medal. */

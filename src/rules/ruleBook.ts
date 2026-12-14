@@ -27,8 +27,6 @@ export interface RuleBook {
   readonly structure: Rule;
   /** The full check, errors first. */
   readonly rules: readonly Rule[];
-  /** Rules whose findings on a beginning never disappear by adding notes (for the generators). */
-  readonly prefix?: readonly Rule[];
 }
 
 /** The rule book of an exercise, or `undefined` when its shape is not supported in that style. */

@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { isCanonOffered } from '../../core';
+import { canonKind, canonLayout } from '../../core';
 import { checkExercise } from '../../rules';
-import { CANON_FAMILIES, canonExamplesFor, examplesFor, tonalExamplesFor } from './examples';
+import { CANON_EXAMPLES, canonExamplesFor } from './canonExamples';
+import { examplesFor, tonalExamplesFor } from './examples';
 import { THEORY_CANON_FAMILIES } from './content.it';
 
 describe('theory examples', () => {
@@ -59,22 +60,22 @@ describe('theory examples', () => {
     expect(checkExercise(wrong!.exercise, 'tonal').some((v) => v.severity === 'error')).toBe(true);
   }, 120_000);
 
-  it('has a name and an offered setup for every canon family', () => {
-    expect(THEORY_CANON_FAMILIES).toHaveLength(CANON_FAMILIES.length);
-    for (const spec of CANON_FAMILIES) expect(isCanonOffered(spec)).toBe(true);
+  it('has a name and a setup with a layout for every canon family', () => {
+    expect(THEORY_CANON_FAMILIES).toHaveLength(CANON_EXAMPLES.length);
+    expect(CANON_EXAMPLES.map(({ spec }) => canonKind(spec))).toEqual(['simple', 'inversion', 'augmentation', 'diminution']);
+    for (const { spec } of CANON_EXAMPLES) expect(canonLayout(spec)).toBeDefined();
   });
 
-  it.each(CANON_FAMILIES.map((_, family) => family))('has a correct and a deliberately wrong canon example for family %i', (family) => {
+  it.each(CANON_EXAMPLES.map((_, family) => family))('has a correct and a deliberately wrong canon example for family %i', (family) => {
     const [correct, wrong] = canonExamplesFor(family);
     expect(correct).toBeDefined();
-    expect(correct!.caption).toBe('');
-    expect(correct!.exercise.canon).toEqual(CANON_FAMILIES[family]);
+    expect(correct!.exercise.canon).toEqual(CANON_EXAMPLES[family]!.spec);
     expect(checkExercise(correct!.exercise, 'tonal').filter((v) => v.severity === 'error')).toEqual([]);
     expect(wrong).toBeDefined();
     expect(wrong!.mistake?.severity).toBe('error');
     expect(wrong!.errors!.length).toBeGreaterThan(0);
-    expect(checkExercise(wrong!.exercise, 'tonal').some((v) => v.severity === 'error')).toBe(true);
-  }, 120_000);
+    expect(checkExercise(wrong!.exercise, 'tonal').filter((v) => v.severity === 'error')).toHaveLength(1);
+  });
 
   it('gives nothing for an unknown canon family', () => {
     expect(canonExamplesFor(99)).toEqual([]);

@@ -28,6 +28,7 @@ import { species3Rhythm } from '../species3';
 import { limpingCrotchets, tonalSpecies5Rhythm } from '../species5';
 import type { Rule, RuleId, Violation } from '../types';
 import {
+  chordsInBar,
   duboisLinePrefix,
   duboisLineRules,
   duboisRepeatedNote,
@@ -432,12 +433,15 @@ function acceptedTritone(exercise: Exercise, active: number, v: Violation): bool
 
 // ---------------------------------------------------------------- the rule book
 
+/** Rules on all the voices at once: the chords of a bar, where the species voice can change chord (crotchets and florid). */
+const wholeFindings = (exercise: Exercise, shape: MultiSpeciesShape): Violation[] => (shape.species === 3 || shape.species === 5 ? chordsInBar(exercise) : []);
+
 /** All the tonal rules for one voice in a species 2-5 and the others in semibreves, as one rule. */
 export const tonalMultiSpeciesRules = (shape: MultiSpeciesShape): readonly Rule[] => {
   const kit = kitOf(shape);
   return [
     (exercise) => {
-      const found = [...chordFindings(exercise, shape, kit), ...speciesStart(exercise), ...activeFindings(exercise, shape, kit.pair, kit.melody, kit.outerPair, true)];
+      const found = [...chordFindings(exercise, shape, kit), ...wholeFindings(exercise, shape), ...speciesStart(exercise), ...activeFindings(exercise, shape, kit.pair, kit.melody, kit.outerPair, true)];
       return unique(found.filter((v) => !acceptedTritone(exercise, shape.active, v)));
     },
   ];
@@ -458,7 +462,7 @@ export const tonalMultiSpeciesPrefix = (shape: MultiSpeciesShape, ignoreLast?: n
   };
   return (exercise) =>
     unique(
-      [...speciesStart(exercise), ...activeFindings(exercise, shape, kit.prefixPair, kit.prefixMelody, [], true)].filter(
+      [...wholeFindings(exercise, shape), ...speciesStart(exercise), ...activeFindings(exercise, shape, kit.prefixPair, kit.prefixMelody, [], true)].filter(
         (v) => !acceptedTritone(exercise, shape.active, v) && !open(v),
       ),
     );

@@ -129,7 +129,7 @@ const SOL3_TOP = 'G4 B4 G4 F4 F4 E4 G4 D4 C4';
 const SOL3_BASS = 'C3 D3 B2 A2 F2 A2 G2 B2 C3';
 const SOL3 = 'E4 F4 G4 F4 D4 C4 B3 D4 E4 D4 B3 C4 D4 C4 F4 D4 C4 D4 C4 A3 C4 B3 C4 B3 G3 F3 E3 G3 A3 B3 G3';
 const SOL4_ROWS = ['G4 B4 G4 F4 F4 C4 E4 G4 G4', '', 'E4 D4 G3 A3 A3 F3 G3 G3 C4', 'C3 D3 B2 A2 F2 A2 G2 B2 C3'];
-const SOL4 = 'E4 G4 E4 F4 G4 F4 E4 D4 B3 G3 B3 C4 D4 C4 D4 C4 A3 C4 D4 A3 C4 F3 A3 B3 C4 B3 A3 B3 G3 B3 D4';
+const SOL4 = 'E4 G4 E4 F4 G4 F4 E4 D4 B3 G3 B3 C4 D4 C4 D4 C4 D4 C4 D4 A3 C4 F3 A3 B3 C4 B3 A3 B3 G3 B3 D4';
 /** The crotchets after the opening rest, and the last semibreve. */
 const crotchets = (names: string, last: string): string => `R:1/4 ${names.split(' ').map((n) => `${n}:1/4`).join(' ')} ${last}:1`;
 const three3 = (active = SOL3, top = SOL3_TOP, bass = SOL3_BASS): Exercise => build([top, '', bass], 1, crotchets(active, 'E3'), 2, 3);

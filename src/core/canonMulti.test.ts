@@ -21,10 +21,8 @@ const C_MAJOR = key(parsePitchClass('C'), 'major');
 const SOURCE = { kind: 'generated', seed: 1 } as const;
 
 const spec = (changes: Partial<CanonSpec> = {}): CanonSpec => ({
-  level: 'whole',
   interval: 4,
   transposition: 'tonal',
-  retrograde: false,
   scale: 1,
   delay: 8,
   bars: 10,
@@ -63,7 +61,6 @@ describe('canon in three voices: layout', () => {
   it('refuses setups that are not canons of this kind', () => {
     expect(canonLayoutN(three({ more: [{ interval: -7, delay: 8 }] }))).toBeUndefined(); // not later than the first
     expect(canonLayoutN(three({ more: [{ interval: -7, delay: 20 }] }))).toBeUndefined(); // not a whole bar
-    expect(canonLayoutN(three({ retrograde: true }))).toBeUndefined();
     expect(canonLayoutN(three({ scale: 2 }))).toBeUndefined();
     expect(canonLayoutN(three({ delay: 4 }))).toBeUndefined();
     expect(canonLayoutN(three({ more: [{ interval: -7, delay: 24 }, { interval: 4, delay: 32 }, { interval: 0, delay: 40 }] }))).toBeUndefined(); // five voices
@@ -73,7 +70,7 @@ describe('canon in three voices: layout', () => {
   it('gives each follower the two-voice layout of its own entry', () => {
     const layout = canonLayoutN(three()) as NonNullable<ReturnType<typeof canonLayoutN>>;
     expect(layoutView(layout, 1)).toEqual({ total: 80, leaderCanonic: 48, followerStart: 24, followerEnd: 72, codaStart: 72 });
-    expect(followerView(three(), 1)).toMatchObject({ interval: -7, delay: 24, scale: 1, retrograde: false });
+    expect(followerView(three(), 1)).toMatchObject({ interval: -7, delay: 24, scale: 1 });
     expect(followerView(three(), 0).more).toBeUndefined();
   });
 });

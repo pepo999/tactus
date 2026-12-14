@@ -16,7 +16,8 @@ import { it } from '../strings.it';
 import { ornamentExamples } from '../theory/ornamentExamples';
 import { createNotationView } from '../notation/view';
 import { SCORE_RULES, THEORY_IT, THEORY_LABELS, THEORY_MULTI_IT, THEORY_MULTI_SPECIES2_IT, THEORY_MULTI_SPECIES3_IT, THEORY_MULTI_SPECIES4_IT, THEORY_MULTI_SPECIES5_IT, THEORY_HARMONY_IT, THEORY_HARMONY_ORNAMENTS_IT, THEORY_CANON_IT, THEORY_CANON_FAMILIES, THEORY_TONAL_IT, THEORY_TONAL_MULTI_IT, THEORY_TONAL_MULTI_SPECIES2_IT, THEORY_TONAL_MULTI_SPECIES3_IT, THEORY_TONAL_MULTI_SPECIES4_IT, THEORY_TONAL_MULTI_SPECIES5_IT } from '../theory/content.it';
-import { CANON_FAMILIES, captionOf, examplesFor, type TheoryExample } from '../theory/examples';
+import { CANON_EXAMPLES, canonExamplesFor } from '../theory/canonExamples';
+import { captionOf, examplesFor, type TheoryExample } from '../theory/examples';
 import { runInWorker } from '../solverClient';
 
 export function theoryScreen(species: Species, voices: 2 | 3 | 4 = 2, style: CounterpointStyle = 'modal'): Screen {
@@ -111,7 +112,7 @@ export function harmonyTheoryScreen(melody: HarmonyMelody, ornaments = false): S
   };
 }
 
-/** The rules of the canon, by topic, with a correct example and a wrong one for each family of canons, built by the generator in the worker. */
+/** The rules of the canon, by topic, with a correct example and a wrong one for each family of canons (fixed examples). */
 export const canonTheoryScreen: Screen = (context) => {
   const theory = THEORY_CANON_IT;
   const errorColor = getComputedStyle(document.documentElement).getPropertyValue('--error').trim();
@@ -123,15 +124,7 @@ export const canonTheoryScreen: Screen = (context) => {
     return h('section', { class: 'card' }, view.element, h('p', { class: 'muted small' }, captionOf(example)));
   }
 
-  // one job for each family, so the cards appear one by one while the worker goes on
-  const families = CANON_FAMILIES.map((_, family) => {
-    const pending = h('section', { class: 'card' }, h('div', { class: 'spinner' }), h('p', { class: 'muted small' }, THEORY_LABELS.building));
-    runInWorker({ kind: 'canonExamples', family }).then(
-      (found) => pending.replaceWith(...(found.length > 0 ? found.map(exampleCard) : [h('p', { class: 'muted small' }, THEORY_LABELS.noExample)])),
-      () => pending.replaceWith(h('p', { class: 'muted small' }, THEORY_LABELS.noExample)),
-    );
-    return h('div', {}, h('h3', {}, THEORY_CANON_FAMILIES[family] ?? ''), pending);
-  });
+  const families = CANON_EXAMPLES.map((_, family) => h('div', {}, h('h3', {}, THEORY_CANON_FAMILIES[family] ?? ''), ...canonExamplesFor(family).map(exampleCard)));
 
   return h(
     'main',

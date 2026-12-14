@@ -725,6 +725,14 @@ export const THEORY_TONAL_MULTI_SPECIES3_IT: SpeciesTheory = {
         'Due quinte o due ottave vogliono quattro semiminime in mezzo; con meno sono ammesse solo se la seconda non è sul primo tempo ed è di passaggio, di volta o raggiunta per moto contrario.',
       ],
     },
+    {
+      heading: 'Accordi nella battuta',
+      items: [
+        'La prima battuta fa sentire un solo accordo.',
+        'Altrove una battuta di quattro semiminime può averne due, solo se occupano due semiminime ciascuno; la penultima battuta ne ha uno solo.',
+        'Contano la nota sul primo tempo e le consonanze prese o lasciate per salto: le note di passaggio e di volta no.',
+      ],
+    },
     { heading: 'Melodia', items: [MULTI_LINE_IT, 'La sesta minore non attraversa la stanghetta (errore); una terza che la attraversa continuando nella stessa direzione è un suggerimento.'] },
     MULTI_SCORE_IT,
   ],
@@ -788,6 +796,14 @@ export const THEORY_TONAL_MULTI_SPECIES5_IT: SpeciesTheory = {
     {
       heading: 'Moto tra le voci',
       items: [...MULTI_MOTION_IT, 'Quinte e ottave a distanza come nella terza specie; anche con un ritardo dissonante in mezzo sono parallele.'],
+    },
+    {
+      heading: 'Accordi nella battuta',
+      items: [
+        'La prima battuta fa sentire un solo accordo.',
+        'Altrove una battuta di quattro semiminime può averne due, solo se occupano due semiminime ciascuno; la penultima battuta ne ha uno solo.',
+        'Contano la nota sul primo tempo e le consonanze prese o lasciate per salto: le note di passaggio e di volta no.',
+      ],
     },
     { heading: 'Melodia', items: [MULTI_LINE_IT, 'Le crome vanno in coppia per grado. Più di due battute con gli stessi valori o la stessa figura sono un suggerimento.'] },
     MULTI_SCORE_IT,
@@ -882,6 +898,14 @@ export const THEORY_TONAL_IT: Readonly<Record<1 | 2 | 3 | 4 | 5, SpeciesTheory>>
         ],
       },
       {
+        heading: 'Accordi nella battuta',
+        items: [
+          'La prima battuta fa sentire un solo accordo.',
+          'Altrove una battuta di quattro semiminime può averne due, solo se occupano due semiminime ciascuno; la penultima battuta ne ha uno solo.',
+          'Contano la nota sul primo tempo e le consonanze prese o lasciate per salto: le note di passaggio e di volta no.',
+        ],
+      },
+      {
         heading: 'La linea',
         items: [
           'La sesta minore solo dentro la battuta: a cavallo della stanghetta è un errore.',
@@ -952,6 +976,14 @@ export const THEORY_TONAL_IT: Readonly<Record<1 | 2 | 3 | 4 | 5, SpeciesTheory>>
         ],
       },
       {
+        heading: 'Accordi nella battuta',
+        items: [
+          'La prima battuta fa sentire un solo accordo.',
+          'Altrove una battuta di quattro semiminime può averne due, solo se occupano due semiminime ciascuno; la penultima battuta ne ha uno solo.',
+          'Contano la nota sul primo tempo e le consonanze prese o lasciate per salto: le note di passaggio e di volta no.',
+        ],
+      },
+      {
         heading: 'La linea',
         items: [
           'Inizio e fine come nella prima specie; l’ultima nota prima della semibreve fa la cadenza.',
@@ -966,7 +998,7 @@ export const THEORY_TONAL_IT: Readonly<Record<1 | 2 | 3 | 4 | 5, SpeciesTheory>>
 export const THEORY_CANON_IT: SpeciesTheory = {
   title: 'Canone',
   summary:
-    'Il canone è difficile e viene dopo le cinque specie: qui è spiegato passo per passo. Scrivi una melodia, la proposta; la risposta la imita da sola, a una certa distanza di tempo e di intervallo, e compare sul rigo sotto o sopra mentre scrivi. Tu scrivi la proposta, le parti libere delle due voci e, se vuoi, cambi le alterazioni della risposta; poi premi “Correggi”. Il controllo guarda la copia fedele e, soprattutto, il contrappunto tra le due voci. Sotto la spiegazione ci sono canoni costruiti dal programma: per ogni famiglia uno corretto e uno con un errore voluto, segnato in rosso.',
+    'Il canone è difficile e viene dopo le cinque specie: qui è spiegato passo per passo. Scrivi una melodia, la proposta; la risposta la imita da sola, a una certa distanza di tempo e di intervallo, e compare sul rigo sotto o sopra mentre scrivi. Tu scrivi la proposta, le parti libere delle due voci e, se vuoi, cambi le alterazioni della risposta; poi premi “Correggi”. Il controllo guarda la copia fedele e, soprattutto, il contrappunto tra le due voci. Sotto la spiegazione ci sono alcuni canoni di esempio: per ogni famiglia uno corretto e uno con un errore voluto, segnato in rosso.',
   sections: [
     {
       heading: 'Che cos’è un canone',
@@ -974,31 +1006,31 @@ export const THEORY_CANON_IT: SpeciesTheory = {
         'Un canone è una melodia imitata da una seconda voce, nota per nota, mentre la prima continua. La prima voce è la proposta, la seconda la risposta (in inglese leader e follower).',
         'La difficoltà è che le due voci suonano insieme la stessa melodia sfasata: ogni nota che scrivi nella proposta deve andare bene con le note che la risposta sta cantando in quel momento, che sono note scritte prima. Scegli quindi ogni nota pensando a due cose: alla melodia e a ciò che la risposta suonerà contro di essa.',
         'Il canone dura da 8 a 14 battute. L’ultima battuta è una semibreve in entrambe le voci e il canone finisce con un’ottava o un unisono sulla tonica.',
-        'Due livelli di valori: semibrevi (una nota per battuta) oppure fiorito (minime, semiminime, coppie di crome e legature, come nella quinta specie tonale). La risposta ha gli stessi valori della proposta, salvo aumentazione e diminuzione.',
+        'I valori sono quelli del fiorito: minime, semiminime, coppie di crome e legature, come nella quinta specie tonale. La risposta ha gli stessi valori della proposta, salvo aumentazione e diminuzione.',
       ],
     },
     {
       heading: 'Il canone a tre voci',
       items: [
-        'Nel menu, sotto “Tre voci”, il pulsante “Canone” apre il canone a tre voci: la proposta e due risposte che la imitano, una dopo l’altra. Le impostazioni “Intervallo della prima risposta” e “Entrata della prima risposta” valgono per la prima, “Intervallo della seconda risposta” e “Entrata della seconda risposta” per la seconda; le entrate sono sempre a battuta intera, e la seconda viene dopo la prima.',
-        'Si scrive come nel canone a due voci: scrivi solo la proposta (e le parti libere), le due risposte compaiono da sole sui loro righi. Le alterazioni si cambiano su ciascuna risposta. Le voci sono ordinate per altezza dall’alto in basso secondo gli intervalli scelti. Per ora il canone a tre voci è a semibrevi, risposta tonale; la coda libera può durare da 1 a 4 battute.',
+        'Nel menu, sotto “Tre voci”, il pulsante “Canone” apre il canone a tre voci: la proposta e due risposte che la imitano, una dopo l’altra (si sceglie anche con “Tipo di canone” nelle impostazioni). Le impostazioni “Intervallo della prima risposta” e “Entrata della prima risposta” valgono per la prima, “Intervallo della seconda risposta” e “Entrata della seconda risposta” per la seconda; le entrate sono sempre a battuta intera, e la seconda viene dopo la prima.',
+        'Si scrive come nel canone a due voci: scrivi solo la proposta (e le parti libere), le due risposte compaiono da sole sui loro righi. Le alterazioni si cambiano su ciascuna risposta. Le voci sono ordinate per altezza dall’alto in basso secondo gli intervalli scelti. La coda libera può durare da 1 a 4 battute.',
         'Il controllo, oltre alla copia fedele e alle regole di ogni coppia di voci, guarda gli accordi che le tre voci formano a ogni battuta, dopo che sono entrate tutte: accordi consonanti sul basso, note triplicate e quinte raddoppiate (suggerimenti), voci esterne a non più di due ottave, cadenza e chiusura sulla tonica. Con tre voci un unisono nel mezzo è un errore, e la quarta tra due voci superiori è permessa se il basso le sostiene. Una quinta o un’ottava nascosta che non sia tra le voci estreme è ammessa se una delle due voci si muove per grado, altrimenti è un suggerimento.',
-        'Non tutte le impostazioni sono risolvibili: il programma ne offre tre, che ha saputo costruire (in Do maggiore); in altre tonalità, in particolare in minore, tocca a te trovare una proposta che funzioni. Non c’è la soluzione mostrata: scrivi, ascolta e premi “Correggi”.',
+        'Si possono scegliere tutte le impostazioni che hanno senso, ma non tutte sono comode: se una si rivela troppo difficile, cambia gli intervalli o le entrate. Non c’è la soluzione mostrata: scrivi, ascolta e premi “Correggi”.',
       ],
     },
     {
       heading: 'Il canone a quattro voci',
       items: [
-        'Sotto “Quattro voci” il pulsante “Canone” apre il canone a quattro voci: la proposta e tre risposte, ciascuna con la sua entrata dopo la precedente. Nelle impostazioni “Voci” passa da due a tre a quattro. Scrivi solo la proposta (e le parti libere); le tre risposte compaiono da sole sui loro righi.',
-        'L’app offre tre tipi di impostazione, quelli che il generatore è riuscito a costruire in modo affidabile: canoni all’unisono con le entrate a distanza di una battuta o di due, e uno con le inversioni (la prima risposta all’unisono dopo una battuta, la seconda rovesciata sotto dopo due, la terza rovesciata sopra dopo tre). Sono stati misurati nelle tonalità maggiori (Do, Sol, Fa); nei minori e nelle altre tocca a te trovare una proposta che funzioni.',
+        'Sotto “Quattro voci” il pulsante “Canone” apre il canone a quattro voci: la proposta e tre risposte, ciascuna con la sua entrata dopo la precedente. Scrivi solo la proposta (e le parti libere); le tre risposte compaiono da sole sui loro righi.',
+        'Il punto di partenza è un canone all’unisono con le entrate a una battuta di distanza, il più facile da costruire; intervalli, entrate e inversioni di ogni risposta si possono cambiare, sapendo che molte combinazioni sono molto difficili.',
         'La verifica è quella del canone a tre voci, con quattro voci: ogni coppia di voci, poi gli accordi di ogni battuta quando tutte sono entrate. Con quattro voci l’unisono in mezzo tra tenore e basso è solo un suggerimento. Non c’è una soluzione da mostrare: scrivi, ascolta e premi “Correggi”.',
       ],
     },
     {
       heading: 'Come si usa la schermata, passo per passo',
       items: [
-        '1. In alto c’è “Impostazioni del canone” (si apre toccandola). Per cominciare puoi lasciare quello che c’è: semibrevi, risposta all’ottava sotto, tonale, entrata dopo 1 battuta, 10 battute, 1 battuta di coda. Ogni impostazione è spiegata nella sezione successiva.',
-        '2. Sotto ci sono i due righi: sul rigo della proposta i cerchi tratteggiati sono le caselle vuote, una per battuta. Tocca il rigo nel punto della riga o dello spazio che vuoi: la nota va nella casella più vicina, scritta come vuole la tonalità, e si sente un breve suono. Nel livello fiorito scegli prima il valore (semibreve, minima, semiminima, croma) nella fila delle durate e poi tocca; il tasto “Legatura” lega l’ultima nota di una battuta alla prima della successiva dove è ammesso.',
+        '1. In alto c’è “Impostazioni del canone” (si apre toccandola). Per cominciare puoi lasciare quello che c’è: per moto retto, risposta all’ottava sotto, tonale, entrata dopo 1 battuta, 10 battute, 1 battuta di coda. Ogni impostazione è spiegata nella sezione successiva.',
+        '2. Sotto ci sono i due righi: sul rigo della proposta i cerchi tratteggiati sono le caselle vuote. Scegli il valore (semibreve, minima, semiminima, croma) nella fila delle durate e tocca il rigo nel punto della riga o dello spazio che vuoi: la nota va nella casella più vicina, scritta come vuole la tonalità, e si sente un breve suono. Il tasto “Legatura” lega l’ultima nota di una battuta alla prima della successiva dove è ammesso.',
         '3. Guarda il rigo della risposta: la sua prima battuta (o le prime) è una pausa, l’attesa dell’entrata; poi, a ogni nota che scrivi nella proposta, compare la nota corrispondente della risposta. Dove la proposta non è ancora scritta la risposta resta un cerchio tratteggiato. Non puoi scrivere o cancellare le note imitate della risposta: seguono sempre la proposta.',
         '4. Per cambiare una nota: toccala per selezionarla (comparirà il cursore) e usa le frecce su e giù, i tasti diesis, bequadro e bemolle, “Cancella”. “Annulla” e “Ripeti” (le due frecce curve) tornano indietro e avanti di un passo, anche dopo un cambio di impostazioni; nessuna richiesta di conferma, l’annulla è la tua rete di sicurezza.',
         '5. Per ascoltare: “Ascolta tutto” suona le due voci, “Ascolta la proposta” solo la proposta; la velocità si cambia nel riquadro del tempo, con l’unità (semibreve, minima, semiminima) accanto. Le caselle vuote tacciono, quindi puoi ascoltare anche un canone a metà.',
@@ -1011,23 +1043,22 @@ export const THEORY_CANON_IT: SpeciesTheory = {
     {
       heading: 'Le impostazioni, una per una',
       items: [
-        'Valori: “Semibrevi” (una nota per battuta, il livello più semplice) o “Fiorito” (valori misti). Cambiare i valori o la tonalità cancella il foglio e ricomincia da capo (con “Annulla” lo ritrovi); le altre impostazioni tengono le battute della proposta che ancora vanno bene e cancellano le altre.',
+        'Tipo di canone: “Per moto retto”, “Per moto contrario”, “Per aumentazione”, “Per diminuzione”, “A tre voci”, “A quattro voci”, in ordine di difficoltà crescente per i primi quattro. Le altre impostazioni mostrate dipendono dal tipo. Cambiare la tonalità cancella il foglio e ricomincia da capo (con “Annulla” lo ritrovi); le altre impostazioni tengono le battute della proposta che ancora vanno bene e cancellano le altre.',
         'Intervallo della risposta: a che altezza imita la risposta, dall’unisono alla settima, e sopra o sotto la proposta. Un canone all’ottava è il più semplice da sentire; all’unisono o alla seconda le voci si incrociano di continuo (l’incrocio allora è solo un’osservazione). Con l’inversione questa impostazione diventa “La risposta sta sopra / sotto la proposta”.',
-        'Tipo di risposta: “Tonale” sposta ogni nota degli stessi gradi della scala, quindi gli intervalli possono cambiare specie (una quarta giusta può diventare eccedente) e la risposta resta nella tonalità; “Reale” sposta ogni nota dello stesso numero di semitoni, gli intervalli restano identici ma la risposta può uscire dalla tonalità e servono alterazioni. All’ottava le due risposte coincidono. Non tutte le combinazioni sono offerte: l’elenco mostra solo quelle che il programma sa risolvere bene, e scegliendo un valore le altre impostazioni possono spostarsi sulla combinazione offerta più vicina.',
-        'Moto contrario (inversione): la risposta capovolge i movimenti della proposta: dove la proposta sale di tre gradi la risposta scende di tre gradi. Il capovolgimento avviene attorno a un asse: sul 1° grado la tonica risponde con la tonica (quarta e quinta si scambiano); sul 3° la tonica risponde con la mediante (in maggiore è lo specchio esatto della scala); sul 5° la tonica risponde con la dominante (la terza resta ferma, lo schema più usato). Se la proposta ha un’alterazione, anche il suo capovolgimento è alterato. L’inversione si offre con la risposta tonale e, di norma, con un ritardo di una battuta.',
-        'Retrogrado (cancrizzante): la risposta suona la proposta all’indietro, dall’ultima nota imitata alla prima, ognuna con la propria durata. Per questo la risposta resta vuota finché la parte imitata della proposta non è tutta scritta. Con “insieme alla proposta” (ritardo zero, solo nel retrogrado) le due voci partono insieme: è il canone cancrizzante classico. Si può combinare con intervallo e inversione; nel retrogrado, con una sola battuta di coda sono offerte poche impostazioni, perché spesso la cadenza non è raggiungibile.',
-        'Valore delle note della risposta: “Normale”; “Aumentazione”, le note della risposta durano il doppio (una semibreve diventa due semibrevi legate) e perciò la proposta è imitata solo nella prima parte; “Diminuzione”, le note durano la metà: la risposta corre il doppio e potrebbe raggiungere una nota che la proposta non ha ancora cantato, quindi il ritardo deve essere almeno la metà della lunghezza del canone (coda esclusa) e nella proposta le crome non sono possibili.',
-        'Entrata della risposta: il ritardo, in mezze battute (0, mezza battuta, 1 battuta, 1 battuta e mezza…). Con mezza battuta la risposta entra sul tempo debole: le due voci si muovono in tempi diversi, nascono note tenute e ritardi da controllare. Il ritardo non può superare la parte imitata della proposta, e la parte imitata deve durare almeno tre battute: le impostazioni che non lo permettono non sono offerte.',
+        'Tipo di risposta: “Tonale” sposta ogni nota degli stessi gradi della scala, quindi gli intervalli possono cambiare specie (una quarta giusta può diventare eccedente) e la risposta resta nella tonalità; “Reale” sposta ogni nota dello stesso numero di semitoni, gli intervalli restano identici ma la risposta può uscire dalla tonalità e servono alterazioni. All’ottava le due risposte coincidono. Scegliendo un valore, le altre impostazioni possono spostarsi quanto basta perché il canone sia possibile.',
+        'Moto contrario (inversione): la risposta capovolge i movimenti della proposta: dove la proposta sale di tre gradi la risposta scende di tre gradi. Il capovolgimento avviene attorno a un asse: sul 1° grado la tonica risponde con la tonica (quarta e quinta si scambiano); sul 3° la tonica risponde con la mediante (in maggiore è lo specchio esatto della scala); sul 5° la tonica risponde con la dominante (la terza resta ferma, lo schema più usato). Se la proposta ha un’alterazione, anche il suo capovolgimento è alterato.',
+        'Aumentazione e diminuzione: con l’aumentazione le note della risposta durano il doppio e perciò la proposta è imitata solo nella prima parte; con la diminuzione durano la metà: la risposta corre il doppio e potrebbe raggiungere una nota che la proposta non ha ancora cantato, quindi il ritardo deve essere almeno la metà della lunghezza del canone (coda esclusa) e nella proposta le crome non sono possibili.',
+        'Entrata della risposta: il ritardo, in mezze battute (mezza battuta, 1 battuta, 1 battuta e mezza…). Con mezza battuta la risposta entra sul tempo debole: le due voci si muovono in tempi diversi, nascono note tenute e ritardi da controllare. Il ritardo non può superare la parte imitata della proposta, e la parte imitata deve durare almeno tre battute.',
         'Battute: la lunghezza totale, da 8 a 14 battute.',
-        'Coda libera: le battute finali (1 o 2) che non sono imitate in nessuna delle due voci: servono a chiudere con la cadenza.',
-        'Tonalità: maggiore o minore e la tonica. Il programma è stato provato soprattutto su Do maggiore, La minore, Sol maggiore e Re minore: in altre tonalità certe combinazioni possono essere più scomode.',
+        'Coda libera: le battute finali (da 1 a 4) che non sono imitate in nessuna voce: servono a chiudere con la cadenza.',
+        'Tonalità: maggiore o minore e la tonica.',
       ],
     },
     {
       heading: 'Perché una nota della proposta può non avere risposta',
       items: [
         'La risposta mostra solo le note per cui la proposta esiste già: scrivendo in ordine sparso vedrai la risposta a macchie. È normale.',
-        'Nel canone per moto contrario la risposta compare solo quando c’è la prima nota della proposta, perché l’asse parte da lì. Nel retrogrado, solo quando tutta la parte imitata è scritta.',
+        'Nel canone per moto contrario la risposta compare solo quando c’è la prima nota della proposta, perché l’asse parte da lì.',
         'Se una nota della proposta darebbe una risposta con un doppio diesis o un doppio bemolle (con una risposta reale, per esempio), quella nota resta senza risposta e sotto il foglio una riga lo dice; il resto della risposta appare lo stesso. Cambia la nota, il tipo di risposta, l’intervallo o la tonalità, e la risposta torna.',
         'Nella diminuzione una croma della proposta darebbe una risposta troppo breve, fuori dalla griglia di crome: anche qui la nota resta senza risposta e una riga lo dice.',
         '“Correggi” resta spento finché una nota non ha risposta o una casella è vuota.',
@@ -1036,8 +1067,8 @@ export const THEORY_CANON_IT: SpeciesTheory = {
     {
       heading: 'Le parti libere',
       items: [
-        'L’ultima parte della proposta non ha una nota da imitare, perché la risposta non fa più in tempo a riprenderla: con un canone semplice è lunga quanto il ritardo. Anche la risposta ha un tratto libero in fondo (a volte mezza battuta o più, con l’aumentazione). In più c’è la coda: da 1 a 2 battute finali libere in entrambe le voci.',
-        'Le parti libere le scrivi tu, con i valori ammessi per quel livello, e valgono le regole del contrappunto. Servono a portare le due voci alla cadenza.',
+        'L’ultima parte della proposta non ha una nota da imitare, perché la risposta non fa più in tempo a riprenderla: con un canone semplice è lunga quanto il ritardo. Anche la risposta ha un tratto libero in fondo (a volte mezza battuta o più, con l’aumentazione). In più c’è la coda: da 1 a 4 battute finali libere in tutte le voci.',
+        'Le parti libere le scrivi tu, con i valori del fiorito, e valgono le regole del contrappunto. Servono a portare le voci alla cadenza.',
         'Il programma non ti lascia scrivere un valore che attraversa uno di questi segni; un ritmo delle parti libere che non si completa in un modo ammesso è un errore di struttura.',
         'La cadenza: la penultima sonorità ha la sensibile (alzata in minore) in una voce e il 2° grado nell’altra, che vanno entrambi alla tonica finale, per grado. Con una sola battuta di coda la risposta arriva alla penultima battuta ancora imitando: di solito la sua ultima nota imitata deve essere il 2° grado o la sensibile, e l’altra voce porta l’altra nota. Se non ci riesci, cambia la nota della proposta a cui quella risposta corrisponde.',
       ],
@@ -1056,7 +1087,7 @@ export const THEORY_CANON_IT: SpeciesTheory = {
       heading: 'Che cosa guarda “Correggi”: errori, suggerimenti, osservazioni',
       items: [
         'Errore: infrange una regola; ognuno toglie 38 punti. Suggerimento: questione di stile; ognuno toglie 4 punti. Osservazione: ti dice come stanno le cose (per esempio un’alterazione tua, un unisono lasciato per grado) e non cambia il punteggio.',
-        'Struttura (errore): prima di tutto il programma controlla che i ritmi siano quelli del livello, che nessuna nota attraversi un segno di fine imitazione, che la proposta non abbia pause. Se la struttura è sbagliata non guarda nient’altro.',
+        'Struttura (errore): prima di tutto il programma controlla che i ritmi siano quelli del fiorito, che nessuna nota attraversi un segno di fine imitazione, che la proposta non abbia pause. Se la struttura è sbagliata non guarda nient’altro.',
         'Inizio (errore): la proposta comincia sul 1°, 3° o 5° grado della scala.',
         'Dissonanze (errori): due note che cominciano insieme devono essere consonanti (la quarta è dissonante). Sul tempo forte una voce può invece tenere una nota dissonante mentre l’altra batte: è un ritardo, ammesso se la nota era consonante quando fu battuta, è una seconda, quarta o settima e si risolve per grado discendente su una consonanza; 4-5 sotto è un suggerimento, 2-1 sopra e 7-8 con la voce tenuta in basso sono errori. Fuori dal tempo forte una dissonanza battuta contro una nota tenuta è ammessa solo come nota di passaggio o di volta (la minima solo di passaggio; la croma per grado in entrata e in uscita) e deve avere consonanze ai due lati.',
         'Quinte e ottave (errori): parallele o per moto contrario, nascoste (raggiunte per moto retto: errore sul tempo forte, suggerimento altrove), da un unisono a un’ottava o viceversa. Le stesse quinte o ottave sui tempi forti consecutivi con poche note in mezzo sono errori o suggerimenti secondo quante note stanno in mezzo e se una è raggiunta per salto; con tre o più note in mezzo sono libere. L’ottava finale della cadenza fa eccezione.',
@@ -1069,14 +1100,14 @@ export const THEORY_CANON_IT: SpeciesTheory = {
     {
       heading: 'Come correggere gli errori più comuni',
       items: [
-        'Dissonanza tra due note battute insieme: nel canone la nota nuova della proposta suona contro una nota vecchia della risposta. Con ritardo di una battuta in semibrevi, ogni coppia di note vicine della proposta, la seconda contro la prima spostata dell’intervallo del canone, deve essere una consonanza. Esempio: risposta all’ottava sotto dopo una battuta: un movimento per grado della proposta dà una seconda o una settima (errore); vanno bene terze e seste e una quinta salendo; una quinta scendendo dà una quarta (errore). Cambia la nota che fa nascere il guaio, di solito con un salto di terza.',
-        'Dissonanza sul tempo forte con note tenute (aumentazione, mezza battuta di ritardo, fiorito): controlla che la nota tenuta fosse consonante quando fu battuta, che sia una seconda, quarta o settima e che l’altra voce scenda per grado su una consonanza; se non è possibile, cambia la nota o la durata.',
+        'Dissonanza tra due note battute insieme: nel canone la nota nuova della proposta suona contro una nota vecchia della risposta. Scrivendo, guarda che cosa la risposta canta in quel momento e scegli per i punti d’appoggio una terza, una sesta, una quinta o un’ottava; le altre note si collegano per grado, come note di passaggio.',
+        'Dissonanza sul tempo forte con note tenute: controlla che la nota tenuta fosse consonante quando fu battuta, che sia una seconda, quarta o settima e che l’altra voce scenda per grado su una consonanza; se non è possibile, cambia la nota o la durata.',
         'Quinte o ottave parallele tra proposta e risposta: cambia una delle due note, di solito la seconda, in modo che l’intervallo diventi una terza o una sesta.',
         'La cadenza: guarda la penultima battuta; una voce deve avere la sensibile e l’altra il 2° grado, poi entrambe vanno alla tonica per grado. Se la nota imitata della risposta è già una delle due, metti l’altra nella proposta; altrimenti cambia la nota della proposta che la determina. In minore alza la sensibile con il tasto ♯.',
         'In minore, 6° e 7° alzati: usa il 7° alzato solo per salire alla tonica e il 6° alzato solo per salire al 7° alzato; altrove usa le note naturali. Nella risposta tonale il programma lo fa da solo dove serve.',
         'Un messaggio sulla risposta che nella proposta non c’è (per esempio una quarta eccedente) viene dalla trasposizione: alterala (vedi sopra) o cambia la proposta in quel punto.',
         'Troppi suggerimenti: spesso vengono da una proposta con troppi salti o note ripetute; una proposta più cantabile, per grado e con pochi salti recuperati, dà meno suggerimenti anche nella risposta.',
-        'Errore di struttura: controlla che ogni battuta sia nei valori del livello (semibreve nelle semibrevi, una figura della quinta specie nel fiorito) e che nessuna nota o legatura attraversi i segni tratteggiati.',
+        'Errore di struttura: controlla che ogni battuta sia una figura della quinta specie e che nessuna nota o legatura attraversi i segni tratteggiati.',
       ],
     },
     {
@@ -1094,7 +1125,6 @@ export const THEORY_CANON_IT: SpeciesTheory = {
 export const THEORY_CANON_FAMILIES: readonly string[] = [
   'Canone semplice (alla quinta sopra, tonale)',
   'Per moto contrario (asse 1, la risposta sotto)',
-  'Cancrizzante (all’ottava sotto)',
   'Per aumentazione (all’ottava sotto)',
   'Per diminuzione (all’ottava sotto)',
 ];

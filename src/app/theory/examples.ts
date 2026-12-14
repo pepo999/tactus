@@ -1,6 +1,6 @@
 /** The examples shown with the theory: Fux's own where we have them, otherwise one built by the solver. */
-import { cantusFirmusOf, exercise, key, type CanonSpec, parsePitchClass, pitch, type Exercise, type Species, type Step, type VoiceEvent } from '../../core';
-import { canonWithMistake, generateCanon, generateCantusFirmus, hasMultiSolution, hasMultiSpeciesSolution, solveMulti, solveMultiSpecies, solveSpecies1, solveSpecies2, solveSpecies3, solveSpecies4, solveSpecies5 } from '../../generator';
+import { cantusFirmusOf, exercise, key, parsePitchClass, pitch, type Exercise, type Species, type Step, type VoiceEvent } from '../../core';
+import { generateCantusFirmus, hasMultiSolution, hasMultiSpeciesSolution, solveMulti, solveMultiSpecies, solveSpecies1, solveSpecies2, solveSpecies3, solveSpecies4, solveSpecies5 } from '../../generator';
 import { checkExercise, type RuleId, type Violation } from '../../rules';
 import { markKey } from '../notation/render';
 import { violationMessage } from '../violationText';
@@ -147,44 +147,6 @@ export function tonalExamplesFor(species: Species, voices: 2 | 3 | 4 = 2): Theor
     { caption: '', generated: true, exercise: solved.exercise },
     ...(wrong ? [{ caption: '', mistake: wrong.violation, exercise: wrong.exercise, errors: wrong.errors }] : []),
   ];
-}
-
-// ---------------------------------------------------------------- canons: one family at a time, built by the generator
-
-/** The canon families of the theory page, each with a setup `isCanonOffered` accepts. The names are on the page (`it.canon.theory.families`). */
-export const CANON_FAMILIES: readonly CanonSpec[] = [
-  { level: 'whole', interval: 4, transposition: 'tonal', retrograde: false, scale: 1, delay: 8, bars: 10, coda: 1 },
-  { level: 'whole', interval: 0, transposition: 'tonal', inversion: { axis: 1, register: 'below' }, retrograde: false, scale: 1, delay: 8, bars: 10, coda: 1 },
-  { level: 'whole', interval: -7, transposition: 'tonal', retrograde: true, scale: 1, delay: 8, bars: 10, coda: 2 },
-  { level: 'whole', interval: -7, transposition: 'tonal', retrograde: false, scale: 2, delay: 8, bars: 10, coda: 1 },
-  { level: 'whole', interval: -7, transposition: 'tonal', retrograde: false, scale: 0.5, delay: 40, bars: 10, coda: 1 },
-];
-
-/** The mistakes tried, in this order: the first that the check finds as the only error. */
-const CANON_MISTAKES: readonly RuleId[] = ['dissonance', 'parallelFifths', 'parallelOctaves'];
-
-/** A correct canon of the family and the same with one wrong note of the leader (in red, with what is wrong). */
-export function canonExamplesFor(family: number): TheoryExample[] {
-  const spec = CANON_FAMILIES[family];
-  if (!spec) return [];
-  const tonality = key(parsePitchClass('C'), 'major');
-  let fallback: TheoryExample[] = [];
-  // a canon on which no mistake can be made is kept only if no later seed gives both
-  for (let seed = 1; seed <= 4; seed++) {
-    const options = { spec, tonality, seed };
-    const solution = generateCanon(options);
-    if (!solution) continue;
-    const correct: TheoryExample = { caption: '', generated: true, exercise: solution.exercise };
-    for (const target of CANON_MISTAKES) {
-      for (let which = 1; which <= 4; which++) {
-        const wrong = canonWithMistake(solution, options, target, which);
-        const violation = wrong && checkExercise(wrong.exercise, 'tonal').find((v) => v.severity === 'error');
-        if (wrong && violation) return [correct, { caption: '', mistake: violation, exercise: wrong.exercise, errors: [...new Set(wrong.errors.map((ref) => markKey(ref.voiceIndex, ref.eventIndex)))] }];
-      }
-    }
-    if (fallback.length === 0) fallback = [correct];
-  }
-  return fallback;
 }
 
 /** The caption in the language in use; to be called on the page, not in the worker. */

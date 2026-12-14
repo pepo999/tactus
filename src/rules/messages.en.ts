@@ -395,6 +395,12 @@ const MESSAGES: Record<RuleId, (violation: Violation) => string> = {
   lineRange: () => 'The line has a range of more than an eleventh.',
   repeatedFigure: () => 'The same small figure repeated at once: better to vary it.',
   minorSecondClash: () => 'A minim passing note a minor second from the other voice: a harsh clash, better avoided.',
+  chordsInBar: (v) =>
+    v.params.reason === 'first'
+      ? 'Two chords in the first bar: the opening bar must sound only one.'
+      : v.params.reason === 'penultimate'
+        ? 'Two chords in the penultimate bar: it must hold only one, the one that leads to the end.'
+        : 'Two chords in the bar: they must take two crotchets each.',
   unisonByClash: () => 'A unison reached from a minor second: better avoided.',
   unisonNeighbour: () => 'A unison is not ornamented with a neighbour note.',
   sixthAcrossBar: () => 'The minor sixth is used only inside a bar, not across the barline.',

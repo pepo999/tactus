@@ -1,10 +1,25 @@
 import { describe, expect, it } from 'vitest';
-import { barWidth, planSystems } from './system';
+import { ACCIDENTAL_WIDTH, accidentalPlaces, barWidth, planSystems } from './system';
 
 describe('barWidth', () => {
   it('grows with the number of notes, with a minimum', () => {
     expect(barWidth(1)).toBe(54);
     expect(barWidth(4)).toBeGreaterThan(barWidth(2));
+  });
+
+  it('adds room for each place with an accidental', () => {
+    expect(barWidth(2, 1)).toBe(barWidth(2) + ACCIDENTAL_WIDTH);
+    expect(barWidth(1, 1)).toBe(barWidth(1) + ACCIDENTAL_WIDTH);
+  });
+
+  it('counts accidentals that sound together once, and others apart', () => {
+    const half = { code: 'h' };
+    const sharp = { code: 'h', accidental: '#' };
+    expect(accidentalPlaces([[half, half]])).toBe(0);
+    expect(accidentalPlaces([[half, sharp], [{ code: 'w' }]])).toBe(1);
+    expect(accidentalPlaces([[half, sharp], [half, sharp]])).toBe(1);
+    expect(accidentalPlaces([[sharp, half], [half, sharp]])).toBe(2);
+    expect(accidentalPlaces([[{ code: 'h', dots: 1 }, { code: 'q', accidental: '#' }], [half, { code: 'q' }, { code: 'q', accidental: 'b' }]])).toBe(1); // both after three crotchets
   });
 });
 
