@@ -137,7 +137,7 @@ function analyseUncached(exercise: Exercise): Analysis {
   const leaderIndex = order.leader;
   const leaderEvents = exercise.voices[leaderIndex]?.events ?? [];
   const leaderVoice = exercise.voices[leaderIndex];
-  if (exercise.voices.length !== followerCount(spec) + 1 || !leaderVoice) return fail('layout', [{ voiceIndex: 0, eventIndex: 0 }]);
+  if (exercise.voices.length !== followerCount(spec) + (spec.cantus ? 2 : 1) || !leaderVoice) return fail('layout', [{ voiceIndex: 0, eventIndex: 0 }]);
   const layout = layoutView(layoutN, 0);
 
   // the time grid: every event a whole number of eighths, every voice as long as the piece

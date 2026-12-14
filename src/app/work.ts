@@ -89,15 +89,16 @@ export function saveHarmonyWork(storage: KeyValueStorage, state: EditorState): b
 // ---------------------------------------------------------------- canon (one slot: the exercise being written)
 
 export const CANON_STORAGE_KEY = 'counterpoint-trainer.canon';
-/** Two voices keep the old key; three voices have a slot of their own. */
-const canonKey = (voices: number): string => (voices === 2 ? CANON_STORAGE_KEY : `${CANON_STORAGE_KEY}.${voices}`);
+/** Two voices keep the old key; three and four voices have a slot of their own, and so does the canon over a cantus firmus. */
+const canonKey = (voices: number, overCantus: boolean): string =>
+  overCantus ? `${CANON_STORAGE_KEY}.cf` : voices === 2 ? CANON_STORAGE_KEY : `${CANON_STORAGE_KEY}.${voices}`;
 
 /** The canon saved last, or undefined (nothing saved, or damaged: dropped, never a crash). */
-export function loadCanonWork(storage: KeyValueStorage, voices = 2): CanonEditorState | undefined {
+export function loadCanonWork(storage: KeyValueStorage, voices = 2, overCantus = false): CanonEditorState | undefined {
   try {
-    const raw = storage.getItem(canonKey(voices));
+    const raw = storage.getItem(canonKey(voices, overCantus));
     const state = raw === null ? undefined : parseCanon(JSON.parse(raw));
-    return state && state.more.length + 2 === voices ? state : undefined;
+    return state && (overCantus ? state.spec.cantus !== undefined : state.spec.cantus === undefined && state.more.length + 2 === voices) ? state : undefined;
   } catch {
     return undefined;
   }
@@ -105,7 +106,7 @@ export function loadCanonWork(storage: KeyValueStorage, voices = 2): CanonEditor
 
 export function saveCanonWork(storage: KeyValueStorage, state: CanonEditorState): boolean {
   try {
-    storage.setItem(canonKey(state.more.length + 2), JSON.stringify(serializeCanon(state)));
+    storage.setItem(canonKey(state.more.length + 2, state.spec.cantus !== undefined), JSON.stringify(serializeCanon(state)));
     return true;
   } catch {
     return false;

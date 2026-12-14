@@ -32,7 +32,7 @@ export interface RuleBook {
 /** The rule book of an exercise, or `undefined` when its shape is not supported in that style. */
 export function ruleBookFor(style: CounterpointStyle, exercise: Exercise): RuleBook | undefined {
   // A canon has its own rule book (tonal only): never judge it as a species exercise.
-  if (exercise.canon) return style === 'tonal' ? ((exercise.canon.more?.length ?? 0) > 0 ? canonMultiRuleBook : canonRuleBook) : undefined;
+  if (exercise.canon) return style === 'tonal' ? (exercise.voices.length > 2 ? canonMultiRuleBook : canonRuleBook) : undefined;
   return style === 'tonal' ? tonalRuleBook(exercise) : modalRuleBook(exercise);
 }
 

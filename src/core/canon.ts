@@ -1,5 +1,5 @@
 import { duration } from './duration';
-import { counterpoint } from './voice';
+import { cantusFirmus, counterpoint, type Voice } from './voice';
 import { exercise, type Exercise, type Source } from './exercise';
 import { note, rest, type VoiceEvent } from './note';
 import { diatonicIndex, midi, STEP_SEMITONES, type Alter, type Pitch, type Step } from './pitch';
@@ -16,6 +16,10 @@ export type Transposition = 'real' | 'tonal';
 export type InversionAxis = 1 | 3 | 5;
 export type Register = 'above' | 'below';
 export type CanonKind = 'simple' | 'inversion' | 'retrograde' | 'augmentation' | 'diminution' | 'countertime';
+
+/** The singer's register of a given cantus firmus, the highest first. */
+export type CantusPart = 'soprano' | 'alto' | 'tenor' | 'bass';
+export const CANTUS_PARTS: readonly CantusPart[] = ['soprano', 'alto', 'tenor', 'bass'];
 
 export interface CanonSpec {
   /** Straight canons: signed diatonic steps from a leader note to its answer (0 unison, +4 fifth above, -7 octave below). Ignored when `inversion` is set. */
@@ -38,6 +42,11 @@ export interface CanonSpec {
   readonly bars: number;
   /** Free bars at the end of every voice (0-2 in two voices; three voices allow more, up to `MAX_CODA`). */
   readonly coda: number;
+  /**
+   * Set when the two voices imitate over a given cantus firmus in semibreves, as long as the canon: where that third voice
+   * sings. Not with `more`.
+   */
+  readonly cantus?: CantusPart;
   /** Followers after the first (the first one lives in the fields above): absent or empty = a canon in two voices. */
   readonly more?: readonly FollowerSpec[];
 }
@@ -152,7 +161,7 @@ export interface CanonLayoutN {
  */
 export function canonLayoutN(spec: CanonSpec): CanonLayoutN | undefined {
   const count = followerCount(spec);
-  if (count > MAX_CANON_VOICES - 1) return undefined;
+  if (count > MAX_CANON_VOICES - 1 || (spec.cantus && count > 1)) return undefined;
   const first = canonLayout(followerView(spec, 0));
   if (!first) return undefined;
   if (count === 1) return { total: first.total, codaStart: first.codaStart, leaderCanonic: first.leaderCanonic, followers: [{ start: first.followerStart, end: first.followerEnd }] };
@@ -237,13 +246,31 @@ function rolesByHeight(spec: CanonSpec): { role: number; offset: number }[] {
  */
 export function canonOrder(spec: CanonSpec): { leader: number; followers: number[] } {
   const roles = rolesByHeight(spec);
-  const voiceOf = (role: number): number => roles.findIndex((r) => r.role === role);
+  const cantus = cantusIndex(spec);
+  // the given voice takes its own place among the voices, and pushes down those at and below it
+  const voiceOf = (role: number): number => {
+    const index = roles.findIndex((r) => r.role === role);
+    return cantus !== undefined && index >= cantus ? index + 1 : index;
+  };
   return { leader: voiceOf(0), followers: Array.from({ length: followerCount(spec) }, (_, k) => voiceOf(k + 1)) };
 }
 
+/** The voice index of the given cantus firmus: on top as a soprano, at the bottom as a bass, between the two otherwise. */
+export function cantusIndex(spec: CanonSpec): number | undefined {
+  if (!spec.cantus) return undefined;
+  if (spec.cantus === 'soprano') return 0;
+  return spec.cantus === 'bass' ? followerCount(spec) + 1 : 1;
+}
+
+/** The given voice is at no particular distance from the others: far from all of them, on its side. */
+const CANTUS_OFFSET: Readonly<Record<CantusPart, number>> = { soprano: 100, alto: 50, tenor: 50, bass: -100 };
+
 /** Where each voice lies against the leader (diatonic steps, positive above), by voice index: the nominal distances between voices. */
 export function canonOffsets(spec: CanonSpec): number[] {
-  return rolesByHeight(spec).map((r) => r.offset);
+  const offsets = rolesByHeight(spec).map((r) => r.offset);
+  const cantus = cantusIndex(spec);
+  if (cantus !== undefined) offsets.splice(cantus, 0, CANTUS_OFFSET[spec.cantus as CantusPart]);
+  return offsets;
 }
 
 /** Builds the checkable form of a canon in two voices: two counterpoint voices, the higher first. */
@@ -264,10 +291,14 @@ export function canonExerciseN(
   leader: readonly VoiceEvent[],
   followers: readonly (readonly VoiceEvent[])[],
   source: Source,
+  cantus?: readonly VoiceEvent[],
 ): Exercise {
   if (followers.length !== followerCount(spec)) throw new RangeError(`The setup has ${followerCount(spec)} followers, got ${followers.length}`);
   const order = canonOrder(spec);
-  const voices = new Array<ReturnType<typeof counterpoint>>(followers.length + 1);
+  const given = cantusIndex(spec);
+  if ((given === undefined) !== (cantus === undefined)) throw new RangeError('The cantus firmus of the canon does not match its setup');
+  const voices = new Array<Voice>(followers.length + (given === undefined ? 1 : 2));
+  if (given !== undefined) voices[given] = cantusFirmus(cantus as readonly VoiceEvent[]);
   voices[order.leader] = counterpoint(5, leader);
   followers.forEach((events, k) => {
     voices[order.followers[k] as number] = counterpoint(5, events);

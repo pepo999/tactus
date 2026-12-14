@@ -38,8 +38,10 @@ export function exercise(fields: Exercise): Exercise {
   if (fields.canon) {
     const species = 5;
     const wanted = 2 + (fields.canon.more?.length ?? 0);
-    if (voices.length !== wanted || voices.some((voice) => voice.role !== 'counterpoint' || voice.species !== species)) {
-      throw new RangeError(`A canon needs exactly ${wanted} counterpoint voices in species ${species}`);
+    const given = fields.canon.cantus ? 1 : 0;
+    const imitating = voices.filter((voice) => voice.role === 'counterpoint' && voice.species === species);
+    if (imitating.length !== wanted || voices.length !== wanted + given || voices.filter((voice) => voice.role === 'cantusFirmus').length !== given) {
+      throw new RangeError(`A canon needs exactly ${wanted} counterpoint voices in species ${species}${given ? ' and a cantus firmus' : ''}`);
     }
   } else {
     const cantusCount = voices.filter((voice) => voice.role === 'cantusFirmus').length;

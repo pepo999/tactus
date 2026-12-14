@@ -1,6 +1,6 @@
 # Canon after Dubois: design
 
-Status: stages A and B built (2026-12-14); stages C and D not built. Replaces the scope of `canon-design.md` and `canon-multivoice-design.md`; their editor, save
+Status: stages A, B and C built (2026-12-14); stage D not built. Replaces the scope of `canon-design.md` and `canon-multivoice-design.md`; their editor, save
 format and live follower stay. Source: Dubois, part two, pp. 73-84 (private copy, nothing is copied into the app).
 
 ## 1. The exercises, in Dubois' order of difficulty
@@ -15,7 +15,7 @@ The setup gets one "Type" choice listing these, then only the settings that type
 | 4 | Augmentation | 2 | built | - |
 | 5 | Diminution | 2 | built | - |
 | 6 | Counter-time: the answer enters after an odd number of crotchets, so strong and weak beats swap | 2 | built | - |
-| 7 | Two voices in imitation over a given cantus firmus | 3 | no | new |
+| 7 | Two voices in imitation over a given cantus firmus | 3 | built | - |
 | 8 | Canon in three voices | 3 | built (semibreves) | florid |
 | 9 | Two voices in imitation and one free voice over a cantus firmus | 4 | no | new |
 | 10 | Three voices in imitation over a cantus firmus | 4 | no | new |

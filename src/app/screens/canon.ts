@@ -4,7 +4,7 @@
  * writes the free bars of both voices and presses "Correggi". The editor logic is `editor/canon.ts` (pure) and the choices of
  * the setup are `editor/canonChoices.ts`; this file connects them to the page, like `harmony.ts` and `exercise.ts`.
  */
-import { canonKind, hashText, key, midi, playbackEvents, toSeconds, type PitchClass, type Tonality } from '../../core';
+import { canonKind, hashText, key, midi, playbackEvents, toSeconds, type CantusPart, type PitchClass, type Tonality } from '../../core';
 import { checkExercise, scoreExercise, SCORING, type Severity, type Violation } from '../../rules';
 import { playNotes, stopPlayback } from '../audio';
 import { errorRules, recordFirstCheck, suggestionCount } from '../progressStore';
@@ -17,6 +17,8 @@ import type { Clef } from '../notation/model';
 import {
   boundaryMarks,
   canCheck,
+  cantusEvents,
+  newCantusFirmus,
   canonClefs,
   canonNotationEvents,
   canSetValue,
@@ -46,7 +48,7 @@ import {
   type CanonEditorState,
   type CanonVoice,
 } from '../editor/canon';
-import { applyChoice, DEFAULT_CANON_SPEC, DEFAULT_CANON3_SPEC, DEFAULT_CANON4_SPEC, offeredValues, typeOf, valueOf, type CanonType, type ChoiceField, type ChoiceValue } from '../editor/canonChoices';
+import { applyChoice, DEFAULT_CANON_SPEC, DEFAULT_CANON_CF_SPEC, DEFAULT_CANON3_SPEC, DEFAULT_CANON4_SPEC, offeredValues, typeOf, valueOf, type CanonType, type ChoiceField, type ChoiceValue } from '../editor/canonChoices';
 import { locateCell } from '../editor/hit';
 import { canRedo, canUndo, emptyHistory, record, redo, undo, type History } from '../editor/history';
 import { unitsOfCell } from '../editor/model';
@@ -96,12 +98,16 @@ export function intervalLabel(steps: number): string {
 
 const sortedValues = (values: ChoiceValue[]): ChoiceValue[] => [...values].sort((a, b) => (typeof a === 'number' && typeof b === 'number' ? a - b : String(a).localeCompare(String(b))));
 
-/** The canon screen for two or three voices (three voices have their own saved slot and setup). */
-export const canonScreenWith = (voices: number): Screen => (context) => {
-  const resumed = loadCanonWork(localStorage, voices);
+/**
+ * The canon screen for two, three or four voices, or (`overCantus`) for two voices imitating over a given cantus firmus; each has
+ * its own saved slot and setup.
+ */
+export const canonScreenWith = (voices: number, overCantus = false): Screen => (context) => {
+  const resumed = loadCanonWork(localStorage, voices, overCantus);
+  const firstSpec = overCantus ? DEFAULT_CANON_CF_SPEC : voices === 4 ? DEFAULT_CANON4_SPEC : voices === 3 ? DEFAULT_CANON3_SPEC : DEFAULT_CANON_SPEC;
   const kept = resumed !== undefined && resumed.leader.flat().some((cell) => cell.content.kind === 'note');
   const freshTonality = (): Tonality => START_KEYS[Math.floor(Math.random() * START_KEYS.length)] as Tonality;
-  let state: CanonEditorState = kept ? resumed : (newCanonState(voices === 4 ? DEFAULT_CANON4_SPEC : voices === 3 ? DEFAULT_CANON3_SPEC : DEFAULT_CANON_SPEC, freshTonality(), randomSeed()) as CanonEditorState);
+  let state: CanonEditorState = kept ? resumed : (newCanonState(firstSpec, freshTonality(), randomSeed()) as CanonEditorState);
   let history: History<CanonEditorState> = emptyHistory();
   let selected: CanonCellRef | undefined;
   let findings: { violations: Violation[]; score: number; passed: boolean; lost: string[] } | undefined;
@@ -140,8 +146,10 @@ export const canonScreenWith = (voices: number): Screen => (context) => {
   // ---- drawing
   function sources(): NotationSource[] {
     const clefs = canonClefs(state);
-    return voicesOf(state.spec).map((_, staff) => {
+    const staves = voicesOf(state.spec).length + (state.cantus ? 1 : 0);
+    return Array.from({ length: staves }, (_, staff) => {
       const voice = voiceOfStaff(state.spec, staff);
+      if (!voice) return { events: cantusEvents(state), clef: clefs.cantus as Clef };
       const clef = voice === 'leader' ? clefs.leader : voice === 'follower' ? clefs.follower : (clefs.more[followerIndexOf(voice) - 1] as Clef);
       return { events: canonNotationEvents(state, voice), clef };
     });
@@ -316,6 +324,20 @@ export const canonScreenWith = (voices: number): Screen => (context) => {
   const pauseButton = transportButton('pause', it.exercise.pause, () => player.pause());
   const stopButton = transportButton('stop', it.exercise.stop, () => player.stop());
 
+  // ---- another cantus firmus (only the canon that has one)
+  const newCantusButton = h(
+    'button',
+    {
+      class: 'chip',
+      onclick: () => {
+        player.stop();
+        view.scrollToStart();
+        commit(newCantusFirmus(state, randomSeed()));
+      },
+    },
+    it.exercise.newCantus,
+  );
+
   // ---- checking
   const checkButton = h('button', { class: 'primary', onclick: () => check() }, it.exercise.check);
   function check(): void {
@@ -329,14 +351,17 @@ export const canonScreenWith = (voices: number): Screen => (context) => {
     if (imperfectPenalty >= 0.5) lost.push(`${it.exercise.lostImperfect} ${percent(imperfectShare)} (${it.exercise.lostOf} ${percent(SCORING.imperfectTarget)}): −${Math.round(imperfectPenalty)}`);
     if (contraryPenalty >= 0.5) lost.push(`${it.exercise.lostContrary} ${percent(contraryShare)} (${it.exercise.lostOf} ${percent(SCORING.contraryTarget)}): −${Math.round(contraryPenalty)}`);
     const fingerprint = hashText(JSON.stringify([state.spec, state.tonality, state.seed]));
-    recordFirstCheck({ skill: `canon:${canonKind(state.spec)}${state.more.length > 0 ? `:${state.more.length + 2}` : ''}`, score: score.score, passed: score.passed, errors: errorRules(violations), suggestions: suggestionCount(violations) }, fingerprint);
+    recordFirstCheck({ skill: `canon:${canonKind(state.spec)}${state.more.length > 0 || state.cantus ? `:${state.more.length + (state.cantus ? 3 : 2)}` : ''}`, score: score.score, passed: score.passed, errors: errorRules(violations), suggestions: suggestionCount(violations) }, fingerprint);
     findings = { violations, score: score.score, passed: score.passed, lost };
     redraw();
   }
 
   function barsOf(violation: Violation): string {
     const bars = new Set(
-      violation.notes.map((ref) => (refOfEventIndex(state, voiceOfStaff(state.spec, ref.voiceIndex), ref.eventIndex)?.bar ?? 0) + 1),
+      violation.notes.map((ref) => {
+        const voice = voiceOfStaff(state.spec, ref.voiceIndex);
+        return (voice ? (refOfEventIndex(state, voice, ref.eventIndex)?.bar ?? 0) : ref.eventIndex) + 1;
+      }),
     );
     const sorted = [...bars].sort((a, b) => a - b);
     if (sorted.length === 0) return '';
@@ -371,7 +396,7 @@ export const canonScreenWith = (voices: number): Screen => (context) => {
     const box = svg.getBoundingClientRect();
     const x = ((event.clientX - box.left) * geometry.width) / box.width;
     const y = ((event.clientY - box.top) * geometry.height) / box.height;
-    for (let staff = 0; staff < voicesOf(state.spec).length; staff++) {
+    for (let staff = 0; staff < voicesOf(state.spec).length + (state.cantus ? 1 : 0); staff++) {
       const hit = hitCell(state, geometry, staff, x, y);
       if (!hit) continue;
       const { ref } = hit;
@@ -413,6 +438,7 @@ export const canonScreenWith = (voices: number): Screen => (context) => {
     switch (field) {
       case 'type': return text.types[value as CanonType];
       case 'unit': return text.units[value as 1 | 2];
+      case 'cantus': return text.cantusParts[value as CantusPart];
       case 'transposition': return text.transpositions[value as 'tonal' | 'real'];
       case 'axis':
       case 'axis2':
@@ -470,7 +496,8 @@ export const canonScreenWith = (voices: number): Screen => (context) => {
   function syncSetup(): void {
     for (const [field, select] of fieldSelects) {
       const current = valueOf(state.spec, field);
-      const values = sortedValues(offeredValues(state.spec, field));
+      // the registers stay in their order, the highest first
+      const values = field === 'cantus' ? offeredValues(state.spec, field) : sortedValues(offeredValues(state.spec, field));
       if (!values.includes(current)) values.push(current);
       select.replaceChildren(...values.map((value) => option(String(value), choiceLabel(field, value))));
       select.value = String(current);
@@ -492,6 +519,7 @@ export const canonScreenWith = (voices: number): Screen => (context) => {
     // the axis belongs to inversions; with more voices every answer may be one, and has its own selects
     shown('axis', several || type === 'contrary' || type === 'retrograde' || type === 'countertime');
     shown('unit', type === 'retrograde');
+    shown('cantus', overCantus);
     for (const field of ['place2', 'axis2', 'delay2'] as const) shown(field, several);
     for (const field of ['place3', 'axis3', 'delay3'] as const) shown(field, state.more.length > 1);
     const { scale, tonic } = tonalityOf();
@@ -506,6 +534,7 @@ export const canonScreenWith = (voices: number): Screen => (context) => {
     { class: 'card' },
     h('summary', {}, it.canon.setup),
     row(it.canon.type, choiceSelect('type')),
+    row(it.canon.cantusPart, choiceSelect('cantus')),
     row(placeLabel, choiceSelect('place')),
     row(transpositionLabel, choiceSelect('transposition')),
     row(axisLabel, choiceSelect('axis')),
@@ -531,6 +560,7 @@ export const canonScreenWith = (voices: number): Screen => (context) => {
     h('section', { class: 'card' }, h('div', { class: 'tools' }, up, down, sharp, natural, flat, tieButton, clearButton, clearAllButton, undoButton, redoButton), valueRow),
     issueLine,
     h('div', { class: 'play-row' }, h('div', { class: 'chips play' }, playAll, playLeader, pauseButton, stopButton), tempoControl(context, 'tempo', false, tempoUnitAccess(context, () => 'canon'))),
+    ...(overCantus ? [h('div', { class: 'actions' }, newCantusButton)] : []),
     h('div', { class: 'actions' }, checkButton),
     message,
     result,
@@ -542,8 +572,8 @@ export const canonScreenWith = (voices: number): Screen => (context) => {
       'header',
       { class: 'bar' },
       h('button', { class: 'back', onclick: () => { stopPlayback(); player.stop(); context.back(); } }, icon('arrowLeft')),
-      h('h1', {}, it.canon.title),
-      h('button', { class: 'back print-btn', 'aria-label': it.exercise.savePdf, title: it.exercise.savePdf, onclick: () => { const model = view.model(); if (model) void printSheet({ title: it.canon.title, lines: [], model }); } }, icon('print')),
+      h('h1', {}, overCantus ? it.canon.titleOnCantus : it.canon.title),
+      h('button', { class: 'back print-btn', 'aria-label': it.exercise.savePdf, title: it.exercise.savePdf, onclick: () => { const model = view.model(); if (model) void printSheet({ title: overCantus ? it.canon.titleOnCantus : it.canon.title, lines: [], model }); } }, icon('print')),
       h('button', { class: 'back gear', 'aria-label': it.exercise.openSettings, onclick: () => context.open(settingsScreen) }, icon('gear')),
       h('button', { class: 'back help', 'aria-label': THEORY_LABELS.help, onclick: () => context.open(canonTheoryScreen) }, '?'),
     ),

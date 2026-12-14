@@ -1,6 +1,6 @@
 /**
- * The chords of a canon in three or four voices: from the bar where the last voice has entered, the notes sounding on each
- * downbeat are sorted by pitch (the highest first, the real bass last) and judged as a first species exercise in more voices:
+ * The chords of a canon in three or four voices (the given cantus firmus included): from the bar where the last voice has
+ * entered, the notes sounding on each downbeat (at the end of the penultimate bar) are sorted by pitch (the highest first, the real bass last) and judged as a first species exercise in more voices:
  * doubling, repetition, spacing, the closing chord and the cadence (docs/dubois-rules-sheet.md). The motion between
  * chords is judged by the pair rules, which follow the real voices when they cross. Findings are mapped back to the notes
  * that sound.
@@ -38,7 +38,8 @@ function build(exercise: Exercise): Sonorities | undefined {
   const lastBar = layout.total / BAR - 1;
   const chords: { pitch: Pitch; ref: NoteRef }[][] = [];
   for (let bar = firstBar; bar <= lastBar; bar++) {
-    const time = bar * BAR;
+    // the chord of a bar is what sounds on its downbeat; in the penultimate bar, the cadence, what sounds at its end
+    const time = bar === lastBar - 1 ? (bar + 1) * BAR - 1 : bar * BAR;
     const chord: { pitch: Pitch; ref: NoteRef }[] = [];
     for (let voice = 0; voice < voices; voice++) {
       const events = exercise.voices[voice]?.events ?? [];

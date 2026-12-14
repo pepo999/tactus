@@ -27,8 +27,9 @@ export interface PlayheadPosition {
 }
 
 /**
- * Anchors (time -> x) from the voice that has most events. `voiceMap` gives, for each voice of `voices`, the index it has in the
- * drawing (they differ when the drawing leaves a voice out). Rests have no note in the geometry; they are skipped.
+ * Anchors (time -> x) from the notes of all the voices: at each onset the leftmost one, because a whole-bar rest is drawn in
+ * the middle of its bar (the line would start there). `voiceMap` gives, for each voice of `voices`, the index it has in the
+ * drawing (they differ when the drawing leaves a voice out). Events with nothing drawn are skipped.
  */
 export function buildTrack(
   geometry: NotationGeometry,
@@ -40,21 +41,24 @@ export function buildTrack(
 ): PlayheadTrack {
   const secondsPerWhole = (4 * 60) / tempo;
   const fraction = (value: { numerator: number; denominator: number }): number => (value.numerator / value.denominator) * secondsPerWhole;
-  let best: PlayheadAnchor[] = [];
+  /** By onset, rounded so that sums of different durations meet. */
+  const onsets = new Map<number, PlayheadAnchor>();
   let end = 0;
   voices.forEach((voice, voiceIndex) => {
     let time = lead;
-    const anchors: PlayheadAnchor[] = [];
     voice.events.forEach((event, eventIndex) => {
       const note = geometry.notes.find((n) => n.voiceIndex === voiceMap(voiceIndex) && n.eventIndex === eventIndex);
-      const bar = note ? geometry.bars.find((b) => b.voiceIndex === note.voiceIndex && b.measureIndex === note.measureIndex) : undefined;
-      if (note) anchors.push({ seconds: time, x: note.x, systemIndex: bar?.systemIndex ?? 0 });
+      if (note) {
+        const bar = geometry.bars.find((b) => b.voiceIndex === note.voiceIndex && b.measureIndex === note.measureIndex);
+        const key = Math.round(time * 1e6);
+        const other = onsets.get(key);
+        if (!other || note.x < other.x) onsets.set(key, { seconds: time, x: note.x, systemIndex: bar?.systemIndex ?? 0 });
+      }
       time += fraction(event.duration);
     });
     end = Math.max(end, time);
-    if (anchors.length > best.length) best = anchors;
   });
-  return { anchors: best, end };
+  return { anchors: [...onsets.values()].sort((a, b) => a.seconds - b.seconds), end };
 }
 
 /** The place of the line at `seconds`: it glides between two notes of the same system and waits at the last note of a system. */

@@ -28,7 +28,7 @@ describe('the four-voice canon editor', () => {
     expect(canonLayoutN(DEFAULT_CANON4_SPEC)).toBeDefined();
     const state = newCanonState(DEFAULT_CANON4_SPEC, C, 1) as CanonEditorState;
     expect(voicesOf(state.spec)).toEqual(['leader', 'follower', 'follower2', 'follower3']);
-    expect([0, 1, 2, 3].map((staff) => staffOfVoice(state.spec, voiceOfStaff(state.spec, staff)))).toEqual([0, 1, 2, 3]);
+    expect([0, 1, 2, 3].map((staff) => staffOfVoice(state.spec, voiceOfStaff(state.spec, staff)!))).toEqual([0, 1, 2, 3]);
     expect(state.more).toHaveLength(2);
   });
 

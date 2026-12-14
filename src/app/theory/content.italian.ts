@@ -1019,6 +1019,16 @@ export const THEORY_CANON_IT: SpeciesTheory = {
       ],
     },
     {
+      heading: 'Il canone sul canto fermo',
+      items: [
+        'Nel menu, sotto “Tre voci”, il pulsante “Canone sul canto fermo” apre un canone tra due voci costruito sopra un canto fermo dato: tre voci in tutto. Scrivi solo la proposta (e le parti libere); la risposta compare da sola e il canto fermo non si modifica.',
+        '“Canto fermo nella voce” lo mette al soprano, al contralto, al tenore o al basso (è la scelta iniziale); “Nuovo canto fermo” ne prepara un altro. Puoi scegliere gli stessi tipi di canone del canone a due voci.',
+        'Comincia dal canto fermo: ogni nota della proposta deve andare d’accordo con la nota del canto fermo che suona insieme, e anche con quella che la risposta incontrerà una battuta dopo (o dopo la distanza scelta). Guarda quindi avanti prima di scrivere.',
+        'La verifica guarda ogni coppia di voci e, da quando sono entrate tutte, gli accordi che le tre voci formano a ogni battuta. La melodia del canto fermo non viene giudicata.',
+        'Alla penultima battuta le tre voci devono formare un accordo di dominante. Con il canto fermo al basso sul secondo grado è l’accordo di sesta sul settimo grado (in do: re, fa, si): le due voci superiori formano tra loro un tritono, che qui è permesso.',
+      ],
+    },
+    {
       heading: 'Il canone a quattro voci',
       items: [
         'Sotto “Quattro voci” il pulsante “Canone” apre il canone a quattro voci: la proposta e tre risposte, ciascuna con la sua entrata dopo la precedente. Scrivi solo la proposta (e le parti libere); le tre risposte compaiono da sole sui loro righi.',
@@ -1131,4 +1141,5 @@ export const THEORY_CANON_FAMILIES: readonly string[] = [
   'Per aumentazione (all’ottava sotto)',
   'Per diminuzione (all’ottava sotto)',
   'A contrattempo (alla quinta sopra, entrata dopo tre semiminime)',
+  'Sul canto fermo (risposta alla quarta sotto, canto fermo al basso)',
 ];

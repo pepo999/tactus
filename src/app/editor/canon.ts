@@ -7,6 +7,8 @@
  */
 import {
   canonExerciseN,
+  cantusFirmus,
+  cantusIndex,
   canonLayoutN,
   canonOrder,
   counterpoint,
@@ -16,6 +18,7 @@ import {
   isStretchEnd,
   layoutView,
   mapTime,
+  placeCantus,
   diatonicIndex,
   duration,
   leaderNotes,
@@ -26,6 +29,7 @@ import {
   type CanonLayout,
   type CanonLayoutN,
   type CanonSpec,
+  type CantusPart,
   type Exercise,
   type Pitch,
   type Tonality,
@@ -33,6 +37,7 @@ import {
   type Voice,
   type VoiceEvent,
 } from '../../core';
+import { generateCantus } from '../../generator/jobs';
 import { floridPatternsFor, floridTieAllowed } from '../../rules';
 import { clefFor, type Clef, type NotationEvent } from '../notation/model';
 import type { NotationGeometry } from '../notation/render';
@@ -72,6 +77,8 @@ export interface CanonEditorState {
   readonly more: readonly Track[];
   /** Accidentals the user set on notes of the follower's canonic part, by the start of the note. */
   readonly overrides: readonly AccidentalOverride[];
+  /** The given cantus firmus, a note for each bar, already in the register of its voice; only when the setup has one. */
+  readonly cantus?: readonly Pitch[];
   /** Why a leader note has no answer (a double accidental, a quaver in a diminution), if any does. */
   readonly issue?: FollowerIssue;
 }
@@ -236,15 +243,45 @@ function emptyMore(spec: CanonSpec, layoutN: CanonLayoutN): Track[] {
   });
 }
 
+// ---------------------------------------------------------------- the given cantus firmus
+
+const PART_INDEX: Readonly<Record<CantusPart, number>> = { soprano: 0, alto: 1, tenor: 2, bass: 3 };
+
+/** The melody moved by octaves to the register of the singer. */
+function placed(pitches: readonly Pitch[], part: CantusPart, tonality: Tonality): Pitch[] {
+  const alone: Exercise = { tonality, voices: [cantusFirmus(pitches.map((p) => note(p, duration(1, 1))))], source: { kind: 'generated', seed: 0 } };
+  return placeCantus(alone, 4, PART_INDEX[part]).voices[0]!.events.flatMap((event) => (event.kind === 'note' ? [event.pitch] : []));
+}
+
+/** A cantus firmus for the setup (a note for each bar, the same for the same seed), or `undefined` when the setup has none. */
+export function cantusFor(spec: CanonSpec, tonality: Tonality, seed: number): Pitch[] | undefined {
+  if (!spec.cantus) return undefined;
+  const made = generateCantus(tonality, spec.bars, seed, 'tonal');
+  return placed(made.voices[0]!.events.flatMap((event) => (event.kind === 'note' ? [event.pitch] : [])), spec.cantus, tonality);
+}
+
+/** Another cantus firmus under the same canon: the leader stays. */
+export function newCantusFirmus(state: CanonEditorState, seed: number): CanonEditorState {
+  const cantus = cantusFor(state.spec, state.tonality, seed);
+  return cantus ? { ...state, seed, cantus } : state;
+}
+
+/** The given voice as events, a semibreve for each bar. */
+export function cantusEvents(state: CanonEditorState): VoiceEvent[] {
+  return (state.cantus ?? []).map((pitch) => note(pitch, duration(1, 1)));
+}
+
 /** A new empty exercise, or `undefined` when the setup has no layout. */
 export function newCanonState(spec: CanonSpec, tonality: Tonality, seed: number): CanonEditorState | undefined {
   const layoutN = canonLayoutN(spec);
   if (!layoutN) return undefined;
   const layout = layoutView(layoutN, 0);
+  const cantus = cantusFor(spec, tonality, seed);
   return {
     spec,
     tonality,
     seed,
+    ...(cantus ? { cantus } : {}),
     leader: emptyLeader(spec, layout),
     follower: barsFromCells([...followerHead(layout, []), ...followerFree(spec, layout)]),
     more: emptyMore(spec, layoutN),
@@ -716,7 +753,7 @@ export function toExercise(state: CanonEditorState): Exercise | undefined {
   const leader = eventsOf(state, 'leader', false);
   const followers = voicesOf(state.spec).slice(1).map((voice) => eventsOf(state, voice, false));
   if (!leader || followers.some((f) => !f)) return undefined;
-  return canonExerciseN(state.spec, state.tonality, leader, followers as VoiceEvent[][], { kind: 'generated', seed: state.seed });
+  return canonExerciseN(state.spec, state.tonality, leader, followers as VoiceEvent[][], { kind: 'generated', seed: state.seed }, state.spec.cantus ? cantusEvents(state) : undefined);
 }
 
 /** The staff (0 = the higher voice, as in the exercise) of a voice, and the other way round. */
@@ -725,16 +762,19 @@ export function staffOfVoice(spec: CanonSpec, voice: CanonVoice): number {
   return voice === 'leader' ? order.leader : (order.followers[followerIndexOf(voice)] as number);
 }
 
-export function voiceOfStaff(spec: CanonSpec, staff: number): CanonVoice {
-  return voicesOf(spec).find((voice) => staffOfVoice(spec, voice) === staff) ?? 'leader';
+/** The voice written on a staff, or `undefined` for the staff of the given cantus firmus. */
+export function voiceOfStaff(spec: CanonSpec, staff: number): CanonVoice | undefined {
+  return voicesOf(spec).find((voice) => staffOfVoice(spec, voice) === staff);
 }
 
 /** The voices to play, higher first: empty cells are silent. `indexes` are all of them, or the leader only. */
 export function playbackVoices(state: CanonEditorState, leaderOnly: boolean): { voices: Voice[]; indexes: number[] } {
   const all = voicesOf(state.spec);
-  const voices = new Array<Voice>(all.length);
+  const given = cantusIndex(state.spec);
+  const voices = new Array<Voice>(all.length + (given === undefined ? 0 : 1));
   for (const voice of all) voices[staffOfVoice(state.spec, voice)] = counterpoint(5, eventsOf(state, voice, true) as VoiceEvent[]);
-  return { voices, indexes: leaderOnly ? [staffOfVoice(state.spec, 'leader')] : all.map((_, i) => i) };
+  if (given !== undefined) voices[given] = cantusFirmus(cantusEvents(state));
+  return { voices, indexes: leaderOnly ? [staffOfVoice(state.spec, 'leader')] : voices.map((_, i) => i) };
 }
 
 // ---------------------------------------------------------------- for the notation and the taps
@@ -749,6 +789,8 @@ export interface CanonClefs {
   readonly follower: Clef;
   /** The clefs of the second and third voice answering, when there are any. */
   readonly more: readonly Clef[];
+  /** The clef of the given voice, by its register. */
+  readonly cantus?: Clef;
 }
 
 /** Each staff by its notes; an empty follower is in bass when it is an octave or more below the leader. */
@@ -763,7 +805,9 @@ export function canonClefs(state: CanonEditorState): CanonClefs {
     const low = !!extra && !extra.inversion && extra.interval <= -7;
     return events.some((e) => e.kind === 'note') ? clefFor(events) : low ? 'bass' : leader;
   });
-  return { leader, follower: hasNotes ? clefFor(followerEvents) : below ? 'bass' : leader, more };
+  const part = state.spec.cantus;
+  const cantus: Clef | undefined = part ? (part === 'soprano' || part === 'alto' ? 'treble' : 'bass') : undefined;
+  return { leader, follower: hasNotes ? clefFor(followerEvents) : below ? 'bass' : leader, more, ...(cantus ? { cantus } : {}) };
 }
 
 export interface BoundaryMark {
@@ -806,7 +850,8 @@ export function boundaryMarks(state: CanonEditorState): CanonBoundaries {
 export function hitCell(state: CanonEditorState, geometry: NotationGeometry, staff: number, x: number, y: number): { ref: CanonCellRef; diatonic: number } | undefined {
   const hit = hitTest(geometry, staff, x, y);
   if (!hit) return undefined;
-  const ref = refOfEventIndex(state, voiceOfStaff(state.spec, staff), hit.eventIndex);
+  const voice = voiceOfStaff(state.spec, staff);
+  const ref = voice && refOfEventIndex(state, voice, hit.eventIndex);
   return ref ? { ref, diatonic: hit.diatonic } : undefined;
 }
 
@@ -877,7 +922,14 @@ export function setSpec(state: CanonEditorState, change: SpecChange, tonality: T
     layout,
     'leader',
   );
-  const next: CanonEditorState = { ...state, spec, tonality, leader };
+  // the given voice: another one when the length changes, the same moved when its register does
+  const cantus = !spec.cantus
+    ? undefined
+    : spec.bars !== state.spec.bars || !state.cantus
+      ? cantusFor(spec, tonality, state.seed)
+      : placed(state.cantus, spec.cantus, tonality);
+  const { cantus: _cantus, ...kept } = state;
+  const next: CanonEditorState = { ...kept, spec, tonality, leader, ...(cantus ? { cantus } : {}) };
   if (followerCount(spec) === followerCount(state.spec) && sameJson(layoutN, layoutNOf(state))) return followLeader(next);
 
   // a new layout: every follower is rebuilt, keeping the user's free notes that sit in the same place and length

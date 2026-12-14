@@ -957,6 +957,16 @@ export const THEORY_CANON_IT: SpeciesTheory = {
       ],
     },
     {
+      heading: 'The canon over a cantus firmus',
+      items: [
+        'In the menu, under “Three voices”, the “Canon over a cantus firmus” button opens a canon between two voices built over a given cantus firmus: three voices in all. You write only the leader (and the free parts); the follower appears by itself and the cantus firmus cannot be changed.',
+        '“Cantus firmus sung by” gives it to the soprano, alto, tenor or bass (the starting choice); “New cantus firmus” prepares another. The types of canon are the same as with two voices.',
+        'Start from the cantus firmus: every note of the leader has to agree with the note of the cantus firmus sounding with it, and also with the one the follower will meet a bar later (or after the distance chosen). So look ahead before writing.',
+        'The check looks at every pair of voices and, once all have entered, at the chords the three voices make on every bar. The melody of the cantus firmus itself is not judged.',
+        'In the penultimate bar the three voices must make a dominant chord. With the cantus firmus in the bass on the second degree it is the sixth chord on the seventh degree (in C: D, F, B): the two upper voices make a tritone with each other, which is allowed here.',
+      ],
+    },
+    {
       heading: 'The four-voice canon',
       items: [
         'Under “Four voices” the “Canon” button opens the four-voice canon: the leader and three followers, each entering after the previous one. You write only the leader (and the free parts); the three followers appear on their own staves.',
@@ -1069,4 +1079,5 @@ export const THEORY_CANON_FAMILIES: readonly string[] = [
   'By augmentation (at the octave below)',
   'By diminution (at the octave below)',
   'Counter-time (a fifth above, entering after three crotchets)',
+  'Over a cantus firmus (the follower a fourth below, cantus firmus in the bass)',
 ];

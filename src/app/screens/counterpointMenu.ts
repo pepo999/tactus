@@ -24,6 +24,8 @@ export const counterpointMenuScreen: Screen = (context) => {
     CANON_VOICES.includes(voices)
       ? h('button', { class: 'chip', onclick: () => context.open(canonScreenWith(voices)) }, it.canon.title)
       : h('button', { class: 'chip', disabled: '' }, `${it.canon.title} · ${it.menu.soon}`);
+  /** Two voices imitating over a given cantus firmus: a three-voice canon of its own, before the one without. */
+  const cantusCanonChip = (): HTMLElement => h('button', { class: 'chip', onclick: () => context.open(canonScreenWith(2, true)) }, it.canon.titleOnCantus);
   function fillChips(): void {
     for (const voices of VOICE_CHOICES) {
       chipsOf.get(voices)?.replaceChildren(
@@ -35,7 +37,7 @@ export const counterpointMenuScreen: Screen = (context) => {
             ready ? it.menu.shortSpecies[species] : `${it.menu.shortSpecies[species]} · ${it.menu.soon}`,
           );
         }),
-        ...(current() === 'tonal' ? [canonChip(voices)] : []),
+        ...(current() === 'tonal' ? [...(voices === 3 ? [cantusCanonChip()] : []), canonChip(voices)] : []),
       );
     }
   }

@@ -25,3 +25,19 @@ describe('playhead', () => {
   it('shifts by a lead', () => expect(positionAt(buildTrack(geometry, [sequence], 60, 2), 1)).toEqual({ x: 50, systemIndex: 0 }));
   it('gives the height of a system', () => expect(systemBox(geometry, 1)).toEqual({ top: 130, height: 80 }));
 });
+
+describe('a voice that opens with a whole-bar rest', () => {
+  // the rest is drawn in the middle of the bar, and its voice has more events than the other
+  const whole = { numerator: 1, denominator: 1 };
+  const half = { numerator: 1, denominator: 2 };
+  const drawn = (voiceIndex: number, eventIndex: number, x: number) => ({ voiceIndex, eventIndex, measureIndex: 0, x });
+  const twoVoices = {
+    ...geometry,
+    notes: [drawn(0, 0, 90), drawn(0, 1, 200), drawn(0, 2, 250), drawn(1, 0, 40), drawn(1, 1, 200)],
+  } as unknown as NotationGeometry;
+  const sequences = [[whole, half, half], [whole, whole]].map((durations) => ({ events: durations.map((duration) => ({ duration })) }));
+  const track = buildTrack(twoVoices, sequences, 60);
+
+  it('starts on the note of the other voice', () => expect(positionAt(track, 0)?.x).toBe(40));
+  it('takes every onset of every voice', () => expect(track.anchors.map((a) => a.x)).toEqual([40, 200, 250]));
+});

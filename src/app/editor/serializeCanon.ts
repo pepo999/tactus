@@ -2,10 +2,10 @@
  * The canon editor state as plain data for saving, and the way back. Reading is strict, as in `serialize.ts`: anything that
  * is not exactly what the editor could have produced gives undefined, so a damaged slot is dropped and never a crash.
  */
-import { canonLayoutN, diatonicIndex, duration, isStretchEnd, layoutView, MAX_CODA, type CanonSpec, type FollowerSpec, type Tonality } from '../../core';
+import { CANTUS_PARTS, canonLayoutN, diatonicIndex, duration, isStretchEnd, layoutView, MAX_CODA, type CanonSpec, type FollowerSpec, type Pitch, type Tonality } from '../../core';
 import { floridTieAllowed } from '../../rules';
 import { adoptFollowers, assertUsable, voicesOf, followLeader, toExercise, type CanonEditorState } from './canon';
-import { contentOf, isInt, isObject, tonalityOf, unitsOf, type Data } from './serialize';
+import { contentOf, isInt, isObject, pitchOf, tonalityOf, unitsOf, type Data } from './serialize';
 import type { Cell, Track } from './model';
 
 /** Version 1: one follower. Version 2 adds `more` (the other followers) and a longer coda; a two-voice canon is still written as version 1. */
@@ -22,12 +22,15 @@ export interface SavedCanon {
   readonly follower: Track;
   /** The other followers, version 2 only. */
   readonly more?: readonly Track[];
+  /** The given cantus firmus, a note for each bar; only with `spec.cantus`. */
+  readonly cantus?: readonly Pitch[];
 }
 
 export function serializeCanon(state: CanonEditorState): SavedCanon {
   return {
     version: state.more.length > 0 ? CANON_FORMAT_VERSION_MORE : CANON_FORMAT_VERSION,
     ...(state.more.length > 0 ? { more: state.more } : {}),
+    ...(state.cantus ? { cantus: state.cantus } : {}),
     spec: state.spec,
     tonality: state.tonality,
     seed: state.seed,
@@ -65,7 +68,9 @@ function specOf(value: unknown): CanonSpec | undefined {
       more.push({ interval: item.interval, ...(own ? { inversion: own } : {}), delay: item.delay });
     }
   }
-  return { interval, transposition, ...(mirror ? { inversion: mirror } : {}), ...(retrograde === 1 || retrograde === 2 ? { retrograde } : {}), scale, delay, bars, coda, ...(more ? { more } : {}) };
+  const cantus = CANTUS_PARTS.find((part) => part === value.cantus);
+  if (value.cantus !== undefined && !cantus) return undefined;
+  return { ...(cantus ? { cantus } : {}), interval, transposition, ...(mirror ? { inversion: mirror } : {}), ...(retrograde === 1 || retrograde === 2 ? { retrograde } : {}), scale, delay, bars, coda, ...(more ? { more } : {}) };
 }
 
 function trackOf(value: unknown, bars: number): Track | undefined {
@@ -154,7 +159,14 @@ export function parseCanon(data: unknown): CanonEditorState | undefined {
     if (!Array.isArray(rawMore) || rawMore.length !== wanted || (data.version === CANON_FORMAT_VERSION) !== (wanted === 0)) return undefined;
     const more = rawMore.map((track) => trackOf(track, spec.bars));
     if (more.some((track) => !track)) return undefined;
-    const base: CanonEditorState = { spec, tonality, seed: data.seed, leader, follower, more: more as Track[], overrides: [] };
+    let cantus: Pitch[] | undefined;
+    if (spec.cantus) {
+      if (!Array.isArray(data.cantus) || data.cantus.length !== spec.bars) return undefined;
+      const pitches = data.cantus.map(pitchOf);
+      if (pitches.some((pitch) => !pitch)) return undefined;
+      cantus = pitches as Pitch[];
+    }
+    const base: CanonEditorState = { spec, tonality, seed: data.seed, leader, follower, more: more as Track[], overrides: [], ...(cantus ? { cantus } : {}) };
     if (!shapeOk(base)) return undefined;
     // saves of the time when a button generated the follower: a follower that was never generated or was out of date is derived again
     const old = data.generated === false || data.stale === true;

@@ -3,17 +3,18 @@
  * drafted with a generator of ours that no longer exists, never taken from a book) and the tests check them against the rules.
  * Each voice (the higher first) is written as "pitch:length in eighths", `R` a rest, `~` a tie to the next note.
  */
-import { counterpoint, duration, exercise, key, note, parsePitch, parsePitchClass, rest, type CanonSpec, type Exercise, type VoiceEvent } from '../../core';
+import { cantusFirmus, cantusIndex, counterpoint, duration, exercise, key, note, parsePitch, parsePitchClass, rest, type CanonSpec, type Exercise, type VoiceEvent } from '../../core';
 import { checkExercise } from '../../rules';
 import { markKey } from '../notation/render';
 import type { TheoryExample } from './examples';
 
 interface CanonExample {
   readonly spec: CanonSpec;
-  readonly correct: readonly [string, string];
-  readonly wrong: readonly [string, string];
+  readonly correct: readonly string[];
+  readonly wrong: readonly string[];
 }
 
+/** With a cantus firmus the lines are the two that imitate and, in its place among them, the given one. */
 /** The families in the order of their names on the page (`THEORY_CANON_FAMILIES`). */
 export const CANON_EXAMPLES: readonly CanonExample[] = [
   {
@@ -82,6 +83,19 @@ export const CANON_EXAMPLES: readonly CanonExample[] = [
       'C5:4 B4:2 C5:2 D5:4 C5:4~ C5:4 G4:2 A4:2 B4:4 A4:4 G4:2 C4:2 G4:4 D4:4 F4:4~ F4:4 A4:2 B4:2 A4:2 C5:2 A4:4 G4:2 A4:2 B4:4 C5:8',
     ],
   },
+  {
+    spec: { interval: -3, transposition: 'tonal', scale: 1, delay: 8, bars: 10, coda: 1, cantus: 'bass' },
+    correct: [
+      'G4:4 A4:2 B4:2 A4:4 G4:2 F4:2 G4:4 F4:2 E4:2 G4:4 F4:2 G4:2 B4:4 A4:2 G4:2 A4:4 G4:2 A4:2 G4:2 A4:2 G4:4~ G4:4 D5:2 E5:2 F5:2 E5:2 F5:4 C5:8',
+      'R:8 D4:4 E4:2 F4:2 E4:4 D4:2 C4:2 D4:4 C4:2 B3:2 D4:4 C4:2 D4:2 F4:4 E4:2 D4:2 E4:4 D4:2 E4:2 D4:2 E4:2 D4:4~ D4:4 A4:2 B4:2 E4:8',
+      'C3:8 D3:8 C3:8 B2:8 G3:8 F3:8 C4:8 B3:8 D4:8 C4:8',
+    ],
+    wrong: [
+      'G4:4 A4:2 G4:2 A4:4 G4:2 F4:2 G4:4 F4:2 E4:2 G4:4 F4:2 G4:2 B4:4 A4:2 G4:2 A4:4 G4:2 A4:2 G4:2 A4:2 G4:4~ G4:4 D5:2 E5:2 F5:2 E5:2 F5:4 C5:8',
+      'R:8 D4:4 E4:2 D4:2 E4:4 D4:2 C4:2 D4:4 C4:2 B3:2 D4:4 C4:2 D4:2 F4:4 E4:2 D4:2 E4:4 D4:2 E4:2 D4:2 E4:2 D4:4~ D4:4 A4:2 B4:2 E4:8',
+      'C3:8 D3:8 C3:8 B2:8 G3:8 F3:8 C4:8 B3:8 D4:8 C4:8',
+    ],
+  },
 ];
 
 function eventsOf(line: string): VoiceEvent[] {
@@ -95,7 +109,7 @@ function eventsOf(line: string): VoiceEvent[] {
 const exerciseOf = (spec: CanonSpec, lines: readonly string[]): Exercise =>
   exercise({
     tonality: key(parsePitchClass('C'), 'major'),
-    voices: lines.map((line) => counterpoint(5, eventsOf(line))),
+    voices: lines.map((line, index) => (index === cantusIndex(spec) ? cantusFirmus(eventsOf(line)) : counterpoint(5, eventsOf(line)))),
     source: { kind: 'generated', seed: 1 },
     canon: spec,
   });

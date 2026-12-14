@@ -2,14 +2,16 @@
  * The rules of a canon in three or four voices that look at two voices at a time. Every pair of voices is cut out as a two-voice
  * canon exercise (a "view": the same voices, the higher first) and judged by the same rule functions as a canon in two voices;
  * the findings are mapped back to the real voices. What changes with more voices (docs/dubois-rules-sheet.md, the same
- * loosening as the tonal species 2-5 in more voices): a perfect fourth between two upper voices is a consonance, a hidden fifth
+ * loosening as the tonal species 2-5 in more voices): a perfect fourth between two upper voices is a consonance, and so is a
+ * tritone between them where all the voices make the diminished 6 chord, a hidden fifth
  * or octave other than between the outer voices is accepted when one of the two moves by step and otherwise is a suggestion,
  * and with four voices tenor and bass may meet in unison, with reserve.
  */
-import { canonOffsets, intervalBetween, type CanonSpec, type Exercise, type Pitch } from '../../core';
+import { canonOffsets, intervalBetween, midi, type CanonSpec, type Exercise, type Pitch } from '../../core';
 import { isStep } from '../analysis';
 import { remap, unique } from '../multiSpecies';
 import { duboisCrossingOf, tritoneRelationOf } from '../tonal/dubois';
+import { isDiminishedSix } from '../tonal/multivoice';
 import { crossRelation, unisonOctaveExchange, antiparallelPerfects, voiceOverlapWith } from '../tonal/species1';
 import { perfectsAcrossSuspension5With, tonalSpecies5PerfectsWith } from '../tonal/species5';
 import { consecutiveImperfect } from '../species1';
@@ -81,12 +83,24 @@ function movesByStep(exercise: Exercise, a: number, b: number, v: Violation): bo
   });
 }
 
+/** The two notes of a finding make a tritone and, where they meet, all the voices sound the diminished 6 chord (of the cadence, above all). */
+function inDiminishedSix(exercise: Exercise, v: Violation): boolean {
+  const time = Math.max(...v.notes.map((n) => eventStarts(exercise, n.voiceIndex)[n.eventIndex] as number));
+  const chord = exercise.voices.map((_voice, index) => soundingAt(exercise, index, time));
+  const sounding = chord.filter((pitch): pitch is Pitch => pitch !== undefined);
+  return sounding.length === chord.length && isDiminishedSix([...sounding].sort((x, y) => midi(y) - midi(x)));
+}
+
+const isTritone = (v: Violation): boolean =>
+  (v.params.quality === 'augmented' && ((Number(v.params.number) - 1) % 7) + 1 === 4) ||
+  (v.params.quality === 'diminished' && ((Number(v.params.number) - 1) % 7) + 1 === 5);
+
 /** What more voices change in a finding of the pair (`a`, `b`), or `undefined` when the finding does not apply. */
 function loosen(exercise: Exercise, a: number, b: number, v: Violation): Violation | undefined {
   const voices = exercise.voices.length;
   const bass = voices - 1;
   const touchesBass = b === bass;
-  if (!touchesBass && DISSONANCE_IDS.includes(v.ruleId) && isPerfectFourth(v)) return undefined;
+  if (!touchesBass && DISSONANCE_IDS.includes(v.ruleId) && (isPerfectFourth(v) || (isTritone(v) && inDiminishedSix(exercise, v)))) return undefined;
   if (HIDDEN.includes(v.ruleId) && v.severity === 'error') {
     if (a === 0 && b === bass) return v;
     return movesByStep(exercise, a, b, v) ? undefined : { ...v, severity: 'suggestion', params: { ...v.params, inner: 1 } };

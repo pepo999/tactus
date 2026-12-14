@@ -43,7 +43,7 @@ describe('the three-voice canon editor', () => {
   it('has three voices and a staff for each', () => {
     const state = newCanonState(DEFAULT_CANON3_SPEC, C, 1) as CanonEditorState;
     expect(voicesOf(state.spec)).toEqual(['leader', 'follower', 'follower2']);
-    expect([0, 1, 2].map((staff) => staffOfVoice(state.spec, voiceOfStaff(state.spec, staff)))).toEqual([0, 1, 2]);
+    expect([0, 1, 2].map((staff) => staffOfVoice(state.spec, voiceOfStaff(state.spec, staff)!))).toEqual([0, 1, 2]);
     expect(state.more).toHaveLength(1);
   });
 

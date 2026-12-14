@@ -217,6 +217,17 @@ function levelOf(oscillator: Oscillator, onCount: number): number {
 }
 
 /**
+ * Gives a synth its level from this very moment. `volume.value =` would do it one look-ahead later (Tone writes at its `now()`),
+ * and a written note starts before that: the first note after a start of the app, on new synths, sounded at full level
+ * (owner's report: dangerously loud).
+ */
+function setLevelNow(synth: { readonly volume: Tone.Param<'decibels'>; readonly context: { readonly currentTime: number } }, db: number): void {
+  const now = synth.context.currentTime;
+  synth.volume.cancelScheduledValues(now);
+  synth.volume.setValueAtTime(db, now);
+}
+
+/**
  * Polyphonic synths with headroom, going through a limiter to the output.
  * Every voice peaks at full level, so without headroom two voices and the tail of
  * the previous notes overlap past the maximum: heard as distortion.
@@ -249,7 +260,7 @@ export function setMasterVolume(volume: number): void {
   masterVolumeDb = masterVolumeToDb(volume);
   for (const e of everyEngine()) {
     setLevel(e);
-    if (e.clickGain) e.clickGain.gain.value = 10 ** (masterVolumeDb / 20);
+    e.clickGain?.gain.setValueAtTime(10 ** (masterVolumeDb / 20), e.context.currentTime);
   }
 }
 
@@ -353,7 +364,7 @@ function applyTo(e: Engine, settings: SoundSettings): Sound {
       synth.set({ oscillator: oscillatorFor(o.waveform), envelope: o.envelope });
       current.applied[index] = shape;
     }
-    synth.volume.value = levelOf(o, onCount);
+    setLevelNow(synth, levelOf(o, onCount));
   });
   current.offsets = settings.oscillators.map((o) => ({ on: o.on, semitones: o.semitones, cents: o.cents }));
   if (e.keys) refreshKeys(e, e.keys, settings);
@@ -431,7 +442,7 @@ function refreshKeys(e: Engine, pool: KeyPool, settings: SoundSettings): void {
       for (const synth of row) synth.set({ oscillator: oscillatorFor(o.waveform), envelope: o.envelope });
       pool.applied[index] = shape;
     }
-    for (const synth of row) synth.volume.value = levelOf(o, onCount);
+    for (const synth of row) setLevelNow(synth, levelOf(o, onCount));
     pool.releases[index] = o.envelope.release;
   });
   pool.offsets = settings.oscillators.map((o) => ({ on: o.on, semitones: o.semitones, cents: o.cents }));
@@ -615,7 +626,7 @@ function refreshPreviews(e: Engine, pool: PreviewPool, settings: SoundSettings):
       for (const synth of row) synth.set({ oscillator: oscillatorFor(o.waveform), envelope });
     }
     pool.applied[index] = shape;
-    for (const synth of row) synth.volume.value = levelOf(o, onCount);
+    for (const synth of row) setLevelNow(synth, levelOf(o, onCount));
   });
 }
 
