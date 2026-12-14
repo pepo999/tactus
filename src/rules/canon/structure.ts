@@ -9,6 +9,7 @@ import {
   deriveFollower,
   followerView,
   followerCount,
+  isStretchEnd,
   layoutView,
   leaderNotes,
   tonicOf,
@@ -161,6 +162,14 @@ function analyseUncached(exercise: Exercise): Analysis {
   const leader = mergedNotes(exercise, leaderIndex);
   const crossing = leader.filter((n) => n.start < layoutN.leaderCanonic && n.start + n.length > layoutN.leaderCanonic);
   if (crossing.length > 0) return failEach('boundary', crossing.map((n) => ({ voiceIndex: leaderIndex, eventIndex: n.eventIndex })));
+
+  // a retrograde canon turns each stretch of the leader round: nothing may cross from one stretch into the next
+  const stretched = leader.filter((n) => {
+    const nextBarLine = (Math.floor(n.start / BAR) + 1) * BAR;
+    for (let line = nextBarLine; line < n.start + n.length; line += BAR) if (isStretchEnd(spec, layoutN.leaderCanonic, line)) return true;
+    return false;
+  });
+  if (stretched.length > 0) return failEach('stretch', stretched.map((n) => ({ voiceIndex: leaderIndex, eventIndex: n.eventIndex })));
 
   // a diminution halves every time value: a leader note off the quaver pair grid cannot be answered
   const canonicLeader = leader.filter((n) => n.start < layoutN.leaderCanonic);

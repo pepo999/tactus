@@ -506,3 +506,40 @@ describe('for the screen', () => {
     expect(canonClefs(writeLine(make())).follower).toBe('bass');
   });
 });
+
+describe('retrograde and counter-time', () => {
+  const pitches = (state: CanonEditorState, voice: 'leader' | 'follower') =>
+    canonNotationEvents(state, voice).map((e) => (e.kind === 'note' ? e.pitch.step : e.kind));
+
+  it('the follower sings the bar backwards', () => {
+    let state = make({ retrograde: 1 });
+    state = placeNote(state, L(0, 0), 35, 4);
+    state = placeNote(state, L(0, 1), 36, 4);
+    expect(pitches(state, 'follower').slice(0, 3)).toEqual(['rest', 1, 0]);
+  });
+
+  it('no tie leaves a retrograde stretch', () => {
+    let state = make({ retrograde: 1 });
+    state = placeNote(state, L(0, 0), 35, 4);
+    state = placeNote(state, L(0, 1), 36, 4);
+    expect(canTie(state, L(0, 1))).toBe(false);
+    let plain = make();
+    plain = placeNote(plain, L(0, 0), 35, 4);
+    plain = placeNote(plain, L(0, 1), 36, 4);
+    expect(canTie(plain, L(0, 1))).toBe(true);
+    // switching to a retrograde answer cuts the tie that crosses the stretch
+    const tied = toggleTie(plain, L(0, 1));
+    const turned = setSpec(tied, { retrograde: 1 })!;
+    expect(cellAt(turned, L(0, 1))?.content).toMatchObject({ tiedToNext: false });
+  });
+
+  it('in counter-time the answer enters after three crotchets and the imitated part ends on a crotchet', () => {
+    let state = make({ delay: 6 });
+    state = placeNote(state, L(0, 0), 35, 4);
+    const follower = canonNotationEvents(state, 'follower');
+    const first = follower.findIndex((e) => e.kind === 'note');
+    const before = follower.slice(0, first).reduce((sum, e) => sum + (e.duration.numerator * 8) / e.duration.denominator, 0);
+    expect(before).toBe(6);
+    expect(boundaryMarks(state).leaderEnd.time).toBe(66);
+  });
+});

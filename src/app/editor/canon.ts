@@ -13,6 +13,7 @@ import {
   deriveFollower,
   followerCount,
   followerView,
+  isStretchEnd,
   layoutView,
   mapTime,
   diatonicIndex,
@@ -565,6 +566,7 @@ export function canTie(state: CanonEditorState, ref: CanonCellRef): boolean {
   if (ref.voice === 'leader') {
     const cutAt = layoutOf(state).leaderCanonic;
     if (start < cutAt && cutAt < end + unitsOfCell(next)) return false; // a note never crosses the end of the canonic part
+    if (isStretchEnd(state.spec, cutAt, end)) return false; // nor from one retrograde stretch into the next
   }
   const bars = state.spec.bars;
   if (next.content.kind === 'note') return floridTieAllowed(ref.bar, BAR - units, units, unitsOfCell(next), bars, 'tonal');
@@ -831,7 +833,9 @@ function cleanTies(track: Track, spec: CanonSpec, layout: CanonLayout, voice: Ca
       const next = track[bar + 1]?.[0];
       const units = unitsOfCell(cell);
       const start = track.slice(0, bar).length * BAR + cells.slice(0, index).reduce((sum, c) => sum + unitsOfCell(c), 0);
-      const crosses = voice === 'leader' && start < layout.leaderCanonic && layout.leaderCanonic < (bar + 1) * BAR + (next ? unitsOfCell(next) : 0);
+      const crosses =
+        voice === 'leader' &&
+        ((start < layout.leaderCanonic && layout.leaderCanonic < (bar + 1) * BAR + (next ? unitsOfCell(next) : 0)) || isStretchEnd(spec, layout.leaderCanonic, (bar + 1) * BAR));
       const ok =
         isLast && next?.content.kind === 'note' && !crosses && floridTieAllowed(bar, BAR - units, units, unitsOfCell(next), spec.bars, 'tonal') && sameNote(next, content.pitch);
       return ok ? cell : { ...cell, content: { ...content, tiedToNext: false } };

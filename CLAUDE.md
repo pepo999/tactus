@@ -1083,3 +1083,14 @@ generating cantus firmus.** Never duplicate rules between checker and generator.
   Contrappunto menu): position or voices of the cantus firmus and of the species voice, mode, tonic, length.
 - The canon badges are switched off (owner: new ones will be designed around the new canon types): `CANON_SKILLS` in
   `core/badges.ts` is empty, the medal drawings and texts are kept.
+
+
+## Canon after Dubois, stage B (built 2026-12-14)
+- Two new two-voice types in the setup: "Retrogrado" and "A contrattempo" (`CANON_TYPES` in Dubois order: similar, contrary, retrograde, augmentation, diminution, countertime).
+- Retrograde: `CanonSpec.retrograde?: 1 | 2` (bars per stretch). The follower sings each stretch of the leader backwards (`mapTime`), with or without inversion, tonal or real; scale 1, two voices only, entry on a whole bar
+  not shorter than the stretch, imitated part a whole number of stretches. No note or tie of the leader crosses a stretch end (`isStretchEnd`; structure reason `stretch`, the editor cuts such ties). Bar by bar this means no
+  suspensions in the imitated part of the leader. Old saves with `retrograde: true` (the crab canon) are still dropped.
+- Counter-time: a delay of an odd number of crotchets (`delay % 4 === 2`, `isCounterTime`); no extra field. The follower ends on the bar line before the coda, so the leader's imitated part ends on a crotchet. Follower notes
+  off their grid are written as tied crotchets. The dissonance rules were not changed for it (to try in practice).
+- The type of answer (tonal/real) is one setting for every follower (our simplification; Dubois speaks of regular and irregular imitation between two parts); with three or four voices its label is "Tipo delle risposte".
+- The "?" page has six fixed example families (retrograde and counter-time added).

@@ -2,7 +2,7 @@
  * The canon editor state as plain data for saving, and the way back. Reading is strict, as in `serialize.ts`: anything that
  * is not exactly what the editor could have produced gives undefined, so a damaged slot is dropped and never a crash.
  */
-import { canonLayoutN, diatonicIndex, duration, layoutView, MAX_CODA, type CanonSpec, type FollowerSpec, type Tonality } from '../../core';
+import { canonLayoutN, diatonicIndex, duration, isStretchEnd, layoutView, MAX_CODA, type CanonSpec, type FollowerSpec, type Tonality } from '../../core';
 import { floridTieAllowed } from '../../rules';
 import { adoptFollowers, assertUsable, voicesOf, followLeader, toExercise, type CanonEditorState } from './canon';
 import { contentOf, isInt, isObject, tonalityOf, unitsOf, type Data } from './serialize';
@@ -41,6 +41,7 @@ function specOf(value: unknown): CanonSpec | undefined {
   const { level, interval, transposition, inversion, retrograde, scale, delay, bars, coda } = value;
   // older saves carried a level and a retrograde flag: a semibreve canon or a crab canon no longer exists, a florid one loads
   if (level === 'whole' || retrograde === true) return undefined;
+  if (retrograde !== undefined && retrograde !== false && retrograde !== 1 && retrograde !== 2) return undefined;
   if (!isInt(interval, -14, 14) || (transposition !== 'real' && transposition !== 'tonal')) return undefined;
   if (scale !== 1 && scale !== 2 && scale !== 0.5) return undefined;
   if (!isInt(delay, 0, 112) || !isInt(bars, 8, 14) || !isInt(coda, 0, MAX_CODA)) return undefined;
@@ -64,7 +65,7 @@ function specOf(value: unknown): CanonSpec | undefined {
       more.push({ interval: item.interval, ...(own ? { inversion: own } : {}), delay: item.delay });
     }
   }
-  return { interval, transposition, ...(mirror ? { inversion: mirror } : {}), scale, delay, bars, coda, ...(more ? { more } : {}) };
+  return { interval, transposition, ...(mirror ? { inversion: mirror } : {}), ...(retrograde === 1 || retrograde === 2 ? { retrograde } : {}), scale, delay, bars, coda, ...(more ? { more } : {}) };
 }
 
 function trackOf(value: unknown, bars: number): Track | undefined {
@@ -123,6 +124,8 @@ function shapeOk(state: CanonEditorState): boolean {
   // every tie joins a note to a note of the same pitch, from the last cell of a bar into the next bar, as the tonal fifth species allows
   for (const track of [state.leader, ...tracks]) {
     for (const [bar, cells] of track.entries()) {
+      const last = cells[cells.length - 1];
+      if (track === state.leader && last?.content.kind === 'note' && last.content.tiedToNext && isStretchEnd(spec, layout.leaderCanonic, (bar + 1) * 8)) return false;
       for (const [index, cell] of cells.entries()) {
         if (cell.content.kind !== 'note' || !cell.content.tiedToNext) continue;
         const next = track[bar + 1]?.[0];

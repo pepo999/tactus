@@ -374,6 +374,8 @@ const MESSAGES: Record<RuleId, (violation: Violation) => string> = {
       ? 'The leader’s rhythm does not fit the chosen level (semibreves, or the florid figures).'
       : v.params.reason === 'boundary'
       ? 'A leader note crosses the point where the imitated part ends: the note or tie must end there.'
+      : v.params.reason === 'stretch'
+      ? 'In a retrograde canon each stretch of the leader (one or two bars) is sung backwards: no note or tie may pass from one stretch into the next.'
       : v.params.reason === 'quaverInDiminution'
       ? 'With diminution the leader cannot have quavers or values that do not halve: the answer would fall off the grid.'
       : v.params.reason === 'unrepresentable'

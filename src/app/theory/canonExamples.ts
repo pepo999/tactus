@@ -39,6 +39,17 @@ export const CANON_EXAMPLES: readonly CanonExample[] = [
     ],
   },
   {
+    spec: { interval: -4, transposition: 'tonal', scale: 1, delay: 8, bars: 10, coda: 1, retrograde: 1 },
+    correct: [
+      'E5:2 D5:2 E5:4 C5:4 B4:2 C5:2 D5:2 E5:2 D5:2 E5:2 F5:4 E5:4 F5:2 E5:2 G5:4 E5:4 F5:2 D5:2 E5:2 D5:2 E5:2 F5:2 D5:4 E5:2 F5:2 G5:4 E5:2 D5:2 C5:8',
+      'R:8 A4:4 G4:2 A4:2 F4:2 E4:2 F4:4 A4:2 G4:2 A4:2 G4:2 A4:4 B4:4 C5:4 A4:2 B4:2 G4:2 B4:2 A4:4 B4:2 A4:2 G4:2 A4:2 B4:2 A4:2 G4:4 C4:8',
+    ],
+    wrong: [
+      'E5:2 D5:2 E5:4 D5:4 B4:2 C5:2 D5:2 E5:2 D5:2 E5:2 F5:4 E5:4 F5:2 E5:2 G5:4 E5:4 F5:2 D5:2 E5:2 D5:2 E5:2 F5:2 D5:4 E5:2 F5:2 G5:4 E5:2 D5:2 C5:8',
+      'R:8 A4:4 G4:2 A4:2 F4:2 E4:2 G4:4 A4:2 G4:2 A4:2 G4:2 A4:4 B4:4 C5:4 A4:2 B4:2 G4:2 B4:2 A4:4 B4:2 A4:2 G4:2 A4:2 B4:2 A4:2 G4:4 C4:8',
+    ],
+  },
+  {
     spec: { interval: -7, transposition: 'tonal', scale: 2, delay: 8, bars: 10, coda: 1 },
     correct: [
       'E5:4 D5:2 E5:2 C5:2 B4:2 C5:4~ C5:4 B4:2 C5:2 A4:4 G4:2 B4:2 A4:4 G4:4~ G4:4 A4:2 B4:1 C5:1 D5:4 C5:4~ C5:4 A4:4~ A4:4 G4:2 D5:2 C5:8',
@@ -58,6 +69,17 @@ export const CANON_EXAMPLES: readonly CanonExample[] = [
     wrong: [
       'E5:2 D5:2 C5:2 B4:2 C5:4 A4:4 B4:4 D5:4~ D5:4 E5:2 D5:2 B4:4 G4:4~ G4:4 B4:2 C5:2 D5:4 B4:4~ B4:4 A4:2 G4:2 B4:4 D5:4 C5:8',
       'R:8 R:8 R:8 R:8 R:8 E4:1 D4:1 C4:1 B3:1 C4:2 A3:2 B3:2 D4:2~ D4:2 E4:1 D4:1 B3:2 G3:2~ G3:2 B3:1 C4:1 D4:2 B3:2~ B3:2 A3:1 G3:1 C4:8',
+    ],
+  },
+  {
+    spec: { interval: 4, transposition: 'tonal', scale: 1, delay: 6, bars: 10, coda: 1 },
+    correct: [
+      'R:4 R:2 G5:2~ G5:2 F5:2 G5:2 A5:2~ A5:2 G5:2~ G5:4~ G5:2 D5:2 E5:2 F5:2~ F5:2 E5:2~ E5:2 D5:2 B4:2 D5:2~ D5:2 A4:2~ A4:2 C5:2~ C5:4~ C5:2 E5:2 F5:2 E5:2 G5:2 E5:2~ E5:2 D5:2 C5:8',
+      'C5:4 B4:2 C5:2 D5:4 C5:4~ C5:4 G4:2 A4:2 B4:4 A4:4 G4:2 E4:2 G4:4 D4:4 F4:4~ F4:4 A4:2 B4:2 A4:2 C5:2 A4:4 G4:2 A4:2 B4:4 C5:8',
+    ],
+    wrong: [
+      'R:4 R:2 G5:2~ G5:2 F5:2 G5:2 A5:2~ A5:2 G5:2~ G5:4~ G5:2 D5:2 E5:2 F5:2~ F5:2 E5:2~ E5:2 D5:2 G4:2 D5:2~ D5:2 A4:2~ A4:2 C5:2~ C5:4~ C5:2 E5:2 F5:2 E5:2 G5:2 E5:2~ E5:2 D5:2 C5:8',
+      'C5:4 B4:2 C5:2 D5:4 C5:4~ C5:4 G4:2 A4:2 B4:4 A4:4 G4:2 C4:2 G4:4 D4:4 F4:4~ F4:4 A4:2 B4:2 A4:2 C5:2 A4:4 G4:2 A4:2 B4:4 C5:8',
     ],
   },
 ];

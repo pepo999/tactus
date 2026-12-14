@@ -141,7 +141,7 @@ export const progressScreen: Screen = (context) => {
   drawHarmony();
 
   // canon: all kinds together, or one
-  const CANON_KINDS = ['all', 'simple', 'inversion', 'retrograde', 'augmentation', 'diminution'] as const;
+  const CANON_KINDS = ['all', 'simple', 'inversion', 'retrograde', 'augmentation', 'diminution', 'countertime'] as const;
   let canonKind: (typeof CANON_KINDS)[number] = 'all';
   const CANON_VOICES = ['all', '2', '3', '4'] as const;
   /** The number of voices of a canon skill: `canon:<kind>` is two voices, `canon:<kind>:3` and `:4` more. */

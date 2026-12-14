@@ -81,6 +81,8 @@ export function delayLabel(eighths: number): string {
   const bars = Math.floor(eighths / 8);
   const half = eighths % 8 === 4;
   const text = it.canon;
+  // counter-time: an odd number of crotchets
+  if (eighths % 4 === 2) return (eighths === 2 ? text.delayCrotchet : text.delayCrotchets).replace('{n}', String(eighths / 2));
   if (bars === 0) return text.delayHalf;
   if (half) return (bars === 1 ? text.delayOneAndHalf : text.delayBarsAndHalf).replace('{n}', String(bars));
   return (bars === 1 ? text.delayOne : text.delayBars).replace('{n}', String(bars));
@@ -404,11 +406,13 @@ export const canonScreenWith = (voices: number): Screen => (context) => {
   const place2Label = h('span', {}, it.canon.place2);
   const place3Label = h('span', {}, it.canon.place3);
   const axisLabel = h('span', {}, it.canon.axis);
+  const transpositionLabel = h('span', {}, it.canon.transposition);
 
   function choiceLabel(field: ChoiceField, value: ChoiceValue): string {
     const text = it.canon;
     switch (field) {
       case 'type': return text.types[value as CanonType];
+      case 'unit': return text.units[value as 1 | 2];
       case 'transposition': return text.transpositions[value as 'tonal' | 'real'];
       case 'axis':
       case 'axis2':
@@ -431,7 +435,7 @@ export const canonScreenWith = (voices: number): Screen => (context) => {
         const raw = select.value;
         const value: ChoiceValue = typeof valueOf(state.spec, field) === 'string' ? raw : Number(raw);
         const spec = applyChoice(state.spec, field, value);
-        const changed = spec ? setSpec(state, { ...spec, inversion: spec.inversion, more: spec.more }) : undefined;
+        const changed = spec ? setSpec(state, { ...spec, inversion: spec.inversion, more: spec.more, retrograde: spec.retrograde }) : undefined;
         if (!changed) say(it.canon.noLayout);
         else commit(changed);
         syncSetup();
@@ -479,12 +483,15 @@ export const canonScreenWith = (voices: number): Screen => (context) => {
     placeLabel.textContent = state.spec.inversion ? it.canon.register : several ? it.canon.placeFirst : it.canon.place;
     delayLabelEl.textContent = several ? it.canon.delayFirst : it.canon.delay;
     axisLabel.textContent = several ? it.canon.axisFirst : it.canon.axis;
+    // one setting for every answer
+    transpositionLabel.textContent = several ? it.canon.transpositionAll : it.canon.transposition;
     place2Label.textContent = state.spec.more?.[0]?.inversion ? it.canon.register2 : it.canon.place2;
     place3Label.textContent = state.spec.more?.[1]?.inversion ? it.canon.register3 : it.canon.place3;
     // the type is a choice of the two-voice canon only (the number of voices comes from the counterpoint menu)
     shown('type', !several);
     // the axis belongs to inversions; with more voices every answer may be one, and has its own selects
-    shown('axis', several || type === 'contrary');
+    shown('axis', several || type === 'contrary' || type === 'retrograde' || type === 'countertime');
+    shown('unit', type === 'retrograde');
     for (const field of ['place2', 'axis2', 'delay2'] as const) shown(field, several);
     for (const field of ['place3', 'axis3', 'delay3'] as const) shown(field, state.more.length > 1);
     const { scale, tonic } = tonalityOf();
@@ -500,9 +507,10 @@ export const canonScreenWith = (voices: number): Screen => (context) => {
     h('summary', {}, it.canon.setup),
     row(it.canon.type, choiceSelect('type')),
     row(placeLabel, choiceSelect('place')),
-    row(it.canon.transposition, choiceSelect('transposition')),
+    row(transpositionLabel, choiceSelect('transposition')),
     row(axisLabel, choiceSelect('axis')),
     row(delayLabelEl, choiceSelect('delay')),
+    row(it.canon.unit, choiceSelect('unit')),
     row(place2Label, choiceSelect('place2')),
     row(it.canon.axis2, choiceSelect('axis2')),
     row(it.canon.delay2, choiceSelect('delay2')),

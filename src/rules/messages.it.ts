@@ -371,6 +371,8 @@ const MESSAGES: Record<RuleId, (violation: Violation) => string> = {
       ? 'Il ritmo della proposta non rispetta il livello scelto (semibrevi, oppure le figure del fiorito).'
       : v.params.reason === 'boundary'
       ? 'Una nota della proposta attraversa il punto dove finisce la parte in canone: la nota o la legatura deve finire lì.'
+      : v.params.reason === 'stretch'
+      ? 'Nel retrogrado ogni tratto della proposta (una o due battute) viene cantato all’indietro: nessuna nota o legatura può passare da un tratto al successivo.'
       : v.params.reason === 'quaverInDiminution'
       ? 'Con la diminuzione la proposta non può avere crome o valori che non si dimezzano: la risposta cadrebbe fuori dalla griglia.'
       : v.params.reason === 'unrepresentable'

@@ -278,7 +278,7 @@ describe('what a canon adds', () => {
 
 describe('messages', () => {
   const base = { severity: 'error' as const, notes: [] };
-  const reasonList = ['layout', 'rhythm', 'leaderRest', 'leaderRhythm', 'boundary', 'quaverInDiminution', 'unrepresentable', 'follower', 'freeRhythm'];
+  const reasonList = ['layout', 'rhythm', 'leaderRest', 'leaderRhythm', 'boundary', 'stretch', 'quaverInDiminution', 'unrepresentable', 'follower', 'freeRhythm'];
   it.each(reasonList)('canonStructure %s has a message in both languages', (reason) => {
     const v: Violation = { ...base, ruleId: 'canonStructure', params: { reason } };
     expect(messageIt(v).length).toBeGreaterThan(10);

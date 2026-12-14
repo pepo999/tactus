@@ -66,7 +66,7 @@ describe('canonLayout', () => {
 
   it('is impossible with fewer than three imitated bars, a bad delay or a silly size', () => {
     expect(canonLayout(spec({ delay: 56, bars: 8, coda: 1 }))).toBeUndefined();
-    expect(canonLayout(spec({ delay: 6 }))).toBeUndefined();
+    expect(canonLayout(spec({ delay: 5 }))).toBeUndefined();
     expect(canonLayout(spec({ delay: 0 }))).toBeUndefined();
     expect(canonLayout(spec({ bars: 7 }))).toBeUndefined();
   });
@@ -269,5 +269,36 @@ describe('inversion', () => {
 describe('sources', () => {
   it('transposeTonal drops the minor inflection', () => {
     expect(formatPitch(transposeTonal(parsePitch('G#4'), 0, A_MINOR)!)).toBe('G4');
+  });
+});
+
+describe('retrograde and counter-time', () => {
+  const retro = (changes: Partial<CanonSpec> = {}): CanonSpec => spec({ interval: 0, retrograde: 1, ...changes });
+
+  it('a retrograde answer mirrors each stretch in place', () => {
+    // bar by bar: the minim on the first half comes second, one bar later
+    expect(mapTime(retro(), 0, 4)).toEqual({ start: 12, length: 4 });
+    expect(mapTime(retro(), 10, 2)).toEqual({ start: 20, length: 2 });
+    expect(mapTime(retro({ retrograde: 2, delay: 16 }), 0, 4)).toEqual({ start: 28, length: 4 });
+    const notes = [0, 4].map((start, i) => ({ start, length: 4, pitch: parsePitch(['C5', 'D5'][i]!) }));
+    const derived = deriveFollower(notes, retro(), C_MAJOR, canonLayout(retro())!);
+    expect(derived.ok && derived.notes.map((n) => [n.start, formatPitch(n.pitch)])).toEqual([[8, 'D5'], [12, 'C5']]);
+  });
+
+  it('the imitated part is made of whole stretches, after the first one', () => {
+    expect(canonLayout(retro())).toMatchObject({ leaderCanonic: 64, followerStart: 8, followerEnd: 72 });
+    expect(canonLayout(retro({ retrograde: 2, delay: 16 }))).toMatchObject({ leaderCanonic: 48, followerEnd: 64 });
+    expect(canonLayout(retro({ retrograde: 2 }))).toBeUndefined();
+    expect(canonLayout(retro({ delay: 12 }))).toBeUndefined();
+    expect(canonLayout(retro({ scale: 2 }))).toBeUndefined();
+    expect(canonKind(retro())).toBe('retrograde');
+  });
+
+  it('a counter-time answer enters after an odd number of crotchets', () => {
+    expect(canonLayout(spec({ delay: 6 }))).toMatchObject({ leaderCanonic: 66, followerStart: 6, followerEnd: 72 });
+    expect(canonLayout(spec({ delay: 10 }))).toMatchObject({ leaderCanonic: 62, followerEnd: 72 });
+    expect(canonLayout(spec({ delay: 3 }))).toBeUndefined();
+    expect(canonLayout(spec({ delay: 6, scale: 2 }))).toBeUndefined();
+    expect(canonKind(spec({ delay: 6 }))).toBe('countertime');
   });
 });

@@ -3,26 +3,30 @@
  * exercise (docs/dubois-canon-design.md); every setup with a layout can be chosen. Picking one value may need others to move
  * with it (a diminution needs a late entry, the entries of three voices must follow each other), which `applyChoice` does.
  */
-import { canonLayoutN, type CanonSpec, type FollowerSpec, type InversionAxis } from '../../core';
+import { canonLayoutN, isCounterTime, type CanonSpec, type FollowerSpec, type InversionAxis } from '../../core';
 
 /**
  * The kinds of two-voice canon. The number of voices is not a choice of the setup: it is picked on the counterpoint menu,
  * and three and four voices have one kind, where each answer may be inverted on its own.
  */
-export type CanonType = 'similar' | 'contrary' | 'augmentation' | 'diminution';
+export type CanonType = 'similar' | 'contrary' | 'retrograde' | 'augmentation' | 'diminution' | 'countertime';
 
-export const CANON_TYPES: readonly CanonType[] = ['similar', 'contrary', 'augmentation', 'diminution'];
+/** In Dubois' order of difficulty. */
+export const CANON_TYPES: readonly CanonType[] = ['similar', 'contrary', 'retrograde', 'augmentation', 'diminution', 'countertime'];
 
 const severalVoices = (spec: CanonSpec): boolean => (spec.more?.length ?? 0) > 0;
 
 /** The selects of the setup. `place` is the interval or, with an inversion, above / below. */
-export type ChoiceField = 'type' | 'place' | 'axis' | 'transposition' | 'delay' | 'place2' | 'axis2' | 'delay2' | 'place3' | 'axis3' | 'delay3' | 'bars' | 'coda';
+export type ChoiceField = 'type' | 'unit' | 'place' | 'axis' | 'transposition' | 'delay' | 'place2' | 'axis2' | 'delay2' | 'place3' | 'axis3' | 'delay3' | 'bars' | 'coda';
 
 export type ChoiceValue = string | number;
 
 const BAR = 8;
 const INTERVALS = Array.from({ length: 15 }, (_, i) => i - 7);
 const DELAYS = Array.from({ length: 27 }, (_, i) => (i + 1) * 4);
+/** Counter-time: an odd number of crotchets. */
+const COUNTER_DELAYS = Array.from({ length: 27 }, (_, i) => i * 4 + 2);
+const UNITS = [1, 2] as const;
 const BARS = [8, 9, 10, 11, 12, 13, 14];
 const CODAS = [1, 2, 3, 4];
 
@@ -36,6 +40,8 @@ export const DEFAULT_CANON3_SPEC: CanonSpec = { interval: -3, transposition: 'to
 export const DEFAULT_CANON4_SPEC: CanonSpec = { interval: 0, transposition: 'tonal', scale: 1, delay: 8, bars: 10, coda: 1, more: [{ interval: 0, delay: 16 }, { interval: 0, delay: 24 }] };
 
 export function typeOf(spec: CanonSpec): CanonType {
+  if (spec.retrograde) return 'retrograde';
+  if (isCounterTime(spec)) return 'countertime';
   if (spec.inversion) return 'contrary';
   if (spec.scale === 2) return 'augmentation';
   return spec.scale === 0.5 ? 'diminution' : 'similar';
@@ -78,6 +84,7 @@ export function valueOf(spec: CanonSpec, field: ChoiceField): ChoiceValue {
   if (field === 'transposition') return spec.transposition;
   if (field === 'bars') return spec.bars;
   if (field === 'coda') return spec.coda;
+  if (field === 'unit') return spec.retrograde ?? 0;
   const [k, part] = FOLLOWER_FIELD[field] as readonly [number, 'place' | 'axis' | 'delay'];
   const entry = entriesOf(spec)[k];
   if (part === 'delay') return entry?.delay ?? 0;
@@ -89,8 +96,8 @@ export function valueOf(spec: CanonSpec, field: ChoiceField): ChoiceValue {
 const near = (current: number, list: readonly number[]): number[] => [current, ...list.filter((v) => v !== current).sort((a, b) => Math.abs(a - current) - Math.abs(b - current) || a - b)];
 
 /** The delays to try, keeping the one of follower `fixed` (if any): the others as close to what they are as the order allows. */
-function delayChoices(delays: readonly number[], fixed: number | undefined): number[][] {
-  if (delays.length === 1) return (fixed === 0 ? [delays[0] as number] : near(delays[0] as number, DELAYS)).map((delay) => [delay]);
+function delayChoices(delays: readonly number[], fixed: number | undefined, list: readonly number[]): number[][] {
+  if (delays.length === 1) return (fixed === 0 ? [delays[0] as number] : near(delays[0] as number, list)).map((delay) => [delay]);
   const anchor = fixed ?? 0;
   // one bar between entries that are out of order; then all one bar apart around the fixed one
   const ordered = [...delays];
@@ -101,6 +108,9 @@ function delayChoices(delays: readonly number[], fixed: number | undefined): num
   return [ordered, compact];
 }
 
+/** The entries a two-voice setup of this kind can have. */
+const delaysFor = (spec: CanonSpec): readonly number[] => (typeOf(spec) === 'countertime' ? COUNTER_DELAYS : DELAYS);
+
 /** The nearest setup with a layout: the field that was just chosen stays, the entries, the length and the free bars may move. */
 function repair(spec: CanonSpec, changed: ChoiceField): CanonSpec | undefined {
   const target = FOLLOWER_FIELD[changed];
@@ -109,6 +119,7 @@ function repair(spec: CanonSpec, changed: ChoiceField): CanonSpec | undefined {
   const delays = delayChoices(
     entries.map((entry) => entry.delay),
     fixed,
+    delaysFor(spec),
   );
   for (const bars of changed === 'bars' ? [spec.bars] : near(spec.bars, BARS))
     for (const coda of changed === 'coda' ? [spec.coda] : near(spec.coda, CODAS))
@@ -123,7 +134,10 @@ function repair(spec: CanonSpec, changed: ChoiceField): CanonSpec | undefined {
 function ofType(spec: CanonSpec, type: CanonType): CanonSpec {
   const keep = { transposition: spec.transposition, bars: spec.bars, coda: spec.coda };
   const interval = spec.inversion ? -7 : spec.interval;
-  const delay = typeOf(spec) !== 'diminution' ? spec.delay : 8;
+  const from = typeOf(spec);
+  const delay = from !== 'diminution' && from !== 'countertime' ? spec.delay : 8;
+  if (type === 'retrograde') return { ...keep, interval, scale: 1, delay: Math.max(8, delay - (delay % 8)), retrograde: 1 };
+  if (type === 'countertime') return { ...keep, interval, scale: 1, delay: 6 };
   if (type === 'contrary') return { ...keep, interval: 0, inversion: { axis: 1, register: 'below' }, scale: 1, delay };
   if (type === 'augmentation') return { ...keep, interval, scale: 2, delay };
   if (type === 'diminution') return { ...keep, interval, scale: 0.5, delay: 40 };
@@ -137,6 +151,7 @@ export function applyChoice(spec: CanonSpec, field: ChoiceField, value: ChoiceVa
   if (field === 'transposition') return repair({ ...spec, transposition: value as CanonSpec['transposition'] }, field);
   if (field === 'bars') return repair({ ...spec, bars: value as number }, field);
   if (field === 'coda') return repair({ ...spec, coda: value as number }, field);
+  if (field === 'unit') return spec.retrograde ? repair({ ...spec, retrograde: value as 1 | 2 }, field) : undefined;
   const [k, part] = FOLLOWER_FIELD[field] as readonly [number, 'place' | 'axis' | 'delay'];
   const entries = entriesOf(spec);
   const entry = entries[k];
@@ -158,6 +173,7 @@ export function applyChoice(spec: CanonSpec, field: ChoiceField, value: ChoiceVa
 export function offeredValues(spec: CanonSpec, field: ChoiceField): ChoiceValue[] {
   if (field === 'type') return severalVoices(spec) ? [] : [...CANON_TYPES];
   if (field === 'transposition') return ['tonal', 'real'];
+  if (field === 'unit') return spec.retrograde ? UNITS.filter((unit) => applyChoice(spec, field, unit) !== undefined) : [];
   const several = severalVoices(spec);
   const part = FOLLOWER_FIELD[field]?.[1];
   const all: ChoiceValue[] =
@@ -166,11 +182,12 @@ export function offeredValues(spec: CanonSpec, field: ChoiceField): ChoiceValue[
       : field === 'coda'
         ? CODAS
         : part === 'axis'
-          ? several
+          ? // a retrograde or counter-time answer may move either way; in the other two-voice types the axis is the type itself
+            several || typeOf(spec) === 'retrograde' || typeOf(spec) === 'countertime'
             ? [0, 1, 3, 5]
             : [1, 3, 5]
           : part === 'delay'
-            ? DELAYS.filter((delay) => !several || delay % BAR === 0)
+            ? delaysFor(spec).filter((delay) => !several || delay % BAR === 0)
             : typeof valueOf(spec, field) === 'string'
               ? ['above', 'below']
               : INTERVALS;

@@ -15,7 +15,7 @@ export type Transposition = 'real' | 'tonal';
 /** The degree (1, 3 or 5) that answers the tonic in an inversion. */
 export type InversionAxis = 1 | 3 | 5;
 export type Register = 'above' | 'below';
-export type CanonKind = 'simple' | 'inversion' | 'augmentation' | 'diminution';
+export type CanonKind = 'simple' | 'inversion' | 'retrograde' | 'augmentation' | 'diminution' | 'countertime';
 
 export interface CanonSpec {
   /** Straight canons: signed diatonic steps from a leader note to its answer (0 unison, +4 fifth above, -7 octave below). Ignored when `inversion` is set. */
@@ -24,8 +24,16 @@ export interface CanonSpec {
   readonly inversion?: { readonly axis: InversionAxis; readonly register: Register };
   /** 2 augmentation, 0.5 diminution. */
   readonly scale: 1 | 2 | 0.5;
-  /** The follower's entry, in eighths of a semibreve (a multiple of 4: a minim). */
+  /**
+   * The follower's entry, in eighths of a semibreve: a multiple of 4 (a minim), or, for counter-time, an odd number of
+   * crotchets (2, 6, 10...), so the follower's strong beats fall on the leader's weak ones.
+   */
   readonly delay: number;
+  /**
+   * Retrograde imitation: the follower sings each stretch of this many bars of the leader backwards, one stretch after the
+   * other (two voices only, scale 1, entry on a whole bar after the first stretch). Absent: the notes come in order.
+   */
+  readonly retrograde?: 1 | 2;
   /** 8-14. */
   readonly bars: number;
   /** Free bars at the end of every voice (0-2 in two voices; three voices allow more, up to `MAX_CODA`). */
@@ -104,13 +112,21 @@ export function canonLayout(spec: CanonSpec): CanonLayout | undefined {
   const { bars, coda, delay, scale } = spec;
   if (!Number.isInteger(bars) || bars < 8 || bars > 14) return undefined;
   if (!Number.isInteger(coda) || coda < 0 || coda > MAX_CODA) return undefined;
-  // entries on a half bar or a whole bar; together with the leader the voices would only run in parallel
-  if (!Number.isInteger(delay) || delay <= 0 || delay % 4 !== 0) return undefined;
-  const granularity = 4;
+  // entries on a crotchet; together with the leader the voices would only run in parallel
+  if (!Number.isInteger(delay) || delay <= 0 || delay % 2 !== 0) return undefined;
+  const counterTime = isCounterTime(spec);
+  if (counterTime && (scale !== 1 || spec.retrograde)) return undefined;
+  // a retrograde stretch can only be answered once the leader has sung it
+  const unit = (spec.retrograde ?? 0) * BAR;
+  if (unit > 0 && (scale !== 1 || delay % BAR !== 0 || delay < unit)) return undefined;
+  const granularity = unit || 4;
   const total = bars * BAR;
   const end = (bars - coda) * BAR;
   let canonic: number;
-  if (scale === 0.5) {
+  if (counterTime) {
+    // the follower ends on a bar line, so the leader's imitated part ends on a crotchet
+    canonic = end - delay;
+  } else if (scale === 0.5) {
     // The follower must never answer a note the leader has not sung yet.
     if (delay * 2 < end) return undefined;
     canonic = Math.floor((2 * (end - delay)) / granularity) * granularity;
@@ -140,7 +156,7 @@ export function canonLayoutN(spec: CanonSpec): CanonLayoutN | undefined {
   const first = canonLayout(followerView(spec, 0));
   if (!first) return undefined;
   if (count === 1) return { total: first.total, codaStart: first.codaStart, leaderCanonic: first.leaderCanonic, followers: [{ start: first.followerStart, end: first.followerEnd }] };
-  if (spec.scale !== 1) return undefined;
+  if (spec.scale !== 1 || spec.retrograde) return undefined;
   const delays = [spec.delay, ...(spec.more ?? []).map((f) => f.delay)];
   if (delays.some((d, i) => !Number.isInteger(d) || d % BAR !== 0 || (i > 0 && d <= (delays[i - 1] as number)))) return undefined;
   const views = delays.map((_, k) => canonLayout(followerView(spec, k)));
@@ -157,8 +173,24 @@ export function layoutView(layout: CanonLayoutN, k: number): CanonLayout {
   return { total: layout.total, leaderCanonic: layout.leaderCanonic, followerStart: follower.start, followerEnd: follower.end, codaStart: layout.codaStart };
 }
 
-/** Time of the answer to a leader note: scaled, after the delay. */
+/** The follower enters after an odd number of crotchets. */
+export const isCounterTime = (spec: Pick<CanonSpec, 'delay'>): boolean => spec.delay % 4 === 2;
+
+/**
+ * Whether the bar line at `time` (in eighths) closes a retrograde stretch of the leader's imitated part: no note or tie of the
+ * leader may cross it.
+ */
+export function isStretchEnd(spec: CanonSpec, leaderCanonic: number, time: number): boolean {
+  return spec.retrograde !== undefined && time <= leaderCanonic && time % (spec.retrograde * BAR) === 0;
+}
+
+/** Time of the answer to a leader note: scaled, after the delay; in a retrograde canon mirrored inside its stretch. */
 export function mapTime(spec: CanonSpec, start: number, length: number): { start: number; length: number } {
+  if (spec.retrograde) {
+    const unit = spec.retrograde * BAR;
+    const from = Math.floor(start / unit) * unit;
+    return { start: spec.delay + from + (unit - (start - from) - length), length };
+  }
   return { start: spec.delay + spec.scale * start, length: spec.scale * length };
 }
 
@@ -168,6 +200,8 @@ export function scaleTime(time: number, factor: 1 | 2 | 0.5): number {
 }
 
 export function canonKind(spec: CanonSpec): CanonKind {
+  if (spec.retrograde) return 'retrograde';
+  if (isCounterTime(spec)) return 'countertime';
   if (spec.inversion) return 'inversion';
   if (spec.scale === 2) return 'augmentation';
   if (spec.scale === 0.5) return 'diminution';
