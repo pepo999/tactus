@@ -500,6 +500,8 @@ export const italian = {
     shiftBack: 'Sposta indietro',
     shiftForward: 'Sposta avanti',
     shiftStep: 'Passo dello spostamento',
+    addBar: 'Aggiungi una battuta',
+    removeBar: 'Togli l’ultima battuta',
     values: ['Semibreve', 'Minima', 'Semiminima', 'Croma', 'Semicroma'] as readonly string[],
     dot: 'Puntata',
     rest: 'Pausa',

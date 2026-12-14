@@ -146,7 +146,8 @@ h3 {
   font-variant-numeric: tabular-nums;
 }
 
-select {
+select,
+input[type='text'] {
   font: inherit;
   padding: 0.5rem;
   width: 100%;
@@ -1454,3 +1455,16 @@ details[open] > summary {
 .bar .print-btn + .gear,
 .bar .gear + .help,
 .bar .print-btn + .help { margin-left: -0.5rem; }
+
+/* the transcription: the shift arrows stand apart from the note values; the measure buttons sit above the sheet, on the right */
+.tools.shift-tools {
+  margin-top: 0.9rem;
+}
+.sheet-bars {
+  display: flex;
+  justify-content: flex-end;
+  gap: 0.4rem;
+}
+.sheet-bars .tool {
+  min-width: 2.75rem;
+}

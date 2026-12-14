@@ -52,13 +52,12 @@ const SHORT_LOOK_AHEAD = 0.1;
  *  - 'music': the playback of a piece (counterpoint, harmony, a dictation melody). A large output buffer (the "Buffer audio"
  *    setting) and a look-ahead longer than that buffer, so a hold-up of the phone's audio cannot leave a gap.
  *  - 'live': what must answer at once or keep exact time: the preview of a note, interval questions, the metronome, the solfeggio,
- *    the test note. The small buffer the app always had (these never crackled).
+ *    the test note. The small buffer the app always had (these never crackled). Note previews had an engine of their own with a
+ *    look-ahead of 0.02 s: shorter than the output buffer, so every written note crackled (owner's reports); they sound here.
  * Every Tone node belongs to the context that was current when it was made, so each engine keeps its own synths, limiter and
  * transport; `use` makes one of them the current one before anything is built or scheduled.
  */
-type EngineKind = 'music' | 'live' | 'preview' | 'keys';
-/** 'preview': the notes the user taps while writing, a test note, an interval question: the usual 'playback' buffer (the 'interactive' one crackled on the phone) but almost no look-ahead or lead-in. */
-const PREVIEW_LOOK_AHEAD = 0.02;
+type EngineKind = 'music' | 'live' | 'keys';
 
 /**
  * 'keys': the keyboard's own engine. The smallest buffer ('interactive') crackled like a machine gun on the owner's phone, the
@@ -66,6 +65,8 @@ const PREVIEW_LOOK_AHEAD = 0.02;
  * If it still crackles, raise it; if the delay bothers, lower it.
  */
 const KEYS_LATENCY = 0.05;
+/** The keys are played directly on the audio clock, so almost nothing is scheduled ahead. */
+const KEYS_LOOK_AHEAD = 0.02;
 
 interface Engine {
   readonly kind: EngineKind;
@@ -110,8 +111,7 @@ const LONG_PIECE_SECONDS = 2;
 /** A time in seconds is accepted by the browser but Tone's types only list the named hints. */
 function makeContext(kind: EngineKind): Tone.Context {
   if (kind === 'live') return new Tone.Context({ latencyHint: 'playback', lookAhead: SHORT_LOOK_AHEAD });
-  if (kind === 'preview') return new Tone.Context({ latencyHint: 'playback', lookAhead: PREVIEW_LOOK_AHEAD });
-  if (kind === 'keys') return new Tone.Context({ latencyHint: KEYS_LATENCY as unknown as 'interactive', lookAhead: PREVIEW_LOOK_AHEAD });
+  if (kind === 'keys') return new Tone.Context({ latencyHint: KEYS_LATENCY as unknown as 'interactive', lookAhead: KEYS_LOOK_AHEAD });
   const hint = chosenLatencyHint();
   // the look-ahead has to be longer than the output buffer
   return new Tone.Context({ latencyHint: hint as 'playback', lookAhead: typeof hint === 'number' ? hint + 0.15 : MUSIC_LOOK_AHEAD });
@@ -301,8 +301,10 @@ export interface Sound {
 
 /** Creates the synths on first use, then updates them when the settings change; gives the way to play a note. */
 export function applySound(settings: SoundSettings): Sound {
-  // the settings go to every engine that exists; the way to play is the one of the engine in use
-  for (const e of everyEngine()) if (e !== active) applyTo(e, settings);
+  // the settings go to every engine that has synths; the way to play is the one of the engine in use. An engine with none yet is
+  // left alone: Tone makes new nodes on the CURRENT context, so building them here would tie that engine to another one's context,
+  // and it would be silent whenever that context is suspended (owner: no sound for written notes after a recording)
+  for (const e of everyEngine()) if (e !== active && e.instrument) applyTo(e, settings);
   return applyTo(active ?? use('live'), settings);
 }
 
@@ -548,7 +550,7 @@ export function allKeysUp(): void {
 
 /** Plays a short middle C so the user can hear the current settings. */
 export async function playTestNote(settings: SoundSettings, cents = 0): Promise<void> {
-  quietOthers(await ready('preview'));
+  quietOthers(await ready('live'));
   const sound = applySound(settings);
   setVoices(1);
   sound.play(temperedFrequency(60, tuning, cents), 1);
@@ -568,7 +570,7 @@ export async function playNotes(notes: readonly TimedNote[], settings: SoundSett
   const token = runs.begin();
   // a long piece goes to the engine with the large buffer; a short one (a preview of a note, an interval) must answer at once
   const longPiece = notes.reduce((end, timed) => Math.max(end, timed.startSeconds + timed.durationSeconds), 0) - fromSeconds > LONG_PIECE_SECONDS;
-  const e = await ready(longPiece ? 'music' : 'preview');
+  const e = await ready(longPiece ? 'music' : 'live');
   const leadIn = longPiece ? LEAD_IN : PREVIEW_LEAD_IN;
   // a stop or a newer start that came while we waited for the audio context wins
   if (!runs.isCurrent(token)) return;

@@ -184,3 +184,27 @@ export function regrid(items: readonly GridItem[], from: PerBeat, to: PerBeat): 
   const factor = to / from;
   return items.map((item) => ({ ...item, start: item.start * factor, length: item.length * factor }));
 }
+
+/** The most measures the editor lets a melody have (a recording of a minute stays well under it). */
+export const MAX_BARS = 64;
+
+/** The measures the sheet shows: at least one, the last one counted even if only partly filled. */
+export function barCount(items: readonly GridItem[], beats: number, perBeat: PerBeat, unit: MetreUnit = 4): number {
+  return Math.max(1, Math.ceil(end(items) / stepsInBar(beats, perBeat, unit)));
+}
+
+/** The melody with one more measure, empty, at the end. */
+export function addBar(items: readonly GridItem[], beats: number, perBeat: PerBeat, unit: MetreUnit = 4): GridItem[] {
+  const count = barCount(items, beats, perBeat, unit);
+  if (count >= MAX_BARS) return [...items];
+  const stop = (count + 1) * stepsInBar(beats, perBeat, unit);
+  return normalizeItems([...items, { start: end(items), length: stop - end(items) }]);
+}
+
+/** The melody without its last measure (what is in it goes; a note that runs into it is cut at the bar line). One measure always stays. */
+export function removeBar(items: readonly GridItem[], beats: number, perBeat: PerBeat, unit: MetreUnit = 4): GridItem[] {
+  const count = barCount(items, beats, perBeat, unit);
+  if (count <= 1) return [...items];
+  const stop = (count - 1) * stepsInBar(beats, perBeat, unit);
+  return normalizeItems(items.filter((item) => item.start < stop).map((item) => ({ ...item, length: Math.min(item.length, stop - item.start) })));
+}

@@ -498,6 +498,8 @@ export const english: Strings = {
     shiftBack: 'Move earlier',
     shiftForward: 'Move later',
     shiftStep: 'Size of the move',
+    addBar: 'Add a measure',
+    removeBar: 'Remove the last measure',
     values: ['Semibreve', 'Minim', 'Crotchet', 'Quaver', 'Semiquaver'] as readonly string[],
     dot: 'Dotted',
     rest: 'Rest',
