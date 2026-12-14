@@ -241,7 +241,7 @@ export const italian = {
     menuSubtitle: 'La risposta imita la proposta',
     setup: 'Impostazioni del canone',
     type: 'Tipo di canone',
-    types: { similar: 'Per moto retto', contrary: 'Per moto contrario', augmentation: 'Per aumentazione', diminution: 'Per diminuzione', three: 'A tre voci', four: 'A quattro voci' },
+    types: { similar: 'Per moto retto', contrary: 'Per moto contrario', augmentation: 'Per aumentazione', diminution: 'Per diminuzione' },
     place: 'Intervallo della risposta',
     register: 'La risposta sta',
     registers: { above: 'sopra la proposta', below: 'sotto la proposta' },

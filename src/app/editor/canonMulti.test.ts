@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { diatonicIndex, key, parsePitchClass, type CanonSpec, type VoiceEvent } from '../../core';
+import { diatonicIndex, key, parsePitchClass } from '../../core';
 import { checkExercise } from '../../rules';
 import {
   canCheck,
@@ -17,7 +17,7 @@ import {
   voicesOf,
   type CanonEditorState,
 } from './canon';
-import { DEFAULT_CANON3_SPEC, applyChoice, offeredValues } from './canonChoices';
+import { DEFAULT_CANON3_SPEC, offeredValues } from './canonChoices';
 import { parseCanon, serializeCanon } from './serializeCanon';
 
 const C = key(parsePitchClass('C'), 'major');
@@ -67,15 +67,14 @@ describe('the three-voice canon editor', () => {
     expect(parseCanon({ ...JSON.parse(JSON.stringify(saved)), version: 1 })).toBeUndefined();
   });
 
-  it('goes from three voices to two and back, keeping the leader where it fits', () => {
+  it('keeps the leader when the number of voices changes, where it fits', () => {
     const state = written();
-    const two = applyChoice(state.spec, 'type', 'similar') as CanonSpec;
-    expect(two.more).toBeUndefined();
-    const down = setSpec(state, { ...two, more: two.more })!;
+    const { more, ...two } = state.spec;
+    const down = setSpec(state, { ...two, more: undefined })!;
+    expect(more).toHaveLength(1);
     expect(down.more).toHaveLength(0);
     expect(down.leader.flat().some((cell) => cell.content.kind === 'note')).toBe(true);
-    const up = setSpec(down, { ...DEFAULT_CANON3_SPEC })!;
-    expect(up.more).toHaveLength(1);
+    expect(setSpec(down, { ...DEFAULT_CANON3_SPEC })!.more).toHaveLength(1);
   });
 
   it('offers every setup whose entries follow each other on whole bars', () => {

@@ -481,6 +481,8 @@ export const canonScreenWith = (voices: number): Screen => (context) => {
     axisLabel.textContent = several ? it.canon.axisFirst : it.canon.axis;
     place2Label.textContent = state.spec.more?.[0]?.inversion ? it.canon.register2 : it.canon.place2;
     place3Label.textContent = state.spec.more?.[1]?.inversion ? it.canon.register3 : it.canon.place3;
+    // the type is a choice of the two-voice canon only (the number of voices comes from the counterpoint menu)
+    shown('type', !several);
     // the axis belongs to inversions; with more voices every answer may be one, and has its own selects
     shown('axis', several || type === 'contrary');
     for (const field of ['place2', 'axis2', 'delay2'] as const) shown(field, several);

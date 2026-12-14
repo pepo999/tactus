@@ -1072,8 +1072,8 @@ generating cantus firmus.** Never duplicate rules between checker and generator.
 ## canon, the canon generators, the offered tables and the worker examples)
 - Design: `docs/dubois-canon-design.md`. The canon is florid only (`CanonSpec` has no `level` or `retrograde`); old saved semibreve
   or crab canons are dropped, old florid ones load.
-- The setup starts with "Tipo di canone" (similar, contrary, augmentation, diminution, three voices, four voices;
-  `editor/canonChoices.ts`); every setup that has a layout can be chosen, others move as needed. There is no canon generator and
+- The setup of the two-voice canon starts with "Tipo di canone" (similar, contrary, augmentation, diminution;
+  `editor/canonChoices.ts`; the number of voices is chosen on the counterpoint menu only); every setup that has a layout can be chosen, others move as needed. There is no canon generator and
   no `core/canonOffered.ts`.
 - The "?" examples are four fixed canons (`app/theory/canonExamples.ts`), checked by `theory/examples.test.ts`; they are no longer
   built in the worker.

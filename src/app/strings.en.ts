@@ -239,7 +239,7 @@ export const english: Strings = {
     menuSubtitle: 'The follower imitates the leader',
     setup: 'Canon settings',
     type: 'Type of canon',
-    types: { similar: 'Similar motion', contrary: 'Contrary motion', augmentation: 'Augmentation', diminution: 'Diminution', three: 'Three voices', four: 'Four voices' },
+    types: { similar: 'Similar motion', contrary: 'Contrary motion', augmentation: 'Augmentation', diminution: 'Diminution' },
     place: 'Interval of the follower',
     register: 'The follower is',
     registers: { above: 'above the leader', below: 'below the leader' },

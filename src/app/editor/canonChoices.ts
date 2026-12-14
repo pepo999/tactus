@@ -5,10 +5,15 @@
  */
 import { canonLayoutN, type CanonSpec, type FollowerSpec, type InversionAxis } from '../../core';
 
-/** Two voices by the kind of imitation; three and four voices are types of their own. */
-export type CanonType = 'similar' | 'contrary' | 'augmentation' | 'diminution' | 'three' | 'four';
+/**
+ * The kinds of two-voice canon. The number of voices is not a choice of the setup: it is picked on the counterpoint menu,
+ * and three and four voices have one kind, where each answer may be inverted on its own.
+ */
+export type CanonType = 'similar' | 'contrary' | 'augmentation' | 'diminution';
 
-export const CANON_TYPES: readonly CanonType[] = ['similar', 'contrary', 'augmentation', 'diminution', 'three', 'four'];
+export const CANON_TYPES: readonly CanonType[] = ['similar', 'contrary', 'augmentation', 'diminution'];
+
+const severalVoices = (spec: CanonSpec): boolean => (spec.more?.length ?? 0) > 0;
 
 /** The selects of the setup. `place` is the interval or, with an inversion, above / below. */
 export type ChoiceField = 'type' | 'place' | 'axis' | 'transposition' | 'delay' | 'place2' | 'axis2' | 'delay2' | 'place3' | 'axis3' | 'delay3' | 'bars' | 'coda';
@@ -31,8 +36,6 @@ export const DEFAULT_CANON3_SPEC: CanonSpec = { interval: -3, transposition: 'to
 export const DEFAULT_CANON4_SPEC: CanonSpec = { interval: 0, transposition: 'tonal', scale: 1, delay: 8, bars: 10, coda: 1, more: [{ interval: 0, delay: 16 }, { interval: 0, delay: 24 }] };
 
 export function typeOf(spec: CanonSpec): CanonType {
-  const count = spec.more?.length ?? 0;
-  if (count > 0) return count === 1 ? 'three' : 'four';
   if (spec.inversion) return 'contrary';
   if (spec.scale === 2) return 'augmentation';
   return spec.scale === 0.5 ? 'diminution' : 'similar';
@@ -119,11 +122,8 @@ function repair(spec: CanonSpec, changed: ChoiceField): CanonSpec | undefined {
 /** A change of type starts from that type's usual setup, keeping what still means the same (length, free bars, answers, interval). */
 function ofType(spec: CanonSpec, type: CanonType): CanonSpec {
   const keep = { transposition: spec.transposition, bars: spec.bars, coda: spec.coda };
-  if (type === 'three') return { ...DEFAULT_CANON3_SPEC, ...keep };
-  if (type === 'four') return { ...DEFAULT_CANON4_SPEC, ...keep };
-  const two = typeOf(spec) !== 'three' && typeOf(spec) !== 'four';
-  const interval = two && !spec.inversion ? spec.interval : -7;
-  const delay = two && typeOf(spec) !== 'diminution' ? spec.delay : 8;
+  const interval = spec.inversion ? -7 : spec.interval;
+  const delay = typeOf(spec) !== 'diminution' ? spec.delay : 8;
   if (type === 'contrary') return { ...keep, interval: 0, inversion: { axis: 1, register: 'below' }, scale: 1, delay };
   if (type === 'augmentation') return { ...keep, interval, scale: 2, delay };
   if (type === 'diminution') return { ...keep, interval, scale: 0.5, delay: 40 };
@@ -133,7 +133,7 @@ function ofType(spec: CanonSpec, type: CanonType): CanonSpec {
 /** The setup that results from choosing `value` in `field`, or `undefined` when no setup can have that value. */
 export function applyChoice(spec: CanonSpec, field: ChoiceField, value: ChoiceValue): CanonSpec | undefined {
   if (value === valueOf(spec, field)) return spec;
-  if (field === 'type') return repair(ofType(spec, value as CanonType), field);
+  if (field === 'type') return severalVoices(spec) ? undefined : repair(ofType(spec, value as CanonType), field);
   if (field === 'transposition') return repair({ ...spec, transposition: value as CanonSpec['transposition'] }, field);
   if (field === 'bars') return repair({ ...spec, bars: value as number }, field);
   if (field === 'coda') return repair({ ...spec, coda: value as number }, field);
@@ -156,9 +156,9 @@ export function applyChoice(spec: CanonSpec, field: ChoiceField, value: ChoiceVa
 
 /** The values a select offers for this setup: those some setup can have. */
 export function offeredValues(spec: CanonSpec, field: ChoiceField): ChoiceValue[] {
-  if (field === 'type') return [...CANON_TYPES];
+  if (field === 'type') return severalVoices(spec) ? [] : [...CANON_TYPES];
   if (field === 'transposition') return ['tonal', 'real'];
-  const several = (spec.more?.length ?? 0) > 0;
+  const several = severalVoices(spec);
   const part = FOLLOWER_FIELD[field]?.[1];
   const all: ChoiceValue[] =
     field === 'bars'

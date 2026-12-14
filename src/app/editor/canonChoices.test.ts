@@ -5,7 +5,14 @@ import { applyChoice, CANON_TYPES, DEFAULT_CANON_SPEC, DEFAULT_CANON3_SPEC, DEFA
 describe('canon setup choices', () => {
   it('the default setups have a layout and their type', () => {
     for (const spec of [DEFAULT_CANON_SPEC, DEFAULT_CANON3_SPEC, DEFAULT_CANON4_SPEC]) expect(canonLayoutN(spec)).toBeDefined();
-    expect([DEFAULT_CANON_SPEC, DEFAULT_CANON3_SPEC, DEFAULT_CANON4_SPEC].map(typeOf)).toEqual(['similar', 'three', 'four']);
+    expect(typeOf(DEFAULT_CANON_SPEC)).toBe('similar');
+  });
+
+  it('has no type to choose with more than two voices', () => {
+    for (const spec of [DEFAULT_CANON3_SPEC, DEFAULT_CANON4_SPEC]) {
+      expect(offeredValues(spec, 'type')).toEqual([]);
+      expect(applyChoice(spec, 'type', 'contrary')).toBeUndefined();
+    }
   });
 
   it('every type can be chosen from every other, with a layout', () => {

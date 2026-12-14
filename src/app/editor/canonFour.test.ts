@@ -49,12 +49,8 @@ describe('the four-voice canon editor', () => {
     expect(JSON.stringify(toExercise(back!)?.voices)).toBe(JSON.stringify(toExercise(state)?.voices));
   });
 
-  it('moves between types', () => {
+  it('keeps the entries in order when one moves', () => {
     expect(offeredValues(DEFAULT_CANON4_SPEC, 'delay3')).toEqual(expect.arrayContaining([24, 48]));
-    const two = applyChoice(DEFAULT_CANON4_SPEC, 'type', 'similar');
-    expect(two?.more).toBeUndefined();
-    const four = applyChoice(two!, 'type', 'four');
-    expect(four?.more).toHaveLength(2);
     expect(applyChoice(DEFAULT_CANON4_SPEC, 'delay', 16)?.more?.map((f) => f.delay)).toEqual([24, 32]);
   });
 });
