@@ -84,6 +84,8 @@ interface Engine {
   readonly clickPlayers: Map<MetronomeVoice, ClickPlayer>;
   /** The keyboard's own voices (monophonic synths addressed by key), built by `keyboardOn`. */
   keys: KeyPool | undefined;
+  /** The voices of the written notes (see `playPreview`). */
+  previews: PreviewPool | undefined;
   /** Where the score clock started: the audio time of the position `from` (seconds in the music). */
   scoreStart: { audioTime: number; from: number } | undefined;
   metronomeOn: boolean;
@@ -121,7 +123,7 @@ const engines: Partial<Record<EngineKind, Engine>> = {};
 function engine(kind: EngineKind): Engine {
   let found = engines[kind];
   if (!found) {
-    found = { kind, context: makeContext(kind), instrument: undefined, limiter: undefined, master: undefined, vibrato: undefined, clickSynth: undefined, clickLimiter: undefined, clickGain: undefined, clickPlayers: new Map(), keys: undefined, scoreStart: undefined, metronomeOn: false, lastPlayTime: 0, gated: false, gateUntil: 0 };
+    found = { kind, context: makeContext(kind), instrument: undefined, limiter: undefined, master: undefined, vibrato: undefined, clickSynth: undefined, clickLimiter: undefined, clickGain: undefined, clickPlayers: new Map(), keys: undefined, previews: undefined, scoreStart: undefined, metronomeOn: false, lastPlayTime: 0, gated: false, gateUntil: 0 };
     engines[kind] = found;
   }
   return found;
@@ -548,18 +550,88 @@ export function allKeysUp(): void {
   for (const key of heldKeys(pool.table)) keyUp(key);
 }
 
+// ---------------------------------------------------------------- written notes and the test note
+
+/**
+ * A written note does NOT go through `playNotes`: that stops everything, mutes the output for a moment and schedules on the
+ * transport with PolySynth's own timers, and with notes written fast all of it happened in the middle of the note before
+ * (owner: every few notes crackled). Like a key of the keyboard, it is played by a voice that is already built, straight on
+ * the audio clock, with a margin longer than the output buffer; the note before is released, never cut. It sounds on the
+ * 'live' engine (the large buffer).
+ */
+const PREVIEW_VOICES = 6;
+/** How far ahead of the clock a note is put, on top of the output buffer. Raise it if written notes still crackle. */
+const PREVIEW_AHEAD = 0.1;
+/** The shortest attack and release of these voices: a stop or start with none is heard as a click. */
+const MIN_ATTACK = 0.005;
+const MIN_RELEASE = 0.04;
+
+interface PreviewPool {
+  /** `PREVIEW_VOICES` synths for each oscillator that is on, none for one that is off. */
+  readonly synths: Tone.Synth[][];
+  readonly applied: string[];
+  next: number;
+  /** The voice of the last note, to be released when the next one starts. */
+  last: number | undefined;
+}
+
+function refreshPreviews(e: Engine, pool: PreviewPool, settings: SoundSettings): void {
+  const master = e.master as Tone.Gain;
+  const onCount = settings.oscillators.filter((o) => o.on).length;
+  settings.oscillators.forEach((o, index) => {
+    const row = pool.synths[index] as Tone.Synth[];
+    if (!o.on) {
+      for (const synth of row) synth.dispose();
+      row.length = 0;
+      pool.applied[index] = '';
+      return;
+    }
+    const envelope = { ...o.envelope, attack: Math.max(MIN_ATTACK, o.envelope.attack), release: Math.max(MIN_RELEASE, o.envelope.release) };
+    const shape = JSON.stringify([o.waveform, envelope]);
+    if (row.length === 0) {
+      for (let i = 0; i < PREVIEW_VOICES; i++) row.push(new Tone.Synth({ context: master.context, oscillator: oscillatorFor(o.waveform), envelope }).connect(master));
+    } else if (pool.applied[index] !== shape) {
+      for (const synth of row) synth.set({ oscillator: oscillatorFor(o.waveform), envelope });
+    }
+    pool.applied[index] = shape;
+    for (const synth of row) synth.volume.value = levelOf(o, onCount);
+  });
+}
+
+/** Sounds one written note (`frequency` with tuning and temperament applied). */
+async function playPreview(frequency: number, durationSeconds: number, settings: SoundSettings): Promise<void> {
+  const token = runs.begin();
+  const e = await ready('live');
+  if (!runs.isCurrent(token)) return;
+  // a playback in progress gives way, as it always did
+  if (engines.music?.context.transport.state === 'started') silence();
+  quietOthers(e);
+  applyTo(e, settings);
+  setVoices(1);
+  const pool = (e.previews ??= { synths: [[], [], [], []], applied: ['', '', '', ''], next: 0, last: undefined });
+  refreshPreviews(e, pool, settings);
+  const raw = e.context.rawContext as AudioContext;
+  const at = raw.currentTime + PREVIEW_AHEAD + (Number(raw.baseLatency ?? 0) || 0);
+  const voice = pool.next;
+  settings.oscillators.forEach((o, index) => {
+    if (!o.on) return;
+    const row = pool.synths[index] as Tone.Synth[];
+    if (pool.last !== undefined) row[pool.last]?.triggerRelease(at);
+    row[voice]?.triggerAttackRelease(frequency * semitoneRatio(o.semitones, o.cents), durationSeconds, at);
+  });
+  pool.last = voice;
+  pool.next = (voice + 1) % PREVIEW_VOICES;
+}
+
 /** Plays a short middle C so the user can hear the current settings. */
 export async function playTestNote(settings: SoundSettings, cents = 0): Promise<void> {
-  quietOthers(await ready('live'));
-  const sound = applySound(settings);
-  setVoices(1);
-  sound.play(temperedFrequency(60, tuning, cents), 1);
+  await playPreview(temperedFrequency(60, tuning, cents), 1, settings);
 }
 
 /** Starts the playback this many seconds after the call, so the first notes are not clipped. */
 const LEAD_IN = 0.1;
-/** A preview starts almost at once. */
-const PREVIEW_LEAD_IN = 0.005;
+/** A short piece (an interval, a cadence) starts almost at once. */
+const SHORT_LEAD_IN = 0.005;
 
 /**
  * Plays timed notes (see `toSeconds` in core/playback.ts) with the current sound
@@ -567,11 +639,14 @@ const PREVIEW_LEAD_IN = 0.005;
  * last note has finished, and not when the playback is stopped.
  */
 export async function playNotes(notes: readonly TimedNote[], settings: SoundSettings, onEnd?: () => void, fromSeconds = 0): Promise<void> {
+  // one note and nothing to tell at its end: a written note
+  const [only] = notes;
+  if (only && notes.length === 1 && !onEnd && fromSeconds === 0) return playPreview(temperedFrequency(only.midi, tuning, only.cents ?? 0), only.durationSeconds, settings);
   const token = runs.begin();
   // a long piece goes to the engine with the large buffer; a short one (a preview of a note, an interval) must answer at once
   const longPiece = notes.reduce((end, timed) => Math.max(end, timed.startSeconds + timed.durationSeconds), 0) - fromSeconds > LONG_PIECE_SECONDS;
   const e = await ready(longPiece ? 'music' : 'live');
-  const leadIn = longPiece ? LEAD_IN : PREVIEW_LEAD_IN;
+  const leadIn = longPiece ? LEAD_IN : SHORT_LEAD_IN;
   // a stop or a newer start that came while we waited for the audio context wins
   if (!runs.isCurrent(token)) return;
   silence();
@@ -802,6 +877,7 @@ async function rebuildAudio(): Promise<void> {
   for (const e of old) {
     for (const synth of e.instrument?.synths ?? []) synth.dispose();
     for (const row of e.keys?.synths ?? []) for (const synth of row) synth.dispose();
+    for (const row of e.previews?.synths ?? []) for (const synth of row) synth.dispose();
     e.vibrato?.dispose();
     e.master?.dispose();
     e.limiter?.dispose();
