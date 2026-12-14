@@ -51,9 +51,8 @@ const SHORT_LOOK_AHEAD = 0.1;
  * counterpoint crackle while a large one cured it, but made everything that must answer at once late or crackly):
  *  - 'music': the playback of a piece (counterpoint, harmony, a dictation melody). A large output buffer (the "Buffer audio"
  *    setting) and a look-ahead longer than that buffer, so a hold-up of the phone's audio cannot leave a gap.
- *  - 'live': what must answer at once or keep exact time: the preview of a note, interval questions, the metronome, the solfeggio,
- *    the test note. The small buffer the app always had (these never crackled). Note previews had an engine of their own with a
- *    look-ahead of 0.02 s: shorter than the output buffer, so every written note crackled (owner's reports); they sound here.
+ *  - 'live': what must answer at once or keep exact time: interval questions, the metronome, the solfeggio. The small buffer the
+ *    app always had. Written notes and the test note are NOT here any more: they sound on 'music' (see `playPreview`).
  * Every Tone node belongs to the context that was current when it was made, so each engine keeps its own synths, limiter and
  * transport; `use` makes one of them the current one before anything is built or scheduled.
  */
@@ -577,11 +576,13 @@ export function allKeysUp(): void {
  * transport with PolySynth's own timers, and with notes written fast all of it happened in the middle of the note before
  * (owner: every few notes crackled). Like a key of the keyboard, it is played by a voice that is already built, straight on
  * the audio clock, with a margin longer than the output buffer; the note before is released, never cut. It sounds on the
- * 'live' engine (the large buffer).
+ * 'music' engine, with the output buffer of playback (the "Buffer audio" setting): on the smaller buffer of 'live' it still
+ * crackled now and then, although the signal itself measured clean (rendered offline: no clipping and no jump), while playback
+ * on this phone never does. The price is that a written note is heard a little later.
  */
 const PREVIEW_VOICES = 6;
 /** How far ahead of the clock a note is put, on top of the output buffer. Raise it if written notes still crackle. */
-const PREVIEW_AHEAD = 0.1;
+const PREVIEW_AHEAD = 0.05;
 /** The shortest attack and release of these voices: a stop or start with none is heard as a click. */
 const MIN_ATTACK = 0.005;
 const MIN_RELEASE = 0.04;
@@ -621,7 +622,7 @@ function refreshPreviews(e: Engine, pool: PreviewPool, settings: SoundSettings):
 /** Sounds one written note (`frequency` with tuning and temperament applied). */
 async function playPreview(frequency: number, durationSeconds: number, settings: SoundSettings): Promise<void> {
   const token = runs.begin();
-  const e = await ready('live');
+  const e = await ready('music');
   if (!runs.isCurrent(token)) return;
   // a playback in progress gives way, as it always did
   if (engines.music?.context.transport.state === 'started') silence();
