@@ -501,13 +501,33 @@ export function keyboardOff(): void {
   suspendedForKeys.clear();
 }
 
+/** The time of the last key event: the synths refuse a start that is not later than the one before, and a suspended context's clock stands still. */
+let lastKeyTime = 0;
+
+/**
+ * Makes the keyboard's engine sound again if something else took the audio while the screen was open (a test note from the
+ * options sheet suspends the other engines and sets the level for one voice). Called from the press itself, the gesture the
+ * browser wants for a resume.
+ */
+function wakeKeys(e: Engine): void {
+  const raw = e.context.rawContext as AudioContext;
+  if (raw.state === 'suspended') {
+    quietOthers(e);
+    suspendedForKeys.delete(e);
+    void raw.resume().catch(() => undefined);
+  }
+  if (voiceLevelDb !== voiceDb(KEYBOARD_VOICES)) setVoices(KEYBOARD_VOICES);
+}
+
 /** A key goes down: its note starts at once on every oscillator that is on and sounds until `keyUp`. `frequency` is the written note (tuning and temperament applied by the caller). */
 export function keyDown(key: number, frequency: number): void {
   const e = keysEngine;
   const pool = e?.keys;
   if (!e || !pool) return;
-  const now = e.context.now();
+  wakeKeys(e);
   keyUp(key); // a key that is already down (another finger) is released and struck again
+  const now = Math.max(e.context.now(), lastKeyTime + 0.001);
+  lastKeyTime = now;
   const { voice } = take(pool.table, key);
   pool.offsets.forEach((offset, index) => {
     const synth = pool.synths[index]?.[voice];
@@ -528,7 +548,7 @@ export function keyUp(key: number): void {
   if (!e || !pool) return;
   const voice = release(pool.table, key);
   if (voice === undefined) return;
-  const now = e.context.now();
+  const now = Math.max(e.context.now(), lastKeyTime);
   pool.synths.forEach((row, index) => {
     const synth = row[voice];
     if (!synth) return;

@@ -76,11 +76,12 @@ export const keyboardScreen: Screen = (context: AppContext) => {
   function apply(actions: readonly GestureAction[]): void {
     for (const action of actions) {
       if (action.type === 'press') {
-        keyDown(action.midi, frequencyOf(action.midi));
+        // coloured first: a key must look pressed even if the sound fails
         mark(action.midi, true);
+        keyDown(action.midi, frequencyOf(action.midi));
       } else if (action.type === 'release') {
-        keyUp(action.midi);
         mark(action.midi, false);
+        keyUp(action.midi);
       }
     }
   }
