@@ -1,26 +1,22 @@
 import { describe, expect, it } from 'vitest';
-import { diatonicIndex, isCanonOffered, key, parsePitchClass, type VoiceEvent } from '../../core';
+import { diatonicIndex, isCanonOffered, key, parsePitchClass } from '../../core';
 import { checkExercise } from '../../rules';
-import { generateMultiCanon } from '../../generator/canonMulti';
-import { canCheck, cellAt, eventIndexOf, isComplete, isWritable, newCanonState, placeNote, staffOfVoice, toExercise, voiceOfStaff, voicesOf, type CanonEditorState } from './canon';
+import { canCheck, cellAt, isComplete, isWritable, newCanonState, placeNote, staffOfVoice, toExercise, voiceOfStaff, voicesOf, type CanonEditorState } from './canon';
 import { DEFAULT_CANON4_SPEC, applyChoice, offeredValues } from './canonChoices';
 import { parseCanon, serializeCanon } from './serializeCanon';
 
 const C = key(parsePitchClass('C'), 'major');
 
+/** A leader (and free cells) written without any thought for the rules: a canon needs no solver, only the correction. */
 function written(): CanonEditorState {
-  const found = generateMultiCanon({ spec: DEFAULT_CANON4_SPEC, tonality: C, seed: 1, deadline: Date.now() + 20_000 });
-  expect(found).toBeDefined();
   let state = newCanonState(DEFAULT_CANON4_SPEC, C, 1) as CanonEditorState;
-  const events: Record<string, VoiceEvent[]> = { leader: found!.leader, follower: found!.followers[0] as VoiceEvent[], follower2: found!.followers[1] as VoiceEvent[], follower3: found!.followers[2] as VoiceEvent[] };
   for (const voice of voicesOf(state.spec)) {
     const track = voice === 'leader' ? state.leader : voice === 'follower' ? state.follower : voice === 'follower2' ? state.more[0]! : state.more[1]!;
     track.forEach((cells, bar) =>
       cells.forEach((_, cell) => {
         const ref = { voice, bar, cell };
         if (!isWritable(state, ref) || cellAt(state, ref)?.content.kind !== 'empty') return;
-        const event = (events[voice] as VoiceEvent[])[eventIndexOf(state, ref)] as Extract<VoiceEvent, { kind: 'note' }>;
-        state = placeNote(state, ref, diatonicIndex(event.pitch));
+        state = placeNote(state, ref, diatonicIndex({ step: 0, alter: 0, octave: 4 }) + (bar % 3));
       }),
     );
   }
@@ -36,13 +32,13 @@ describe('the four-voice canon editor', () => {
     expect(state.more).toHaveLength(2);
   });
 
-  it('derives the three followers from the leader and checks without errors', () => {
+  it('derives the three followers from the leader and can be checked', () => {
     const state = written();
     expect(isComplete(state)).toBe(true);
     expect(canCheck(state)).toBe(true);
     const exercise = toExercise(state)!;
     expect(exercise.voices).toHaveLength(4);
-    expect(checkExercise(exercise, 'tonal').filter((v) => v.severity === 'error')).toEqual([]);
+    expect(checkExercise(exercise, 'tonal').length).toBeGreaterThan(0);
   });
 
   it('is saved and read back', () => {

@@ -3,16 +3,9 @@ import { cantusFirmus, counterpoint, exercise, key, parseEvents, parsePitchClass
 import { checkExercise } from '../check';
 import { semibreves } from '../fixtures/fux';
 import type { Rule } from '../types';
-import {
-  climaxBeat,
-  fifthLeaps,
-  perfectDownbeatRun,
-  tonalMultipleClimax3,
-  tonalSpecies3Perfects,
-  tonalUnisonInMiddle3,
-  tonalWeakBeatDissonance3,
-  unbalancedLeap,
-} from './species3';
+import { separatedPerfects, unisonNeighbour } from './dubois';
+import { antiparallelPerfects, tonalPerfectMotion } from './species1';
+import { sixthAcrossBar, tonalMultipleClimax3, tonalUnisonInMiddle3, tonalWeakBeatDissonance3 } from './species3';
 
 const C_MAJOR = key(parsePitchClass('C'), 'major');
 
@@ -36,31 +29,15 @@ describe('tonal species 3: dissonance on the crotchets 2-4', () => {
     expect(run(tonalWeakBeatDissonance3, 'E5 D5 C5 A4', 'C4')).toEqual([]);
   });
 
-  it('a neighbour note is fine on crotchets 2 and 4, a suggestion on crotchet 3', () => {
+  it('a neighbour note is fine on any of the crotchets 2-4', () => {
     expect(run(tonalWeakBeatDissonance3, 'C5 D5 C5 E5', 'C4')).toEqual([]);
-    expect(run(tonalWeakBeatDissonance3, 'C5 E5 D5 E5', 'C4')).toEqual(['neighborOnThirdBeat:suggestion']);
+    expect(run(tonalWeakBeatDissonance3, 'C5 E5 D5 E5', 'C4')).toEqual([]);
   });
 
-  it('a double neighbour that comes back to the note of the downbeat is fine', () => {
-    expect(run(tonalWeakBeatDissonance3, 'C5 D5 B4 C5', 'C4')).toEqual([]);
-    expect(run(tonalWeakBeatDissonance3, 'C5 B4 D5 C5', 'C4')).toEqual([]);
-  });
-
-  it('a double neighbour that does not come back is an error', () => {
-    expect(run(tonalWeakBeatDissonance3, 'C5 D5 B4 G4', 'C4')).toContain('weakBeatDissonance:error');
-  });
-
-  it('the cambiata and its mirror are fine', () => {
-    expect(run(tonalWeakBeatDissonance3, 'C5 B4 G4 A4', 'C4')).toEqual([]);
-    expect(run(tonalWeakBeatDissonance3, 'E4 F4 A4 G4', 'C4')).toEqual([]);
-  });
-
-  it('a cambiata that is not followed by a step the other way is an error', () => {
-    expect(run(tonalWeakBeatDissonance3, 'C5 B4 G4 E4', 'C4')).toContain('weakBeatDissonance:error');
-  });
-
-  it('a skipped passing note is a remark', () => {
-    expect(run(tonalWeakBeatDissonance3, 'G4 B4 C5 E5', 'C4')).toEqual(['skippedPassingTone:remark']);
+  it('a double neighbour, a cambiata and a skipped passing note are errors', () => {
+    expect(run(tonalWeakBeatDissonance3, 'C5 D5 B4 C5', 'C4')).toContain('weakBeatDissonance:error');
+    expect(run(tonalWeakBeatDissonance3, 'C5 B4 G4 A4', 'C4')).toContain('weakBeatDissonance:error');
+    expect(run(tonalWeakBeatDissonance3, 'G4 B4 C5 E5', 'C4')).toContain('weakBeatDissonance:error');
   });
 
   it('a dissonance reached by a leap is an error', () => {
@@ -79,29 +56,20 @@ describe('tonal species 3: dissonance on the crotchets 2-4', () => {
 
 describe('tonal species 3: perfect intervals', () => {
   it('fifths on neighbouring crotchets in similar motion are an error', () => {
-    expect(run(tonalSpecies3Perfects, 'C5 E5 B4 G4 A4 F4 D4 F4', 'C4 D4')).toContain('parallelFifths:error');
+    expect(run(tonalPerfectMotion, 'C5 E5 B4 G4 A4 F4 D4 F4', 'C4 D4')).toContain('parallelFifths:error');
   });
 
-  it('fifths with one note between them are an error', () => {
-    expect(run(tonalSpecies3Perfects, 'C5 E5 G4 E4 A4 F4 D4 F4', 'C4 D4')).toContain('parallelFifths:error');
+  it('fifths need four crotchets between them', () => {
+    expect(run(separatedPerfects, 'C5 E5 G4 E4 A4 F4 D4 F4', 'C4 D4')).toContain('separatedFifths:error');
+    expect(run(separatedPerfects, 'C5 E5 G4 E4 C4 E4 F4 A4', 'C4 D4')).not.toContain('separatedFifths:error');
   });
 
-  it('fifths with two notes between them are an error only if one is reached by a leap', () => {
-    expect(run(tonalSpecies3Perfects, 'E4 G4 E4 F4 A4 F4 D4 F4', 'C4 D4')).toContain('parallelFifths:error');
-    expect(run(tonalSpecies3Perfects, 'F4 G4 E4 B4 A4 F4 D4 F4', 'C4 D4')).not.toContain('parallelFifths:error');
-  });
-
-  it('fifths on two downbeats with three notes between them are allowed', () => {
-    expect(run(tonalSpecies3Perfects, 'G4 E4 D5 B4 A4 F4 D4 F4', 'C4 D4')).toEqual([]);
+  it('neighbouring points are left to the parallel rules', () => {
+    expect(run(antiparallelPerfects, 'G4 E4 D5 B4 A4 F4 D4 F4', 'C4 D4')).toEqual([]);
   });
 
   it('a fifth reached in similar motion on a downbeat is an error', () => {
-    expect(run(tonalSpecies3Perfects, 'E4 G4 B4 D4 A4 F4 D4 F4', 'C4 D4')).toContain('hiddenFifths:error');
-  });
-
-  it('the same perfect interval on more than two downbeats in a row is a suggestion', () => {
-    expect(run(perfectDownbeatRun, 'G4 E4 D5 B4 A4 F4 E5 C5 B4 G4 E4 G4 C5:1', 'C4 D4 E4 C4')).toContain('perfectDownbeatRun:suggestion');
-    expect(run(perfectDownbeatRun, 'G4 E4 D5 B4 A4 F4 D4 F4 C5:1', 'C4 D4 E4')).toEqual([]);
+    expect(run(tonalPerfectMotion, 'E4 G4 B4 D4 A4 F4 D4 F4', 'C4 D4')).toContain('hiddenFifths:error');
   });
 });
 
@@ -111,24 +79,19 @@ describe('tonal species 3: unisons and the line', () => {
     expect(run(tonalUnisonInMiddle3, 'E5 C4 E5 G5 E4 G4 E4 G4 C5:1', 'C4 C4 C4')).toEqual(['weakBeatUnison:remark']);
   });
 
-  it('more than two leaps of a fifth or more are a suggestion', () => {
-    expect(run(fifthLeaps, 'C4 G4 C4 G4 C5:1', 'C4 C4')).toEqual(['fifthLeaps:suggestion']);
-    expect(run(fifthLeaps, 'C4 G4 C4 D4 E4 F4 G4 A4', 'C4 C4')).toEqual([]);
+  it('a unison is not ornamented with a neighbour note', () => {
+    expect(run(unisonNeighbour, 'E4 C4 D4 C4 E4 F4 G4 E4', 'C4 C4')).toEqual(['unisonNeighbour:error']);
   });
 
-  it('a leap that goes on after three stepwise notes is a suggestion', () => {
-    expect(run(unbalancedLeap, 'C4 D4 E4 G4', 'C4')).toEqual(['unbalancedLeap:suggestion']);
-    expect(run(unbalancedLeap, 'C4 D4 E4 C4', 'C4')).toEqual([]);
-    expect(run(unbalancedLeap, 'C4 D4 E4 E3', 'C4')).toEqual([]);
+  it('the minor sixth stays inside the bar', () => {
+    expect(run(sixthAcrossBar, 'C5 B4 C5 E4 C5 D5 E5 C5', 'C4 C4')).toEqual(['sixthAcrossBar:error']);
+    expect(run(sixthAcrossBar, 'C5 B4 E4 C5 D5 E5 D5 C5', 'C4 C4')).toEqual([]);
   });
 
-  it('a high point decorated by a neighbour note counts once, repeated later it is an error', () => {
+  it('a high point decorated by a neighbour note counts once, repeated later it is a suggestion', () => {
     expect(run(tonalMultipleClimax3, 'E4 G4 F4 G4 E4 D4 C4 D4 C4:1', 'C4 C4 C4')).toEqual([]);
-    expect(run(tonalMultipleClimax3, 'E4 G4 F4 E4 D4 C4 D4 G4 C4:1', 'C4 C4 C4')).toEqual(['multipleClimax:error']);
+    expect(run(tonalMultipleClimax3, 'E4 G4 F4 E4 D4 C4 D4 G4 C4:1', 'C4 C4 C4')).toEqual(['multipleClimax:suggestion']);
   });
 
-  it('a high point on a weak crotchet is a remark', () => {
-    expect(run(climaxBeat, 'C4 G4 E4 D4 C4 D4 E4 C4 C4:1', 'C4 C4 C4')).toEqual(['climaxBeat:remark']);
-    expect(run(climaxBeat, 'C4 E4 G4 E4 C4 D4 E4 C4 C4:1', 'C4 C4 C4')).toEqual([]);
-  });
+
 });

@@ -4,7 +4,7 @@
  * - both voices struck together: a dissonance is an error;
  * - one voice struck on a downbeat against a held note: the held note must be a suspension (prepared by a consonance, a
  *   second, fourth or seventh, resolved by the held voice stepping down onto a consonance);
- * - one voice struck off the downbeat: the passing / neighbour / cambiata / quaver classification of the species 5 rule,
+ * - one voice struck off the downbeat: the passing / neighbour / quaver classification of the species 5 rule,
  *   applied to the struck voice (`weakDissonanceFor`).
  */
 import { comparePitch, directionBetween, intervalBetween, simpleNumber, type Exercise } from '../../core';
@@ -38,6 +38,7 @@ export const canonDissonance: Rule = (exercise) => {
     }
     const simple = simpleNumber(point.interval);
     if (simple !== 2 && simple !== 4 && simple !== 7) return [violation('syncopation', 'error', both, { reason: 'type', canon: 1, ...params })];
+    if (heldAbove && point.interval.number === 2) return [violation('syncopation', 'error', both, { reason: 'type', canon: 1, ...params })];
     if (simple === 7 && !heldAbove) return [violation('syncopation', 'error', both, { reason: 'seventhBelow', canon: 1, ...params })];
     // the resolution: at the next point, the held voice steps down onto a consonance (or, if the other voice moved first, the point is consonant)
     const next = all[k + 1];
@@ -53,7 +54,6 @@ export const canonDissonance: Rule = (exercise) => {
       return [violation('syncopation', 'error', where, { reason: 'resolution', canon: 1, ...params })];
     }
     const found: Violation[] = [];
-    if (heldAbove && simple === 2) found.push(violation('unusualSuspension', 'suggestion', both, { form: point.interval.number > 8 ? '9-8' : '2-1' }));
     if (!heldAbove && simple === 4) found.push(violation('unusualSuspension', 'suggestion', both, { form: '4-5' }));
     return found;
   });

@@ -168,11 +168,16 @@ function exists(parts: 2 | 4, syncopated: boolean, cantus: Exercise, position: C
   if (style === 'tonal' && parts === 4) {
     for (const seed of [0, 1, 2]) {
       const random = seededRandom(seed);
-      if ([true, false].some((withRest) => search(parts, syncopated, cantus, cantusNotes, position, true, withRest, random, style) !== undefined)) return true;
+      if (restChoices(style).some((withRest) => search(parts, syncopated, cantus, cantusNotes, position, true, withRest, random, style) !== undefined)) return true;
     }
   }
   const random = seededRandom(0);
-  return [true, false].some((withRest) => search(parts, syncopated, cantus, cantusNotes, position, false, withRest, random, style) !== undefined);
+  return restChoices(style).some((withRest) => search(parts, syncopated, cantus, cantusNotes, position, false, withRest, random, style) !== undefined);
+}
+
+/** Whether the counterpoint opens with a rest, in the order to try: a tonal counterpoint always does. */
+function restChoices(style: CounterpointStyle, first = true): boolean[] {
+  return style === 'tonal' ? [true] : [first, !first];
 }
 
 function solveSubdivided(parts: 2 | 4, syncopated: boolean, { cantus, position, seed = 0, style = DEFAULT_STYLE }: SolveOptions): Solution | undefined {
@@ -181,7 +186,7 @@ function solveSubdivided(parts: 2 | 4, syncopated: boolean, { cantus, position, 
   const random = seededRandom(seed);
   const restFirst = random.next() < 0.5;
   for (const strict of [true, false]) {
-    for (const withRest of [restFirst, !restFirst]) {
+    for (const withRest of restChoices(style, restFirst)) {
       const found = search(parts, syncopated, cantus, cantusNotes, position, strict, withRest, random, style);
       if (found) return { exercise: found, strict };
     }

@@ -1,7 +1,7 @@
 /**
  * The chords of a canon in three or four voices: from the bar where the last voice has entered, the notes sounding on each
  * downbeat are sorted by pitch (the highest first, the real bass last) and judged as a first species exercise in more voices:
- * doubling, spacing, incomplete chords, the closing chord and the cadence (sheet K and O of the tonal rule sheet). The motion between
+ * doubling, repetition, spacing, the closing chord and the cadence (docs/dubois-rules-sheet.md). The motion between
  * chords is judged by the pair rules, which follow the real voices when they cross. Findings are mapped back to the notes
  * that sound.
  */
@@ -10,8 +10,7 @@ import { canonLayoutN } from '../../core';
 import {
   tonalChordDoubling,
   tonalFifthDoubled,
-  tonalIncompleteChords,
-  tonalMiddleVoiceHigh,
+  tonalDoubleRepetition,
   tonalMultiCadence,
   tonalMultiClosing,
   tonalMultiPerfectInMiddle,
@@ -80,7 +79,7 @@ function onChords(rules: readonly Rule[]): Rule {
 
 /** The chord rules that apply to any number of chords. */
 export const canonChordRules: Rule = (exercise) =>
-  onChords([tonalChordDoubling, tonalFifthDoubled, tonalIncompleteChords, tonalOuterSpacing, tonalUpperSpacing, tonalMultiPerfectInMiddle, ...(exercise.voices.length === 3 ? [tonalMiddleVoiceHigh] : []), tonalMultiClosing, tonalMultiCadence])(exercise);
+  onChords([tonalChordDoubling, tonalFifthDoubled, tonalDoubleRepetition, tonalOuterSpacing, tonalUpperSpacing, tonalMultiPerfectInMiddle, tonalMultiClosing, tonalMultiCadence])(exercise);
 
 /** The chord rules whose findings only grow when a bar is added (for the generator): doubling and spacing. */
 export const canonChordsPrefix: Rule = onChords([tonalChordDoubling, tonalOuterSpacing]);

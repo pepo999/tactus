@@ -46,17 +46,18 @@ describe('tonal cantus firmus', () => {
   });
 
   it('modal and tonal are different rule sets', () => {
-    const sixthLeap = 'C4 E4 D4 B3 D4 E4 C5 B4 A4 G4 F4 E4 D4 C4';
-    expect(ids(cantusForbiddenLeap, 'C4 D4 E4 D4 C4 A4 G4 F4 E4 D4 C4')).toEqual([]);
-    expect(checkCantusFirmusIn('modal', cf('C4 D4 E4 D4 C4 A4 G4 F4 E4 D4 C4')).some((v) => v.ruleId === 'forbiddenLeap')).toBe(true);
-    expect(sixthLeap.length).toBeGreaterThan(0);
+    // a descending minor sixth: forbidden by Fux, allowed by Dubois
+    const descendingSixth = 'C4 D4 E4 F4 C5 E4 F4 E4 D4 C4';
+    expect(checkCantusFirmusIn('modal', cf(descendingSixth)).some((v) => v.ruleId === 'forbiddenLeap')).toBe(true);
+    expect(checkCantusFirmusIn('tonal', cf(descendingSixth)).some((v) => v.ruleId === 'forbiddenLeap')).toBe(false);
   });
 
-  it('leaps: sevenths, augmented intervals and more than an octave are errors; sixths are not', () => {
+  it('leaps: sevenths, augmented intervals, major sixths and more than an octave are errors; minor sixths are not', () => {
     expect(ids(cantusForbiddenLeap, 'C4 B4 C4')).toEqual(['forbiddenLeap:error', 'forbiddenLeap:error']);
     expect(ids(cantusForbiddenLeap, 'C4 C5 C4')).toEqual([]);
     expect(ids(cantusForbiddenLeap, 'C4 D5 C4').length).toBe(2);
-    expect(ids(cantusForbiddenLeap, 'C4 A4 G4')).toEqual([]);
+    expect(ids(cantusForbiddenLeap, 'C4 A4 G4')).toEqual(['forbiddenLeap:error']);
+    expect(ids(cantusForbiddenLeap, 'E4 C5 B4')).toEqual([]);
   });
 
   it('range: at most a tenth', () => {

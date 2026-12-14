@@ -165,8 +165,9 @@ export function solveSpecies5(options: SolveOptions): Solution | undefined {
   const cantusNotes = cantusNotesOf(cantus);
   if (cantusNotes.length < 3) throw new RangeError('Florid counterpoint needs a cantus firmus of at least three notes');
   const random = seededRandom(seed);
-  const restFirst = random.next() < 0.5;
   const tonal = style === 'tonal';
+  // a tonal florid line should open with a rest; modal ones may or may not
+  const restFirst = random.next() < 0.5 || tonal;
   for (const strict of [true, false]) {
     for (const withRest of [restFirst, !restFirst]) {
       const attempts = strict ? (tonal ? TONAL_STRICT_ATTEMPTS : STRICT_ATTEMPTS) : tonal ? TONAL_RESTART_ATTEMPTS : EXHAUSTIVE_SKELETONS;

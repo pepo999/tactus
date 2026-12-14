@@ -13,16 +13,19 @@ function melodicInterval(from: PlacedNote, to: PlacedNote): Interval {
   return intervalBetween(from.note.pitch, to.note.pitch);
 }
 
-function isForbiddenLeap(interval: Interval, descending: boolean, sixths: 'fux' | 'allowed' = 'fux'): boolean {
+/** 'fux': only the ascending minor sixth; 'tonal' (Dubois): the minor sixth both ways, never the major one. */
+export type SixthRule = 'fux' | 'tonal';
+
+function isForbiddenLeap(interval: Interval, descending: boolean, sixths: SixthRule = 'fux'): boolean {
   const { quality, number } = interval;
   if (quality !== 'perfect' && quality !== 'major' && quality !== 'minor') return true; // augmented / diminished
   if (number === 7 || number > 8) return true;
-  if (number === 6) return sixths === 'fux' && (quality === 'major' || descending); // Fux: only the ascending minor sixth
+  if (number === 6) return quality === 'major' || (sixths === 'fux' && descending);
   return false;
 }
 
 /** Augmented/diminished leaps, sevenths, leaps over an octave, major sixth, descending minor sixth. */
-export const forbiddenLeapLine = (line: readonly PlacedNote[], options: { sixths?: 'fux' | 'allowed' } = {}): Violation[] =>
+export const forbiddenLeapLine = (line: readonly PlacedNote[], options: { sixths?: SixthRule } = {}): Violation[] =>
   pairs(line).flatMap(([from, to]) => {
     const interval = melodicInterval(from, to);
     const descending = directionBetween(from.note.pitch, to.note.pitch) === 'descending';

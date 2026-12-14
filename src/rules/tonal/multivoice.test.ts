@@ -8,9 +8,9 @@ const C_MAJOR = key(parsePitchClass('C'), 'major');
 const A_MINOR = key(parsePitchClass('A'), 'minor');
 
 /** Three voices written by the solver, no findings at all; the cantus firmus is the bass. */
-const GOOD3 = ['C4 D4 B3 C4 B3 A3 F4 D4 C4', 'E3 G3 G3 A3 E3 F3 F3 G3 C4', 'C3 B2 G2 F2 G2 A2 D3 B2 C3'];
-/** Four voices written by the solver (two suggestions, no errors); the cantus firmus is the third voice. */
-const GOOD4 = ['G4 F4 G4 B4 C5 A4 A4 F4 C5', 'E4 D4 C4 D4 E4 F4 F4 D4 E4', 'C4 B3 G3 F3 G3 A3 D4 B3 C4', 'C3 D3 E3 D3 C3 F3 D3 D3 C3'];
+const GOOD3 = ['C4 D4 B3 C4 B3 A3 F4 D4 C4', 'E3 G3 G3 A3 G3 E3 F3 G3 C4', 'C3 B2 G2 F2 G2 A2 D3 B2 C3'];
+/** Four voices written by the solver (no errors); the cantus firmus is the third voice. */
+const GOOD4 = ['G4 F4 E4 F4 C5 A4 B4 G4 E4', 'E4 D4 B3 D4 C4 E4 F4 D4 C4', 'C4 B3 G3 F3 G3 A3 D4 B3 C4', 'C3 D3 E3 D3 E3 C3 D3 G3 C3'];
 
 /** Voices from the highest to the lowest, one string of notes each; `cantus` is the number of the cantus firmus voice. */
 function build(rows: readonly string[], cantus = rows.length - 1, tonality: Tonality = C_MAJOR): Exercise {
@@ -29,7 +29,7 @@ function withChord(rows: readonly string[], index: number, chord: readonly strin
 
 describe('tonal first species, three voices', () => {
   it('a well-formed exercise has no findings, whichever voice is the cantus firmus', () => {
-    expect(found(GOOD3).filter((id) => id !== 'middleVoiceLow:suggestion')).toEqual([]);
+    expect(found(GOOD3)).toEqual([]);
     expect(found(GOOD3, 0).filter((s) => s.endsWith(':error'))).toEqual([]);
     expect(found(GOOD3, 1).filter((s) => s.endsWith(':error'))).toEqual([]);
   });
@@ -46,16 +46,16 @@ describe('tonal first species, three voices', () => {
     expect(found(withChord(GOOD3, 4, ['B3', 'F3', 'D3'])).filter((s) => s.startsWith('dissonance'))).toEqual([]);
   });
 
-  it('opening: the tonic chord with the tonic in the bass, only the tonic doubled', () => {
+  it('opening: the tonic chord with the tonic in the bass', () => {
     expect(found(withChord(GOOD3, 0, ['G4', 'C4', 'E3']))).toContain('multiOpening:error'); // bass is not the tonic
     expect(found(withChord(GOOD3, 0, ['A4', 'E4', 'C3']))).toContain('multiOpening:error'); // A is not in the tonic chord
-    expect(found(withChord(GOOD3, 0, ['G4', 'G3', 'C3']))).toContain('multiOpening:error'); // the fifth doubled
+    expect(found(withChord(GOOD3, 0, ['G4', 'G3', 'C3'])).filter((s) => s.startsWith('multiOpening'))).toEqual([]); // any note may be doubled
     expect(found(withChord(GOOD3, 0, ['E4', 'G3', 'C3'])).filter((s) => s.startsWith('multiOpening'))).toEqual([]); // the top voice on the third
   });
 
-  it('closing: the tonic in the bass, the outer voices on an octave or unison, tonic triad notes only', () => {
+  it('closing: the tonic in the bass, tonic triad notes only', () => {
     expect(found(withChord(GOOD3, 8, ['C4', 'G3', 'E3']))).toContain('multiClosing:error');
-    expect(found(withChord(GOOD3, 8, ['E4', 'G3', 'C3']))).toContain('multiClosing:error'); // a tenth between the outer voices
+    expect(found(withChord(GOOD3, 8, ['E4', 'G3', 'C3'])).filter((s) => s.startsWith('multiClosing'))).toEqual([]); // a tenth between the outer voices is fine
     expect(found(withChord(GOOD3, 8, ['D4', 'G3', 'C3']))).toContain('multiClosing:error'); // D is not in the tonic chord
     expect(found(withChord(GOOD3, 8, ['C4', 'G3', 'C3'])).filter((s) => s.startsWith('multiClosing'))).toEqual([]); // the third may be missing
   });
@@ -63,11 +63,10 @@ describe('tonal first species, three voices', () => {
   it('cadence: a complete dominant or leading-tone chord, the leading tone rises, the second degree of an outer voice falls', () => {
     expect(found(withChord(GOOD3, 7, ['C4', 'G3', 'E3']))).toContain('multiCadence:error'); // not a dominant chord
     expect(found(withChord(GOOD3, 7, ['D4', 'D3', 'B2']))).toContain('multiCadence:error'); // incomplete: no fifth
-    expect(found(withChord(GOOD3, 8, ['C4', 'E3', 'C2']))).toContain('multiCadence:error'); // the leading tone in the bass does not rise by step
-    expect(found(withChord(GOOD3, 8, ['E4', 'G3', 'C3']))).toContain('multiCadence:error'); // the second degree of the top voice goes up
-    // leading tone in the middle voice: a suggestion; the dominant in root position: a remark
+    expect(found(withChord(GOOD3, 8, ['C4', 'E3', 'C2']))).toContain('multiCadence:suggestion'); // the leading tone in the bass does not rise by step
+    expect(found(withChord(GOOD3, 8, ['E4', 'G3', 'C3']))).toContain('multiCadence:suggestion'); // the second degree of the top voice goes up
+    // the dominant in root position: a remark
     const rootPosition = withChord(withChord(GOOD3, 7, ['D4', 'B3', 'G2']), 8, ['C4', 'G3', 'C3']);
-    expect(found(rootPosition)).toContain('multiCadence:suggestion');
     expect(found(rootPosition)).toContain('multiCadence:remark');
   });
 
@@ -82,11 +81,12 @@ describe('tonal first species, three voices', () => {
     expect(found(GOOD3).filter((s) => s.startsWith('hidden'))).toEqual([]);
   });
 
-  it('a hidden fifth between an inner and an outer voice: accepted if the other outer voice moves contrary (the top by step), otherwise an error', () => {
+  it('a hidden fifth with an inner voice: accepted if one of the two moves by step, otherwise a suggestion', () => {
     const hidden = (rows: readonly string[]) => tonalMultiPerfects(build(rows)).map((v) => `${v.ruleId}:${v.severity}`);
-    expect(hidden(['C5 B4', 'A3 D4', 'C3 G3'])).toEqual([]); // the alto and the bass go up to a fifth, the soprano goes down by step
-    expect(hidden(['C5 C5', 'A3 D4', 'C3 G3'])).toEqual(['hiddenFifths:error']); // the soprano stays
-    expect(hidden(['C5 G5', 'A3 D4', 'C3 G3']).filter((s) => s.startsWith('hiddenFifths'))).toContain('hiddenFifths:error');
+    expect(hidden(['C5 B4', 'A3 D4', 'C3 G3'])).toEqual(['hiddenFifths:suggestion']); // both inner and bass leap
+    expect(hidden(['C5 C5', 'C4 D4', 'C3 G3'])).toEqual([]);
+    expect(hidden(['C5 C5', 'A3 D4', 'C3 G3'])).toEqual(['hiddenFifths:suggestion']);
+    expect(hidden(['C5 D5', 'A3 B3', 'C3 G3'])).toContain('hiddenFifths:error'); // between the outer voices
   });
 
   it('a unison in the middle is an error with three voices; the first and last chords may have one', () => {
@@ -94,22 +94,21 @@ describe('tonal first species, three voices', () => {
     expect(found(GOOD3).filter((s) => s.startsWith('unisonInMiddle'))).toEqual([]);
   });
 
-  it('crossing is an error, overlap a suggestion', () => {
-    expect(found(withChord(GOOD3, 3, ['C4', 'C5', 'F2']))).toContain('voiceCrossing:error');
-    expect(found(withChord(GOOD3, 5, ['A3', 'F3', 'A2']).map((row, i) => (i === 1 ? row : row)))).not.toContain('voiceCrossing:error');
+  it('crossing: an error in the first chord, tolerated inside', () => {
+    expect(found(withChord(GOOD3, 3, ['C4', 'C5', 'F2']))).toContain('voiceCrossing:remark');
+    expect(found(withChord(GOOD3, 0, ['C4', 'E4', 'C3']))).toContain('voiceCrossing:error');
   });
 
-  it('outer voices: at least a fifth apart in the middle, at most two octaves', () => {
-    expect(found(withChord(GOOD3, 3, ['A2', 'A2', 'F2']))).toContain('outerSpacing:error');
-    expect(found(withChord(GOOD3, 3, ['F5', 'C4', 'F2']))).toContain('outerSpacing:error'); // more than two octaves
+  it('outer voices: more than two octaves apart is a suggestion', () => {
+    expect(found(withChord(GOOD3, 3, ['F5', 'C4', 'F2']))).toContain('outerSpacing:suggestion');
   });
 
-  it('the leading tone is never doubled', () => {
-    expect(found(withChord(GOOD3, 1, ['D4', 'B3', 'B2']))).toContain('chordDoubling:error');
+  it('the leading tone may be doubled', () => {
+    expect(found(withChord(GOOD3, 1, ['D4', 'B3', 'B2'])).filter((s) => s.startsWith('chordDoubling'))).toEqual([]);
   });
 
   it('the melody of every counterpoint voice is checked', () => {
-    expect(found(withChord(GOOD3, 5, ['A3', 'F3', 'A2']).map((row, i) => (i === 1 ? row.replace('E3 F3', 'E3 B3') : row)))).toContain('forbiddenLeap:error');
+    expect(found(GOOD3.map((row, i) => (i === 1 ? row.replace('A3 G3', 'F3 B3') : row)))).toContain('forbiddenLeap:error');
   });
 
   it('suggestions: the soprano and bass climax repeated is only a suggestion', () => {
@@ -127,13 +126,11 @@ describe('tonal first species, three voices', () => {
 describe('tonal first species, four voices', () => {
   it('a well-formed exercise has no errors, whichever voice is the cantus firmus', () => {
     for (const cantus of [0, 1, 2, 3]) expect(found(GOOD4, cantus).filter((s) => s.endsWith(':error'))).toEqual([]);
-    expect(found(GOOD4, 2)).toEqual(['outerSpacing:suggestion', 'chordDoubling:suggestion']);
   });
 
-  it('a unison in the middle and a hidden fifth between inner voices are suggestions, not errors', () => {
-    const unison = found(withChord(GOOD4, 3, ['B4', 'D4', 'D4', 'D3']), 2);
-    expect(unison).toContain('unisonInMiddle:suggestion');
-    expect(unison).not.toContain('unisonInMiddle:error');
+  it('a unison in the middle is tolerated between tenor and bass only', () => {
+    expect(found(withChord(GOOD4, 3, ['F4', 'D4', 'D3', 'D3']), 2)).toContain('unisonInMiddle:suggestion');
+    expect(found(withChord(GOOD4, 3, ['F4', 'D4', 'D4', 'D3']), 2)).toContain('unisonInMiddle:error');
   });
 
   it('a hidden fifth between an inner and an outer voice is a suggestion when it is not accepted', () => {
@@ -147,23 +144,12 @@ describe('tonal first species, four voices', () => {
     expect(found(withChord(GOOD4, 7, ['F4', 'D4', 'B3', 'G3']), 2)).toContain('multiCadence:error');
   });
 
-  it('a tripled note is an error in the middle; the leading tone doubled is an error', () => {
-    expect(found(withChord(GOOD4, 3, ['F4', 'F3', 'F3', 'F2']), 2)).toContain('chordDoubling:error');
-    expect(found(withChord(GOOD4, 1, ['D4', 'B3', 'B3', 'G2']), 2)).toContain('chordDoubling:error');
+  it('a tripled note in the middle is a suggestion', () => {
+    expect(found(withChord(GOOD4, 3, ['F4', 'F3', 'F3', 'F2']), 2)).toContain('chordDoubling:suggestion');
   });
 
   it('parallel fifths are an error between any two voices, inner ones included', () => {
     const rows = withChord(withChord(GOOD4, 3, ['B4', 'G4', 'C4', 'C3']), 4, ['C5', 'A4', 'D4', 'D3']);
     expect(found(rows, 2)).toContain('parallelFifths:error');
-  });
-});
-
-describe('tonal three voices: the middle voice lies closer to the top', () => {
-  it('suggests it when the outer voices are an octave or more apart and the middle voice is nearer the bottom', () => {
-    const count = (rows: readonly string[]) => found(rows).filter((id) => id === 'middleVoiceLow:suggestion').length;
-    const base = count(GOOD3); // the sixth chord of the fixture already has a middle voice nearer the bottom
-    expect(base).toBe(1);
-    expect(count(withChord(GOOD3, 4, ['C4', 'E3', 'C3']))).toBe(base + 1);
-    expect(count(withChord(GOOD3, 4, ['C4', 'G3', 'C3']))).toBe(base);
   });
 });

@@ -10,6 +10,23 @@ export type Severity = 'error' | 'suggestion' | 'remark';
 
 export type RuleId =
   // errors
+  | 'openingRest'
+  | 'separatedFifths'
+  | 'separatedOctaves'
+  | 'compoundOutline'
+  | 'augmentedOutline'
+  | 'lineRange'
+  | 'repeatedFigure'
+  | 'tritoneRelation'
+  | 'minorSecondClash'
+  | 'unisonByClash'
+  | 'unisonNeighbour'
+  | 'sixthAcrossBar'
+  | 'shortPreparation'
+  | 'noFinalSuspension'
+  | 'doubleRepetition'
+  | 'parallelImperfects'
+  | 'speciesStart'
   | 'species1Rhythm'
   | 'dissonance'
   | 'openingInterval'

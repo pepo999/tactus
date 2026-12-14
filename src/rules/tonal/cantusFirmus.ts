@@ -114,7 +114,7 @@ export const cantusRangeTenth: Rule = (exercise) => {
 };
 
 /** Augmented/diminished intervals, sevenths, leaps over an octave. Sixths are allowed in the tonal setting. */
-export const cantusForbiddenLeap: Rule = (exercise) => forbiddenLeapLine(lineOf(exercise), { sixths: 'allowed' });
+export const cantusForbiddenLeap: Rule = (exercise) => forbiddenLeapLine(lineOf(exercise), { sixths: 'tonal' });
 
 export const cantusRepeatedNote: Rule = (exercise) =>
   runs(lineOf(exercise), (a, b) => comparePitch(a.note.pitch, b.note.pitch) === 0)

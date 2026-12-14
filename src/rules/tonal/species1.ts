@@ -1,6 +1,6 @@
 /**
- * First species, two voices, tonal setting (Salzer & Schachter with the owner's decisions:
- * docs/tonal-species-rules-sheet.md, docs/tonal-counterpoint-design.md sections 3.1 and 11).
+ * First species, two voices, tonal setting (Dubois: docs/dubois-rules-sheet.md; where he says nothing, a few general
+ * melodic suggestions are kept).
  * Voice 0 is the upper voice, voice 1 the lower. Major and minor only.
  */
 import {
@@ -32,6 +32,7 @@ import { closingInterval, dissonance, species1Rhythm, unisonInMiddle, consecutiv
 import type { NoteRef, Rule, RuleId, Severity, Violation } from '../types';
 import { leapsInRowLine, raisedSixth } from './cantusFirmus';
 import { raisedLeadingTone } from '../cantusFirmus';
+import { duboisCrossing, duboisLinePrefix, duboisLineRules, duboisRepeatedNote, tritoneRelation } from './dubois';
 
 const UPPER = 0;
 const LOWER = 1;
@@ -39,11 +40,6 @@ const LOWER = 1;
 /** Perfect consonances in the middle of the exercise: more than this share of the notes (at least two) is a suggestion. */
 export const MIDDLE_PERFECT_SHARE = 0.25;
 export const MIDDLE_PERFECT_MIN = 2;
-/** Repeated notes (the "tie" expedient): at most this many in a row and in the whole exercise. */
-export const MAX_REPEATS_IN_ROW = 2;
-export const MAX_REPEATS = 2;
-/** Leaps of a sixth or more: sparingly (owner: 1 to 3; the third one is already a suggestion). */
-export const MAX_LARGE_LEAPS = 2;
 
 function refs(...ps: HarmonicPoint[]): NoteRef[] {
   return ps.flatMap((p) => [p.upper.ref, p.lower.ref]);
@@ -80,32 +76,17 @@ function counterpointIsUpper(exercise: Exercise): boolean {
 
 // ---------------------------------------------------------------- opening, cadence
 
-/** Octave or fifth above the cantus, unison or octave below (no fifth below); a unison above only when the cantus descends first. */
+/** The first sonority is a perfect consonance: unison, fifth or octave, above or below. */
 export const tonalOpening: Rule = (exercise) => {
-  const all = points(exercise);
-  const [first] = all;
-  if (!first) return [];
-  const cantusSide = counterpointIsUpper(exercise) ? 'lower' : 'upper';
-  // the next point where the cantus firmus has moved (in species 2 the first bar has two points)
-  const second = all.find((p) => comparePitch(p[cantusSide].note.pitch, first[cantusSide].note.pitch) !== 0);
-  const kind = perfectKind(first.interval);
-  if (kind === undefined) {
-    return [violation('tonalOpening', 'error', refs(first), { reason: 'notPerfect', ...intervalParams(first.interval) })];
-  }
-  const above = counterpointIsUpper(exercise);
-  if (!above && kind === 'fifth') return [violation('tonalOpening', 'error', refs(first), { reason: 'fifthBelow' })];
-  if (above && first.interval.number === 1 && second) {
-    const cantusDescends = directionBetween(first[cantusSide].note.pitch, second[cantusSide].note.pitch) === 'descending';
-    if (!cantusDescends) return [violation('tonalOpening', 'error', refs(first), { reason: 'unisonAbove' })];
-  }
-  return [];
+  const [first] = points(exercise);
+  if (!first || perfectKind(first.interval) !== undefined) return [];
+  return [violation('tonalOpening', 'error', refs(first), { reason: 'notPerfect', ...intervalParams(first.interval) })];
 };
 
 /**
- * Penultimate sonority: the leading tone (raised in minor) and the second degree, one in each voice, both
- * moving to the final tonic; the counterpoint reaches the final by step. The V-I form (the counterpoint below
- * leaps from the fifth degree to the tonic against 2-1 in the cantus) is accepted as a remark: S&S prefers
- * stepwise motion in the bass.
+ * Penultimate sonority: the leading tone (raised in minor) and the second degree, one in each voice, both moving to the
+ * final tonic by step; or the fifth on the second degree of the given melody (counterpoint below on the dominant leaping to
+ * the tonic, or above on the sixth degree).
  */
 export const tonalCadenceWith = (options: { bass: 'role' | 'pitch' }): Rule => (exercise) => {
   const all = points(exercise);
@@ -121,14 +102,22 @@ export const tonalCadenceWith = (options: { bass: 'role' | 'pitch' }): Rule => (
   const leadingAndSecond =
     (degree(lower) === 11 && degree(upper) === 2) || (degree(upper) === 11 && degree(lower) === 2);
   if (leadingAndSecond && toTonicByStep(lower, last.lower.note.pitch) && toTonicByStep(upper, last.upper.note.pitch)) return [];
-  // V-I form: the counterpoint is the lower voice and leaps from the fifth degree to the tonic, the cantus goes 2-1.
+  // the cadence "in relation of a fifth": the lower note on the dominant leaping to the tonic against 2-1 above
   if (options.bass === 'pitch' || !counterpointIsUpper(exercise)) {
     const leap = intervalBetween(lower, last.lower.note.pitch);
     const dominantLeap =
       degree(lower) === 7 && (leap.number === 4 || leap.number === 5) && samePc(last.lower.note.pitch, tonic);
-    if (dominantLeap && degree(upper) === 2 && toTonicByStep(upper, last.upper.note.pitch)) {
-      return [violation('tonalCadence', 'remark', refs(penultimate, last), { reason: 'dominantLeap' })];
-    }
+    if (dominantLeap && degree(upper) === 2 && toTonicByStep(upper, last.upper.note.pitch)) return [];
+  }
+  // or, with the counterpoint above, a perfect fifth over the second degree of the given melody
+  if (
+    counterpointIsUpper(exercise) &&
+    degree(lower) === 2 &&
+    perfectKind(penultimate.interval) === 'fifth' &&
+    toTonicByStep(lower, last.lower.note.pitch) &&
+    samePc(last.upper.note.pitch, tonic)
+  ) {
+    return [];
   }
   return [violation('tonalCadence', 'error', refs(penultimate, last))];
 };
@@ -141,24 +130,16 @@ function motion(a: HarmonicPoint, b: HarmonicPoint) {
   return motionBetween(a.upper.note.pitch, b.upper.note.pitch, a.lower.note.pitch, b.lower.note.pitch);
 }
 
-/** Parallel fifths/octaves/unisons, and hidden ones (similar motion into a perfect interval), except into the final octave by a cadence. */
-export const tonalPerfectMotion: Rule = (exercise) => {
-  const all = points(exercise);
-  return pairs(all).flatMap(([previous, current], index) => {
+/** Parallel fifths/octaves/unisons, and hidden ones (similar motion into a perfect interval): never between two outer voices. */
+export const tonalPerfectMotion: Rule = (exercise) =>
+  pairs(points(exercise)).flatMap(([previous, current]) => {
     const kind = perfectKind(current.interval);
     if (kind === undefined || motion(previous, current) !== 'similarMotion') return [];
     const parallel = perfectKind(previous.interval) === kind;
-    const isFinal = current === all.at(-1) && index === all.length - 2;
-    if (!parallel && isFinal && kind === 'unisonOrOctave') {
-      const stepUpper = isStep(intervalBetween(previous.upper.note.pitch, current.upper.note.pitch));
-      const stepLower = isStep(intervalBetween(previous.lower.note.pitch, current.lower.note.pitch));
-      if (stepUpper || stepLower) return []; // the cadence (V-I with a leap in one voice)
-    }
     const ruleId: RuleId =
       kind === 'fifth' ? (parallel ? 'parallelFifths' : 'hiddenFifths') : parallel ? 'parallelOctaves' : 'hiddenOctaves';
     return [violation(ruleId, 'error', refs(previous, current))];
   });
-};
 
 /** The same perfect interval by contrary motion in a different compound size (a fifth then a twelfth, an octave then a fifteenth). */
 export const antiparallelPerfects: Rule = (exercise) =>
@@ -201,7 +182,6 @@ export const tonalVoiceCrossingWith = (severity: Severity, options: { perStretch
   return runs(crossed, (a, b) => all.indexOf(b) === all.indexOf(a) + 1).map((stretch) => violation('voiceCrossing', severity, refs(...stretch)));
 };
 
-export const tonalVoiceCrossing: Rule = tonalVoiceCrossingWith('error');
 
 /** A voice moves beyond the note the other voice has just left. */
 export const voiceOverlapWith = (severity: Severity): Rule => (exercise) =>
@@ -211,16 +191,7 @@ export const voiceOverlapWith = (severity: Severity): Rule => (exercise) =>
     return upperBelow || lowerAbove ? [violation('voiceOverlap', severity, refs(previous, current))] : [];
   });
 
-export const voiceOverlap: Rule = voiceOverlapWith('error');
-
-/** Both voices leap at once (`similar` = 1 when in the same direction). */
-export const simultaneousLeaps: Rule = (exercise) =>
-  pairs(points(exercise)).flatMap(([previous, current]) => {
-    const upperLeap = isLeap(intervalBetween(previous.upper.note.pitch, current.upper.note.pitch));
-    const lowerLeap = isLeap(intervalBetween(previous.lower.note.pitch, current.lower.note.pitch));
-    if (!upperLeap || !lowerLeap) return [];
-    return [violation('simultaneousLeaps', 'suggestion', refs(previous, current), { similar: motion(previous, current) === 'similarMotion' ? 1 : 0 })];
-  });
+export const voiceOverlap: Rule = voiceOverlapWith('suggestion');
 
 /** A chromatic pair split between the two voices on neighbouring notes (F natural in one, F sharp in the other). */
 export const crossRelation: Rule = (exercise) =>
@@ -234,9 +205,9 @@ export const crossRelation: Rule = (exercise) =>
 // ---------------------------------------------------------------- the counterpoint line
 
 export const tonalForbiddenLeap: Rule = (exercise) =>
-  counterpointLines(exercise).flatMap((line) => forbiddenLeapLine(line, { sixths: 'allowed' }));
+  counterpointLines(exercise).flatMap((line) => forbiddenLeapLine(line, { sixths: 'tonal' }).map((v) => ({ ...v, params: { ...v.params, tonal: 1 } })));
 
-/** A high point reached once (a repeated note counts once); the final note is left out, so the line may end on it. */
+/** A high point reached once (a repeated note counts once; the final note is left out). Dubois is silent: a suggestion. */
 export const tonalMultipleClimax: Rule = (exercise) =>
   counterpointLines(exercise).flatMap((full) => {
     const line = full.slice(0, -1);
@@ -245,8 +216,25 @@ export const tonalMultipleClimax: Rule = (exercise) =>
     const climaxes = runs(line, (a, b) => comparePitch(a.note.pitch, b.note.pitch) === 0)
       .filter((run) => run[0] !== undefined && midi(run[0].note.pitch) === highest)
       .map((run) => run[0] as PlacedNote);
-    return climaxes.length > 1 ? [violation('multipleClimax', 'error', climaxes.map((n) => n.ref), { count: climaxes.length })] : [];
+    return climaxes.length > 1 ? [violation('multipleClimax', 'suggestion', climaxes.map((n) => n.ref), { count: climaxes.length })] : [];
   });
+
+/** A short note raised out of the key as a lower neighbour: the line leaves a note, steps below it and comes back. */
+function isChromaticLowerNeighbour(exercise: Exercise, line: readonly PlacedNote[], index: number): boolean {
+  const placed = line[index];
+  const before = line[index - 1];
+  const after = line[index + 1];
+  if (!placed || !before || !after) return false;
+  const event = exercise.voices[placed.ref.voiceIndex]?.events[placed.ref.eventIndex];
+  if (!event || event.duration.numerator / event.duration.denominator > 0.25) return false;
+  const step = intervalBetween(placed.note.pitch, before.note.pitch);
+  return (
+    comparePitch(before.note.pitch, after.note.pitch) === 0 &&
+    comparePitch(placed.note.pitch, before.note.pitch) < 0 &&
+    step.number === 2 &&
+    step.quality === 'minor'
+  );
+}
 
 /**
  * Notes outside the key; in minor, the raised sixth and seventh go up (the seventh to the tonic, the sixth to the raised seventh),
@@ -263,6 +251,7 @@ export const tonalNonDiatonicLine: Rule = (exercise) => {
       const pc = placed.note.pitch;
       const next = line[index + 1];
       const inScale = scale.some((s) => samePc(s, pc));
+      if (!inScale && isChromaticLowerNeighbour(exercise, line, index)) return [];
       if (!inScale && !(seventh && samePc(seventh, pc)) && !(sixth && samePc(sixth, pc))) {
         return [violation('tonalNonDiatonic', 'error', [placed.ref])];
       }
@@ -284,16 +273,6 @@ export const tonalNonDiatonicLine: Rule = (exercise) => {
   );
 };
 
-/** More than two repeated notes in the exercise, or more than two in a row (the "tie" expedient of S&S). */
-export const tonalRepeatedNote: Rule = (exercise) =>
-  counterpointLines(exercise).flatMap((line) => {
-    const repeats = runs(line, (a, b) => comparePitch(a.note.pitch, b.note.pitch) === 0).filter((run) => run.length >= 2);
-    const total = repeats.reduce((sum, run) => sum + run.length - 1, 0);
-    const longest = Math.max(0, ...repeats.map((run) => run.length - 1));
-    if (total <= MAX_REPEATS && longest <= MAX_REPEATS_IN_ROW) return [];
-    return repeats.map((run) => violation('repeatedNote', 'suggestion', run.map((n) => n.ref), { count: run.length }));
-  });
-
 /** A leap of a fourth or more should be followed by a change of direction (by step or by leap). */
 export const tonalLeapNotRecovered: Rule = (exercise) =>
   counterpointLines(exercise).flatMap((line) =>
@@ -312,31 +291,6 @@ export const tonalLeapNotRecovered: Rule = (exercise) =>
 export const tonalConsecutiveLeaps: Rule = (exercise) => counterpointLines(exercise).flatMap((line) => consecutiveLeapsLine(line));
 export const tonalLeapsInRow: Rule = (exercise) => counterpointLines(exercise).flatMap((line) => leapsInRowLine(line));
 
-/** Leaps of a sixth or more used sparingly: the third and later ones are a suggestion. */
-export const sixthLeaps: Rule = (exercise) =>
-  counterpointLines(exercise).flatMap((line) => {
-    const large = pairs(line).filter(([a, b]) => intervalBetween(a.note.pitch, b.note.pitch).number >= 6);
-    return large.length > MAX_LARGE_LEAPS
-      ? [violation('sixthLeaps', 'suggestion', large.slice(MAX_LARGE_LEAPS).flatMap(([a, b]) => [a.ref, b.ref]), { count: large.length })]
-      : [];
-  });
-
-/** A leap away from the leading tone or the raised sixth, which need to resolve. */
-export const tendencyToneLeap: Rule = (exercise) => {
-  const tonic = tonicOf(exercise.tonality);
-  const sixth = isMinorKey(exercise.tonality) ? raisedSixth(exercise.tonality) : undefined;
-  return counterpointLines(exercise).flatMap((line) =>
-    pairs(line).flatMap(([from, to]) => {
-      const pc = from.note.pitch;
-      const leading = (((semitones(tonic) - semitones(pc)) % 12) + 12) % 12 === 1;
-      const raised6 = sixth !== undefined && samePc(sixth, pc);
-      return (leading || raised6) && isLeap(intervalBetween(from.note.pitch, to.note.pitch))
-        ? [violation('tendencyToneLeap', 'suggestion', [from.ref, to.ref])]
-        : [];
-    }),
-  );
-};
-
 /** All tonal species 1 rules (two voices), errors first. */
 export const tonalSpecies1Rules: readonly Rule[] = [
   dissonance,
@@ -347,22 +301,21 @@ export const tonalSpecies1Rules: readonly Rule[] = [
   antiparallelPerfects,
   unisonOctaveExchange,
   unisonInMiddle,
-  tonalVoiceCrossing,
-  voiceOverlap,
+  duboisCrossing,
+  tritoneRelation,
   tonalForbiddenLeap,
-  tonalMultipleClimax,
   tonalNonDiatonicLine,
-  tonalRepeatedNote,
+  duboisRepeatedNote,
+  voiceOverlap,
+  tonalMultipleClimax,
   consecutiveImperfect,
-  simultaneousLeaps,
   perfectInMiddle,
   tonalLeapNotRecovered,
   tonalConsecutiveLeaps,
   tonalLeapsInRow,
-  sixthLeaps,
-  tendencyToneLeap,
   crossRelation,
   voiceSpacing,
+  ...duboisLineRules,
 ];
 
 export { species1Rhythm as tonalSpecies1Rhythm };
@@ -379,18 +332,17 @@ export const tonalSpecies1Prefix: readonly Rule[] = [
   antiparallelPerfects,
   unisonOctaveExchange,
   unisonInMiddle,
-  tonalVoiceCrossing,
-  voiceOverlap,
+  duboisCrossing,
+  tritoneRelation,
   tonalForbiddenLeap,
   tonalNonDiatonicLine,
-  tonalRepeatedNote,
+  duboisRepeatedNote,
+  voiceOverlap,
   consecutiveImperfect,
-  simultaneousLeaps,
   tonalLeapNotRecovered,
   tonalConsecutiveLeaps,
   tonalLeapsInRow,
-  sixthLeaps,
-  tendencyToneLeap,
   crossRelation,
   voiceSpacing,
+  ...duboisLinePrefix,
 ];

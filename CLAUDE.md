@@ -1040,3 +1040,26 @@ generating cantus firmus.** Never duplicate rules between checker and generator.
 - Written notes still crackled when written fast (owner, after deploying): each preview ran `playNotes`, i.e. stop everything, ramp the 'live' master gain to 0 and jump back, then PolySynth on the transport. Written notes and the test note now use `playPreview` (`app/audio.ts`): 6 ready monophonic voices per oscillator that is on, scheduled straight on the audio clock of the 'live' engine `PREVIEW_AHEAD` (0.1 s) plus the output buffer ahead, the previous note released (never cut), attack at least 5 ms and release at least 40 ms. `playNotes` sends any single note without `onEnd` there. Not heard on a phone yet; the next lever is `PREVIEW_AHEAD`.
 - Silent keyboard with keys not colouring after using its options sheet (owner), reproduced: the sheet's test note (volume slider, test button) goes to 'live' and `quietOthers` suspends the 'keys' context; its clock then stands still and a second attack threw "Start time must be strictly greater", before the key was coloured. `keyDown` now wakes the keys context and restores the four-voice level (`wakeKeys`), key times are strictly increasing, and the screen colours the key before sounding it.
 - Written notes still crackled now and then (owner): rendered offline with the app's levels, master volume and limiter, the preview voices have no clipping and no jump with any preset, so the likely cause is the phone's audio underrunning. `playPreview` now sounds on the 'music' engine (the "Buffer audio" setting, 'large' by default, which cured playback), `PREVIEW_AHEAD` 0.05 s plus the buffer; written notes are heard later. Supersedes "on the 'live' engine" above. Not heard on a phone yet.
+
+## Tonal rules follow Dubois (owner's decision, 2026-12-14)
+- The tonal setting (species 1-5 with 2-4 voices, and the canon) follows Théodore Dubois, *Traité de contrepoint et de fugue*,
+  no longer Salzer & Schachter. **This supersedes every note above that gives Salzer-Schachter priority or describes a tonal
+  rule** (cambiata, double neighbour, skipped passing note, sixth counters, optional opening rest...). The reference for the
+  rules, their classes, what is not implemented and the differences from the old rules is `docs/dubois-rules-sheet.md`
+  (shared rules in `src/rules/tonal/dubois.ts`). The modal setting (Fux) is unchanged.
+- The book (PDF and OCR text in `resources/`) is private and gitignored: never commit it, never copy its wording or examples.
+- Solvers under Dubois: in three and four voices, species 2-5, `generator/solverMultiSpecies.ts` searches the chords and the
+  moving voice TOGETHER (picking the chords first left many layouts, bass cantus firmus above all, without a solution). Its
+  budgets count rule checks, not positions. The tonal chord search reaches two octaves from the cantus firmus (`TONAL_REACH` in
+  `solverMulti.ts`). Measured in C major and A minor: every three- and four-voice layout finds a solvable cantus firmus, usually
+  in under 3 s, the worst about 18 s (four voices, minor). In two voices not every cantus firmus can take every species (the
+  app only offers one that can).
+
+### Next steps to implement Dubois fully (owner's decisions, 2026-12-14; not built yet)
+- Order: (1) the small rules (two chords in a bar never in the first one; the penultimate bar holds one chord); (2) a new canon
+  following Dubois' ladder of imitations, with the cantus firmus form (leader and follower(s), maybe a free voice, over a given
+  cantus firmus) and his freer style (sequences, final 6/4); (3) mixed species in three and four voices; (4) modulation to
+  related keys. Two to four voices only for now. Claude designs steps 2 and 3 (no architect agent).
+- Semibreve canons are to be removed (all of Dubois' imitations are florid). The whole-piece crab canon is replaced by his
+  retrograde bar by bar / phrase by phrase.
+- Mixed species: "Correggi" only if a "Mostra soluzione" would be too slow or costly; the owner would like the solution later.

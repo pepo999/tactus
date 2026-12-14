@@ -4,11 +4,8 @@ import { checkExercise } from '../check';
 import { minims, semibreves } from '../fixtures/fux';
 import type { Rule } from '../types';
 import {
-  consonantSyncopations,
   interruptedSyncopation,
-  perfectsAcrossSuspension,
-  perfectsByLeap,
-  suspensionRun,
+  perfectsOnWeakHalves,
   tonalSpecies4Rhythm,
   tonalSyncopation,
   tonalUnisonInMiddle4,
@@ -35,9 +32,9 @@ describe('tonal species 4: the suspension', () => {
     expect(run(tonalSyncopation, 'G4 C5~ C5 B4 C5:1', 'C4 G4 C4')).toEqual([]);
   });
 
-  it('9-8 and 2-1 above are occasional (a suggestion)', () => {
-    expect(run(tonalSyncopation, 'G4 C5~ C5 B4 C5:1', 'C4 B3 C4')).toEqual(['unusualSuspension:suggestion:9-8']);
-    expect(run(tonalSyncopation, 'F4 D4~ D4 C4 D4:1', 'D4 C4 D4')).toEqual(['unusualSuspension:suggestion:2-1']);
+  it('9-8 above is a good form, 2-1 is not used', () => {
+    expect(run(tonalSyncopation, 'G4 C5~ C5 B4 C5:1', 'C4 B3 C4')).toEqual([]);
+    expect(run(tonalSyncopation, 'F4 D4~ D4 C4 D4:1', 'D4 C4 D4')).toEqual(['syncopation:error:type']);
   });
 
   it('2-3 below is a good form, 4-5 below a suggestion, 7-8 below an error', () => {
@@ -58,39 +55,16 @@ describe('tonal species 4: the suspension', () => {
     expect(run(tonalWeakHalfDissonance, 'C5 G4~ G4 F4 E4:1', 'C4 E4 C4')).toContain('weakBeatDissonance:error:ligature');
   });
 
-  it('the same suspension form more than three bars in a row is a suggestion', () => {
-    expect(run(suspensionRun, 'G4 C5~ C5 B4~ B4 A4~ A4 G4~ G4 F4 E4 D4 C4:1', 'E4 D4 C4 B3 A3 G3 C3')).toEqual(['suspensionRun:suggestion']);
-    expect(run(suspensionRun, 'G4 C5~ C5 B4~ B4 A4~ A4 G4 E4 D4 C4:1', 'E4 D4 C4 B3 G3 C3')).toEqual([]);
-  });
-
-  it('consonant syncopations that dominate are a suggestion', () => {
-    const cp = 'E5 E5~ E5 E5~ E5 E5~ E5 E5~ E5 E5~ E5 E5 C5:1';
-    expect(run(consonantSyncopations, cp, 'C4 E4 G4 E4 C4 E4 C4')).toEqual(['consonantSyncopations:suggestion']);
-    expect(run(consonantSyncopations, 'G4 C5~ C5 B4 C5:1', 'C4 D4 C4')).toEqual([]);
-  });
 });
 
 describe('tonal species 4: perfect intervals and unisons', () => {
-  it('two octaves on weak halves with only a dissonant suspension between are parallel', () => {
-    expect(run(perfectsAcrossSuspension, 'F5 D5~ D5 C5 C5:1', 'D4 C4 C4')).toEqual(['parallelOctaves:error']);
+  it('two octaves on consecutive weak halves are wrong even with a suspension between', () => {
+    expect(run(perfectsOnWeakHalves, 'F5 D5~ D5 C5 C5:1', 'D4 C4 C4')).toEqual(['parallelOctaves:error']);
   });
 
-  it('with a consonant tie between them they are allowed', () => {
-    expect(run(perfectsAcrossSuspension, 'F5 D5~ D5 F5 C5:1', 'D4 F4 C4')).toEqual([]);
-  });
-
-  it('perfect intervals reached by a leap in more than two bars in a row are a suggestion', () => {
-    expect(run(perfectsByLeap, 'G4 E4 C5 E4 G4 E4 C5 E4 C4:1', 'C4 C4 C4 C4 C4')).toEqual(['perfectsByLeap:suggestion']);
-    expect(run(perfectsByLeap, 'G4 E4 C5 E4 A4 E4 C5 E4 C4:1', 'C4 C4 C4 C4 C4')).toEqual([]);
-  });
-
-  it('a unison held by a tie is fine, a struck one on a downbeat is an error', () => {
-    expect(run(tonalUnisonInMiddle4, 'G4 C4~ C4 D4 C5:1', 'E4 C4 C4')).toEqual([]);
+  it('a unison held by a tie on a downbeat is an error too', () => {
+    expect(run(tonalUnisonInMiddle4, 'G4 C4~ C4 D4 C5:1', 'E4 C4 C4')).toEqual(['unisonInMiddle:error']);
     expect(run(tonalUnisonInMiddle4, 'G4 A4 C4 D4 C5:1', 'E4 C4 C4')).toEqual(['unisonInMiddle:error']);
-  });
-
-  it('the unison that resolves a 2-1 suspension on the weak half is not judged here', () => {
-    expect(run(tonalUnisonInMiddle4, 'A4 D4~ D4 C4 C4:1', 'F4 C4 C4')).toEqual([]);
   });
 });
 
@@ -103,7 +77,7 @@ describe('tonal species 4: interrupted syncopation', () => {
     expect(run(interruptedSyncopation, 'G4 C5 B4 C5 C5:1', 'C4 D4 C4')).toEqual(['missedSuspension:suggestion']);
   });
 
-  it('more than a third of the bars without a tie is a suggestion', () => {
+  it('interrupting more than once is a suggestion', () => {
     const found = run(interruptedSyncopation, 'E5 G5 E5 G5 E5 G5 E5 G5 E5 G5 E5 G5 C5:1', 'C4 E4 G4 E4 C4 E4 C4');
     expect(found).toContain('unsyncopatedShare:suggestion');
     expect(found.filter((f) => f.startsWith('interruptedSyncopation')).length).toBe(5);

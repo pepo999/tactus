@@ -4,30 +4,32 @@
  * leader's mistake would be counted twice).
  */
 import { monotonousRhythmFor, limpingCrotchetsFor } from '../species5';
-import { repeatedNote } from '../species1';
-import { noSubsidiaryClimax } from '../tonal/species2';
+import { augmentedOutline, compoundOutline, duboisRepeatedNote, lineRange } from '../tonal/dubois';
 import { eighthMotionFor, valueRunFor } from '../tonal/species5';
-import { fifthLeaps, tonalMultipleClimax3, unbalancedLeap } from '../tonal/species3';
+import { tonalMultipleClimax3 } from '../tonal/species3';
 import {
-  sixthLeaps,
-  tendencyToneLeap,
   tonalConsecutiveLeaps,
   tonalForbiddenLeap,
   tonalLeapNotRecovered,
   tonalLeapsInRow,
   tonalMultipleClimax,
   tonalNonDiatonicLine,
-  tonalRepeatedNote,
 } from '../tonal/species1';
 import type { CanonLevel, Exercise } from '../../core';
 import type { NoteRef, Rule, Violation } from '../types';
 import { eventStarts } from './clock';
 import { canonContext, type CanonContext, type FollowerContext } from './structure';
 
-const COMMON: readonly Rule[] = [tonalForbiddenLeap, tonalNonDiatonicLine, tonalLeapNotRecovered, tonalConsecutiveLeaps, tonalLeapsInRow, sixthLeaps, tendencyToneLeap];
+/** The style of imitation is freer: a major sixth is only a suggestion. */
+const canonForbiddenLeap: Rule = (exercise) =>
+  tonalForbiddenLeap(exercise).map((v) => (v.params.number === 6 && v.params.quality === 'major' ? { ...v, severity: 'suggestion' as const } : v));
+
+const COMMON: readonly Rule[] = [canonForbiddenLeap, tonalNonDiatonicLine, tonalLeapNotRecovered, tonalConsecutiveLeaps, tonalLeapsInRow, duboisRepeatedNote, compoundOutline];
+/** Judged on the whole line only. */
+const WHOLE_LINE: readonly Rule[] = [augmentedOutline, lineRange];
 
 /** The line rules of the level whole (first species lines). */
-export const canonWholeLineRules: readonly Rule[] = [...COMMON, tonalMultipleClimax, tonalRepeatedNote];
+export const canonWholeLineRules: readonly Rule[] = [...COMMON, ...WHOLE_LINE, tonalMultipleClimax];
 
 /** Notes written by the user: the whole leader, and the follower after its canonic part. */
 function userWritten(exercise: Exercise, context: CanonContext): (voiceIndex: number, eventIndex: number) => boolean {
@@ -42,11 +44,8 @@ function floridLineRules(exercise: Exercise, context: CanonContext): readonly Ru
   const written = userWritten(exercise, context);
   return [
     ...COMMON,
+    ...WHOLE_LINE,
     tonalMultipleClimax3,
-    repeatedNote,
-    fifthLeaps,
-    unbalancedLeap,
-    noSubsidiaryClimax,
     eighthMotionFor(written),
     limpingCrotchetsFor(written),
     valueRunFor(() => [context.leaderIndex]),
@@ -112,7 +111,7 @@ export function canonPrefixLines(
   written: (voiceIndex: number, eventIndex: number) => boolean,
   derived: (voiceIndex: number, eventIndex: number) => boolean,
 ): Rule {
-  const rules: readonly Rule[] = level === 'whole' ? [...COMMON, tonalRepeatedNote] : [...COMMON, repeatedNote, eighthMotionFor(written), limpingCrotchetsFor(written)];
+  const rules: readonly Rule[] = level === 'whole' ? COMMON : [...COMMON, eighthMotionFor(written), limpingCrotchetsFor(written)];
   return (exercise) =>
     rules
       .flatMap((rule) => rule(exercise))

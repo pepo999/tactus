@@ -1,15 +1,16 @@
 /**
  * The rules of a canon in three or four voices that look at two voices at a time. Every pair of voices is cut out as a two-voice
  * canon exercise (a "view": the same voices, the higher first) and judged by the same rule functions as a canon in two voices;
- * the findings are mapped back to the real voices. What changes with more voices (sheet K and O of the tonal rule sheet, the
- * same loosening as the tonal species 2-5 in more voices): a perfect fourth between two upper voices is a consonance, a hidden
- * fifth or octave that involves an inner voice is accepted under the three-part exception of S&S and otherwise judged by the
- * level, a unison in the middle is only a suggestion with four voices.
+ * the findings are mapped back to the real voices. What changes with more voices (docs/dubois-rules-sheet.md, the same
+ * loosening as the tonal species 2-5 in more voices): a perfect fourth between two upper voices is a consonance, a hidden fifth
+ * or octave other than between the outer voices is accepted when one of the two moves by step and otherwise is a suggestion,
+ * and with four voices tenor and bass may meet in unison, with reserve.
  */
-import { canonOffsets, directionBetween, intervalBetween, type CanonLevel, type CanonSpec, type Exercise, type Pitch } from '../../core';
+import { canonOffsets, intervalBetween, type CanonLevel, type CanonSpec, type Exercise, type Pitch } from '../../core';
 import { isStep } from '../analysis';
 import { remap, unique } from '../multiSpecies';
-import { crossRelation, tonalVoiceCrossingWith, unisonOctaveExchange, antiparallelPerfects, voiceOverlapWith } from '../tonal/species1';
+import { duboisCrossingOf, tritoneRelationOf } from '../tonal/dubois';
+import { crossRelation, unisonOctaveExchange, antiparallelPerfects, voiceOverlapWith } from '../tonal/species1';
 import { perfectsAcrossSuspension5With, tonalSpecies5PerfectsWith } from '../tonal/species5';
 import { consecutiveImperfect } from '../species1';
 import type { Rule, Violation } from '../types';
@@ -50,6 +51,8 @@ const acrossSuspension = perfectsAcrossSuspension5With(CANON_CLOCK.downbeat);
 
 /** Rules run on every pair of voices. */
 const PAIR_RULES: readonly Rule[] = [canonDissonance, canonWeakDissonance, perfects, acrossSuspension, antiparallelPerfects, unisonOctaveExchange, canonUnisonInMiddle, crossRelation, consecutiveImperfect];
+/** The false tritone relation, between the outer voices only. */
+const outerTritone = (exercise: Exercise): Violation[] => tritoneRelationOf(0, exercise.voices.length - 1)(exercise);
 /** The same without the ones that wait for the next note, for a beginning (the generator). */
 const HARD_RULES: readonly Rule[] = [perfects, acrossSuspension, antiparallelPerfects, unisonOctaveExchange];
 
@@ -70,14 +73,8 @@ function soundingAt(exercise: Exercise, voice: number, time: number): Pitch | un
   return undefined;
 }
 
-/**
- * The three-part exception of S&S for a hidden fifth or octave between an inner voice and an outer voice: the other outer voice moves
- * in contrary motion and, if the top voice is one of the two, it moves by step. The moves are taken at the two moments the pair sounds together.
- */
-function hiddenException(exercise: Exercise, a: number, b: number, v: Violation): boolean {
-  const bass = exercise.voices.length - 1;
-  const outer = a === 0 || a === bass ? a : b;
-  const thirdOuter = outer === 0 ? bass : 0;
+/** One of the two voices of a hidden fifth or octave moves by step between the two moments they sound together. */
+function movesByStep(exercise: Exercise, a: number, b: number, v: Violation): boolean {
   const times = [0, 1].map((k) => {
     const starts = [a, b].map((voice) => {
       const events = v.notes.filter((n) => n.voiceIndex === voice).map((n) => n.eventIndex).sort((x, y) => x - y);
@@ -87,20 +84,11 @@ function hiddenException(exercise: Exercise, a: number, b: number, v: Violation)
   });
   const [t0, t1] = times;
   if (t0 === undefined || t1 === undefined) return false;
-  const move = (voice: number) => {
+  return [a, b].some((voice) => {
     const from = soundingAt(exercise, voice, t0);
     const to = soundingAt(exercise, voice, t1);
-    return from && to ? { from, to } : undefined;
-  };
-  const mover = move(outer);
-  const against = move(thirdOuter);
-  if (!mover || !against) return false;
-  const direction = directionBetween(mover.from, mover.to);
-  const otherDirection = directionBetween(against.from, against.to);
-  const contrary = direction !== 'unison' && otherDirection !== 'unison' && direction !== otherDirection;
-  const top = move(0);
-  const topInPair = a === 0 || b === 0;
-  return contrary && (!topInPair || (top !== undefined && isStep(intervalBetween(top.from, top.to))));
+    return from !== undefined && to !== undefined && isStep(intervalBetween(from, to));
+  });
 }
 
 /** What more voices change in a finding of the pair (`a`, `b`), or `undefined` when the finding does not apply. */
@@ -110,14 +98,10 @@ function loosen(exercise: Exercise, a: number, b: number, v: Violation): Violati
   const touchesBass = b === bass;
   if (!touchesBass && DISSONANCE_IDS.includes(v.ruleId) && isPerfectFourth(v)) return undefined;
   if (HIDDEN.includes(v.ruleId) && v.severity === 'error') {
-    const outerPair = a === 0 && b === bass;
-    if (outerPair) return v;
-    const innerOuter = a === 0 || b === bass;
-    if (innerOuter && hiddenException(exercise, a, b, v)) return undefined;
-    const wholeThree = voices === 3 && exercise.canon?.level === 'whole';
-    return innerOuter && wholeThree ? v : { ...v, severity: 'suggestion', params: { ...v.params, inner: 1 } };
+    if (a === 0 && b === bass) return v;
+    return movesByStep(exercise, a, b, v) ? undefined : { ...v, severity: 'suggestion', params: { ...v.params, inner: 1 } };
   }
-  if (v.ruleId === 'unisonInMiddle' && v.severity === 'error' && voices === 4) return { ...v, severity: 'suggestion' };
+  if (v.ruleId === 'unisonInMiddle' && v.severity === 'error' && voices === 4 && a === 2) return { ...v, severity: 'suggestion' };
   return v;
 }
 
@@ -137,11 +121,11 @@ function runPairs(exercise: Exercise, rules: readonly Rule[]): Violation[] {
 }
 
 /** Every pair rule on every pair of voices. */
-export const canonPairs: Rule = (exercise) => runPairs(exercise, PAIR_RULES);
+export const canonPairs: Rule = (exercise) => [...runPairs(exercise, PAIR_RULES), ...outerTritone(exercise)];
 /** The pair rules whose findings on a beginning never disappear (for the generator). */
-export const canonPairsHard: Rule = (exercise) => runPairs(exercise, HARD_RULES);
+export const canonPairsHard: Rule = (exercise) => [...runPairs(exercise, HARD_RULES), ...outerTritone(exercise)];
 
-/** Crossing is a suggestion per crossed stretch, only a remark between two voices a unison or a second apart (a round, where it cannot be avoided). */
+/** Crossing: an error in the first and last bar, tolerated inside, only a remark between two voices a unison or a second apart (a round, where it cannot be avoided). */
 export const canonMultiCrossing: Rule = (exercise) => {
   const spec = exercise.canon;
   if (!spec) return [];
@@ -150,8 +134,8 @@ export const canonMultiCrossing: Rule = (exercise) => {
   for (let a = 0; a + 1 < exercise.voices.length; a++) {
     for (let b = a + 1; b < exercise.voices.length; b++) {
       const gap = Math.abs((offsets[a] as number) - (offsets[b] as number));
-      const view = pairView(exercise, a, b);
-      found.push(...remap(tonalVoiceCrossingWith(gap <= 1 ? 'remark' : 'suggestion', { perStretch: true })(view), [a, b]));
+      const crossed = remap(duboisCrossingOf(0, 1)(pairView(exercise, a, b)), [a, b]);
+      found.push(...crossed.map((v) => (gap <= 1 && v.severity === 'suggestion' ? { ...v, severity: 'remark' as const } : v)));
     }
   }
   return unique(found);

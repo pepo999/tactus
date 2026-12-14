@@ -39,10 +39,10 @@ describe('tonal first species, three and four voices: the solver', () => {
     expect(solution!.exercise.voices).toHaveLength(voices);
   }, 40_000);
 
-  it('hasMultiSolution agrees with the solver and says no where there is none (four voices, cantus firmus in the bass, high register)', () => {
+  it('hasMultiSolution agrees with the solver (also four voices with a high cantus firmus moved down to the bass)', () => {
     const cantus = generateCantusFirmus({ tonality: C_MAJOR, length: 9, seed: 10, style: 'tonal' });
-    expect(hasMultiSolution({ cantus, voices: 4, cantusVoice: 3, style: 'tonal' })).toBe(false);
-    expect(solveMulti({ cantus, voices: 4, cantusVoice: 3, style: 'tonal' })).toBeUndefined();
+    expect(hasMultiSolution({ cantus, voices: 4, cantusVoice: 3, style: 'tonal' })).toBe(true);
+    expect(solveMulti({ cantus, voices: 4, cantusVoice: 3, style: 'tonal' })).toBeDefined();
     const good = generateCantusFirmus({ tonality: C_MAJOR, length: 9, seed: 7, style: 'tonal' });
     expect(hasMultiSolution({ cantus: good, voices: 3, cantusVoice: 0, style: 'tonal' })).toBe(true);
   }, 60_000);

@@ -1,24 +1,33 @@
 /**
- * Fifth (florid) species, two voices, tonal setting (Salzer & Schachter with the owner's decisions:
- * docs/tonal-species-rules-sheet.md section J). Every note value follows the rules of its species (minims as in
- * second, crotchets as in third, ties as in fourth); quavers are new. The opening, cadence, melodic, crossing and
- * minor rules are those of the tonal species 1-4; what is specific here is the dissonance by note value, the
- * suspension with its decorated resolution, the quavers, the perfect intervals by distance and the rhythm.
- * Time is counted in eighths of a bar: minim 4, crotchet 2, quaver 1.
+ * Fifth (florid) species, two voices, tonal setting (Dubois: docs/dubois-rules-sheet.md). Every note value follows the
+ * rules of its species (minims as in second, crotchets as in third, ties as in fourth); quavers are new. What is specific
+ * here is the dissonance by note value, the suspension, the quavers and the rhythm. Time is counted in eighths of a bar.
  */
-import { comparePitch, directionBetween, intervalBetween, simpleNumber, type Exercise, type Pitch } from '../../core';
+import { directionBetween, intervalBetween, simpleNumber, type Exercise, type Pitch } from '../../core';
 import { counterpointIndices, isConsonance, isStep, perfectKind, type HarmonicPoint } from '../analysis';
 import { intervalParams, runs, violation } from '../helpers';
 import { counterpointSide, isDownbeat, points, refs } from '../species2';
-import { closingInterval, repeatedNote, voiceSpacing } from '../species1';
-import { monotonousRhythm, timing, tonalSpecies5Rhythm } from '../species5';
+import { closingInterval, voiceSpacing } from '../species1';
+import { limpingCrotchets, monotonousRhythmFor, timing, tonalSpecies5Rhythm } from '../species5';
 import type { NoteRef, Rule, RuleId, Violation } from '../types';
+import {
+  duboisCrossing,
+  duboisLinePrefix,
+  duboisLineRules,
+  duboisRepeatedNote,
+  floridOpeningRest,
+  minorSecondClash,
+  noFinalSuspension,
+  separatedPerfects,
+  thirdAcrossBar,
+  tritoneRelation,
+  unisonByClash,
+  unisonNeighbour,
+} from './dubois';
 import {
   antiparallelPerfects,
   crossRelation,
   perfectInMiddleOn,
-  simultaneousLeaps,
-  tendencyToneLeap,
   tonalCadence,
   tonalConsecutiveLeaps,
   tonalForbiddenLeap,
@@ -26,22 +35,14 @@ import {
   tonalLeapsInRow,
   tonalNonDiatonicLine,
   tonalOpening,
-  tonalVoiceCrossing,
+  tonalPerfectMotion,
   unisonOctaveExchange,
   voiceOverlap,
 } from './species1';
-import { noSubsidiaryClimax, ottavaBattuta, quintaBattuta, sameDownbeatInterval } from './species2';
-import {
-  fifthLeaps,
-  motionOf,
-  perfectDownbeatRun,
-  reachedByLeap,
-  tonalMultipleClimax3,
-  unbalancedLeap,
-} from './species3';
-import { suspensionRun } from './species4';
+import { sameDownbeatInterval } from './species2';
+import { motionOf, reachedByLeap, tonalMultipleClimax3 } from './species3';
 
-/** More than this many bars in a row of the same prevailing note value (minims, or crotchets) is a suggestion (S&S: two and a half measures). */
+/** More than this many bars in a row of the same prevailing note value or the same figure is a suggestion. */
 export const MAX_SAME_VALUE_BARS = 2;
 
 export { tonalSpecies5Rhythm };
@@ -63,13 +64,9 @@ function stepDown(from: Pitch, to: Pitch): boolean {
 // ---------------------------------------------------------------- dissonance on the downbeat: the suspension
 
 /**
- * A dissonant downbeat must be the tied note of a suspension: prepared (the tied note was consonant, see `weakDissonance`),
- * a second, fourth or seventh (with compounds), resolved by a step down to a consonance on the second half of the bar.
- * The note may be shortened to a crotchet; the resolution may be decorated: a consonant crotchet may stand between the
- * suspension and its resolution (upper neighbour of the suspension, anticipation or lower neighbour of the resolution, a
- * leap down to a consonance), and the resolution may be followed by quavers or crotchets. The resolution on the second
- * crotchet is a suggestion. The forms are those of tonal fourth species (7-6 and 4-3 above, 2-3 and 9-10 below are the
- * good ones; 9-8, 2-1 above and 4-5 below are occasional; 7-8 below is an error).
+ * A dissonant downbeat must be the tied note of a suspension: prepared by a minim (a consonant one, see `weakDissonance`),
+ * resolved by a step down to a consonance on the second half of the bar. The dissonant note may be shortened to a crotchet
+ * followed by one consonant crotchet (a decorated resolution). The forms are those of tonal fourth species.
  */
 export const tonalSuspension5: Rule = (exercise) => {
   const side = counterpointSide(exercise);
@@ -87,6 +84,7 @@ export const tonalSuspension5: Rule = (exercise) => {
       return [violation('dissonance', 'error', refs(point), { beat: 'strong', reason: 'notTied', species: 5, ...params })];
     }
     const simple = simpleNumber(point.interval);
+    if ((timed[i - 1]?.units ?? 0) < 4) return [violation('shortPreparation', 'error', refs(point))];
     if (simple !== 2 && simple !== 4 && simple !== 7) return [violation('syncopation', 'error', refs(point), { reason: 'type', ...params })];
 
     const where: NoteRef[] = [ref, ...[i + 1, i + 2].filter((n) => events[n] !== undefined).map((eventIndex) => ({ voiceIndex, eventIndex }))];
@@ -111,11 +109,10 @@ export const tonalSuspension5: Rule = (exercise) => {
       if (!decorated) return [violation('syncopation', 'error', [...refs(point), ...where.slice(1)], { reason: 'resolution', ...params })];
     }
     if (side === 'lower' && simple === 7) return [violation('syncopation', 'error', refs(point), { reason: 'seventhBelow', ...params })];
+    if (side === 'upper' && point.interval.number === 2) return [violation('syncopation', 'error', refs(point), { reason: 'type', ...params })];
     const found: Violation[] = [];
-    const compound = point.interval.number > 8;
-    if (side === 'upper' && simple === 2) found.push(violation('unusualSuspension', 'suggestion', refs(point), { form: compound ? '9-8' : '2-1' }));
     if (side === 'lower' && simple === 4) found.push(violation('unusualSuspension', 'suggestion', refs(point), { form: '4-5' }));
-    if (lateResolution) found.push(violation('lateResolution', 'suggestion', refs(point)));
+    if (lateResolution) found.push(violation('lateResolution', 'error', refs(point)));
     return found;
   });
 };
@@ -123,12 +120,9 @@ export const tonalSuspension5: Rule = (exercise) => {
 // ---------------------------------------------------------------- dissonance off the downbeat
 
 /**
- * A dissonance that is not on the downbeat, by the value of the note:
- * - a tied note prepares a suspension and is consonant;
- * - a minim (second half of the bar) is only a passing note, between two consonances;
- * - a crotchet as in third species: passing note, neighbour note (second or fourth crotchet; on the third a suggestion),
- *   double neighbour, cambiata (second or fourth crotchet), skipped passing note (a remark);
- * - a quaver (of a pair) is reached and left by step, either direction, between two consonances.
+ * A dissonance that is not on the downbeat: a passing note (step, same direction) or, shorter than a minim, a neighbour
+ * note (step away and back), between two consonances. A tied note prepares a suspension and is consonant. A quaver of a
+ * pair is reached and left by step, in either direction.
  */
 export interface WeakDissonanceTarget {
   /** The voice whose note is judged, and its side of the harmonic points. */
@@ -152,8 +146,7 @@ export const weakDissonanceFor = (target: (exercise: Exercise) => WeakDissonance
     const here = timed[i];
     if (!here) return [];
     const at = (offset: number): Pitch | undefined => pitchAt(exercise, voiceIndex, i + offset);
-    const waiting = at(2) === undefined && at(1) !== undefined;
-    const where: NoteRef[] = waiting ? [...refs(point), { voiceIndex, eventIndex: i + 1 }] : refs(point);
+    const where: NoteRef[] = refs(point);
     const params = { tonal: 1, species: 5, beat: here.offset / 2 + 1, ...intervalParams(point.interval) };
     const fail = (reason: string): Violation[] => [violation('weakBeatDissonance', 'error', where, { reason, ...params })];
     if (note.tiedToNext) return fail('ligature');
@@ -161,16 +154,15 @@ export const weakDissonanceFor = (target: (exercise: Exercise) => WeakDissonance
     const before = at(-1);
     const after = at(1);
     if (!before || !after) return fail('leap');
-    const here2 = note.pitch;
     const framed = (() => {
       const earlier = all[k - 1];
       const later = all[k + 1];
       return earlier !== undefined && later !== undefined && isConsonance(earlier.interval) && isConsonance(later.interval);
     })();
-    const toStep = intervalBetween(before, here2).number === 2;
-    const fromStep = intervalBetween(here2, after).number === 2;
-    const came = directionBetween(before, here2);
-    const went = directionBetween(here2, after);
+    const toStep = intervalBetween(before, note.pitch).number === 2;
+    const fromStep = intervalBetween(note.pitch, after).number === 2;
+    const came = directionBetween(before, note.pitch);
+    const went = directionBetween(note.pitch, after);
 
     if (here.units === 1) {
       if (!toStep || !fromStep) return fail('leap');
@@ -182,25 +174,8 @@ export const weakDissonanceFor = (target: (exercise: Exercise) => WeakDissonance
       return framed ? [] : fail('thirdBeat');
     }
     // crotchets, as in third species
-    const q = here.offset / 2; // 1, 2 or 3: the crotchet of the bar, counted from 0
-    if (q === 1) {
-      const end = at(2);
-      if (end && comparePitch(end, before) === 0 && toStep && intervalBetween(before, after).number === 2 && came !== directionBetween(before, after)) return [];
-    }
-    if (q === 2) {
-      const start = at(-2);
-      if (start && comparePitch(start, after) === 0 && intervalBetween(start, before).number === 2 && intervalBetween(start, here2).number === 2 && directionBetween(start, before) !== directionBetween(start, here2)) return [];
-    }
-    if (!framed) return fail('adjacent');
-    if (toStep && fromStep && came === went) return [];
-    if (toStep && fromStep) return q === 2 ? [violation('neighborOnThirdBeat', 'suggestion', refs(point))] : [];
-    if (toStep && came === went && intervalBetween(here2, after).number === 3 && (q === 1 || q === 3)) {
-      const then = at(2);
-      const next = all[k + 2];
-      if (then && next && intervalBetween(after, then).number === 2 && directionBetween(after, then) !== went && isConsonance(next.interval)) return [];
-    }
-    if (intervalBetween(before, here2).number === 3 && fromStep && came === went) return [violation('skippedPassingTone', 'remark', refs(point))];
-    return fail('leap');
+    if (!toStep || !fromStep) return fail('leap');
+    return framed ? [] : fail('adjacent');
   });
 };
 
@@ -213,8 +188,8 @@ export const tonalWeakDissonance5: Rule = weakDissonanceFor((exercise) => ({
 // ---------------------------------------------------------------- the quavers
 
 /**
- * Quavers come in pairs: the second is reached by step from the first, and the note after the pair by step from the
- * second (an error otherwise: no leap from a quaver). A leap into the first of the pair is only a suggestion.
+ * Quavers come in conjunct pairs (the second reached by step from the first; a leap may lead into the first). Leaving the
+ * pair by a leap is a suggestion.
  */
 export const eighthMotionFor =
   (select: (voiceIndex: number, eventIndex: number) => boolean = () => true): Rule =>
@@ -229,11 +204,9 @@ export const eighthMotionFor =
       const next = pitchAt(exercise, voiceIndex, i + 1);
       if (!pitch) return;
       if (here.offset % 2 === 0) {
-        const before = pitchAt(exercise, voiceIndex, i - 1);
-        if (before && intervalBetween(before, pitch).number >= 3) found.push(violation('eighthLeapIn', 'suggestion', place(i - 1, i)));
         if (next && intervalBetween(pitch, next).number !== 2) found.push(violation('eighthStep', 'error', place(i, i + 1), { reason: 'pair' }));
       } else if (next && intervalBetween(pitch, next).number !== 2) {
-        found.push(violation('eighthStep', 'error', place(i, i + 1), { reason: 'leave' }));
+        found.push(violation('eighthStep', 'suggestion', place(i, i + 1), { reason: 'leave' }));
       }
     });
     return found;
@@ -317,31 +290,12 @@ export const perfectsAcrossSuspension5With = (downbeat: PairClock['downbeat']): 
 
 export const perfectsAcrossSuspension5: Rule = perfectsAcrossSuspension5With(isDownbeat);
 
-/**
- * A unison in the middle. On a downbeat it is allowed only when the counterpoint holds it (a tied note met by the cantus
- * firmus), an error otherwise. Off the downbeat it is the resolution of a 2-1 suspension (judged with the suspension), or a
- * remark when the line goes on by step, an error otherwise.
- */
-export const tonalUnisonInMiddle5: Rule = (exercise) => {
-  const side = counterpointSide(exercise);
-  return points(exercise)
+/** A unison in the middle: never on a first beat; elsewhere it is tolerated (a remark). */
+export const tonalUnisonInMiddle5: Rule = (exercise) =>
+  points(exercise)
     .slice(1, -1)
     .filter((p) => p.interval.number === 1)
-    .flatMap((p): Violation[] => {
-      const { ref, note } = p[side];
-      const events = exercise.voices[ref.voiceIndex]?.events ?? [];
-      const previous = events[ref.eventIndex - 1];
-      const before = events[ref.eventIndex - 2];
-      const next = events[ref.eventIndex + 1];
-      const tiedIn = previous?.kind === 'note' && previous.tiedToNext;
-      if (isDownbeat(exercise, p)) return tiedIn ? [] : [violation('unisonInMiddle', 'error', refs(p))];
-      if (before?.kind === 'note' && before.tiedToNext && previous?.kind === 'note' && intervalBetween(previous.pitch, note.pitch).number === 2) return [];
-      if (next?.kind !== 'note') return [];
-      return isStep(intervalBetween(note.pitch, next.pitch))
-        ? [violation('weakBeatUnison', 'remark', refs(p))]
-        : [violation('unisonInMiddle', 'error', refs(p), { weak: 1 })];
-    });
-};
+    .map((p) => (isDownbeat(exercise, p) ? violation('unisonInMiddle', 'error', refs(p)) : violation('weakBeatUnison', 'remark', refs(p), { tonal: 1 })));
 
 // ---------------------------------------------------------------- rhythm of the line
 
@@ -372,6 +326,9 @@ export const valueRun: Rule = valueRunFor();
 
 // ---------------------------------------------------------------- the rule sets
 
+/** The same bar figure for more than two bars. */
+export const floridMonotony: Rule = monotonousRhythmFor(counterpointIndices, MAX_SAME_VALUE_BARS);
+
 /** All tonal species 5 rules (two voices), errors first. */
 export const tonalSpecies5Rules: readonly Rule[] = [
   tonalSuspension5,
@@ -380,35 +337,36 @@ export const tonalSpecies5Rules: readonly Rule[] = [
   tonalOpening,
   closingInterval,
   tonalCadence,
-  tonalSpecies5Perfects,
+  tonalPerfectMotion,
+  separatedPerfects,
   perfectsAcrossSuspension5,
   antiparallelPerfects,
   unisonOctaveExchange,
   tonalUnisonInMiddle5,
-  tonalVoiceCrossing,
-  voiceOverlap,
+  unisonNeighbour,
+  duboisCrossing,
+  tritoneRelation,
   tonalForbiddenLeap,
-  tonalMultipleClimax3,
   tonalNonDiatonicLine,
-  repeatedNote,
+  duboisRepeatedNote,
+  voiceOverlap,
+  floridOpeningRest,
+  minorSecondClash,
+  unisonByClash,
+  thirdAcrossBar,
+  noFinalSuspension,
+  limpingCrotchets,
+  tonalMultipleClimax3,
   sameDownbeatInterval,
-  perfectDownbeatRun,
-  ottavaBattuta,
-  quintaBattuta,
-  suspensionRun,
-  simultaneousLeaps,
   perfectInMiddleOn(isDownbeat),
   tonalLeapNotRecovered,
   tonalConsecutiveLeaps,
   tonalLeapsInRow,
-  fifthLeaps,
-  unbalancedLeap,
-  tendencyToneLeap,
   crossRelation,
-  noSubsidiaryClimax,
   valueRun,
-  monotonousRhythm,
+  floridMonotony,
   voiceSpacing,
+  ...duboisLineRules,
 ];
 
 /**
@@ -421,27 +379,27 @@ export const tonalSpecies5Prefix: readonly Rule[] = [
   tonalWeakDissonance5,
   eighthMotion,
   tonalOpening,
-  tonalSpecies5Perfects,
+  tonalPerfectMotion,
+  separatedPerfects,
   perfectsAcrossSuspension5,
   antiparallelPerfects,
   unisonOctaveExchange,
   tonalUnisonInMiddle5,
-  tonalVoiceCrossing,
-  voiceOverlap,
+  unisonNeighbour,
+  duboisCrossing,
+  tritoneRelation,
   tonalForbiddenLeap,
   tonalNonDiatonicLine,
-  repeatedNote,
+  duboisRepeatedNote,
+  voiceOverlap,
+  minorSecondClash,
+  unisonByClash,
+  thirdAcrossBar,
   sameDownbeatInterval,
-  perfectDownbeatRun,
-  ottavaBattuta,
-  suspensionRun,
-  simultaneousLeaps,
   tonalLeapNotRecovered,
   tonalConsecutiveLeaps,
   tonalLeapsInRow,
-  fifthLeaps,
-  unbalancedLeap,
-  tendencyToneLeap,
   crossRelation,
   voiceSpacing,
+  ...duboisLinePrefix,
 ];

@@ -13,12 +13,11 @@ import {
   antiparallelPerfects,
   crossRelation,
   perfectInMiddleOn,
-  simultaneousLeaps,
   tonalCadenceWith,
-  tonalVoiceCrossingWith,
   unisonOctaveExchange,
   voiceOverlapWith,
 } from '../tonal/species1';
+import { duboisCrossing, tritoneRelation } from '../tonal/dubois';
 import { perfectsAcrossSuspension5With, tonalSpecies5PerfectsWith } from '../tonal/species5';
 import type { Violation } from '../types';
 import { CANON_CLOCK, lowerStruck, upperStruck } from './clock';
@@ -49,10 +48,14 @@ const nameOf = (p: Pitch): string => `${LETTERS[p.step] ?? '?'}${SIGNS[p.alter] 
 export const canonAlteration: Rule = (exercise) =>
   (canonContext(exercise)?.followers ?? []).flatMap((f) => f.alterations).map((a) => violation('canonAlteration', 'remark', [a.follower, a.leader], { from: nameOf(a.actual), to: nameOf(a.derived) }));
 
-/** Crossing is a suggestion (one finding per crossed stretch), only a remark in a canon at the unison or the second, where it cannot be avoided. */
+/**
+ * Crossing as everywhere in the tonal setting (an error in the first and last bar, tolerated inside), but only a remark inside
+ * a canon at the unison or the second, where it cannot be avoided.
+ */
 export const canonCrossing: Rule = (exercise) => {
   const interval = exercise.canon && !exercise.canon.inversion ? Math.abs(exercise.canon.interval) : undefined;
-  return tonalVoiceCrossingWith(interval !== undefined && interval <= 1 ? 'remark' : 'suggestion', { perStretch: true })(exercise);
+  const found = duboisCrossing(exercise);
+  return interval !== undefined && interval <= 1 ? found.map((v) => (v.severity === 'suggestion' ? { ...v, severity: 'remark' as const } : v)) : found;
 };
 
 const perfects = tonalSpecies5PerfectsWith(CANON_CLOCK);
@@ -68,13 +71,13 @@ export const canonRules: readonly Rule[] = [
   acrossSuspension,
   antiparallelPerfects,
   unisonOctaveExchange,
+  tritoneRelation,
   canonUnisonInMiddle,
   closingInterval,
   cadence,
   canonLines,
   canonCrossing,
   voiceOverlapWith('suggestion'),
-  simultaneousLeaps,
   crossRelation,
   perfectInMiddleOn(CANON_CLOCK.downbeat),
   consecutiveImperfect,
@@ -86,12 +89,12 @@ export const canonRules: readonly Rule[] = [
  * Rules whose findings on a beginning never disappear by adding notes, for the generator. Not here: the cadence, the closing
  * interval, the high point, the shares, and the dissonance rules that wait for the notes after the last one.
  */
-export const canonPrefix: readonly Rule[] = [canonLeaderStart, perfects, acrossSuspension, antiparallelPerfects, unisonOctaveExchange, canonLines];
+export const canonPrefix: readonly Rule[] = [canonLeaderStart, perfects, acrossSuspension, antiparallelPerfects, unisonOctaveExchange, tritoneRelation, canonLines];
 
 /** The rules of a beginning the generator adds to `canonPrefix`: the pair rules that wait for the next note (checked up to the last two notes) and the suggestions that only grow. */
 export const canonPendingRules: readonly Rule[] = [canonDissonance, canonWeakDissonance, canonUnisonInMiddle];
-export const canonPrefixHard: readonly Rule[] = [perfects, acrossSuspension, antiparallelPerfects, unisonOctaveExchange];
-export const canonPrefixSoft: readonly Rule[] = [canonCrossing, voiceOverlapWith('suggestion'), simultaneousLeaps, crossRelation, consecutiveImperfect, voiceSpacing];
+export const canonPrefixHard: readonly Rule[] = [perfects, acrossSuspension, antiparallelPerfects, unisonOctaveExchange, tritoneRelation];
+export const canonPrefixSoft: readonly Rule[] = [canonCrossing, voiceOverlapWith('suggestion'), crossRelation, consecutiveImperfect, voiceSpacing];
 
 export const canonRuleBook: RuleBook = { structure: canonStructure, rules: canonRules, prefix: canonPrefix };
 

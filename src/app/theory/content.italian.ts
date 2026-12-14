@@ -610,38 +610,41 @@ export const THEORY_HARMONY_ORNAMENTS_IT: SpeciesTheory = {
 export const THEORY_TONAL_MULTI_IT: SpeciesTheory = {
   title: 'Contrappunto tonale · 1ª specie a tre e quattro voci',
   summary:
-    'Nota contro nota in tutte le voci, in una tonalità maggiore o minore. Una voce canta il canto fermo (qualsiasi voce); ogni accordo è una triade consonante. Valgono le regole delle due voci per ogni coppia di voci, più quelle degli accordi.',
+    'Nota contro nota in tutte le voci, in una tonalità maggiore o minore. Una voce canta il canto fermo (qualsiasi voce); ogni accordo è consonante. Il riferimento è il Trattato di contrappunto e fuga di Théodore Dubois.',
   sections: [
     {
       heading: 'Accordi',
       items: [
         'Ogni voce è consonante con il basso (la quarta sul basso è una dissonanza). Tra due voci superiori: consonanza, quarta giusta (accordo di sesta) oppure tritono, ma solo nell’accordo diminuito di sesta. Seconde e settime tra le voci superiori sono errori.',
-        'Niente secondo rivolto (6/4) né triade diminuita o eccedente in stato fondamentale.',
-        'La sensibile non si raddoppia mai; una nota triplicata solo nel primo e nell’ultimo accordo. Meglio raddoppiare il basso (suggerimento per la quinta raddoppiata); più di due accordi incompleti di seguito sono un suggerimento.',
+        'La sensibile si può raddoppiare. Una nota triplicata nel mezzo e la quinta raddoppiata sono suggerimenti. Un accordo può anche essere incompleto.',
+        'Due voci che ripetono la nota insieme, e più di due accordi di seguito in cui due voci superiori vanno insieme in terze o seste col basso, sono suggerimenti.',
       ],
     },
     {
       heading: 'Inizio, fine e cadenza',
       items: [
-        'Si comincia sull’accordo di tonica con la tonica al basso; si raddoppia solo la tonica, e la voce acuta può partire dalla terza.',
-        'L’ultimo accordo è di tonica con la tonica al basso: le voci estreme all’ottava o all’unisono, la terza può mancare.',
-        'Cadenza: la penultima battuta è un accordo completo di dominante (stato fondamentale o primo rivolto) o l’accordo di sensibile in primo rivolto. La sensibile sale alla tonica per grado congiunto; il secondo grado delle voci estreme scende alla tonica. La dominante in stato fondamentale (il basso salta alla tonica) è un’osservazione.',
+        'Si comincia sull’accordo di tonica con la tonica al basso; le altre voci stanno all’unisono, terza, quinta o ottava sul basso.',
+        'L’ultimo accordo è di tonica, con la tonica al basso e solo note dell’accordo.',
+        'Cadenza: la penultima battuta è un accordo completo di dominante (stato fondamentale o primo rivolto) o l’accordo di sensibile in primo rivolto. La sensibile che non sale alla tonica, o il secondo grado di una voce estrema che non scende, sono suggerimenti. La dominante in stato fondamentale (il basso salta alla tonica) è un’osservazione.',
       ],
     },
     {
       heading: 'Moto tra le voci',
       items: [
-        'Errori: quinte e ottave parallele o “antiparallele” tra due voci qualsiasi; quinte e ottave nascoste tra le voci estreme (tranne nella cadenza finale); incrocio e sovrapposizione di voci vicine.',
-        'Una quinta o un’ottava nascosta tra una voce interna e una estrema si accetta se l’altra voce estrema va in moto contrario (e, se c’è la voce più acuta, questa procede per grado); altrimenti è un errore a tre voci e un suggerimento a quattro.',
-        'L’unisono nel mezzo è un errore a tre voci e un suggerimento a quattro.',
-        'Le voci estreme distano almeno una quinta nel mezzo e mai più di due ottave.',
+        'Errori: quinte e ottave parallele o per moto contrario tra due voci qualsiasi; quinte e ottave nascoste tra le voci estreme.',
+        'Tra le altre voci una quinta o un’ottava nascosta è ammessa se una delle due si muove per grado, altrimenti è un suggerimento.',
+        'L’unisono nel mezzo è un errore (a quattro voci tra tenore e basso è solo un suggerimento).',
+        'Voci vicine che si incrociano: errore nella prima e nell’ultima battuta; altrove è un’osservazione, un suggerimento se l’incrocio dura più di una battuta. La sovrapposizione è un suggerimento.',
+        'Errore: il tritono falso tra le voci estreme (il basso scende dal 5° al 4° grado mentre la sensibile sopra non sale alla tonica, o, in maggiore, dal 4° al 3° con la sensibile sopra).',
+        'Le voci estreme non stanno a più di due ottave e le voci superiori vicine non a più di un’ottava (suggerimenti).',
       ],
     },
     {
       heading: 'Melodia di ogni voce',
       items: [
-        'Come a due voci: nessun salto aumentato o diminuito, di settima o oltre l’ottava; note estranee alla tonalità; in minore la sesta e la settima alzate salgono.',
-        'Suggerimenti: note ripetute, salti di sesta o più in eccesso, un salto non seguito da un cambio di direzione, salti consecutivi, un punto alto ripetuto, voci superiori contigue a più di un’ottava, troppe terze o seste parallele, troppe consonanze perfette tra le voci estreme, falso incrocio.',
+        'Ammessi solo seconde, terze, quarta e quinta giuste, sesta minore e ottava: ogni altro salto (anche la sesta maggiore) è un errore. Note estranee alla tonalità: errore; in minore la sesta e la settima alzate salgono.',
+        'Una nota si può sentire due volte di seguito, non tre.',
+        'Suggerimenti: un salto di quarta o più non seguito da un cambio di direzione, salti consecutivi, un punto alto ripetuto, lo stesso piccolo disegno ripetuto, un tratto oltre l’undicesima, una quarta o quinta aumentata percorsa in una direzione, troppe terze o seste parallele, troppe consonanze perfette tra le voci estreme, falsa relazione cromatica.',
       ],
     },
     {
@@ -651,54 +654,46 @@ export const THEORY_TONAL_MULTI_IT: SpeciesTheory = {
   ],
 };
 
+/** The chords, motion and melody that species 2 to 5 share in three and four voices. */
+const MULTI_CHORDS_IT = 'Gli accordi seguono le regole della prima specie: consonanti sul basso, la sensibile si può raddoppiare, una nota triplicata o la quinta raddoppiata sono suggerimenti.';
+const MULTI_MOTION_IT = [
+  'Errori: quinte e ottave parallele o per moto contrario tra la voce della specie e un’altra; quinte e ottave nascoste tra le voci estreme. Con una voce interna una quinta o un’ottava nascosta è ammessa se una delle due voci si muove per grado, altrimenti è un suggerimento.',
+  'Le voci vicine non si incrociano nella prima e nell’ultima battuta (errore); altrove l’incrocio è un’osservazione, un suggerimento se dura più di una battuta.',
+];
+const MULTI_LINE_IT = 'La melodia segue le regole delle due voci: salti ammessi solo fino alla quinta, sesta minore e ottava; niente note ribattute in minime e semiminime; suggerimenti per salti non recuperati, salti consecutivi, punto alto ripetuto, disegni ripetuti e ambito oltre l’undicesima.';
+const MULTI_SCORE_IT = { heading: 'Punteggio', items: ['La proporzione di terze e seste e quella di moto contrario si contano tra le voci estreme.'] };
+
 /** Tonal second species in three and four voices (the rules are in `rules/tonal/multiSpecies.ts`). */
 export const THEORY_TONAL_MULTI_SPECIES2_IT: SpeciesTheory = {
   title: 'Contrappunto tonale · 2ª specie a tre e quattro voci',
   summary:
-    'Una voce (a scelta, mai il canto fermo) procede in minime, due per ogni battuta del canto fermo; le altre voci sono in semibrevi, in prima specie. Il canto fermo può stare in qualsiasi voce. Valgono le regole della seconda specie tra la voce in minime e ciascuna delle altre, più quelle degli accordi.',
+    'Una voce (a scelta, mai il canto fermo) procede in minime, due per ogni battuta del canto fermo; le altre voci sono in semibrevi. Valgono le regole della seconda specie tra la voce in minime e ciascuna delle altre, più quelle degli accordi.',
   sections: [
     {
-      heading: 'Accordi',
+      heading: 'Inizio, accordi e cadenza',
       items: [
-        'La nota con cui la voce in minime entra nell’accordo di ogni battuta (il primo tempo; nella penultima battuta la seconda minima, che fa la cadenza; dopo una pausa iniziale la seconda minima) forma con le altre voci un accordo consonante: valgono le regole degli accordi della prima specie (triadi complete o quasi, sensibile mai raddoppiata, distanze tra le voci).',
-        'Se il primo tempo suona un accordo incompleto, la seconda minima può completarlo, ma deve avere una funzione melodica chiara.',
-      ],
-    },
-    {
-      heading: 'Inizio, fine e cadenza',
-      items: [
-        'Si comincia sull’accordo di tonica con la tonica al basso; la voce in minime può cominciare con una pausa di minima.',
-        'Dopo una pausa la prima sonorità ha solo le altre voci e deve essere stabile: unisono, ottava, quinta o terza/decima sulla voce più grave che suona. Una sesta o una quarta sulla voce più grave non è abbastanza stabile (errore).',
-        'Cadenza: la sensibile sta nella voce in minime (sulla seconda minima) o in una voce in semibrevi, sempre in un accordo completo e consonante; quindi la sensibile non può essere una nota di passaggio nella cadenza. Come in prima specie, la sensibile sale alla tonica per grado e il secondo grado delle voci estreme scende.',
+        'La voce in minime comincia con una pausa di minima. Se non è il basso, la sua prima nota è all’unisono, alla quinta o all’ottava col basso.',
+        MULTI_CHORDS_IT,
+        'Si guarda la nota del primo tempo di ogni battuta (nella penultima la seconda minima, che fa la cadenza).',
       ],
     },
     {
       heading: 'Dissonanza',
       items: [
-        'Il primo tempo è consonante con tutte le altre voci (tra due voci superiori è consonante anche la quarta giusta; il tritono solo nell’accordo diminuito di sesta).',
-        'La seconda minima è consonante, oppure è una nota di passaggio: raggiunta e lasciata per grado nella stessa direzione, tra due consonanze. Deve essere giusta contro entrambe le altre voci. Le note di volta si imparano dalla terza specie.',
+        'Il primo tempo è consonante con tutte le voci (tra due voci superiori vale anche la quarta giusta).',
+        'La seconda minima è consonante oppure nota di passaggio, per grado nella stessa direzione, giusta contro entrambe le altre voci.',
       ],
     },
     {
       heading: 'Moto tra le voci',
       items: [
-        'Errori: quinte e ottave parallele o “antiparallele” su tempi vicini tra la voce in minime e un’altra voce; quinte e ottave nascoste tra le voci estreme; l’unisono sul primo tempo.',
-        'Una quinta o un’ottava nascosta con una voce interna è un suggerimento. Lo stesso intervallo perfetto su due primi tempi di seguito è un suggerimento, e solo un’osservazione quando la voce in minime è una voce interna (è più tollerabile che a due voci).',
-        'L’unisono sul secondo tempo è un’osservazione se si arriva e si parte per grado in direzioni opposte; altrimenti è un errore a tre voci e un suggerimento a quattro.',
-        'Ottava battuta: suggerimento; quinta battuta: osservazione.',
+        ...MULTI_MOTION_IT,
+        'Due quinte o due ottave a distanza di meno di due minime sono errori (per la quinta basta una nota di passaggio o il moto contrario sul tempo debole).',
+        'L’unisono nel mezzo sul primo tempo è un errore; sul tempo debole è un’osservazione se si arriva e si parte per grado in direzioni opposte.',
       ],
     },
-    {
-      heading: 'Melodia',
-      items: [
-        'Come a due voci in seconda specie: nessun salto aumentato o diminuito, di settima o oltre l’ottava; note estranee alla tonalità; in minore la sesta e la settima alzate salgono.',
-        'Suggerimenti: note ripetute, troppi salti di sesta o più, un salto non seguito da un cambio di direzione, salti consecutivi, mancanza di un punto culminante secondario. Un punto alto ripetuto è un errore nella voce più acuta; in una voce interna o al basso è solo un’osservazione.',
-      ],
-    },
-    {
-      heading: 'Punteggio',
-      items: ['La proporzione di terze e seste e quella di moto contrario si contano tra le voci estreme.'],
-    },
+    { heading: 'Melodia', items: [MULTI_LINE_IT, 'Una minima ripetuta è ammessa solo passando all’ultima battuta.'] },
+    MULTI_SCORE_IT,
   ],
 };
 
@@ -706,49 +701,32 @@ export const THEORY_TONAL_MULTI_SPECIES2_IT: SpeciesTheory = {
 export const THEORY_TONAL_MULTI_SPECIES3_IT: SpeciesTheory = {
   title: 'Contrappunto tonale · 3ª specie a tre e quattro voci',
   summary:
-    'Una voce (a scelta, mai il canto fermo) procede in semiminime, quattro per ogni battuta del canto fermo; le altre voci sono in semibrevi, in prima specie. Il canto fermo può stare in qualsiasi voce. Valgono le regole della terza specie tra la voce in semiminime e ciascuna delle altre, più quelle degli accordi.',
+    'Una voce (a scelta, mai il canto fermo) procede in semiminime, quattro per ogni battuta del canto fermo; le altre voci sono in semibrevi. Valgono le regole della terza specie tra la voce in semiminime e ciascuna delle altre, più quelle degli accordi.',
   sections: [
     {
-      heading: 'Accordi',
+      heading: 'Inizio, accordi e cadenza',
       items: [
-        'La nota con cui la voce in semiminime entra nell’accordo di ogni battuta (il primo tempo; nella penultima battuta la quarta semiminima, che fa la cadenza; dopo una pausa iniziale la seconda semiminima) forma con le altre voci un accordo consonante: valgono le regole degli accordi della prima specie (triadi complete o quasi, sensibile mai raddoppiata, distanze tra le voci).',
-      ],
-    },
-    {
-      heading: 'Inizio, fine e cadenza',
-      items: [
-        'Si comincia sull’accordo di tonica con la tonica al basso; la voce in semiminime può cominciare con una pausa di semiminima.',
-        'Dopo una pausa la prima sonorità ha solo le altre voci e deve essere stabile: unisono, ottava, quinta o terza/decima sulla voce più grave che suona. Una sesta o una quarta sulla voce più grave non è abbastanza stabile (errore).',
-        'Cadenza come nella seconda specie: la sensibile sta nella voce in semiminime (sulla quarta semiminima) o in una voce in semibrevi, sempre in un accordo completo e consonante.',
+        'La voce in semiminime comincia con una pausa di semiminima.',
+        MULTI_CHORDS_IT,
+        'Si guarda la nota del primo tempo di ogni battuta (nella penultima la quarta semiminima, che fa la cadenza).',
       ],
     },
     {
       heading: 'Dissonanza',
       items: [
-        'Il primo tempo è consonante con tutte le altre voci (tra due voci superiori è consonante anche la quarta giusta; il tritono solo nell’accordo diminuito di sesta).',
-        'Sulla seconda, terza e quarta semiminima una dissonanza è ammessa solo come nota di passaggio, nota di volta (sulla terza semiminima è un suggerimento), doppia volta o cambiata; il passaggio saltato è un’osservazione. Prima e dopo la dissonanza ci sono consonanze.',
-        'La dissonanza deve essere giusta contro entrambe le altre voci.',
+        'Il primo tempo è consonante con tutte le voci.',
+        'Le altre semiminime possono essere dissonanti solo come nota di passaggio o di volta, per grado, tra due consonanze, e devono essere giuste contro entrambe le altre voci.',
       ],
     },
     {
       heading: 'Moto tra le voci',
       items: [
-        'Errori: quinte e ottave parallele o “antiparallele” tra la voce in semiminime e un’altra voce su note vicine, o a distanza di due note se una è raggiunta per salto su un primo tempo; quinte e ottave nascoste sul primo tempo tra le voci estreme; l’unisono sul primo tempo.',
-        'Una quinta o un’ottava nascosta con una voce interna è un suggerimento. Lo stesso intervallo perfetto su più di due primi tempi di seguito è un suggerimento.',
-        'L’unisono sul secondo, terzo o quarto tempo è un’osservazione.',
+        ...MULTI_MOTION_IT,
+        'Due quinte o due ottave vogliono quattro semiminime in mezzo; con meno sono ammesse solo se la seconda non è sul primo tempo ed è di passaggio, di volta o raggiunta per moto contrario.',
       ],
     },
-    {
-      heading: 'Melodia',
-      items: [
-        'Come a due voci in terza specie: nessun salto aumentato o diminuito, di settima o oltre l’ottava; note estranee alla tonalità; in minore la sesta e la settima alzate salgono.',
-        'Suggerimenti: note ripetute, più di due salti di quinta o più, un salto non seguito da un cambio di direzione, salti consecutivi, una linea sbilanciata (un salto che continua dopo tre note per grado), mancanza di un punto culminante secondario. Un punto alto ripetuto è un errore nella voce più acuta; in una voce interna o al basso è solo un’osservazione.',
-      ],
-    },
-    {
-      heading: 'Punteggio',
-      items: ['La proporzione di terze e seste e quella di moto contrario si contano tra le voci estreme.'],
-    },
+    { heading: 'Melodia', items: [MULTI_LINE_IT, 'La sesta minore non attraversa la stanghetta (errore); una terza che la attraversa continuando nella stessa direzione è un suggerimento.'] },
+    MULTI_SCORE_IT,
   ],
 };
 
@@ -756,41 +734,33 @@ export const THEORY_TONAL_MULTI_SPECIES3_IT: SpeciesTheory = {
 export const THEORY_TONAL_MULTI_SPECIES4_IT: SpeciesTheory = {
   title: 'Contrappunto tonale · 4ª specie a tre e quattro voci',
   summary:
-    'Una voce (a scelta, mai il canto fermo) procede in sincope: due minime per ogni battuta del canto fermo, la seconda legata alla prima della battuta seguente, mai nell’ultima; le altre voci sono in semibrevi, in prima specie. Il canto fermo può stare in qualsiasi voce. Valgono le regole della quarta specie tra la voce sincopata e ciascuna delle altre, più quelle degli accordi.',
+    'Una voce (a scelta, mai il canto fermo) procede in sincope: la seconda minima di ogni battuta è legata alla prima della seguente, mai nell’ultima; le altre voci sono in semibrevi. Valgono le regole della quarta specie tra la voce sincopata e ciascuna delle altre, più quelle degli accordi.',
   sections: [
     {
-      heading: 'Accordi',
+      heading: 'Inizio, accordi e cadenza',
       items: [
-        'L’accordo di ogni battuta è formato dalla nota che la voce sincopata batte sul levare (la prima nota che suona nella prima battuta; nella penultima battuta il levare è la cadenza). Valgono le regole degli accordi della prima specie: triadi complete o quasi, sensibile mai raddoppiata, distanze tra le voci.',
-        'Si può cominciare con una pausa di minima: la prima sonorità ha solo le altre voci e deve essere stabile (unisono, ottava, quinta, terza/decima sulla voce più grave; una sesta o una quarta sulla voce più grave è un errore).',
+        'La voce sincopata comincia con una pausa di minima.',
+        MULTI_CHORDS_IT,
+        'L’accordo di ogni battuta è formato dalla nota che la voce sincopata batte sul levare (la prima nota che suona nella prima battuta).',
       ],
     },
     {
       heading: 'Sincope e dissonanza',
       items: [
-        'La seconda metà della voce sincopata è consonante con tutte le altre voci. La nota legata sul tempo forte può essere consonante oppure una dissonanza di ritardo: una seconda, una quarta o una settima, preparata (la nota era consonante) e risolta per grado discendente su una consonanza, che deve essere giusta anche contro l’altra voce.',
-        'Le forme buone sono 7-6 e 4-3 nella voce superiore, 2-3 e 9-10 in quella inferiore; 9-8 (2-1) sopra e 4-5 sotto sono un suggerimento, 7-8 sotto è un errore. La stessa forma di ritardo per più di tre battute di seguito è un suggerimento.',
-        'Una sincope consonante è un’altra possibilità, ma se sono più di due terzi dei legamenti è un suggerimento. Dove la sincope si interrompe la battuta segue la seconda specie: è un’osservazione, un suggerimento se un ritardo era possibile.',
+        'Il levare è consonante con tutte le voci. La nota legata sul tempo forte può essere consonante oppure un ritardo: seconda, quarta o settima, preparata e risolta per grado discendente su una consonanza, giusta anche contro le altre voci.',
+        'Forme: 4-3, 7-6 e 9-8 con la voce ritardata sopra; 2-3 e 9-10 sotto; 4-5 sotto è un suggerimento; 2-1 sopra e 7-8 sotto sono errori.',
+        'Interrompere la sincope una volta è un’osservazione; più volte, o quando un ritardo era possibile, è un suggerimento.',
       ],
     },
     {
       heading: 'Moto tra le voci',
       items: [
-        'Errori: quinte e ottave parallele tra la voce sincopata e un’altra voce sulle metà deboli di battute vicine, anche con un ritardo dissonante in mezzo; quinte e ottave nascoste tra le voci estreme; l’unisono sul tempo forte se non è la nota legata.',
-        'Una quinta o un’ottava nascosta con una voce interna è un suggerimento. L’unisono sul levare è un’osservazione se si arriva e si parte per grado in direzioni opposte.',
+        ...MULTI_MOTION_IT,
+        'Quinte e ottave sui levari di battute vicine sono errori (per moto contrario la quinta è un’osservazione). L’unisono sul tempo forte è sempre un errore nel mezzo.',
       ],
     },
-    {
-      heading: 'Melodia',
-      items: [
-        'Come a due voci: nessun salto aumentato o diminuito, di settima o oltre l’ottava; note estranee alla tonalità; in minore la sesta e la settima alzate salgono.',
-        'Suggerimenti: note ripetute, troppi salti di sesta o più, un salto non seguito da un cambio di direzione, salti consecutivi, mancanza di un punto culminante secondario. Un punto alto ripetuto è un errore nella voce più acuta; in una voce interna o al basso è solo un’osservazione.',
-      ],
-    },
-    {
-      heading: 'Punteggio',
-      items: ['La proporzione di terze e seste e quella di moto contrario si contano tra le voci estreme.'],
-    },
+    { heading: 'Melodia', items: [MULTI_LINE_IT] },
+    MULTI_SCORE_IT,
   ],
 };
 
@@ -798,207 +768,194 @@ export const THEORY_TONAL_MULTI_SPECIES4_IT: SpeciesTheory = {
 export const THEORY_TONAL_MULTI_SPECIES5_IT: SpeciesTheory = {
   title: 'Contrappunto tonale · 5ª specie a tre e quattro voci',
   summary:
-    'Una voce (a scelta, mai il canto fermo) è fiorita: scegli tu i valori delle note (minime, semiminime, crome a coppie, legature) come nella 5ª specie a due voci; le altre voci sono in semibrevi, in prima specie. Il canto fermo può stare in qualsiasi voce. Valgono le regole della quinta specie tra la voce fiorita e ciascuna delle altre, più quelle degli accordi.',
+    'Una voce (a scelta, mai il canto fermo) è fiorita: scegli tu i valori (minime, semiminime, crome a coppie, legature) come nella 5ª specie a due voci; le altre voci sono in semibrevi.',
   sections: [
     {
-      heading: 'Accordi',
+      heading: 'Inizio, accordi e cadenza',
       items: [
-        'L’accordo di ogni battuta è formato dalla prima nota battuta dalla voce fiorita (non la fine di una legatura); nella penultima battuta è l’ultima nota, la cadenza. Valgono le regole degli accordi della prima specie: triadi complete o quasi, sensibile mai raddoppiata, distanze tra le voci.',
-        'Si può cominciare con una pausa di minima o di semiminima: la prima sonorità ha solo le altre voci e deve essere stabile (una sesta o una quarta sulla voce più grave è un errore). Il principio migliore è pausa di minima e minima, oppure pausa di semiminima e tre semiminime; si può anche cominciare con una nota.',
+        'Il principio migliore è una pausa (di minima o di semiminima); cominciare con una nota è un suggerimento.',
+        MULTI_CHORDS_IT,
+        'L’accordo di ogni battuta è formato dalla prima nota battuta dalla voce fiorita; nella penultima battuta dall’ultima, la cadenza.',
       ],
     },
     {
       heading: 'Dissonanza',
       items: [
-        'Ogni dissonanza deve essere giusta contro TUTTE le altre voci, non solo contro il canto fermo: sul tempo forte solo un ritardo preparato e risolto per grado discendente (2-3, 4-3, 7-6, 9-10), consonante anche con l’altra voce; la risoluzione può essere decorata, ma la nota decorativa e la risoluzione devono essere consonanti con le due voci.',
-        'Altrove una dissonanza è una nota di passaggio, una volta di terza o quarta semiminima, la cambiata, o una croma per grado tra due consonanze. Una quarta giusta tra due voci superiori è una consonanza.',
+        'Ogni dissonanza deve essere giusta contro TUTTE le altre voci: sul tempo forte solo un ritardo preparato da una minima e risolto per grado discendente sul secondo tempo; la risoluzione può essere decorata.',
+        'Altrove solo note di passaggio o di volta, per grado, tra due consonanze (la minima solo di passaggio).',
       ],
     },
     {
       heading: 'Moto tra le voci',
-      items: [
-        'Errori: quinte e ottave parallele tra la voce fiorita e un’altra voce, anche sui tempi forti vicini o con un ritardo in mezzo; quinte e ottave nascoste tra le voci estreme; l’unisono sul tempo forte se non è la nota legata.',
-        'Una quinta o un’ottava nascosta con una voce interna è un suggerimento, come l’unisono tra voci centrali con quattro voci. L’unisono sul tempo debole è un’osservazione se si arriva e si parte per grado in direzioni opposte.',
-      ],
+      items: [...MULTI_MOTION_IT, 'Quinte e ottave a distanza come nella terza specie; anche con un ritardo dissonante in mezzo sono parallele.'],
     },
-    {
-      heading: 'Melodia',
-      items: [
-        'Come a due voci: nessun salto aumentato o diminuito, di settima o oltre l’ottava; note estranee alla tonalità; in minore la sesta e la settima alzate salgono. Le crome si muovono per grado.',
-        'Suggerimenti: note ripetute, troppi salti di sesta o più, un salto non seguito da un cambio di direzione, salti consecutivi, più di due battute e mezza con lo stesso valore prevalente, la stessa figura per più di tre battute. Un punto alto ripetuto è un errore nella voce più acuta; in una voce interna o al basso è solo un’osservazione.',
-      ],
-    },
-    {
-      heading: 'Punteggio',
-      items: ['La proporzione di terze e seste e quella di moto contrario si contano tra le voci estreme.'],
-    },
+    { heading: 'Melodia', items: [MULTI_LINE_IT, 'Le crome vanno in coppia per grado. Più di due battute con gli stessi valori o la stessa figura sono un suggerimento.'] },
+    MULTI_SCORE_IT,
   ],
 };
 
 /**
- * The rules of the tonal counterpoint (major and minor keys, eighteenth-century style), species 1 to 5 in two voices. The text
- * follows `rules/tonal/` and the rule sheet in `docs/`; it says only what the correction really does.
+ * The rules of the tonal counterpoint (major and minor keys), species 1 to 5 in two voices. The text follows `rules/tonal/` and
+ * the rule sheet `docs/dubois-rules-sheet.md`; it says only what the correction really does.
  */
 export const THEORY_TONAL_IT: Readonly<Record<1 | 2 | 3 | 4 | 5, SpeciesTheory>> = {
   1: {
     title: 'Contrappunto tonale · 1ª specie',
-    summary: 'Una nota contro una nota, in una tonalità maggiore o minore.',
+    summary: 'Una nota contro una nota, in una tonalità maggiore o minore. Il riferimento è il Trattato di contrappunto e fuga di Théodore Dubois.',
     sections: [
       {
         heading: 'Inizio e fine',
         items: [
-          'Si comincia con ottava o quinta sopra il canto fermo, ottava o unisono sotto. Un unisono sopra solo se il canto fermo prima scende.',
-          'Si finisce all’unisono o all’ottava, con la sensibile e la seconda nota della scala che vanno insieme alla tonica: il contrappunto arriva alla tonica per grado congiunto.',
+          'Si comincia su unisono, quinta o ottava, sopra o sotto il canto fermo.',
+          'Si finisce all’unisono o all’ottava, con la sensibile e la seconda nota della scala che vanno insieme alla tonica per grado. Penultima: sesta maggiore (canto sotto), terza minore (canto sopra), o la quinta con il contrappunto sulla dominante sotto.',
         ],
       },
       {
         heading: 'Consonanze e moti',
         items: [
-          'Solo consonanze: terze, seste, quinte, ottave e unisoni; la quarta è dissonanza.',
-          'Errori: quinte e ottave parallele, anche quelle nascoste (moto retto verso un intervallo perfetto), tranne l’ottava finale; incrocio e sovrapposizione delle voci; unisono nel mezzo.',
-          'Suggerimenti: troppe consonanze perfette nel mezzo, più di due note ripetute, salti di sesta o più dal terzo in poi, un salto di quarta o più non seguito da un cambio di direzione, i due salti insieme nelle due voci.',
-          'In minore la sesta e la settima alzate salgono; la settima naturale non sale alla tonica.',
+          'Solo consonanze: terze, seste, quinte, ottave e unisoni; la quarta è dissonanza. L’unisono solo all’inizio e alla fine.',
+          'Errori: quinte e ottave parallele, per moto contrario o nascoste (moto retto verso un intervallo perfetto); passare da unisono a ottava o viceversa.',
+          'Le voci non si incrociano nella prima e nell’ultima battuta (errore); altrove è tollerato se breve. La sovrapposizione è un suggerimento.',
+          'Errore: il tritono falso (il basso dal 5° al 4° grado mentre la sensibile sopra non sale; in maggiore dal 4° al 3° con la sensibile sopra).',
+          'Suggerimenti: troppe consonanze perfette nel mezzo, più di tre terze o seste di fila, falsa relazione cromatica, voci troppo lontane.',
+        ],
+      },
+      {
+        heading: 'La linea',
+        items: [
+          'Salti ammessi: fino alla quinta giusta, la sesta minore e l’ottava. Ogni altro salto (anche la sesta maggiore) è un errore.',
+          'Niente note cromatiche; in minore la sesta e la settima alzate salgono e la settima naturale non sale alla tonica.',
+          'Una nota si può sentire due volte di seguito, non tre.',
+          'Un settima o nona percorsa con due salti nella stessa direzione è un suggerimento (errore nei valori brevi); lo è anche una quarta o quinta aumentata percorsa in una direzione, un ambito oltre l’undicesima, lo stesso disegno ripetuto.',
+          'Suggerimenti di cantabilità: dopo un salto di quarta o più si cambia direzione; evitare salti consecutivi; un solo punto più alto.',
         ],
       },
     ],
   },
   2: {
     title: 'Contrappunto tonale · 2ª specie',
-    summary: 'Due minime contro ogni nota del canto fermo, in una tonalità maggiore o minore. Valgono le regole della prima specie, applicate a ogni suono, più quelle del tempo debole.',
+    summary: 'Due minime contro ogni nota del canto fermo. Valgono le regole della prima specie, più quelle del tempo debole.',
     sections: [
       {
         heading: 'Tempo forte e tempo debole',
         items: [
-          'Il primo suono della battuta è sempre consonante.',
-          'Il secondo (tempo debole) può essere dissonante solo come nota di passaggio, per grado congiunto nella stessa direzione; le note di volta arrivano con la terza specie.',
-          'Un unisono sul tempo debole è un’osservazione se ci si arriva e se ne esce per grado in direzioni opposte, altrimenti è un errore; sul tempo forte è sempre un errore.',
-          'La prima battuta può cominciare con una pausa di minima.',
+          'La prima battuta comincia con una pausa di minima (obbligatoria), poi una minima all’unisono, quinta o ottava.',
+          'Il primo tempo è consonante. Il secondo è consonante oppure nota di passaggio, per grado nella stessa direzione.',
+          'Un unisono sul tempo debole è un’osservazione se ci si arriva e se ne esce per grado in direzioni opposte, altrimenti è un errore; sul tempo forte nel mezzo è sempre un errore.',
+          'Una minima dissonante a un semitono dall’altra voce è un suggerimento.',
         ],
       },
       {
         heading: 'Quinte e ottave',
         items: [
-          'Come nella prima specie, ma contando anche i due suoni di ogni battuta.',
-          'Quinte o ottave sui tempi forti consecutivi in moto retto sono un errore, salvo che la seconda si raggiunga in moto contrario dal tempo debole o per gradi tutti nella stessa direzione.',
-          'L’ottava battuta (e la quinta battuta, con un salto della voce superiore dal tempo debole) è un suggerimento.',
+          'Su note vicine come nella prima specie.',
+          'Tra due quinte (o due ottave) vere devono stare due minime; per la quinta ne basta una se la seconda, sul levare, è di passaggio o raggiunta per moto contrario. Altrimenti è un errore.',
         ],
       },
       {
         heading: 'La linea',
         items: [
-          'Lo stesso intervallo (per esempio la terza) su più di tre tempi forti di fila è un suggerimento.',
-          'Un salto di terza che attraversa la stanghetta nella stessa direzione è un suggerimento.',
-          'La linea dovrebbe avere, oltre al punto più alto, un altro punto alto secondario (nella voce inferiore, un punto basso): se manca, è un suggerimento.',
-          'Inizio e fine come nella prima specie; la penultima battuta porta alla cadenza.',
+          'Le regole della prima specie; una minima non si ripete mai.',
+          'Lo stesso intervallo (terza o sesta) su più di tre tempi forti di fila è un suggerimento.',
         ],
       },
     ],
   },
   3: {
     title: 'Contrappunto tonale · 3ª specie',
-    summary: 'Quattro semiminime contro ogni nota del canto fermo, in una tonalità maggiore o minore. Valgono le regole della seconda specie; cambia il trattamento delle dissonanze sui tempi 2-4 e la distanza tra gli intervalli perfetti.',
+    summary: 'Quattro semiminime contro ogni nota del canto fermo.',
     sections: [
       {
         heading: 'La prima semiminima e le dissonanze',
         items: [
-          'La prima semiminima della battuta è sempre consonante; un unisono sul primo tempo solo all’inizio e alla fine.',
-          'Le altre tre possono essere dissonanti solo tra due consonanze e solo in questi modi: nota di passaggio (per grado nella stessa direzione); nota di volta, superiore o inferiore, sul secondo o sul quarto quarto (sul terzo è un suggerimento); doppia nota di volta (la nota del primo tempo, le sue due note vicine, poi di nuovo la prima); cambiata (grado verso la dissonanza, salto di terza nella stessa direzione su una consonanza, poi grado nella direzione opposta).',
-          'Nota di passaggio saltata (un salto di terza verso la dissonanza, poi grado nella stessa direzione): è un’osservazione, senza penalità.',
-          'Ogni altra dissonanza, per esempio una raggiunta per salto, è un errore. Un unisono sui tempi 2-4 è un’osservazione.',
+          'Si comincia con una pausa di semiminima e tre semiminime.',
+          'La prima semiminima di ogni battuta è consonante; l’unisono sul primo tempo solo all’inizio e alla fine.',
+          'Le altre possono essere dissonanti solo come nota di passaggio (per grado nella stessa direzione) o nota di volta (per grado e ritorno), tra due consonanze. Ogni altra dissonanza è un errore.',
+          'L’unisono non si orna mai con una nota di volta (errore). Un unisono raggiunto da una seconda minore è un suggerimento.',
         ],
       },
       {
         heading: 'Quinte e ottave',
         items: [
-          'Quinte o ottave in moto retto su suoni vicini, o con un solo suono in mezzo: errore.',
-          'Con due suoni in mezzo: errore se uno dei due è messo in rilievo da un salto. Con tre suoni in mezzo (da primo tempo a primo tempo): ammesse, ma è un suggerimento averle su più di due battute di seguito.',
-          'Quinte e ottave tra due tempi deboli sono libere. Un intervallo perfetto raggiunto in moto retto sul primo tempo è un errore (fa eccezione l’ottava finale).',
+          'Su note vicine sono errori.',
+          'Tra due quinte (o ottave) devono stare quattro semiminime. Con meno sono ammesse solo se la seconda non è sul primo tempo ed è di passaggio, di volta o raggiunta per moto contrario; due quinte entrambe nella seconda metà della battuta sono un errore.',
         ],
       },
       {
         heading: 'La linea',
         items: [
-          'Salti di quinta o più: con parsimonia (suggerimento se sono più di due); un salto di quarta o più va seguito da un cambio di direzione.',
-          'Un salto che continua nella direzione di tre note per grado è squilibrato (suggerimento).',
-          'Il punto più alto una volta sola (una nota di volta che lo decora non lo ripete); meglio su un tempo forte (osservazione). Uno o due punti secondari, alti o bassi.',
-          'La prima battuta può cominciare con una pausa di semiminima; l’ultima battuta è una semibreve; inizio e cadenza come nella prima specie.',
+          'La sesta minore solo dentro la battuta: a cavallo della stanghetta è un errore.',
+          'Niente semiminime ripetute. Una terza a cavallo della stanghetta che continua nella stessa direzione è un suggerimento.',
+          'Il punto più alto una volta sola (suggerimento). L’ultima battuta è una semibreve; la cadenza come nella prima specie.',
         ],
       },
     ],
   },
   4: {
     title: 'Contrappunto tonale · 4ª specie',
-    summary: 'Sincope: due minime contro ogni nota del canto fermo, la seconda legata alla prima della battuta seguente, in una tonalità maggiore o minore. La legatura può essere dissonante (un ritardo) se è preparata e risolta.',
+    summary: 'Sincope: la seconda minima di ogni battuta è legata alla prima della seguente. La nota legata può essere dissonante (un ritardo) se è preparata e risolta.',
     sections: [
       {
         heading: 'Il ritardo',
         items: [
-          'Il secondo suono di ogni battuta (tempo debole) è sempre consonante; il primo suono è consonante, oppure è una dissonanza di legatura: la nota legata dalla battuta precedente, che era consonante, e si risolve per grado discendente su una consonanza (mai salendo: errore).',
-          'Con il contrappunto sopra le forme migliori sono 7-6 e 4-3; 9-8 e 2-1 sono ammesse di rado e con una ragione melodica (suggerimento).',
-          'Con il contrappunto sotto le forme migliori sono 2-3 e 9-10; 4-5 è occasionale e mai in serie (suggerimento); 7-8 è escluso (errore).',
-          'Più di tre ritardi della stessa forma di fila sono un suggerimento. Una dissonanza sul tempo forte che non è legata è un errore.',
+          'Si comincia con una pausa di minima (obbligatoria) e una nota all’unisono, quinta o ottava. Nell’ultima battuta non si lega.',
+          'Il levare è consonante. Il tempo forte è consonante, oppure un ritardo: la nota legata dalla battuta precedente, che era consonante, risolta per grado discendente su una consonanza.',
+          'Sopra: 4-3, 7-6 e 9-8. Sotto: 2-3 e 9-10; 4-5 è un suggerimento. 2-1 sopra e 7-8 sotto sono errori. Una dissonanza forte non legata è un errore.',
+          'Si cerca un ritardo dissonante verso la cadenza (suggerimento se il canto lo permetteva e non c’è).',
         ],
       },
       {
         heading: 'Legature consonanti e sincope interrotta',
         items: [
-          'La nota legata può anche essere consonante, in qualsiasi direzione prosegua la linea; ma le legature consonanti non devono prevalere su quelle dissonanti (suggerimento).',
-          'Quando una legatura non è possibile la sincope si interrompe: la battuta segue le regole della seconda specie. Interrompere è un’osservazione, senza penalità; è un suggerimento se un ritardo era possibile, o se più di un terzo delle battute resta senza legatura.',
-          'Non si lega mai nella battuta finale, che è una semibreve; la prima battuta può cominciare con una pausa di minima.',
+          'La nota legata può anche essere consonante, ma quelle dissonanti sono preferite.',
+          'Dove la sincope si interrompe la battuta segue la seconda specie: è un’osservazione, un suggerimento se un ritardo era possibile o se si interrompe più di una volta.',
+          'Non si ripete mai la nota sincopata.',
         ],
       },
       {
         heading: 'Quinte, ottave e unisoni',
         items: [
-          'Come nella seconda specie, ma tra i due tempi deboli: due quinte o ottave in moto retto separate soltanto da un ritardo dissonante sono parallele (errore); se tra loro c’è una legatura consonante sono ammesse.',
-          'Intervalli perfetti raggiunti per salto in più di due battute consecutive: suggerimento.',
-          'Un unisono sul tempo forte è ammesso solo se è la nota legata che il canto fermo raggiunge; l’unisono di risoluzione (2-1) è un suggerimento.',
-        ],
-      },
-      {
-        heading: 'La linea',
-        items: [
-          'Inizio e fine come nella prima specie; la nota del tempo debole della penultima battuta fa la cadenza (sensibile e seconda nota della scala, poi la tonica).',
-          'Le regole melodiche sono quelle delle specie precedenti: salti con parsimonia, un solo punto più alto e uno secondario.',
+          'Su note vicine come nella seconda specie.',
+          'Quinte o ottave sui levari di battute vicine sono errori (le quinte per moto contrario sono un’osservazione). Sui tempi forti vicini sono ammesse (le ottave sono un’osservazione).',
+          'L’unisono sul tempo forte nel mezzo è un errore; sul levare è un’osservazione.',
         ],
       },
     ],
   },
   5: {
     title: 'Contrappunto tonale · 5ª specie',
-    summary: 'Il contrappunto fiorito: minime, semiminime, crome e legature mescolate, in una tonalità maggiore o minore. Ogni valore segue le regole della sua specie; le crome sono la novità.',
+    summary: 'Il contrappunto fiorito: minime, semiminime, crome e legature. Ogni valore segue le regole della sua specie.',
     sections: [
       {
         heading: 'Il ritmo',
         items: [
-          'Ogni battuta (tranne l’ultima) è: due minime; minima e due semiminime; due semiminime e una minima legata alla battuta seguente; quattro semiminime; oppure una di queste con una sola coppia di crome al posto della seconda o della quarta semiminima. Una minima sul secondo quarto non è ammessa.',
-          'La semibreve solo nell’ultima battuta. La prima battuta può cominciare con una pausa di minima o di semiminima.',
-          'Si lega una minima del tempo debole alla minima (o semiminima) che apre la battuta seguente, oppure la quarta semiminima alla semiminima che apre la battuta seguente; mai nella battuta finale.',
-          'Suggerimenti: più di due battute e mezza con lo stesso valore prevalente (le crome non contano come cambio di valore); la stessa figura ritmica per più di tre battute di fila.',
+          'Ogni battuta (tranne l’ultima) è: due minime; minima e due semiminime; due semiminime e una minima; quattro semiminime; oppure una di queste con una sola coppia di crome al posto della seconda o della quarta semiminima.',
+          'La semibreve solo nell’ultima battuta. Meglio cominciare con una pausa di minima o di semiminima (suggerimento).',
+          'Si lega una minima (o la quarta semiminima) alla battuta seguente; mai nella battuta finale.',
+          'Suggerimenti: due semiminime e una minima non legata (il canto sembra zoppicare); più di due battute con gli stessi valori o la stessa figura.',
         ],
       },
       {
         heading: 'Dissonanze secondo il valore',
         items: [
-          'Il primo tempo è consonante, tranne un ritardo: una dissonanza legata dalla battuta precedente (seconda, quarta o settima), preparata da una consonanza e risolta per grado discendente sul secondo tempo. Le forme sono quelle della quarta specie; il ritardo può essere accorciato a una semiminima.',
-          'La risoluzione può essere decorata: una semiminima consonante tra il ritardo e la risoluzione, oppure crome dopo la risoluzione. Risolvere già sulla seconda semiminima è sconsigliato (suggerimento).',
-          'Una minima sul tempo debole è dissonante solo come nota di passaggio. Le semiminime seguono la terza specie: passaggio, nota di volta, doppia volta, cambiata.',
-          'Le crome vanno sempre in coppia, per grado; dopo una croma si procede per grado. Una croma può essere dissonante, ma mai raggiunta per salto. Un salto verso la prima croma della coppia è un suggerimento.',
+          'Il primo tempo è consonante, tranne un ritardo: seconda, quarta o settima, preparato da una minima e risolto per grado discendente sul secondo tempo. Le forme sono quelle della quarta specie.',
+          'La risoluzione può essere decorata da una semiminima consonante. Risolvere sulla seconda semiminima è un errore.',
+          'Una minima sul tempo debole è dissonante solo come nota di passaggio; semiminime e crome solo di passaggio o di volta, tra consonanze.',
+          'Le crome vanno in coppia per grado (errore altrimenti); lasciarle per salto è un suggerimento.',
         ],
       },
       {
         heading: 'Quinte, ottave e unisoni',
         items: [
-          'Quinte o ottave in moto retto su suoni vicini: errore. Da primo tempo a primo tempo con una sola minima in mezzo: errore per le ottave; per le quinte un suggerimento, errore se una è messa in rilievo da un salto. Con tre suoni in mezzo sono ammesse.',
-          'Un intervallo perfetto, un ritardo dissonante e lo stesso intervallo perfetto in moto retto sono paralleli (errore).',
-          'Un unisono sul primo tempo solo se è la nota legata che il canto fermo raggiunge; altrove è un’osservazione se la linea prosegue per grado, un errore altrimenti.',
+          'Su note vicine sono errori; a distanza valgono le regole delle specie precedenti, e un ritardo dissonante in mezzo non le salva.',
+          'L’unisono sul primo tempo nel mezzo è un errore; altrove è un’osservazione.',
         ],
       },
       {
         heading: 'La linea',
         items: [
-          'Inizio e fine come nella prima specie; l’ultima nota prima della semibreve fa la cadenza (sensibile e seconda nota della scala, poi la tonica per grado).',
-          'Le regole melodiche sono quelle delle specie precedenti: salti con parsimonia, un solo punto più alto e uno secondario.',
+          'Inizio e fine come nella prima specie; l’ultima nota prima della semibreve fa la cadenza.',
+          'Le regole melodiche delle specie precedenti: salti ammessi, niente note ribattute, un solo punto più alto.',
         ],
       },
     ],
@@ -1025,7 +982,7 @@ export const THEORY_CANON_IT: SpeciesTheory = {
       items: [
         'Nel menu, sotto “Tre voci”, il pulsante “Canone” apre il canone a tre voci: la proposta e due risposte che la imitano, una dopo l’altra. Le impostazioni “Intervallo della prima risposta” e “Entrata della prima risposta” valgono per la prima, “Intervallo della seconda risposta” e “Entrata della seconda risposta” per la seconda; le entrate sono sempre a battuta intera, e la seconda viene dopo la prima.',
         'Si scrive come nel canone a due voci: scrivi solo la proposta (e le parti libere), le due risposte compaiono da sole sui loro righi. Le alterazioni si cambiano su ciascuna risposta. Le voci sono ordinate per altezza dall’alto in basso secondo gli intervalli scelti. Per ora il canone a tre voci è a semibrevi, risposta tonale; la coda libera può durare da 1 a 4 battute.',
-        'Il controllo, oltre alla copia fedele e alle regole di ogni coppia di voci, guarda gli accordi che le tre voci formano a ogni battuta, dopo che sono entrate tutte: accordo completo dove si può, nessuna terza raddoppiata sul sensibile, voci esterne a non più di due ottave, cadenza finale sulla tonica. Con tre voci un unisono nel mezzo è un errore, e il quarto tra due voci superiori è permesso se il basso le sostiene. Le quinte e le ottave nascoste tra una voce interna e una esterna sono ammesse se l’altra voce esterna procede per moto contrario.',
+        'Il controllo, oltre alla copia fedele e alle regole di ogni coppia di voci, guarda gli accordi che le tre voci formano a ogni battuta, dopo che sono entrate tutte: accordi consonanti sul basso, note triplicate e quinte raddoppiate (suggerimenti), voci esterne a non più di due ottave, cadenza e chiusura sulla tonica. Con tre voci un unisono nel mezzo è un errore, e la quarta tra due voci superiori è permessa se il basso le sostiene. Una quinta o un’ottava nascosta che non sia tra le voci estreme è ammessa se una delle due voci si muove per grado, altrimenti è un suggerimento.',
         'Non tutte le impostazioni sono risolvibili: il programma ne offre tre, che ha saputo costruire (in Do maggiore); in altre tonalità, in particolare in minore, tocca a te trovare una proposta che funzioni. Non c’è la soluzione mostrata: scrivi, ascolta e premi “Correggi”.',
       ],
     },
@@ -1034,7 +991,7 @@ export const THEORY_CANON_IT: SpeciesTheory = {
       items: [
         'Sotto “Quattro voci” il pulsante “Canone” apre il canone a quattro voci: la proposta e tre risposte, ciascuna con la sua entrata dopo la precedente. Nelle impostazioni “Voci” passa da due a tre a quattro. Scrivi solo la proposta (e le parti libere); le tre risposte compaiono da sole sui loro righi.',
         'L’app offre tre tipi di impostazione, quelli che il generatore è riuscito a costruire in modo affidabile: canoni all’unisono con le entrate a distanza di una battuta o di due, e uno con le inversioni (la prima risposta all’unisono dopo una battuta, la seconda rovesciata sotto dopo due, la terza rovesciata sopra dopo tre). Sono stati misurati nelle tonalità maggiori (Do, Sol, Fa); nei minori e nelle altre tocca a te trovare una proposta che funzioni.',
-        'La verifica è quella del canone a tre voci, con quattro voci: ogni coppia di voci, poi gli accordi di ogni battuta quando tutte sono entrate. Con quattro voci l’unisono in mezzo è solo un suggerimento e l’accordo completo non è sempre possibile, quindi gli accordi incompleti sono tollerati, ma non più di due di seguito. Non c’è una soluzione da mostrare: scrivi, ascolta e premi “Correggi”.',
+        'La verifica è quella del canone a tre voci, con quattro voci: ogni coppia di voci, poi gli accordi di ogni battuta quando tutte sono entrate. Con quattro voci l’unisono in mezzo tra tenore e basso è solo un suggerimento. Non c’è una soluzione da mostrare: scrivi, ascolta e premi “Correggi”.',
       ],
     },
     {
@@ -1101,10 +1058,10 @@ export const THEORY_CANON_IT: SpeciesTheory = {
         'Errore: infrange una regola; ognuno toglie 38 punti. Suggerimento: questione di stile; ognuno toglie 4 punti. Osservazione: ti dice come stanno le cose (per esempio un’alterazione tua, un unisono lasciato per grado) e non cambia il punteggio.',
         'Struttura (errore): prima di tutto il programma controlla che i ritmi siano quelli del livello, che nessuna nota attraversi un segno di fine imitazione, che la proposta non abbia pause. Se la struttura è sbagliata non guarda nient’altro.',
         'Inizio (errore): la proposta comincia sul 1°, 3° o 5° grado della scala.',
-        'Dissonanze (errori): due note che cominciano insieme devono essere consonanti (la quarta è dissonante). Sul tempo forte una voce può invece tenere una nota dissonante mentre l’altra batte: è un ritardo, ammesso se la nota era consonante quando fu battuta, è una seconda, quarta o settima e si risolve per grado discendente su una consonanza; le forme insolite (9-8 e 2-1 sopra, 4-5 sotto) sono suggerimenti, il 7-8 con la voce tenuta in basso è un errore. Fuori dal tempo forte una dissonanza battuta contro una nota tenuta è ammessa solo come nota di passaggio (la minima solo sul tempo debole; la semiminima anche come volta o come cambiata; la croma per grado in entrata e in uscita) e deve avere consonanze ai due lati.',
+        'Dissonanze (errori): due note che cominciano insieme devono essere consonanti (la quarta è dissonante). Sul tempo forte una voce può invece tenere una nota dissonante mentre l’altra batte: è un ritardo, ammesso se la nota era consonante quando fu battuta, è una seconda, quarta o settima e si risolve per grado discendente su una consonanza; 4-5 sotto è un suggerimento, 2-1 sopra e 7-8 con la voce tenuta in basso sono errori. Fuori dal tempo forte una dissonanza battuta contro una nota tenuta è ammessa solo come nota di passaggio o di volta (la minima solo di passaggio; la croma per grado in entrata e in uscita) e deve avere consonanze ai due lati.',
         'Quinte e ottave (errori): parallele o per moto contrario, nascoste (raggiunte per moto retto: errore sul tempo forte, suggerimento altrove), da un unisono a un’ottava o viceversa. Le stesse quinte o ottave sui tempi forti consecutivi con poche note in mezzo sono errori o suggerimenti secondo quante note stanno in mezzo e se una è raggiunta per salto; con tre o più note in mezzo sono libere. L’ottava finale della cadenza fa eccezione.',
-        'Movimento tra le voci (suggerimenti, tranne dove detto): incrocio delle voci, contato una volta per tratto (nei canoni all’unisono e alla seconda è un’osservazione); sovrapposizione; salti simultanei nelle due voci; falsa relazione cromatica; voci a più di una decima; più di tre terze o seste uguali di seguito; troppe consonanze perfette a metà. Un unisono in mezzo è un errore se le due voci lo battono insieme sul tempo forte; se una lo tiene è libero sul tempo forte, e fuori dal tempo forte è un’osservazione se la voce che si muove lo lascia per grado, un errore altrimenti.',
-        'Melodie: valgono per la proposta e per le parti libere, e anche per la risposta quando crea un difetto che nella proposta non c’era. Errori: salti vietati (aumentati, diminuiti, di settima, oltre l’ottava; la sesta è ammessa), note fuori scala, in minore il 7° alzato che non va alla tonica o il 6° alzato che non va al 7° alzato, più di un punto più alto. Suggerimenti: note ripetute, salto non recuperato da un cambio di direzione, salti consecutivi, più di due salti di sesta o più, salto che si allontana dalla sensibile; nel fiorito anche le regole delle crome e dei valori della quinta specie.',
+        'Movimento tra le voci: le voci non si incrociano nella prima e nell’ultima battuta (errore); altrove l’incrocio è un’osservazione, un suggerimento se dura più di una battuta (nei canoni all’unisono e alla seconda resta un’osservazione). Errore: il tritono falso tra le voci estreme (il basso dal 5° al 4° grado mentre la sensibile sopra non sale; in maggiore dal 4° al 3° con la sensibile sopra). Suggerimenti: sovrapposizione, falsa relazione cromatica, voci troppo lontane, più di tre terze o seste uguali di seguito, troppe consonanze perfette a metà. Un unisono in mezzo è un errore se le due voci lo battono insieme sul tempo forte; se una lo tiene è libero sul tempo forte, e fuori dal tempo forte è un’osservazione se la voce che si muove lo lascia per grado, un errore altrimenti.',
+        'Melodie: valgono per la proposta e per le parti libere, e anche per la risposta quando crea un difetto che nella proposta non c’era. Errori: salti vietati (aumentati, diminuiti, di settima, oltre l’ottava; sesta minore ammessa), note fuori scala, in minore il 7° alzato che non va alla tonica o il 6° alzato che non va al 7° alzato, note ribattute in valori brevi o una semibreve tre volte. Suggerimenti: salto di sesta maggiore (l’imitazione è più libera), salto non recuperato da un cambio di direzione, salti consecutivi, più di un punto più alto; nel fiorito anche le regole delle crome e dei valori della quinta specie.',
         'Un difetto della proposta che la risposta ripete è segnalato una volta sola, sulla proposta, con le due note colorate insieme: una sola penalità.',
         'Cadenza (errore): sensibile e 2° grado che vanno per grado alla tonica; la forma V-I è un’osservazione. Chiusura (errore): finire su un’ottava o un unisono sulla tonica.',
       ],

@@ -224,10 +224,8 @@ describe('canonDissonance and the rules of two moving voices', () => {
     expect(found(contrary, 'hiddenOctaves')).toEqual([]);
   });
 
-  it('crossing is a suggestion, once per stretch; only a remark at the unison', () => {
-    const upper = 'C4 C4 E4 G4';
-    const lower = 'E4 G4 E4 C4';
-    const ex = pair(upper, [8, 8, 8, 8], lower, [8, 8, 8, 8]);
+  it('crossing is tolerated inside, once per stretch: a suggestion beyond a bar, only a remark at the unison', () => {
+    const ex = pair('G4 C4 C4 G4', [8, 8, 8, 8], 'E4 G4 E4 C4', [8, 8, 8, 8]);
     const crossing = found(ex, 'voiceCrossing');
     expect(crossing).toHaveLength(1);
     expect(crossing[0]?.severity).toBe('suggestion');

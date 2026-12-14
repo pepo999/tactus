@@ -16,10 +16,10 @@ const build = (top: string, active: string, bass: string): Exercise =>
     source: { kind: 'generated', seed: 0 },
   });
 
-// Written by the solver (no errors): a minim rest, a suspension in bars 2 and 5 (7-6 and 4-3 forms), the weak half of the penultimate bar the cadence.
-const TOP = 'E5 D5 D5 D4 F4 A4 G4 E4 A4';
-const ACTIVE = 'R:1/2 C5:1/2~ C5:1/2 B4:1/2~ B4:1/2 B3:1/2~ B3:1/2 A3:1/2~ A3:1/2 D4:1/2~ D4:1/2 C4:1/2~ C4:1/2 E4:1/2~ E4:1/2 B3:1/2 C4:1';
-const BASS = 'A3 B3 G3 F3 D3 F3 E3 G#3 A3';
+// Written by the solver (no errors): a minim rest, suspensions in the first bars, the weak half of the penultimate bar the cadence.
+const TOP = 'E4 E4 D4 E4 D4 E4 D4 E4 C4';
+const ACTIVE = 'R:1/2 C4:1/2~ C4:1/2 B3:1/2~ B3:1/2 A3:1/2~ A3:1/2 G#3:1/2 A3:1/2 F3:1/2 E3:1/2 B3:1/2~ B3:1/2 G3:1/2 E3:1/2 B3:1/2 A3:1';
+const BASS = 'A2 G2 F2 E2 F2 G2 B2 G#2 A2';
 const found = (ex: Exercise): string[] => checkExercise(ex, 'tonal').map((v) => `${v.ruleId}:${v.severity}`);
 const errors = (ex: Exercise): string[] => found(ex).filter((s) => s.endsWith(':error'));
 /** The event text with event `index` replaced by `token`. */
@@ -37,9 +37,9 @@ describe('tonal species 4, three and four voices: the rule book', () => {
     expect(errors(build(TOP, ACTIVE, BASS))).toEqual([]);
   });
 
-  it('opening with a rest: the other voices must make a stable sonority (a sixth over the lowest voice is an error)', () => {
-    expect(found(build(TOP.replace('E5', 'F5'), ACTIVE, BASS))).toContain('restOpening:error');
-    expect(found(build(TOP, ACTIVE, BASS))).not.toContain('restOpening:error');
+  it('the active voice opens with a rest', () => {
+    expect(found(build(TOP, set(ACTIVE, 0, 'A3:1/2'), BASS))).toContain('openingRest:error');
+    expect(found(build(TOP, ACTIVE, BASS))).not.toContain('openingRest:error');
   });
 
   it('a downbeat that is not the tied note must be consonant with every voice', () => {
@@ -58,9 +58,8 @@ describe('tonal species 4, three and four voices: the rule book', () => {
   });
 
   it('a suspension must be resolved: here the held note falls by a leap', () => {
-    // bar 5 holds D4 over F3 (a sixth, consonant); make the tie of bar 4 a seventh that goes down by a third instead of a step
-    const wrong = found(build(TOP, set(set(ACTIVE, 7, 'G3:1/2~'), 8, 'G3:1/2'), BASS));
-    expect(wrong.some((s) => s.endsWith(':error'))).toBe(true);
+    // bar 4 holds A3 over E2 (a fourth), which should step down to G#3
+    expect(found(build(TOP, set(ACTIVE, 7, 'E3:1/2'), BASS))).toContain('syncopation:error');
   });
 
   it('the prefix rules judge the beginning: an error already visible is found, the good exercise has none', () => {
@@ -71,7 +70,7 @@ describe('tonal species 4, three and four voices: the rule book', () => {
   });
 
   it('a tied perfect fourth between two upper voices is a consonance, as in the chords', () => {
-    // the top voice F4 and the active voice C4 form a fourth in bar 5 (D4 over A4 is a fifth): no syncopation error about a fourth
+    // no syncopation error about a fourth between the upper voices
     const wrong = checkExercise(build(TOP, ACTIVE, BASS), 'tonal').filter((v) => v.ruleId === 'syncopation');
     expect(wrong).toEqual([]);
   });

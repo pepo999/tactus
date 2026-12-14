@@ -206,12 +206,13 @@ export function diatonicCandidates(
   position: CounterpointPosition,
   penultimate: boolean,
   style: CounterpointStyle = DEFAULT_STYLE,
+  reach: number = MAX_DISTANCE,
 ): Pitch[] {
   const scale = scalePitchClasses(cantus.tonality);
   const leadingTone = raisedLeadingTone(cantus.tonality);
   const cfIndex = cf.octave * 7 + cf.step;
   const pitches: Pitch[] = [];
-  for (let distance = -MAX_CROSSING; distance <= MAX_DISTANCE; distance++) {
+  for (let distance = -MAX_CROSSING; distance <= reach; distance++) {
     const index = position === 'above' ? cfIndex + distance : cfIndex - distance;
     const step = (((index % 7) + 7) % 7) as Step;
     const octave = Math.floor(index / 7);

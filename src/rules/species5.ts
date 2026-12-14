@@ -57,9 +57,8 @@ export const FLORID_PATTERNS: ReadonlySet<string> = new Set(
 );
 
 /**
- * The tonal patterns (Salzer & Schachter): no semibreve before the last bar, at most one pair of quavers in a bar (on the
- * second or fourth crotchet), and two crotchets followed by a minim only when that minim is tied over the barline
- * (checked with the ties, see `tonalSpecies5Rhythm`).
+ * The tonal patterns (Dubois, p. 19): no semibreve before the last bar and at most one pair of quavers in a bar (on the
+ * second or fourth crotchet). Two crotchets followed by a minim that is not tied are only discouraged (`limpingCrotchets`).
  */
 export const TONAL_FLORID_PATTERNS: ReadonlySet<string> = new Set(
   [[4, 4], [4, 2, 2], [2, 2, 4], [2, 2, 2, 2]].flatMap((pattern) => {
@@ -192,12 +191,6 @@ export function floridBarProblems(
       const quaver = pattern?.includes('1');
       return fail(firstEvent, quaver ? 'quaver' : 'pattern');
     }
-    // tonal: two crotchets and then a minim (the "limping" bar) only when the minim is tied over the barline
-    if (style === 'tonal' && (pattern === '2,2,4' || pattern === '2,1,1,4')) {
-      const lastOfBar = timed.map((t) => t.bar).lastIndexOf(bar);
-      const last = voice.events[lastOfBar];
-      if (!(last?.kind === 'note' && last.tiedToNext)) return fail(lastOfBar, 'halfTie');
-    }
   }
   return [];
 }
@@ -307,7 +300,7 @@ export const limpingCrotchetsFor =
 
 /** The same bar pattern more than three times in a row: florid counterpoint is meant to vary its figures. */
 export const monotonousRhythmFor =
-  (voices: (exercise: Exercise) => number[] = counterpointIndices): Rule =>
+  (voices: (exercise: Exercise) => number[] = counterpointIndices, allowed = 3): Rule =>
   (exercise) =>
   voices(exercise).flatMap((voiceIndex) => {
     const patterns = barPatterns(timing(exercise, voiceIndex)).map((p) => p[0]);
@@ -316,9 +309,9 @@ export const monotonousRhythmFor =
     let run = 1;
     for (let bar = 2; bar < patterns.length - 1; bar++) {
       run = patterns[bar] === patterns[bar - 1] ? run + 1 : 1;
-      if (run === 4) {
+      if (run === allowed + 1) {
         const eventIndex = timed.findIndex((t) => t.bar === bar);
-        found.push(violation('monotonousRhythm', 'suggestion', [{ voiceIndex, eventIndex }]));
+        found.push(violation('monotonousRhythm', 'suggestion', [{ voiceIndex, eventIndex }], { allowed }));
       }
     }
     return found;

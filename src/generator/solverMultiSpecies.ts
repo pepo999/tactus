@@ -30,9 +30,9 @@ import {
 import { checkExercise, forbiddenLeapLine, isConsonance, perfectKind } from '../rules';
 import type { Violation } from '../rules';
 import type { CounterpointStyle } from '../rules/style';
-import { tonalMultiSpeciesPrefix, tonalMultiSpeciesSupported } from '../rules/tonal/multiSpecies';
+import { tonalMultiSpeciesChordPrefix, tonalMultiSpeciesPrefix, tonalMultiSpeciesSupported } from '../rules/tonal/multiSpecies';
 import { cantusNotesOf, diatonicCandidates, type Solution } from './solver';
-import { solveMulti } from './solverMulti';
+import { chordWeight, solveMulti, tonalChordLists, type Chord } from './solverMulti';
 
 export interface MultiSpeciesSolveOptions {
   readonly cantus: Exercise;
@@ -257,8 +257,6 @@ function figure(random: Random, before: string | undefined): readonly number[] {
 
 /** Different chord skeletons tried for the fourth species. */
 const SYNCOPATED_SKELETONS = 8;
-/** Fillings of the free downbeats tried over one skeleton (tonal, interrupted syncopations). */
-const VARIANTS = 12;
 
 /**
  * Fourth species: the active voice is written from the chords themselves. Its weak half is the note of the chord
@@ -266,14 +264,12 @@ const VARIANTS = 12;
  * the held note must be consonant with the other voices of the next bar, or else be resolved by a step down onto
  * the note of that bar (a dissonant syncope). The first bar opens with a minim rest; the last bar is a semibreve.
  */
-function solveSyncopated({ cantus, voices, cantusVoice, active, seed = 0, style }: MultiSpeciesSolveOptions, deadline?: number, fast = false): Solution | undefined {
-  const tonal = style === 'tonal';
+function solveSyncopated({ cantus, voices, cantusVoice, active, seed = 0 }: MultiSpeciesSolveOptions, deadline?: number, fast = false): Solution | undefined {
   const bars = cantusNotesOf(cantus).length;
   const lowest = voices - 1;
   const others = Array.from({ length: voices }, (_v, voice) => voice).filter((voice) => voice !== active);
   const held = (bar: number, chord: readonly Pitch[], previous: readonly Pitch[] | undefined): boolean => {
     if (bar === 0 || bar === bars - 1 || !previous) return true;
-    if (tonal && tritoneWithActive(chord, active)) return false;
     const tied = previous[active] as Pitch;
     const consonant = others.every((other) => {
       const interval = intervalBetween(tied, chord[other] as Pitch);
@@ -284,8 +280,7 @@ function solveSyncopated({ cantus, voices, cantusVoice, active, seed = 0, style 
     // a held dissonance is a second, fourth or seventh against every voice it is dissonant with, resolved by a step down
     const typed = others.every((other) => {
       const interval = intervalBetween(tied, chord[other] as Pitch);
-      // tonal: a seventh is a suspension only when the held voice is the upper one of the pair (7-6), under it only 2-3 and 4-5
-      return isConsonance(interval) || (tonal && other < active ? [2, 4] : [2, 4, 7]).includes(((interval.number - 1) % 7) + 1);
+      return isConsonance(interval) || [2, 4, 7].includes(((interval.number - 1) % 7) + 1);
     });
     if (!typed) return false;
     const resolution = chord[active] as Pitch;
@@ -293,126 +288,62 @@ function solveSyncopated({ cantus, voices, cantusVoice, active, seed = 0, style 
   };
   let best: Exercise | undefined;
   let clean = 0;
-  // tonal: the chords that let every bar be tied are few; when none is found the bars where the held note cannot be used are written without the tie
-  // (the syncopation is interrupted, which the tonal rules accept as a remark: the downbeat is a new consonant note)
-  const passes = tonal ? [true, false] : [true];
-  const perPass = tonal ? (fast ? 2 : 3) : SYNCOPATED_SKELETONS;
-  for (const strictTies of passes) {
-    for (let attempt = 0; attempt < (strictTies ? perPass : fast ? 4 : SYNCOPATED_SKELETONS); attempt++) {
-      if (deadline !== undefined && Date.now() > deadline) break;
-      // fast: the first skeleton without errors that the held notes allow (the seed is changed at each attempt); otherwise the good ones
-      const skeleton = solveMulti({
-        cantus,
-        voices,
-        cantusVoice,
-        seed: seed * 31 + attempt,
-        ...(strictTies ? { accept: held } : { accept: (_bar: number, chord: readonly Pitch[]) => !tritoneWithActive(chord, active) }),
-        ...(tonal ? { style: 'tonal' as const } : {}),
-        ...(fast ? { errorsOnly: true } : { relaxed: true }),
-        ...(deadline !== undefined ? { deadline } : {}),
-      });
-      if (!skeleton) continue;
-      const chords = Array.from({ length: bars }, (_b, bar) => skeleton.exercise.voices.map((voice) => pitchesAt(voice, bar) as Pitch));
-      // the free downbeats of an interrupted syncopation are chosen at random among the best, so a few fillings of the same skeleton are tried
-      // a bar is tied into when the held note is allowed there (always, in the modal setting, where the skeleton was searched with that condition)
-      const tied = chords.map((chord, bar) => bar >= 1 && bar <= bars - 2 && held(bar, chord as Pitch[], chords[bar - 1] as Pitch[]));
-      const tiedInto = (bar: number): boolean => tied[bar] === true;
-      const tiedAll = tied.slice(1, bars - 1).every(Boolean);
-      const chooser = tonal ? seededRandom(seed * 17 + attempt * 3 + (strictTies ? 0 : 1)) : undefined;
-      for (let variant = 0; variant < (tiedAll ? 1 : VARIANTS); variant++) {
-        const minim = duration(1, 2);
-        const events: VoiceEvent[] = [rest(minim)];
-        for (let bar = 0; bar < bars - 1; bar++) {
-          if (bar > 0) {
-            const before = chords[bar - 1] as Pitch[];
-            events.push(note(tiedInto(bar) ? (before[active] as Pitch) : newDownbeat(skeleton.exercise, cantus, active, chords, bar, variant === 0 ? undefined : chooser), minim));
-          }
-          events.push(note((chords[bar] as Pitch[])[active] as Pitch, minim, tiedInto(bar + 1)));
-        }
-        events.push(note((chords[bars - 1] as Pitch[])[active] as Pitch, (cantusNotesOf(cantus)[bars - 1] as Note).duration));
-        const built = exercise({
-          tonality: skeleton.exercise.tonality,
-          voices: skeleton.exercise.voices.map((voice, index) => (index === active ? counterpoint(4, events) : voice.role === 'cantusFirmus' ? cantusFirmus(voice.events) : voice)),
-          source: skeleton.exercise.source,
-        });
-        const found = checkExercise(built, tonal ? 'tonal' : 'modal');
-        if (found.some((v) => v.severity === 'error')) continue;
-        if (!found.some((v) => v.severity === 'suggestion')) return { exercise: built, strict: true };
-        best ??= built;
-        if (fast || ++clean >= 3) return { exercise: best, strict: false }; // a few skeletons without errors are enough to look for one without suggestions
-      }
+  for (let attempt = 0; attempt < (fast ? 4 : SYNCOPATED_SKELETONS); attempt++) {
+    if (deadline !== undefined && Date.now() > deadline) break;
+    // fast: the first skeleton without errors that the held notes allow (the seed is changed at each attempt); otherwise the good ones
+    const skeleton = solveMulti({
+      cantus,
+      voices,
+      cantusVoice,
+      seed: seed * 31 + attempt,
+      accept: held,
+      ...(fast ? { errorsOnly: true } : { relaxed: true }),
+      ...(deadline !== undefined ? { deadline } : {}),
+    });
+    if (!skeleton) continue;
+    const chords = Array.from({ length: bars }, (_b, bar) => skeleton.exercise.voices.map((voice) => pitchesAt(voice, bar) as Pitch));
+    const minim = duration(1, 2);
+    const events: VoiceEvent[] = [rest(minim)];
+    for (let bar = 0; bar < bars - 1; bar++) {
+      if (bar > 0) events.push(note((chords[bar - 1] as Pitch[])[active] as Pitch, minim));
+      events.push(note((chords[bar] as Pitch[])[active] as Pitch, minim, bar + 1 <= bars - 2));
     }
+    events.push(note((chords[bars - 1] as Pitch[])[active] as Pitch, (cantusNotesOf(cantus)[bars - 1] as Note).duration));
+    const built = exercise({
+      tonality: skeleton.exercise.tonality,
+      voices: skeleton.exercise.voices.map((voice, index) => (index === active ? counterpoint(4, events) : voice.role === 'cantusFirmus' ? cantusFirmus(voice.events) : voice)),
+      source: skeleton.exercise.source,
+    });
+    const found = checkExercise(built);
+    if (found.some((v) => v.severity === 'error')) continue;
+    if (!found.some((v) => v.severity === 'suggestion')) return { exercise: built, strict: true };
+    best ??= built;
+    if (fast || ++clean >= 3) return { exercise: best, strict: false }; // a few skeletons without errors are enough to look for one without suggestions
   }
   return best ? { exercise: best, strict: false } : undefined;
 }
 
-/**
- * The downbeat of a bar whose syncopation is interrupted (tonal): a note consonant with every other voice of the bar, as near as possible
- * to the weak half before it (by step if it can), and not the note of the bar's own chord unless nothing else fits.
- */
-function newDownbeat(skeleton: Exercise, cantus: Exercise, active: number, chords: readonly (readonly Pitch[])[], bar: number, random?: Random): Pitch {
-  const before = (chords[bar - 1] as Pitch[])[active] as Pitch;
-  const own = (chords[bar] as Pitch[])[active] as Pitch;
-  const lowest = skeleton.voices.length - 1;
-  const others = skeleton.voices.map((_v, index) => index).filter((index) => index !== active);
-  const fits = (pitch: Pitch): boolean =>
-    others.every((other) => {
-      const interval = intervalBetween(pitch, (chords[bar] as Pitch[])[other] as Pitch);
-      const fourth = interval.quality === 'perfect' && ((interval.number - 1) % 7) + 1 === 4;
-      return isConsonance(interval) || (fourth && active !== lowest && other !== lowest);
-    });
-  const index = (pitch: Pitch) => pitch.octave * 7 + pitch.step;
-  const found = new Map<string, Pitch>();
-  for (const position of ['above', 'below'] as const) {
-    for (const candidate of diatonicCandidates(cantus, before, position, false, 'tonal')) found.set(formatPitch(candidate), candidate);
-  }
-  // minor: never the raised sixth or seventh (they have to be led to the tonic, which a free note of the line cannot promise)
-  const raised = (pitch: Pitch) => [...found.values()].some((other) => other.step === pitch.step && other.octave === pitch.octave && other.alter < pitch.alter);
-  for (const [name, pitch] of [...found]) if (raised(pitch)) found.delete(name);
-  // a perfect interval on the new downbeat must not make parallels, antiparallels or hidden perfects with the weak half before it
-  const sign = (a: Pitch, b: Pitch) => Math.sign(index(b) - index(a));
-  const clean = (pitch: Pitch) =>
-    others.every((other) => {
-      const kind = perfectKind(intervalBetween(pitch, (chords[bar] as Pitch[])[other] as Pitch));
-      if (kind === undefined) return true;
-      const was = (chords[bar - 1] as Pitch[])[other] as Pitch;
-      const now = (chords[bar] as Pitch[])[other] as Pitch;
-      const mine = sign(before, pitch);
-      const theirs = sign(was, now);
-      const oblique = mine === 0 || theirs === 0;
-      if (oblique) return true;
-      return mine !== theirs && perfectKind(intervalBetween(before, was)) === undefined;
-    });
-  const reachable = [...found.values()].filter((pitch) => fits(pitch) && Math.abs(index(pitch) - index(before)) <= REACH && others.every((other) => comparePitch(pitch, (chords[bar] as Pitch[])[other] as Pitch) !== 0));
-  // no wide leap from the new note to the note of the bar's chord
-  const near = reachable.filter((pitch) => Math.abs(index(pitch) - index(own)) <= 4);
-  const pool = near.length > 0 ? near : reachable;
-  const options = pool.filter(clean).length > 0 ? pool.filter(clean) : pool;
-  // not the highest or lowest note of the line again (a repeated high point is an error in the top voice)
-  const line = chords.map((chord) => index(chord[active] as Pitch));
-  const [low, high] = [Math.min(...line), Math.max(...line)];
-  const cost = (pitch: Pitch) => Math.abs(index(pitch) - index(before)) + (comparePitch(pitch, own) === 0 ? 3 : 0) + (index(pitch) >= high || index(pitch) <= low ? 6 : 0);
-  const ranked = options.sort((a, b) => cost(a) - cost(b));
-  return ranked[random ? random.int(Math.min(3, ranked.length)) : 0] ?? own;
-}
-
 // ---------------------------------------------------------------- tonal setting
+/*
+ * The tonal rules are too tight for a chord skeleton chosen first and filled afterwards, so the chords and the active voice are searched
+ * together, bar by bar: the chord of a bar is chosen when the search reaches it, then the notes of the active voice in that bar, and a
+ * failure goes back into the notes and chords before. Every beginning is judged by the prefix rules and the result by the whole rule book.
+ */
 
-/** Skeletons tried (each one is a search of its own); the fast search stops at the first filling without errors. */
-const TONAL_SKELETONS = 4;
-const TONAL_FAST_SKELETONS = 12;
-/** Fillings without errors compared for the one with the fewest suggestions. */
-const TONAL_FILLINGS = 6;
-/** Nodes of one search of the active voice (the strict one is short: it has few solutions and gives up quickly). */
-const TONAL_STRICT_NODES = 1500;
-const TONAL_NODES = 6000;
-const FLORID_STRICT_NODES = 600;
-const FLORID_NODES = 1500;
-const FLORID_FAST_NODES = 400;
-/** Complete lines checked in full per search (the full check is the slow one; a skeleton that fails it fails it for every filling). */
-const TONAL_FULL_CHECKS = 25;
-/** Slots per bar of the active voice, by species (the bar before the last: the last of them is the cadence note). */
-const SLOTS: Readonly<Record<number, number>> = { 2: 2, 3: 4 };
+/** Restarts of the search, and the nodes each may visit: without errors (fast), and looking for one without suggestions. */
+const FAST_ATTEMPTS = 4;
+const FAST_NODES = 1800;
+const STRICT_ATTEMPTS = 3;
+const STRICT_NODES = 2500;
+const QUALITY_ATTEMPTS = 14;
+const QUALITY_NODES = 9000;
+/* The node budgets count rule checks (a note or a chord tried): that is where the time of a search goes. */
+/** Solutions without errors compared for the one with the fewest suggestions. */
+const TONAL_FILLINGS = 4;
+/** Chords tried at a node. */
+const CHORDS_PER_NODE = 30;
+/** Slots per bar of the active voice, by species (the fourth: the tied note and the weak half). */
+const SLOTS: Readonly<Record<number, number>> = { 2: 2, 3: 4, 4: 2 };
 
 /**
  * Species 5: the figures of a bar the solver draws (in eighths of a bar; no ties, no limping crotchets, one pair of quavers at most) and how
@@ -457,85 +388,29 @@ function floridLayout(bars: number, random: Random, plain: boolean, withRest: bo
 const hasErrors = (violations: readonly Violation[]): boolean => violations.some((v) => v.severity === 'error');
 const hasSuggestions = (violations: readonly Violation[]): boolean => violations.some((v) => v.severity === 'suggestion');
 
-/** The active voice's chord note makes a tritone with another voice (the diminished 6 chord): in species 3 the crotchets around it could not be written correctly, so the skeleton avoids it. */
-function tritoneWithActive(chord: readonly Pitch[], active: number): boolean {
-  const own = chord[active] as Pitch;
-  return chord.some((pitch, voice) => {
-    if (voice === active) return false;
-    const interval = intervalBetween(own, pitch);
-    const simple = ((interval.number - 1) % 7) + 1;
-    return (simple === 4 && interval.quality === 'augmented') || (simple === 5 && interval.quality === 'diminished');
-  });
+interface Slot {
+  readonly pitch: Pitch | undefined;
+  /** Fourth species (and a florid tie): the note is held into the next one. */
+  readonly tied?: boolean;
 }
 
-/**
- * The tonal solution: the skeleton in semibreves is written by `solveMulti` with the tonal rules (the chord of each bar, which
- * the active voice keeps on its downbeat, in the penultimate bar on its last note and, after an opening rest, on its second note),
- * then the free notes of the active voice are searched bar by bar with the prefix rules of the tonal species. The result is accepted
- * only if the whole tonal rule book finds no errors (and, in the strict search, no suggestions). The fast search stops at the first
- * result without errors.
- */
-function solveTonal(options: MultiSpeciesSolveOptions, fast: boolean): Solution | undefined {
-  const { cantus, voices, cantusVoice, active, species, seed = 0, deadline } = options;
-  if (!tonalMultiSpeciesSupported(species)) throw new RangeError(`The tonal setting has no species ${species} in more than two voices yet`);
-  if (species === 4) return solveSyncopated(options, deadline, fast);
-  const random = seededRandom(seed);
-  const restFirst = random.next() < 0.5;
-  let best: Exercise | undefined;
-  let bestCount = Number.POSITIVE_INFINITY;
-  let misses = 0;
-  const attempts = fast ? TONAL_FAST_SKELETONS : TONAL_SKELETONS;
-  for (let attempt = 0; attempt < attempts; attempt++) {
-    if (deadline !== undefined && Date.now() > deadline) break;
-    const skeleton = solveMulti({
-      cantus,
-      voices,
-      cantusVoice,
-      seed: seed * 31 + attempt,
-      style: 'tonal',
-      ...(species === 3 || species === 5 ? { accept: (_bar: number, chord: readonly Pitch[]) => !tritoneWithActive(chord, active) } : {}),
-      ...(fast ? { errorsOnly: true } : { relaxed: true }),
-      ...(deadline !== undefined ? { deadline } : {}),
-    });
-    if (!skeleton) {
-      // the skeleton search is exhaustive: when it finds none twice, the cantus firmus cannot be completed in this arrangement (the fast search is the question the app asks, so it must not spend its whole budget on a no)
-      if (fast && ++misses >= 2) break;
-      continue;
-    }
-    // a filling without suggestions if the search finds one, otherwise the best of a few without errors
-    const plan = fast ? (species === 5 ? [false, false, false] : [false]) : [true, true, ...Array.from({ length: TONAL_FILLINGS }, () => false)];
-    for (const [round, strict] of plan.entries()) {
-      // species 5: a rest at the start only in the quality search; the fast search and the later skeletons use the plain figures
-      const withRest = (round % 2 === 0) === restFirst && !(species === 5 && fast);
-      const bars = (skeleton.exercise.voices.find((voice) => voice.role === 'cantusFirmus') as Voice).events.length;
-      const layout = species === 5 ? floridLayout(bars, random, fast || round >= 4, withRest) : Array.from({ length: bars }, (_b, bar) => (bar === bars - 1 ? [8] : Array.from({ length: SLOTS[species] as number }, () => 8 / (SLOTS[species] as number))));
-      const built = fillTonal(skeleton.exercise, active, species, withRest, strict, random, layout, deadline, fast);
-      if (!built) continue;
-      const found = checkExercise(built, 'tonal');
-      if (hasErrors(found)) continue;
-      const count = found.filter((v) => v.severity === 'suggestion').length;
-      if (count === 0) return { exercise: built, strict: true };
-      if (fast) return { exercise: built, strict: false };
-      if (count < bestCount) {
-        best = built;
-        bestCount = count;
-      }
-    }
-    if (best) break; // a skeleton gave a filling without errors: the extra skeletons are not worth the time
-  }
-  return best ? { exercise: best, strict: false } : undefined;
-}
-
-/**
- * The active voice over a skeleton, or undefined: the chord notes of the skeleton are kept, the other notes are searched depth first
- * (steps first, notes that are consonant with every voice first) against the prefix rules of the tonal species.
- */
-function fillTonal(skeleton: Exercise, active: number, species: Exclude<Species, 1>, withRest: boolean, strict: boolean, random: Random, layout: readonly (readonly number[])[], deadline?: number, fast = false): Exercise | undefined {
-  const shape = { species, active } as const;
-  const cantusLine = skeleton.voices.find((voice) => voice.role === 'cantusFirmus') as Voice;
-  const bars = cantusLine.events.length;
-  const unit = (cantusLine.events[0] as Note).duration;
-  // the slots of the line, one per note (or opening rest): the bar each is in, its length in eighths, where its bar starts
+/** One tonal solution without errors (and, when `strict`, without suggestions) found within `limit` nodes, or undefined. */
+function searchTonal(
+  options: MultiSpeciesSolveOptions,
+  given: { cantus: Exercise; lists: readonly (readonly Chord[])[] },
+  layout: readonly (readonly number[])[],
+  withRest: boolean,
+  strict: boolean,
+  limit: number,
+  random: Random,
+  deadline: number | undefined,
+): Exercise | undefined {
+  const { voices, cantusVoice, active, species } = options;
+  const { cantus, lists } = given;
+  const shape = { species: species as Exclude<Species, 1>, active };
+  const cantusNotes = cantusNotesOf(cantus);
+  const bars = cantusNotes.length;
+  const unit = (cantusNotes[0] as Note).duration;
   const slotBar: number[] = [];
   const slotUnits: number[] = [];
   const barStart: number[] = [];
@@ -548,108 +423,218 @@ function fillTonal(skeleton: Exercise, active: number, species: Exclude<Species,
   });
   const total = slotBar.length;
   const pieceOf = (slot: number) => duration(unit.numerator * (slotUnits[slot] as number), unit.denominator * 8);
-  const chords = (skeleton.voices[active] as Voice).events.map((event) => (event.kind === 'note' ? event.pitch : undefined));
-  const others = skeleton.voices.map((_v, index) => index).filter((index) => index !== active);
-  const barOf = (slot: number) => slotBar[Math.min(slot, total - 1)] as number;
-  /** The slot of a bar that holds the chord note of the skeleton. */
-  const chordSlot = (bar: number) => (bar === bars - 1 ? 0 : bar === 0 && withRest ? 1 : bar === bars - 2 ? (layout[bar] as readonly number[]).length - 1 : 0);
-  const fixed = (slot: number): Pitch | undefined | 'free' => {
-    const bar = barOf(slot);
-    if (slot === 0 && withRest) return undefined;
-    return slot - (barStart[bar] as number) === chordSlot(bar) ? (chords[bar] as Pitch) : 'free';
+  const lowest = voices - 1;
+  /** The slot of a bar that holds the note of its chord. */
+  const chordSlot = (bar: number): number => {
+    if (bar === bars - 1) return 0;
+    const last = (layout[bar] as readonly number[]).length - 1;
+    if (species === 4 || bar === bars - 2) return last;
+    return bar === 0 && withRest ? 1 : 0;
   };
-  const lowest = skeleton.voices.length - 1;
+  const chords: Chord[] = [];
+  const line: Slot[] = [];
+  const chordRules = tonalMultiSpeciesChordPrefix(active);
 
-  const build = (line: readonly (Pitch | undefined)[]): Exercise => {
-    const lastBar = barOf(line.length - 1);
-    const events: VoiceEvent[] = line.map((pitch, slot) => {
-      if (barOf(slot) === bars - 1) return note(pitch as Pitch, unit);
-      return pitch === undefined ? rest(pieceOf(slot)) : note(pitch, pieceOf(slot));
-    });
-    for (let slot = line.length; lastBar < bars - 1 && barOf(slot) === lastBar; slot++) events.push(rest(pieceOf(slot)));
-    return exercise({
-      tonality: skeleton.tonality,
-      voices: skeleton.voices.map((voice, index) => {
-        if (index === active) return counterpoint(species, events);
-        const part = voice.events.slice(0, lastBar + 1);
-        return voice.role === 'cantusFirmus' ? cantusFirmus(part) : counterpoint(1, part);
+  const parts = (count: number, events: readonly VoiceEvent[]): Exercise =>
+    exercise({
+      tonality: cantus.tonality,
+      voices: Array.from({ length: voices }, (_v, voice) => {
+        if (voice === active) return counterpoint(species, events);
+        if (voice === cantusVoice) return cantusFirmus(cantusNotes.slice(0, count));
+        return counterpoint(1, chords.slice(0, count).map((chord) => note(chord[voice] as Pitch, unit)));
       }),
-      source: skeleton.source,
+      source: cantus.source,
     });
+  const chordsSoFar = (): Exercise =>
+    exercise({
+      tonality: cantus.tonality,
+      voices: Array.from({ length: voices }, (_v, voice) =>
+        voice === cantusVoice ? cantusFirmus(cantusNotes.slice(0, chords.length)) : counterpoint(1, chords.map((chord) => note(chord[voice] as Pitch, unit))),
+      ),
+      source: cantus.source,
+    });
+  const build = (): Exercise => {
+    const lastBar = slotBar[line.length - 1] as number;
+    const events: VoiceEvent[] = line.map(({ pitch, tied }, slot) => {
+      if (slotBar[slot] === bars - 1) return note(pitch as Pitch, unit);
+      return pitch === undefined ? rest(pieceOf(slot)) : note(pitch, pieceOf(slot), tied === true);
+    });
+    for (let slot = line.length; lastBar < bars - 1 && slotBar[slot] === lastBar; slot++) events.push(rest(pieceOf(slot)));
+    return parts(lastBar + 1, events);
   };
 
-  const options = chords.map((chord) => {
-    if (!chord) return [] as Pitch[];
-    const found = new Map<string, Pitch>();
-    for (const position of ['above', 'below'] as const) {
-      for (const candidate of diatonicCandidates(skeleton as Exercise, chord, position, false, 'tonal')) {
-        if (Math.abs(candidate.octave * 7 + candidate.step - (chord.octave * 7 + chord.step)) <= REACH) found.set(formatPitch(candidate), candidate);
+  const around = new Map<string, Pitch[]>();
+  const poolFor = (chordNote: Pitch): Pitch[] => {
+    const name = formatPitch(chordNote);
+    let found = around.get(name);
+    if (!found) {
+      const made = new Map<string, Pitch>();
+      for (const position of ['above', 'below'] as const) {
+        for (const candidate of diatonicCandidates(cantus, chordNote, position, false, 'tonal')) {
+          if (Math.abs(candidate.octave * 7 + candidate.step - (chordNote.octave * 7 + chordNote.step)) <= REACH) made.set(formatPitch(candidate), candidate);
+        }
       }
+      found = [...made.values()];
+      around.set(name, found);
     }
-    return [...found.values()];
-  });
-
-  const consonantWithAll = (pitch: Pitch, bar: number): boolean =>
-    others.every((other) => {
-      const against = pitchesAt(skeleton.voices[other] as Voice, bar);
-      if (!against) return false;
+    return found;
+  };
+  const consonantWithAll = (pitch: Pitch, chord: Chord): boolean =>
+    chord.every((against, voice) => {
+      if (voice === active) return true;
       const interval = intervalBetween(pitch, against);
       const fourth = interval.quality === 'perfect' && ((interval.number - 1) % 7) + 1 === 4;
-      return isConsonance(interval) || (fourth && active !== lowest && other !== lowest);
+      return isConsonance(interval) || (fourth && active !== lowest && voice !== lowest);
     });
+  const previousPitch = (): Pitch | undefined => line.at(-1)?.pitch;
 
-  const order = (pool: readonly Pitch[], bar: number, previous: Pitch | undefined, chord: Pitch): Pitch[] =>
-    random.weightedOrder(pool, (candidate) => {
-      let weight = consonantWithAll(candidate, bar) ? 4 : 1;
-      if (previous) {
-        const melodic = intervalBetween(previous, candidate).number;
-        weight *= melodic === 1 ? 0.15 : melodic === 2 ? 8 : melodic === 3 ? 3 : melodic >= 4 ? 0.4 : 1;
-      }
-      if (comparePitch(candidate, chord) === 0) weight *= 0.3;
-      return weight;
-    });
-
-  const line: (Pitch | undefined)[] = [];
-  let nodes = 0;
-  let full = 0;
-  // species 5 has many more candidates per node (the prefix rules are the slow part), so its searches are shorter and the next layout is tried sooner
-  const limit = species === 5 ? (strict ? FLORID_STRICT_NODES : fast ? FLORID_FAST_NODES : FLORID_NODES) : strict ? TONAL_STRICT_NODES : TONAL_NODES;
-  const acceptable = (candidate: Exercise): boolean =>
-    tonalMultiSpeciesPrefix(shape, line.length - 1)(candidate).every((v) => v.severity === 'remark' || (!strict && v.severity === 'suggestion'));
-
-  function extend(): boolean {
-    const slot = line.length;
-    if (++nodes > limit || full > TONAL_FULL_CHECKS) return false;
-    if (deadline !== undefined && nodes % 64 === 0 && Date.now() > deadline) return false;
-    const bar = barOf(slot);
-    const last = slot === total - 1;
-    const given = fixed(slot);
-    let candidates = options[bar] ?? [];
-    if (species === 5 && given === 'free') {
-      const previousPitch = [...line].reverse().find((p) => p !== undefined);
+  /** The notes to try in a free slot, the likely ones first. */
+  const freeNotes = (slot: number): Slot[] => {
+    const bar = slotBar[slot] as number;
+    const chord = chords[bar] as Chord;
+    const own = chord[active] as Pitch;
+    const before = previousPitch();
+    let pool = poolFor(own);
+    if (species === 5) {
       // a struck downbeat and a minim are consonant with every voice; a quaver (the second of a pair, and the note after the pair) moves by step
-      if (slot === (barStart[bar] as number) || (slotUnits[slot] as number) >= 4) candidates = candidates.filter((p) => consonantWithAll(p, bar));
-      const secondQuaver = slotUnits[slot] === 1 && slot > 0 && slotUnits[slot - 1] === 1 && slotBar[slot - 1] === bar && (slotUnits.slice(barStart[bar], slot).reduce((a, b) => a + b, 0) % 2 === 1);
+      if (slot === (barStart[bar] as number) || (slotUnits[slot] as number) >= 4) pool = pool.filter((p) => consonantWithAll(p, chord));
+      const secondQuaver = slotUnits[slot] === 1 && slot > 0 && slotUnits[slot - 1] === 1 && slotBar[slot - 1] === bar && slotUnits.slice(barStart[bar], slot).reduce((a, b) => a + b, 0) % 2 === 1;
       const afterPair = slot > 1 && slotUnits[slot - 1] === 1 && slotUnits[slot - 2] === 1 && slotBar[slot - 2] === bar;
-      if ((secondQuaver || afterPair) && previousPitch) candidates = candidates.filter((p) => intervalBetween(previousPitch, p).number === 2);
+      if ((secondQuaver || afterPair) && before) pool = pool.filter((p) => intervalBetween(before, p).number === 2);
     }
-    const pool: readonly (Pitch | undefined)[] = given === 'free' ? order(candidates, bar, [...line].reverse().find((p) => p !== undefined), chords[bar] as Pitch) : [given];
-    for (const pitch of pool) {
-      line.push(pitch);
-      const candidate = build(line);
-      let ok: boolean;
-      if (last) {
-        full++;
-        const found = checkExercise(candidate, 'tonal');
-        ok = !hasErrors(found) && (!strict || !hasSuggestions(found));
-      } else {
-        ok = acceptable(candidate) && extend();
-      }
-      if (ok) return true;
-      line.pop();
+    const ordered: Slot[] = random
+      .weightedOrder(pool, (candidate) => {
+        let weight = consonantWithAll(candidate, chord) ? 4 : 1;
+        if (before) {
+          const melodic = intervalBetween(before, candidate).number;
+          weight *= melodic === 1 ? 0.15 : melodic === 2 ? 8 : melodic === 3 ? 3 : melodic >= 4 ? 0.4 : 1;
+        }
+        if (comparePitch(candidate, own) === 0) weight *= 0.3;
+        return weight;
+      })
+      .map((pitch) => ({ pitch }));
+    return ordered;
+  };
+
+  /** Fourth species: how much a chord is preferred for taking the note before over the barline, a suspension above all. */
+  const tieWeight = (held: Pitch, chord: Chord): number => {
+    if (consonantWithAll(held, chord)) return 10;
+    const own = chord[active] as Pitch;
+    return held.octave * 7 + held.step - (own.octave * 7 + own.step) === 1 ? 40 : 1;
+  };
+
+  let nodes = 0;
+  const deadEnds = new Set<string>();
+  const key = (): string =>
+    `${line.length}|${chords.slice(-2).map((chord) => chord.map(formatPitch).join('/')).join(' ')}|${line.slice(-3).map((s) => (s.pitch ? formatPitch(s.pitch) + (s.tied ? '~' : '') : 'r')).join(' ')}`;
+
+  /** Counts one rule check against the budget; false once the budget or the time is used up. */
+  const spend = (): boolean => {
+    if (++nodes > limit) return false;
+    if (deadline !== undefined && nodes % 32 === 0 && Date.now() > deadline) {
+      nodes = limit + 1;
+      return false;
     }
+    return true;
+  };
+
+  const acceptable = (): boolean => {
+    if (!spend()) return false;
+    const slot = line.length - 1;
+    const ok = (v: Violation) => v.severity === 'remark' || (!strict && v.severity === 'suggestion');
+    if (slot === total - 1) {
+      const found = checkExercise(build(), 'tonal');
+      return !hasErrors(found) && (!strict || !hasSuggestions(found));
+    }
+    return tonalMultiSpeciesPrefix(shape, slot)(build()).every(ok);
+  };
+
+  function place(entry: Slot, tieBefore: boolean): boolean {
+    const held = tieBefore ? line.at(-1) : undefined;
+    if (held) line[line.length - 1] = { ...held, tied: true };
+    line.push(entry);
+    if (acceptable() && extend()) return true;
+    line.pop();
+    if (held) line[line.length - 1] = held;
     return false;
   }
 
-  return extend() ? build(line) : undefined;
+  function fillSlot(): boolean {
+    const slot = line.length;
+    const bar = slotBar[slot] as number;
+    if (slot === 0 && withRest) return place({ pitch: undefined }, false);
+    const own = (chords[bar] as Chord)[active] as Pitch;
+    if (slot - (barStart[bar] as number) === chordSlot(bar)) return place({ pitch: own }, false);
+    // fourth species: the note before is held over the barline when it can be; otherwise the syncopation is interrupted by a new note
+    const before = previousPitch();
+    if (species === 4 && before && bar < bars - 1 && place({ pitch: before }, true)) return true;
+    return freeNotes(slot).some((entry) => !(species === 4 && before && comparePitch(entry.pitch as Pitch, before) === 0) && place(entry, false));
+  }
+
+  function extend(): boolean {
+    const slot = line.length;
+    if (slot === total) return true;
+    if (nodes > limit) return false;
+    const bar = slotBar[slot] as number;
+    if (slot !== barStart[bar]) return fillSlot();
+    const state = key();
+    if (deadEnds.has(state)) return false;
+    // a new bar: its chord first, then its notes
+    const previous = chords.at(-1);
+    const before = species === 4 && bar < bars - 1 ? previousPitch() : undefined;
+    const ordered = random.weightedOrder(lists[bar] ?? [], (chord) => chordWeight(previous, chord, bar, bars, cantusVoice, true) * (before ? tieWeight(before, chord) : 1));
+    let tried = 0;
+    for (const chord of ordered) {
+      if (!spend()) break;
+      chords.push(chord);
+      if (chordRules(chordsSoFar()).every((v) => v.severity !== 'error')) {
+        if (fillSlot()) return true;
+        tried++;
+      }
+      chords.pop();
+      if (tried >= CHORDS_PER_NODE || nodes > limit) break;
+    }
+    if (nodes <= limit) deadEnds.add(state);
+    return false;
+  }
+
+  return extend() ? build() : undefined;
+}
+
+/**
+ * The tonal solution. The fast search stops at the first result without errors (it is the question the app asks before it offers a
+ * cantus firmus); the other one looks for a result without suggestions, then for the one with the fewest.
+ */
+function solveTonal(options: MultiSpeciesSolveOptions, fast: boolean): Solution | undefined {
+  const { cantus, voices, cantusVoice, species, seed = 0, deadline } = options;
+  if (!tonalMultiSpeciesSupported(species)) throw new RangeError(`The tonal setting has no species ${species} in more than two voices yet`);
+  const given = tonalChordLists(cantus, voices, cantusVoice);
+  if (given.lists.some((list) => list.length === 0)) return undefined;
+  const bars = cantusNotesOf(cantus).length;
+  const random = seededRandom(seed);
+  let best: Exercise | undefined;
+  let bestCount = Number.POSITIVE_INFINITY;
+  let found = 0;
+  const attempts = fast ? FAST_ATTEMPTS : STRICT_ATTEMPTS + QUALITY_ATTEMPTS;
+  for (let attempt = 0; attempt < attempts && found < TONAL_FILLINGS; attempt++) {
+    if (deadline !== undefined && Date.now() > deadline) break;
+    const strict = !fast && attempt < STRICT_ATTEMPTS;
+    // species 2, 3 and 4 open with a rest; a florid line should, but may not
+    const withRest = species !== 5 || attempt % 4 !== 3;
+    const layout =
+      species === 5
+        ? floridLayout(bars, random, fast ? attempt % 3 !== 2 : attempt >= attempts - 4, withRest)
+        : Array.from({ length: bars }, (_b, bar) => (bar === bars - 1 ? [8] : Array.from({ length: SLOTS[species] as number }, () => 8 / (SLOTS[species] as number))));
+    const built = searchTonal(options, given, layout, withRest, strict, fast ? FAST_NODES : strict ? STRICT_NODES : QUALITY_NODES, random, deadline);
+    if (!built) continue;
+    const count = checkExercise(built, 'tonal').filter((v) => v.severity === 'suggestion').length;
+    if (count === 0) return { exercise: built, strict: true };
+    if (fast) return { exercise: built, strict: false };
+    found++;
+    if (count < bestCount) {
+      best = built;
+      bestCount = count;
+    }
+  }
+  return best ? { exercise: best, strict: false } : undefined;
 }

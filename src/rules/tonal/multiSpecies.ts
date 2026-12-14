@@ -1,19 +1,17 @@
 /**
- * Species 2-5 in three and four voices, tonal setting (Salzer & Schachter, three parts, with the four-voice relaxations decided by
- * the owner: docs/tonal-species-rules-sheet.md sections M and O). As in the modal setting ONE voice, the active voice, moves in the
- * species and every other voice (the cantus firmus included) is in semibreves. Only the species-specific parts live in a `SpeciesKit`;
- * the rest is common to every species:
+ * Species 2-5 in three and four voices, tonal setting (Dubois: docs/dubois-rules-sheet.md). As in the modal setting ONE voice,
+ * the active voice, moves in the species and every other voice (the cantus firmus included) is in semibreves. Only the
+ * species-specific parts live in a `SpeciesKit`; the rest is common to every species:
  * - the chords the voices make at the semibreve (the active voice's chord note: its downbeat, in the penultimate bar the cadence
  *   note, in the first bar the first sounding note) are judged by the tonal first-species rules for more voices
  *   (`tonalMultiRules`); what those say about the active voice's melody is left out (the real line is judged below);
  * - the active voice against each other voice gets the two-voice tonal rules of the species (every pair, dissonance right against
  *   both other voices, parallels, the weak beat), the melody of the active voice is judged once;
- * - the loosenings of more voices: a hidden fifth or octave with an inner voice, an accented perfect interval of the active voice
- *   in the middle and (with four voices) a unison in the middle are lighter than in two voices;
- * - a species line that opens with a rest: the sonority of the other voices must be stable (`restOpening`).
+ * - the loosenings of more voices: a hidden fifth or octave that does not involve both outer voices, and a unison of tenor
+ *   and bass with four voices, are lighter than in two voices.
  * Species 2-5 each have a `SpeciesKit` in `KITS`; nothing else needs to change here.
  */
-import { directionBetween, exercise as makeExercise, intervalBetween, simpleNumber, type Exercise, type Pitch, type Voice } from '../../core';
+import { exercise as makeExercise, intervalBetween, simpleNumber, type Exercise, type Pitch, type Voice } from '../../core';
 import { isStep } from '../analysis';
 import { violation } from '../helpers';
 import {
@@ -24,18 +22,30 @@ import {
   unique,
   type MultiSpeciesShape,
 } from '../multiSpecies';
-import { repeatedNote, species1Rhythm } from '../species1';
+import { species1Rhythm } from '../species1';
 import { downbeatDissonance, isDownbeat, species2Rhythm } from '../species2';
 import { species3Rhythm } from '../species3';
+import { limpingCrotchets, tonalSpecies5Rhythm } from '../species5';
 import type { Rule, RuleId, Violation } from '../types';
-import { isDiminishedSix, tonalMultiRules } from './multivoice';
+import {
+  duboisLinePrefix,
+  duboisLineRules,
+  duboisRepeatedNote,
+  duboisCrossing,
+  floridOpeningRest,
+  minorSecondClash,
+  openingRest,
+  separatedPerfects,
+  thirdAcrossBar,
+  tritoneRelation,
+  unisonByClash,
+  unisonNeighbour,
+} from './dubois';
+import { isDiminishedSix, tonalMultiPrefix, tonalMultiRules } from './multivoice';
 import {
   antiparallelPerfects,
   crossRelation,
   perfectInMiddleOn,
-  sixthLeaps,
-  simultaneousLeaps,
-  tendencyToneLeap,
   tonalConsecutiveLeaps,
   tonalForbiddenLeap,
   tonalLeapNotRecovered,
@@ -43,43 +53,20 @@ import {
   tonalMultipleClimax,
   tonalNonDiatonicLine,
   tonalPerfectMotion,
-  tonalVoiceCrossing,
   unisonOctaveExchange,
   voiceOverlap,
 } from './species1';
+import { sameDownbeatInterval, tonalUnisonInMiddle, tonalWeakBeatDissonance } from './species2';
+import { sixthAcrossBar, tonalMultipleClimax3, tonalUnisonInMiddle3, tonalWeakBeatDissonance3 } from './species3';
 import {
-  downbeatPerfects,
-  noSubsidiaryClimax,
-  ottavaBattuta,
-  quintaBattuta,
-  sameDownbeatInterval,
-  thirdLeapAcrossBar,
-  tonalUnisonInMiddle,
-  tonalWeakBeatDissonance,
-} from './species2';
-import {
-  consonantSyncopations,
   interruptedSyncopation,
-  perfectsAcrossSuspension,
-  perfectsByLeap,
-  suspensionRun,
+  perfectsOnWeakHalves,
   tonalSpecies4Rhythm,
   tonalSyncopation,
   tonalUnisonInMiddle4,
   tonalWeakHalfDissonance,
 } from './species4';
-import { eighthMotion, perfectsAcrossSuspension5, tonalSpecies5Perfects, tonalSuspension5, tonalUnisonInMiddle5, tonalWeakDissonance5, valueRun } from './species5';
-import { monotonousRhythm, tonalSpecies5Rhythm } from '../species5';
-import {
-  climaxBeat,
-  fifthLeaps,
-  perfectDownbeatRun,
-  tonalMultipleClimax3,
-  tonalSpecies3Perfects,
-  tonalUnisonInMiddle3,
-  tonalWeakBeatDissonance3,
-  unbalancedLeap,
-} from './species3';
+import { eighthMotion, floridMonotony, perfectsAcrossSuspension5, tonalSuspension5, tonalUnisonInMiddle5, tonalWeakDissonance5, valueRun } from './species5';
 
 // ---------------------------------------------------------------- what each species brings
 
@@ -102,92 +89,66 @@ export interface SpeciesKit {
   readonly perBar: number;
 }
 
+/** A repeated minim is tolerated only from the penultimate bar into the last one. */
+const repeatedNoteButLast: Rule = (exercise) =>
+  duboisRepeatedNote(exercise).filter((v) => {
+    const last = v.notes.at(-1);
+    return !(v.notes.length === 2 && last && last.eventIndex === (exercise.voices[last.voiceIndex]?.events.length ?? 0) - 1);
+  });
+
+/** Leaps and accidentals, the same in every species. */
+const LINE_PREFIX: readonly Rule[] = [tonalNonDiatonicLine, tonalForbiddenLeap, tonalLeapNotRecovered, tonalConsecutiveLeaps, tonalLeapsInRow];
+
+const SPECIES2_PAIR: readonly Rule[] = [
+  downbeatDissonance,
+  tonalWeakBeatDissonance,
+  tonalPerfectMotion,
+  antiparallelPerfects,
+  separatedPerfects,
+  unisonOctaveExchange,
+  tonalUnisonInMiddle,
+  sameDownbeatInterval,
+  minorSecondClash,
+  unisonByClash,
+  crossRelation,
+];
+
 const SPECIES2_KIT: SpeciesKit = {
   rhythm: species2Rhythm,
-  pair: [
-    downbeatDissonance,
-    tonalWeakBeatDissonance,
-    tonalPerfectMotion,
-    antiparallelPerfects,
-    unisonOctaveExchange,
-    tonalUnisonInMiddle,
-    sameDownbeatInterval,
-    downbeatPerfects,
-    ottavaBattuta,
-    quintaBattuta,
-    simultaneousLeaps,
-    crossRelation,
-    thirdLeapAcrossBar,
-  ],
-  outerPair: [perfectInMiddleOn(isDownbeat)],
-  melody: [
-    tonalMultipleClimax,
-    tonalNonDiatonicLine,
-    repeatedNote,
-    tonalForbiddenLeap,
-    tonalLeapNotRecovered,
-    tonalConsecutiveLeaps,
-    tonalLeapsInRow,
-    sixthLeaps,
-    tendencyToneLeap,
-    noSubsidiaryClimax,
-  ],
+  pair: SPECIES2_PAIR,
+  outerPair: [perfectInMiddleOn(isDownbeat), tritoneRelation],
+  melody: [openingRest, tonalMultipleClimax, repeatedNoteButLast, ...LINE_PREFIX, ...duboisLineRules],
   weakIds: ['weakBeatDissonance', 'unisonInMiddle'],
-  prefixPair: [
-    downbeatDissonance,
-    tonalWeakBeatDissonance,
-    tonalPerfectMotion,
-    antiparallelPerfects,
-    unisonOctaveExchange,
-    tonalUnisonInMiddle,
-    sameDownbeatInterval,
-    downbeatPerfects,
-    ottavaBattuta,
-    simultaneousLeaps,
-    crossRelation,
-    thirdLeapAcrossBar,
-  ],
-  prefixMelody: [tonalNonDiatonicLine, repeatedNote, tonalForbiddenLeap, tonalLeapNotRecovered, tonalConsecutiveLeaps, tonalLeapsInRow, sixthLeaps, tendencyToneLeap],
+  prefixPair: SPECIES2_PAIR,
+  prefixMelody: [openingRest, duboisRepeatedNote, ...LINE_PREFIX, ...duboisLinePrefix],
   perBar: 2,
 };
 
 const SPECIES3_PAIR: readonly Rule[] = [
   downbeatDissonance,
   tonalWeakBeatDissonance3,
-  tonalSpecies3Perfects,
+  tonalPerfectMotion,
   antiparallelPerfects,
+  separatedPerfects,
   unisonOctaveExchange,
   tonalUnisonInMiddle3,
+  unisonNeighbour,
+  unisonByClash,
   sameDownbeatInterval,
-  perfectDownbeatRun,
-  ottavaBattuta,
-  quintaBattuta,
-  simultaneousLeaps,
   crossRelation,
 ];
 
-/** Species 3: four crotchets in a bar (a crotchet rest may open the voice); the pair and melody rules are those of the two-voice tonal species 3. */
+const SPECIES3_LINE: readonly Rule[] = [openingRest, duboisRepeatedNote, sixthAcrossBar, thirdAcrossBar, ...LINE_PREFIX];
+
+/** Species 3: four crotchets in a bar (a crotchet rest opens the voice); the pair and melody rules are those of the two-voice tonal species 3. */
 const SPECIES3_KIT: SpeciesKit = {
   rhythm: species3Rhythm,
   pair: SPECIES3_PAIR,
-  outerPair: [perfectInMiddleOn(isDownbeat)],
-  melody: [
-    tonalMultipleClimax3,
-    tonalNonDiatonicLine,
-    repeatedNote,
-    tonalForbiddenLeap,
-    tonalLeapNotRecovered,
-    tonalConsecutiveLeaps,
-    tonalLeapsInRow,
-    fifthLeaps,
-    unbalancedLeap,
-    tendencyToneLeap,
-    noSubsidiaryClimax,
-    climaxBeat,
-  ],
+  outerPair: [perfectInMiddleOn(isDownbeat), tritoneRelation],
+  melody: [tonalMultipleClimax3, ...SPECIES3_LINE, ...duboisLineRules],
   weakIds: ['weakBeatDissonance', 'unisonInMiddle'],
-  prefixPair: SPECIES3_PAIR.filter((rule) => rule !== quintaBattuta),
-  prefixMelody: [tonalNonDiatonicLine, repeatedNote, tonalForbiddenLeap, tonalLeapNotRecovered, tonalConsecutiveLeaps, tonalLeapsInRow, fifthLeaps, unbalancedLeap, tendencyToneLeap],
+  prefixPair: SPECIES3_PAIR,
+  prefixMelody: [...SPECIES3_LINE, ...duboisLinePrefix],
   perBar: 4,
 };
 
@@ -197,18 +158,16 @@ const SPECIES4_PAIR: readonly Rule[] = [
   tonalPerfectMotion,
   antiparallelPerfects,
   unisonOctaveExchange,
-  perfectsAcrossSuspension,
+  perfectsOnWeakHalves,
   tonalUnisonInMiddle4,
-  suspensionRun,
-  consonantSyncopations,
   interruptedSyncopation,
-  perfectsByLeap,
-  simultaneousLeaps,
   crossRelation,
 ];
 
+const SPECIES4_LINE: readonly Rule[] = [openingRest, duboisRepeatedNote, ...LINE_PREFIX];
+
 /**
- * Species 4: the active voice syncopates (a minim rest may open it, the weak half is tied over the barline, never into the last bar); its
+ * Species 4: the active voice syncopates (a minim rest opens it, the weak half is tied over the barline, never into the last bar); its
  * chord of a bar is the note struck on the weak half ("retardatione sublata", see `chordEvent`). The two-voice tonal rules of the species
  * hold against every other voice, so a suspension is right against both and the weak half is consonant with both.
  */
@@ -216,21 +175,10 @@ const SPECIES4_KIT: SpeciesKit = {
   rhythm: tonalSpecies4Rhythm,
   pair: SPECIES4_PAIR,
   outerPair: [perfectInMiddleOn((exercise, point) => !isDownbeat(exercise, point))],
-  melody: [
-    tonalMultipleClimax,
-    tonalNonDiatonicLine,
-    repeatedNote,
-    tonalForbiddenLeap,
-    tonalLeapNotRecovered,
-    tonalConsecutiveLeaps,
-    tonalLeapsInRow,
-    sixthLeaps,
-    tendencyToneLeap,
-    noSubsidiaryClimax,
-  ],
+  melody: [tonalMultipleClimax, ...SPECIES4_LINE, ...duboisLineRules],
   weakIds: ['weakBeatDissonance', 'unisonInMiddle'],
-  prefixPair: SPECIES4_PAIR.filter((rule) => ![consonantSyncopations, interruptedSyncopation, perfectsByLeap].includes(rule)),
-  prefixMelody: [tonalNonDiatonicLine, repeatedNote, tonalForbiddenLeap, tonalLeapNotRecovered, tonalConsecutiveLeaps, tonalLeapsInRow, sixthLeaps, tendencyToneLeap],
+  prefixPair: SPECIES4_PAIR.filter((rule) => rule !== interruptedSyncopation),
+  prefixMelody: [...SPECIES4_LINE, ...duboisLinePrefix],
   perBar: 2,
 };
 
@@ -238,48 +186,35 @@ const SPECIES5_PAIR: readonly Rule[] = [
   tonalSuspension5,
   tonalWeakDissonance5,
   eighthMotion,
-  tonalSpecies5Perfects,
+  tonalPerfectMotion,
+  separatedPerfects,
   perfectsAcrossSuspension5,
   antiparallelPerfects,
   unisonOctaveExchange,
   tonalUnisonInMiddle5,
+  unisonNeighbour,
+  unisonByClash,
+  minorSecondClash,
   sameDownbeatInterval,
-  perfectDownbeatRun,
-  ottavaBattuta,
-  quintaBattuta,
-  suspensionRun,
-  simultaneousLeaps,
   crossRelation,
 ];
+
+const SPECIES5_LINE: readonly Rule[] = [duboisRepeatedNote, thirdAcrossBar, ...LINE_PREFIX];
 
 /**
  * Species 5 (florid): the active voice is written with the note values of the tonal two-voice species 5; its chord of a bar is the first
  * note struck in it (in the penultimate bar the last note, the cadence, see `chordEvent`). Every dissonance must be right against EVERY
  * other voice (a suspension is a suspension against both, a passing note passes in both), which is what applying the two-voice rules to each
- * pair gives. The share of parallel thirds and tenths with the whole-note voices is not judged.
+ * pair gives.
  */
 const SPECIES5_KIT: SpeciesKit = {
   rhythm: tonalSpecies5Rhythm,
   pair: SPECIES5_PAIR,
-  outerPair: [perfectInMiddleOn(isDownbeat)],
-  melody: [
-    tonalMultipleClimax3,
-    tonalNonDiatonicLine,
-    repeatedNote,
-    tonalForbiddenLeap,
-    tonalLeapNotRecovered,
-    tonalConsecutiveLeaps,
-    tonalLeapsInRow,
-    fifthLeaps,
-    unbalancedLeap,
-    tendencyToneLeap,
-    noSubsidiaryClimax,
-    valueRun,
-    monotonousRhythm,
-  ],
+  outerPair: [perfectInMiddleOn(isDownbeat), tritoneRelation],
+  melody: [floridOpeningRest, tonalMultipleClimax3, limpingCrotchets, valueRun, floridMonotony, ...SPECIES5_LINE, ...duboisLineRules],
   weakIds: ['weakBeatDissonance', 'unisonInMiddle', 'syncopation'],
-  prefixPair: SPECIES5_PAIR.filter((rule) => rule !== quintaBattuta),
-  prefixMelody: [tonalNonDiatonicLine, repeatedNote, tonalForbiddenLeap, tonalLeapNotRecovered, tonalConsecutiveLeaps, tonalLeapsInRow, fifthLeaps, unbalancedLeap, tendencyToneLeap],
+  prefixPair: SPECIES5_PAIR,
+  prefixMelody: [...SPECIES5_LINE, ...duboisLinePrefix],
   perBar: 2,
 };
 
@@ -334,31 +269,27 @@ export const tonalMultiSpeciesRhythm = (shape: MultiSpeciesShape): Rule => (exer
   return [...base, ...remap(own, sorted(shape.active, cantusIndex))];
 };
 
-// ---------------------------------------------------------------- the opening with a rest
+// ---------------------------------------------------------------- the opening of the species voice
 
 /**
- * The active voice opens with a rest, so the first sonority has only the other voices (S&S, second species, three parts): it
- * must be stable. Every sounding voice against the lowest sounding one is a unison or octave, a fifth or a third/tenth; a sixth or
- * a fourth over the lowest sounding voice (a "lower" sixth or fourth) is not stable enough, an error.
+ * Second species in more voices: when the active voice is not the bass, its first note is a unison, fifth or octave with the
+ * note of the bass. (When it is the bass, the voice above starts on the tonic, which the cantus firmus always does.)
  */
-export const restOpening: Rule = (exercise) => {
+export const speciesStart: Rule = (exercise) => {
   const shape = multiSpeciesShape(exercise);
-  if (!shape || exercise.voices[shape.active]?.events[0]?.kind !== 'rest') return [];
-  const sounding = exercise.voices.flatMap((_voice, voice) => {
-    const pitch = voice === shape.active ? undefined : pitchOf(exercise, voice, 0);
-    return pitch ? [{ voice, pitch }] : [];
-  });
-  const lowest = sounding.at(-1);
-  if (!lowest) return [];
-  return sounding.slice(0, -1).flatMap((entry) => {
-    const interval = intervalBetween(entry.pitch, lowest.pitch);
-    const simple = simpleNumber(interval);
-    const stable = (simple === 8 || simple === 1 || simple === 3) && interval.quality !== 'diminished' && interval.quality !== 'augmented';
-    const fifth = simple === 5 && interval.quality === 'perfect';
-    return stable || fifth
-      ? []
-      : [violation('restOpening', 'error', [{ voiceIndex: entry.voice, eventIndex: 0 }, { voiceIndex: lowest.voice, eventIndex: 0 }], { number: interval.number, quality: interval.quality })];
-  });
+  const bass = bassOf(exercise);
+  if (!shape || shape.species !== 2 || shape.active === bass) return [];
+  const events = exercise.voices[shape.active]?.events ?? [];
+  const index = events.findIndex((event) => event.kind === 'note');
+  const own = pitchOf(exercise, shape.active, index);
+  const low = pitchOf(exercise, bass, 0);
+  if (!own || !low) return [];
+  const interval = intervalBetween(own, low);
+  const simple = simpleNumber(interval);
+  const stable = (simple === 1 || simple === 8 || simple === 5) && interval.quality === 'perfect';
+  return stable
+    ? []
+    : [violation('speciesStart', 'error', [{ voiceIndex: shape.active, eventIndex: index }, { voiceIndex: bass, eventIndex: 0 }], { number: interval.number, quality: interval.quality })];
 };
 
 // ---------------------------------------------------------------- the pair rules, loosened for more voices
@@ -366,18 +297,18 @@ export const restOpening: Rule = (exercise) => {
 const HIDDEN: readonly RuleId[] = ['hiddenFifths', 'hiddenOctaves'];
 
 /**
- * What changes when the voices are three or four: a hidden fifth or octave that involves an inner voice is a suggestion (the three-part
- * exception of S&S, simplified); an accented fifth or octave on consecutive downbeats is only a remark when the active voice is an inner
- * one ("more tolerable"); a unison in the middle is a suggestion with four voices; a repeated high point of the active voice is an error in the top voice and only a remark in an inner voice or the bass.
+ * What changes when the voices are three or four: a hidden fifth or octave other than between the outer voices is accepted when
+ * one of the two voices moves by step, otherwise a suggestion; between the outer voices a hidden octave into the end is accepted
+ * in species 2 and 4 when the upper voice rises a semitone; with four voices tenor and bass may meet in unison, with reserve.
  */
 function loosen(exercise: Exercise, active: number, other: number, v: Violation): Violation | undefined {
   const bass = bassOf(exercise);
   const outerPair = (active === 0 && other === bass) || (active === bass && other === 0);
-  const activeInner = active !== 0 && active !== bass;
-  if (HIDDEN.includes(v.ruleId) && v.severity === 'error' && !outerPair) return hiddenException(exercise, active, other, v) ? undefined : { ...v, severity: 'suggestion', params: { ...v.params, inner: 1 } };
-  if (v.ruleId === 'downbeatPerfects' && activeInner) return { ...v, severity: 'remark', params: { ...v.params, inner: 1 } };
-  if (v.ruleId === 'unisonInMiddle' && v.severity === 'error' && exercise.voices.length === 4) return { ...v, severity: 'suggestion' };
-  if (v.ruleId === 'multipleClimax' && v.severity === 'error' && active !== 0) return { ...v, severity: 'remark' };
+  if (HIDDEN.includes(v.ruleId) && v.severity === 'error') {
+    if (!outerPair) return movesByStep(exercise, [active, other], v) ? undefined : { ...v, severity: 'suggestion', params: { ...v.params, inner: 1 } };
+    return finalRise(exercise, v) ? undefined : v;
+  }
+  if (v.ruleId === 'unisonInMiddle' && v.severity === 'error' && exercise.voices.length === 4 && Math.min(active, other) === 2) return { ...v, severity: 'suggestion' };
   return v;
 }
 
@@ -397,39 +328,40 @@ function soundingAt(voice: Voice, time: number): Pitch | undefined {
   return undefined;
 }
 
-/**
- * The three-part exception of S&S, as in first species (`hiddenAccepted` in `multivoice.ts`): a hidden fifth or octave between an inner voice and an
- * outer voice is accepted when the other outer voice moves in contrary motion and, if the top voice is one of the two, it moves by step.
- * The moves are taken at the two moments the pair sounds together, whatever the rhythm of the voices.
- */
-function hiddenException(exercise: Exercise, active: number, other: number, v: Violation): boolean {
-  const bass = bassOf(exercise);
-  const outer = active === 0 || active === bass ? active : other;
-  const thirdOuter = outer === 0 ? bass : 0;
-  const times = [0, 1].map((k) => {
-    const starts = [active, other].map((voice) => {
+/** The pitches of a voice at the two moments the two voices of a finding sound together, whatever their rhythm. */
+function movesOf(exercise: Exercise, voices: readonly number[], v: Violation): (voice: number) => { from: Pitch; to: Pitch } | undefined {
+  const [t0, t1] = [0, 1].map((k) => {
+    const starts = voices.map((voice) => {
       const events = v.notes.filter((n) => n.voiceIndex === voice).map((n) => n.eventIndex).sort((a, b) => a - b);
       return events[k] === undefined ? undefined : startOf(exercise.voices[voice] as Voice, events[k] as number);
     });
     return starts.every((t) => t !== undefined) ? Math.max(...(starts as number[])) : undefined;
   });
-  const [t0, t1] = times;
-  if (t0 === undefined || t1 === undefined) return false;
-  const move = (voice: number) => {
+  return (voice) => {
+    if (t0 === undefined || t1 === undefined) return undefined;
     const line = exercise.voices[voice] as Voice;
     const from = soundingAt(line, t0);
     const to = soundingAt(line, t1);
     return from && to ? { from, to } : undefined;
   };
-  const mover = move(outer);
-  const against = move(thirdOuter);
-  if (!mover || !against) return false;
-  const direction = directionBetween(mover.from, mover.to);
-  const otherDirection = directionBetween(against.from, against.to);
-  const contrary = direction !== 'unison' && otherDirection !== 'unison' && direction !== otherDirection;
-  const top = move(0);
-  const topInPair = active === 0 || other === 0;
-  return contrary && (!topInPair || (top !== undefined && isStep(intervalBetween(top.from, top.to))));
+}
+
+function movesByStep(exercise: Exercise, voices: readonly number[], v: Violation): boolean {
+  const move = movesOf(exercise, voices, v);
+  return voices.some((voice) => {
+    const found = move(voice);
+    return found !== undefined && isStep(intervalBetween(found.from, found.to));
+  });
+}
+
+/** A hidden octave into the last bar with the upper voice rising a semitone (species 2 and 4). */
+function finalRise(exercise: Exercise, v: Violation): boolean {
+  const shape = multiSpeciesShape(exercise);
+  if (!shape || v.ruleId !== 'hiddenOctaves' || (shape.species !== 2 && shape.species !== 4)) return false;
+  const last = (exercise.voices[shape.active]?.events.length ?? 0) - 1;
+  if (!v.notes.some((n) => n.voiceIndex === shape.active && n.eventIndex === last)) return false;
+  const move = movesOf(exercise, [0, bassOf(exercise)], v)(0);
+  return move !== undefined && intervalBetween(move.from, move.to).number === 2 && intervalBetween(move.from, move.to).quality === 'minor';
 }
 
 /** The pair and melody rules of the active voice; `pair` and `melody` choose the full lists or the ones for a beginning. */
@@ -447,13 +379,11 @@ function activeFindings(exercise: Exercise, shape: MultiSpeciesShape, pair: read
     const indexes = sorted(active, other);
     const outer = (active === 0 && other === bass) || (active === bass && other === 0);
     const touchesBass = active === bass || other === bass;
-    const rules = [...pair, ...(outer ? outerPair : []), ...(crossing && Math.abs(active - other) === 1 ? [tonalVoiceCrossing, voiceOverlap] : [])];
+    const rules = [...pair, ...(outer ? outerPair : []), ...(crossing && Math.abs(active - other) === 1 ? [duboisCrossing, voiceOverlap] : [])];
     for (const v of remap(rules.flatMap((rule) => rule(two)), indexes)) {
       // two upper voices: a perfect fourth is a consonance, a tritone only in the diminished 6 chord
       if (!touchesBass && (v.ruleId === 'dissonance' || v.ruleId === 'weakBeatDissonance' || v.ruleId === 'syncopation') && isPerfectFourth(v)) continue;
-      const crossed = v.ruleId === 'voiceCrossing' || v.ruleId === 'voiceOverlap';
-      const activeInner = active !== 0 && active !== bass;
-      const loosened = crossed && activeInner && v.severity === 'error' ? { ...v, severity: 'suggestion' as const } : loosen(exercise, active, other, v);
+      const loosened = loosen(exercise, active, other, v);
       if (loosened) found.push(loosened);
     }
   }
@@ -461,7 +391,7 @@ function activeFindings(exercise: Exercise, shape: MultiSpeciesShape, pair: read
 }
 
 /** Rules about the chords at the semibreve that are about the active voice too (the ones about the other voices only are always kept). */
-const CHORD_KEEP: readonly RuleId[] = ['multiOpening', 'multiClosing', 'multiCadence', 'chordDoubling', 'outerSpacing', 'upperSpacing', 'incompleteChords', 'middleVoiceLow', 'dissonance'];
+const CHORD_KEEP: readonly RuleId[] = ['multiOpening', 'multiClosing', 'multiCadence', 'chordDoubling', 'outerSpacing', 'upperSpacing', 'dissonance'];
 
 /** The chords at the semibreve judged by the first-species rules for more voices. */
 function chordFindings(exercise: Exercise, shape: MultiSpeciesShape, kit: SpeciesKit): Violation[] {
@@ -473,6 +403,15 @@ function chordFindings(exercise: Exercise, shape: MultiSpeciesShape, kit: Specie
   const mapped = remap(all, exercise.voices.map((_v, index) => index), mapEvent);
   return mapped.filter((v) => !v.notes.some((n) => n.voiceIndex === active) || CHORD_KEEP.includes(v.ruleId));
 }
+
+/**
+ * The same on the beginning of an exercise, for the generator: a first-species exercise made of the chords written so far (one note per
+ * voice per bar, the active voice with its chord notes).
+ */
+export const tonalMultiSpeciesChordPrefix = (active: number): Rule => (chords) =>
+  tonalMultiPrefix(chords.voices.length as 3 | 4)
+    .flatMap((rule) => rule(chords))
+    .filter((v) => !v.notes.some((n) => n.voiceIndex === active) || CHORD_KEEP.includes(v.ruleId));
 
 /** The upper-voice tritone allowed by the diminished 6 chord: a downbeat dissonance of the active voice that the chord rules accept. */
 function acceptedTritone(exercise: Exercise, active: number, v: Violation): boolean {
@@ -498,7 +437,7 @@ export const tonalMultiSpeciesRules = (shape: MultiSpeciesShape): readonly Rule[
   const kit = kitOf(shape);
   return [
     (exercise) => {
-      const found = [...chordFindings(exercise, shape, kit), ...restOpening(exercise), ...activeFindings(exercise, shape, kit.pair, kit.melody, kit.outerPair, true)];
+      const found = [...chordFindings(exercise, shape, kit), ...speciesStart(exercise), ...activeFindings(exercise, shape, kit.pair, kit.melody, kit.outerPair, true)];
       return unique(found.filter((v) => !acceptedTritone(exercise, shape.active, v)));
     },
   ];
@@ -507,14 +446,20 @@ export const tonalMultiSpeciesRules = (shape: MultiSpeciesShape): readonly Rule[
 /**
  * The part of the rules that can be judged on the beginning of an exercise (the active voice written so far, the other voices cut to the
  * same bars): pair and melody rules only. `ignoreLast` is the index of the last placed note of the active voice: a weak-beat finding on it is
- * not judged until the next note exists.
+ * not judged until the next note exists. Nor is a suspension on it, which has no resolution yet.
  */
 export const tonalMultiSpeciesPrefix = (shape: MultiSpeciesShape, ignoreLast?: number): Rule => {
   const kit = kitOf(shape);
+  const open = (v: Violation): boolean => {
+    if (ignoreLast === undefined) return false;
+    const active = v.notes.filter((n) => n.voiceIndex === shape.active);
+    if (kit.weakIds.includes(v.ruleId) && active.some((n) => n.eventIndex >= ignoreLast)) return true;
+    return v.ruleId === 'syncopation' && active.length > 0 && active.every((n) => n.eventIndex >= ignoreLast);
+  };
   return (exercise) =>
     unique(
-      [...restOpening(exercise), ...activeFindings(exercise, shape, kit.prefixPair, kit.prefixMelody, [], true)].filter(
-        (v) => !acceptedTritone(exercise, shape.active, v) && !(ignoreLast !== undefined && kit.weakIds.includes(v.ruleId) && v.notes.some((n) => n.voiceIndex === shape.active && n.eventIndex >= ignoreLast)),
+      [...speciesStart(exercise), ...activeFindings(exercise, shape, kit.prefixPair, kit.prefixMelody, [], true)].filter(
+        (v) => !acceptedTritone(exercise, shape.active, v) && !open(v),
       ),
     );
 };

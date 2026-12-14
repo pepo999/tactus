@@ -23,7 +23,6 @@ import { checkExercise, DEFAULT_STYLE, isConsonance, multiCadence, multiClosing,
 import {
   isDiminishedSix,
   OUTER_MAX,
-  OUTER_MIN,
   tonalChordDoubling,
   tonalMultiCadence,
   tonalMultiClosing,
@@ -67,9 +66,11 @@ const MAX_CHORDS_PER_BAR = 400;
  * tolerance nearly all of them do and the solutions still sit in the voices' registers.
  */
 const RANGE_TOLERANCE = 4;
+/** Tonal setting: steps from the cantus firmus a voice may reach (two octaves, the widest spacing of the outer voices). */
+const TONAL_REACH = 14;
 const OUTSIDE_WEIGHT = 0.05;
 
-type Chord = readonly Pitch[]; // one pitch per voice, highest first
+export type Chord = readonly Pitch[]; // one pitch per voice, highest first
 
 /** Every chord of the bar: strictly descending voices, each consonant with the bass, upper voices consonant or a perfect fourth apart. */
 function chordsFor(cantus: Exercise, cantusNotes: readonly Note[], bar: number, voices: number, cantusVoice: number, last: boolean, style: CounterpointStyle): Chord[] {
@@ -77,9 +78,9 @@ function chordsFor(cantus: Exercise, cantusNotes: readonly Note[], bar: number, 
   const cf = (cantusNotes[bar] as Note).pitch;
   const pool = new Map<string, Pitch>();
   for (const position of ['above', 'below'] as const) {
-    for (const pitch of diatonicCandidates(cantus, cf, position, bar === cantusNotes.length - 2, style)) pool.set(formatPitch(pitch), pitch);
+    for (const pitch of diatonicCandidates(cantus, cf, position, bar === cantusNotes.length - 2, style, tonal ? TONAL_REACH : undefined)) pool.set(formatPitch(pitch), pitch);
   }
-  const candidates = [...pool.values()].filter((p) => intervalBetween(p, cf).number <= 13);
+  const candidates = [...pool.values()].filter((p) => intervalBetween(p, cf).number <= (tonal ? TONAL_REACH + 1 : 13));
   const chords: Chord[] = [];
   const bass = voices - 1;
   const build = (voice: number, chosen: Pitch[]): void => {
@@ -146,19 +147,16 @@ function tonalChords(
   lists: readonly (readonly Chord[])[],
 ): Chord[][] {
   const bars = lists.length;
-  const outer = (chord: Chord, middle: boolean) => {
-    const number = intervalBetween(chord[0] as Pitch, chord.at(-1) as Pitch).number;
-    return number <= OUTER_MAX && (!middle || number >= OUTER_MIN);
-  };
+  const outer = (chord: Chord) => intervalBetween(chord[0] as Pitch, chord.at(-1) as Pitch).number <= OUTER_MAX;
   const tripled = (chord: Chord) => chord.some((a) => chord.filter((b) => b.step === a.step && b.alter === a.alter).length > 2);
   const single = (chord: Chord, bar: number) => !tripled(chord) && tonalChordDoubling(build([chord], bar)).length === 0;
-  const first = (lists[0] ?? []).filter((chord) => outer(chord, false) && tonalChordDoubling(build([chord], 0)).length === 0 && tonalMultiOpening(build([chord], 0)).length === 0);
-  const closing = (lists[bars - 1] ?? []).filter((chord) => outer(chord, false) && tonalChordDoubling(build([chord], bars - 1)).length === 0 && tonalMultiClosing(build([chord], bars - 1)).length === 0);
+  const first = (lists[0] ?? []).filter((chord) => outer(chord) && tonalChordDoubling(build([chord], 0)).length === 0 && tonalMultiOpening(build([chord], 0)).length === 0);
+  const closing = (lists[bars - 1] ?? []).filter((chord) => outer(chord) && tonalChordDoubling(build([chord], bars - 1)).length === 0 && tonalMultiClosing(build([chord], bars - 1)).length === 0);
   const penultimate = (lists[bars - 2] ?? []).filter(
-    (chord) => outer(chord, true) && single(chord, bars - 2) && closing.some((after) => tonalMultiCadence(build([chord, after], bars - 2)).every((v) => v.severity !== 'error')),
+    (chord) => outer(chord) && single(chord, bars - 2) && closing.some((after) => tonalMultiCadence(build([chord, after], bars - 2)).every((v) => v.severity !== 'error')),
   );
   return lists.map((list, bar) =>
-    bar === 0 ? [...first] : bar === bars - 1 ? [...closing] : bar === bars - 2 ? penultimate : list.filter((chord) => outer(chord, true) && single(chord, bar)),
+    bar === 0 ? [...first] : bar === bars - 1 ? [...closing] : bar === bars - 2 ? penultimate : list.filter((chord) => outer(chord) && single(chord, bar)),
   );
 }
 
@@ -195,6 +193,38 @@ function completeWeight(chord: Chord): number {
   return new Set(chord.map((pitch) => `${pitch.step}:${pitch.alter}`)).size >= 3 ? 6 : 1;
 }
 
+/** How much a chord is preferred after the one before it: smooth, complete, inside the singers' ranges, cadential at the end. */
+export function chordWeight(previous: Chord | undefined, chord: Chord, bar: number, bars: number, cantusVoice: number, tonal: boolean): number {
+  const voices = chord.length;
+  let weight = smoothness(previous, chord, cantusVoice) * (tonal ? completeWeight(chord) : triadWeight(chord)) * OUTSIDE_WEIGHT ** outsideRange(chord, voices, cantusVoice);
+  if (bar === bars - 2) {
+    // the cadence needs a major sixth or a minor third with the bass
+    const bass = chord[voices - 1] as Pitch;
+    const cadential = chord.slice(0, -1).some((p) => [6, 3].includes(intervalBetween(p, bass).number % 7));
+    if (cadential) weight *= 40;
+  }
+  return weight;
+}
+
+/** The exercise of these chords over the cantus firmus, starting at bar `from`. */
+function chordsExercise(cantus: Exercise, voices: number, cantusVoice: number, line: readonly Chord[], from = 0): Exercise {
+  const cantusNotes = cantusNotesOf(cantus);
+  const built = Array.from({ length: voices }, (_v, voice) =>
+    voice === cantusVoice
+      ? cantusFirmus(cantusNotes.slice(from, from + line.length))
+      : counterpoint(1, line.map((chord) => note(chord[voice] as Pitch, (cantusNotes[0] as Note).duration))),
+  );
+  return exercise({ tonality: cantus.tonality, voices: built, source: cantus.source });
+}
+
+/** The chords each bar may have in the tonal setting (an empty list: the cantus firmus cannot be completed), over the placed cantus firmus. */
+export function tonalChordLists(given: Exercise, voices: 3 | 4, cantusVoice: number): { cantus: Exercise; lists: readonly (readonly Chord[])[] } {
+  const cantus = placeCantus(given, voices, cantusVoice);
+  const cantusNotes = cantusNotesOf(cantus);
+  const raw = cantusNotes.map((_n, bar) => chordsFor(cantus, cantusNotes, bar, voices, cantusVoice, bar === cantusNotes.length - 1, 'tonal'));
+  return { cantus, lists: tonalChords((line, from) => chordsExercise(cantus, voices, cantusVoice, line, from), raw) };
+}
+
 /** Counterpoint for the other voices without errors (and without suggestions if the budgeted search finds it), or undefined. */
 export function solveMulti({ cantus: given, voices, cantusVoice, seed = 0, relaxed = false, errorsOnly = false, deadline, accept, style = DEFAULT_STYLE }: MultiSolveOptions): Solution | undefined {
   const tonal = style === 'tonal';
@@ -207,15 +237,7 @@ export function solveMulti({ cantus: given, voices, cantusVoice, seed = 0, relax
   const random = seededRandom(seed);
   const rawChords = cantusNotes.map((_n, bar) => chordsFor(cantus, cantusNotes, bar, voices, cantusVoice, bar === bars - 1, style));
 
-  /** The exercise of these chords, which start at bar `from` (the beginning, unless a part of the end is being tried). */
-  const build = (line: readonly Chord[], from = 0): Exercise => {
-    const built = Array.from({ length: voices }, (_v, voice) =>
-      voice === cantusVoice
-        ? cantusFirmus(cantusNotes.slice(from, from + line.length))
-        : counterpoint(1, line.map((chord) => note(chord[voice] as Pitch, (cantusNotes[0] as Note).duration))),
-    );
-    return exercise({ tonality: cantus.tonality, voices: built, source: cantus.source });
-  };
+  const build = (line: readonly Chord[], from = 0): Exercise => chordsExercise(cantus, voices, cantusVoice, line, from);
 
   // tonal: the lists are cut down by the rules of the first chord, the last two and the vertical ones; an empty list has no solution
   const chordsByBar = tonal ? tonalChords(build, rawChords) : rawChords;
@@ -249,16 +271,7 @@ export function solveMulti({ cantus: given, voices, cantusVoice, seed = 0, relax
         const last = bar === bars - 1;
         const previous = line.at(-1);
         const ordered = random
-          .weightedOrder(chordsByBar[bar] ?? [], (chord) => {
-            let weight = smoothness(previous, chord, cantusVoice) * (tonal ? completeWeight(chord) : triadWeight(chord)) * OUTSIDE_WEIGHT ** outsideRange(chord, voices, cantusVoice);
-            if (bar === bars - 2) {
-              // the cadence needs a major sixth or a minor third with the bass
-              const bass = chord[voices - 1] as Pitch;
-              const cadential = chord.slice(0, -1).some((p) => [6, 3].includes(intervalBetween(p, bass).number % 7));
-              if (cadential) weight *= 40;
-            }
-            return weight;
-          })
+          .weightedOrder(chordsByBar[bar] ?? [], (chord) => chordWeight(previous, chord, bar, bars, cantusVoice, tonal))
           .filter((chord) => accept === undefined || accept(bar, chord, previous))
           .slice(0, exhaustive ? undefined : MAX_CHORDS_PER_BAR);
         for (const chord of ordered) {

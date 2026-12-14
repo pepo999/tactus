@@ -4,9 +4,10 @@ import { checkExercise } from '../check';
 import { semibreves } from '../fixtures/fux';
 import { floridPatternsFor, floridTieAllowed, TONAL_FLORID_PATTERNS } from '../species5';
 import type { Rule } from '../types';
+import { separatedPerfects } from './dubois';
+import { tonalPerfectMotion } from './species1';
 import {
   eighthMotion,
-  tonalSpecies5Perfects,
   perfectsAcrossSuspension5,
   tonalSpecies5Rhythm,
   tonalSuspension5,
@@ -68,8 +69,8 @@ describe('tonal species 5: rhythm', () => {
     expect(run(tonalSpecies5Rhythm, 'G4_4 G4_4 G4_2 A4_1 B4_1 C5_2 D5_2 E5_4 D5_4 C5_4 D5_4 C5_8', cf)).toEqual([]);
   });
 
-  it('flags two crotchets and an untied minim', () => {
-    expect(run(tonalSpecies5Rhythm, 'G4_2 A4_2 B4_4 C5_4 D5_4 E5_4 D5_4 C5_4 D5_4 C5_8', cf)).toEqual(['species5Rhythm:error:halfTie']);
+  it('accepts two crotchets and an untied minim (only a suggestion, "limping")', () => {
+    expect(run(tonalSpecies5Rhythm, 'G4_2 A4_2 B4_4 C5_4 D5_4 E5_4 D5_4 C5_4 D5_4 C5_8', cf)).toEqual([]);
   });
 
   it('flags a semibreve before the last bar, a minim on the second crotchet and two pairs of quavers', () => {
@@ -92,7 +93,7 @@ describe('tonal species 5: the suspension', () => {
   it('may be shortened to a crotchet with a decorating consonant crotchet before the resolution', () => {
     expect(run(tonalSuspension5, 'G4_4 C5_4~ C5_2 D5_2 B4_4 C5_8', cf)).toEqual([]);
     expect(run(tonalSuspension5, 'G4_4 C5_4~ C5_2 F5_2 B4_4 C5_8', cf)).toEqual([]);
-    expect(run(tonalSuspension5, 'G4_4 C5_4~ C5_2 B4_2 B4_4 C5_8', cf)).toEqual(['lateResolution:suggestion']);
+    expect(run(tonalSuspension5, 'G4_4 C5_4~ C5_2 B4_2 B4_4 C5_8', cf)).toEqual(['lateResolution:error']);
   });
 
   it('a decorating crotchet that is dissonant is an error', () => {
@@ -113,8 +114,8 @@ describe('tonal species 5: the suspension', () => {
     expect(run(tonalSuspension5, 'G4_4 F4_4~ F4_4 D4_4 C5_8', 'C4 B3 C4')).toEqual(['syncopation:error:type']);
   });
 
-  it('9-8 above and 4-5 below are occasional, 7-8 below is an error', () => {
-    expect(run(tonalSuspension5, 'G4_4 C5_4~ C5_4 B4_4 C5_8', 'C4 B3 C4')).toEqual(['unusualSuspension:suggestion:9-8']);
+  it('9-8 above is good, 4-5 below a suggestion, 7-8 below and 2-1 above errors', () => {
+    expect(run(tonalSuspension5, 'G4_4 C5_4~ C5_4 B4_4 C5_8', 'C4 B3 C4')).toEqual([]);
     expect(run(tonalSuspension5, 'D4_4 D4_4~ D4_4 C4_4 C3_8', 'B4 G4 C4', true)).toEqual(['unusualSuspension:suggestion:4-5']);
     expect(run(tonalSuspension5, 'D4_4 D4_4~ D4_4 C4_4 C3_8', 'F4 C5 C4', true)).toEqual(['syncopation:error:seventhBelow']);
   });
@@ -136,10 +137,6 @@ describe('tonal species 5: dissonance off the downbeat', () => {
     expect(run(tonalWeakDissonance5, 'C5_2 D5_2 C5_2 E5_2 C5_8', 'C4 C4')).toEqual([]);
   });
 
-  it('a neighbour note on the third crotchet is a suggestion', () => {
-    expect(run(tonalWeakDissonance5, 'E5_2 C5_2 D5_2 C5_2 C5_8', 'C4 C4')).toEqual(['neighborOnThirdBeat:suggestion']);
-  });
-
   it('a quaver reached and left by step may be dissonant', () => {
     expect(run(tonalWeakDissonance5, 'G4_2 E4_2 D4_1 C4_1 E4_2 G4_4 E4_4 C4_8', 'C4 C4 C4')).toEqual([]);
   });
@@ -153,46 +150,41 @@ describe('tonal species 5: quavers', () => {
   it('the pair and the note after it move by step', () => {
     expect(run(eighthMotion, 'G4_2 E4_2 D4_1 C4_1 B3_2 C4_4 E4_4 C4_8', 'C4 C4 C4')).toEqual([]);
     expect(run(eighthMotion, 'G4_2 E4_2 D4_1 G3_1 A3_2 C4_4 E4_4 C4_8', 'C4 C4 C4')).toEqual(['eighthStep:error:pair']);
-    expect(run(eighthMotion, 'G4_2 E4_2 D4_1 C4_1 E4_2 C4_4 E4_4 C4_8', 'C4 C4 C4')).toEqual(['eighthStep:error:leave']);
+    expect(run(eighthMotion, 'G4_2 E4_2 D4_1 C4_1 E4_2 C4_4 E4_4 C4_8', 'C4 C4 C4')).toEqual(['eighthStep:suggestion:leave']);
   });
 
-  it('a leap into the first quaver is a suggestion', () => {
-    expect(run(eighthMotion, 'G4_2 E4_2 A4_1 B4_1 C5_2 C4_4 E4_4 C4_8', 'C4 C4 C4')).toEqual(['eighthLeapIn:suggestion']);
+  it('a leap may lead into the first quaver', () => {
+    expect(run(eighthMotion, 'G4_2 E4_2 A4_1 B4_1 C5_2 C4_4 E4_4 C4_8', 'C4 C4 C4')).toEqual([]);
   });
 });
 
 describe('tonal species 5: perfect intervals and unisons', () => {
-  it('octaves on downbeats with a minim between are an error, with three crotchets between they are free', () => {
-    expect(run(tonalSpecies5Perfects, 'C5_4 G4_4 D5_4 E5_4 G4_4 A4_4 C5_8', 'C4 D4 E4 C4')).toEqual(['parallelOctaves:error', 'hiddenOctaves:error']);
-    expect(run(tonalSpecies5Perfects, 'C5_2 E5_2 G5_2 E5_2 D5_4 B4_4 G4_4 A4_4 C5_8', 'C4 D4 E4 C4')).toEqual([]);
-  });
-
-  it('fifths with a minim between are a suggestion unless emphasised by a leap', () => {
-    expect(run(tonalSpecies5Perfects, 'G4_4 A4_4 A4_4 B4_4 C5_8', 'C4 D4 C4')).toEqual(['parallelFifths:suggestion']);
-    expect(run(tonalSpecies5Perfects, 'G4_4 E5_4 A4_4 B4_4 C5_8', 'C4 D4 C4')).toEqual(['parallelFifths:error']);
+  it('two minims must lie between two octaves or two fifths', () => {
+    expect(run(separatedPerfects, 'C5_4 G4_4 D5_4 E5_4 G4_4 A4_4 C5_8', 'C4 D4 E4 C4')).toEqual(['separatedOctaves:error']);
+    expect(run(separatedPerfects, 'G4_4 E5_4 A4_4 B4_4 C5_8', 'C4 D4 C4')).toEqual(['separatedFifths:error']);
   });
 
   it('a hidden fifth on a downbeat is an error', () => {
-    expect(run(tonalSpecies5Perfects, 'E4_4 F4_4 A4_4 B4_4 C5_8', 'C4 D4 C4')).toEqual(['hiddenFifths:error']);
+    expect(run(tonalPerfectMotion, 'E4_4 F4_4 A4_4 B4_4 C5_8', 'C4 D4 C4')).toEqual(['hiddenFifths:error']);
   });
 
   it('octaves across a dissonant suspension are parallel without the tie', () => {
     expect(run(perfectsAcrossSuspension5, 'D5_4 D5_4~ D5_4 C5_4 C5_8', 'D4 C4 C4')).toEqual(['parallelOctaves:error']);
   });
 
-  it('a unison on a downbeat is an error unless it is held', () => {
-    expect(run(tonalUnisonInMiddle5, 'G4_4 C4_4~ C4_4 D4_4 C5_8', 'E4 C4 C4')).toEqual([]);
+  it('a unison on a downbeat is an error, held or struck', () => {
+    expect(run(tonalUnisonInMiddle5, 'G4_4 C4_4~ C4_4 D4_4 C5_8', 'E4 C4 C4')).toEqual(['unisonInMiddle:error']);
     expect(run(tonalUnisonInMiddle5, 'G4_4 A4_4 C4_4 D4_4 C5_8', 'E4 C4 C4')).toEqual(['unisonInMiddle:error']);
   });
 
-  it('off the beat a unison is a remark when the line goes on by step, an error otherwise', () => {
-    expect(run(tonalUnisonInMiddle5, 'E4_4 C4_4 G4_4 E4_4 C4_8', 'C4 C4 C4')).toEqual(['unisonInMiddle:error']);
+  it('off the beat a unison is a remark', () => {
+    expect(run(tonalUnisonInMiddle5, 'E4_4 C4_4 G4_4 E4_4 C4_8', 'C4 C4 C4')).toEqual(['weakBeatUnison:remark']);
     expect(run(tonalUnisonInMiddle5, 'E4_4 C4_4 D4_4 E4_4 C4_8', 'C4 C4 C4')).toEqual(['weakBeatUnison:remark']);
   });
 });
 
 describe('tonal species 5: rhythm of the line', () => {
-  it('more than two and a half bars of one prevailing value is a suggestion', () => {
+  it('more than two bars of one prevailing value is a suggestion', () => {
     const cf = 'C4 D4 E4 D4 E4 D4 C4';
     expect(run(valueRun, 'C5_4 B4_4 A4_4 G4_4 E5_2 D5_2 C5_2 D5_2 C5_4 B4_4 A4_4 G4_4 B4_4 A4_2 G4_2 C5_8', cf)).toEqual([]);
     expect(run(valueRun, 'C5_4 B4_4 A4_4 G4_4 E5_4 D5_4 C5_4 B4_4 A4_4 G4_4 B4_2 C5_2 B4_4 C5_8', cf)).toEqual(['valueRun:suggestion']);
