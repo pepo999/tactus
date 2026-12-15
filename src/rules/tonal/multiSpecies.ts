@@ -557,3 +557,39 @@ export const tonalMixedRules = (mixed: MixedShape): readonly Rule[] => [
     return unique(found.filter((v) => !acceptedMixedTritone(exercise, v)));
   },
 ];
+
+/**
+ * The chords written so far (one note per voice per bar) for the generator of mixed species: the first-species rules for more voices,
+ * without what concerns only a moving voice's own line (its chord note is judged there only by the rules in `CHORD_KEEP`).
+ */
+export const tonalMixedChordPrefix = (moving: readonly number[]): Rule => (chords) =>
+  tonalMultiPrefix(chords.voices.length as 3 | 4)
+    .flatMap((rule) => rule(chords))
+    .filter((v) => !v.notes.some((n) => moving.includes(n.voiceIndex)) || CHORD_KEEP.includes(v.ruleId));
+
+/**
+ * The part of the mixed rules that can be judged on the beginning of an exercise, for the generator: the species rules of each moving voice
+ * against the voices that do not move, and the rules for two florid lines between the moving voices. `lastPlaced` maps a moving voice to
+ * the event index of its last note: a weak-beat finding on it (or a suspension with no resolution yet) is not judged until the next one exists.
+ */
+export const tonalMixedPrefix = (mixed: MixedShape, lastPlaced: ReadonlyMap<number, number>): Rule => {
+  const kits = new Map(mixed.moving.map((m) => [m.active, kitOf(m)] as const));
+  const open = (v: Violation): boolean =>
+    [...lastPlaced].some(([voice, last]) => {
+      const mine = v.notes.filter((n) => n.voiceIndex === voice);
+      if (mine.length === 0 || !mine.some((n) => n.eventIndex >= last)) return false;
+      const kit = kits.get(voice);
+      return (kit?.weakIds.includes(v.ruleId) ?? false) || (v.ruleId === 'syncopation' && mine.every((n) => n.eventIndex >= last));
+    });
+  return (exercise) => {
+    const movingIndexes = new Set(mixed.moving.map((m) => m.active));
+    const found: Violation[] = [];
+    if (mixed.moving.some((m) => m.species === 3 || m.species === 5)) found.push(...chordsInBar(exercise));
+    for (const m of mixed.moving) {
+      const kit = kitOf(m);
+      found.push(...speciesStartOf(exercise, m), ...activeFindings(exercise, m, kit.prefixPair, kit.prefixMelody, [], true, movingIndexes));
+    }
+    for (const [i, a] of mixed.moving.entries()) for (const b of mixed.moving.slice(i + 1)) found.push(...pairFindings(exercise, a.active, b.active));
+    return unique(found.filter((v) => !acceptedMixedTritone(exercise, v) && !open(v)));
+  };
+};

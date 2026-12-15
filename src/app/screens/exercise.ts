@@ -73,6 +73,7 @@ import {
   type EditorState,
 } from '../editor/model';
 import { hitTest, locateCell } from '../editor/hit';
+import { normaliseMixed } from '../editor/mixedChoice';
 import { cancelJobs, runInWorker } from '../solverClient';
 import { playbackTempo, TEMPO_UNIT_REFRESH, tempoControl, tempoUnitAccess } from '../tempoControl';
 import { THEORY_LABELS } from '../theory/content.it';
@@ -125,7 +126,7 @@ export function exerciseScreen(initialSpecies: Species = 1, initialVoices: 2 | 3
     /** With more voices and a species after the first: the voice that moves in the species (never the cantus firmus). */
     let activeVoice = 0;
     /** Mixed species: the species of each voice being written, by its place among the written voices (the first two move, as a start). */
-    let mixedPlaces: Species[] = [3, 2, 1];
+    let mixedPlaces: Species[] = [5, 2, 1];
     const mixedList = (): Species[] => {
       let place = 0;
       return Array.from({ length: voices }, (_, voice) => (voice === cantusVoice ? 1 : (mixedPlaces[place++] ?? 1)));
@@ -253,14 +254,9 @@ export function exerciseScreen(initialSpecies: Species = 1, initialVoices: 2 | 3
       const layout = arrangement();
       const tonality = tonalityOf(setup.mode, setup.tonic);
       const wanted = { species, arrangement: layout };
-      if (isMixed) {
-        // no solver: the cantus firmus is not checked for a completion
-        startOver(createEditor(generateCantus(tonality, length, seed, style, modulate), wanted.species, wanted.arrangement));
-        return;
-      }
       runSlow(
         it.exercise.loading.cantus,
-        () => runInWorker({ kind: 'cantus', style, tonality, length, seed, voices: layout.voices, cantusVoice: layout.cantusVoice, species: wanted.species, active: layout.active ?? activeOf(), ...(modulate ? { modulate } : {}) }),
+        () => runInWorker({ kind: 'cantus', style, tonality, length, seed, voices: layout.voices, cantusVoice: layout.cantusVoice, species: wanted.species, active: layout.active ?? activeOf(), ...(modulate ? { modulate } : {}), ...(layout.mixed ? { mixed: layout.mixed } : {}) }),
         (cantus) => {
           const better = byDirection && voices === 2 ? positionFor(cantus) : undefined;
           if (!better || better === position) {
@@ -285,14 +281,10 @@ export function exerciseScreen(initialSpecies: Species = 1, initialVoices: 2 | 3
 
     /** Keeps the cantus firmus if it can be completed in the chosen arrangement, otherwise makes a new one. */
     function keepOrRegenerate(): void {
-      if (isMixed) {
-        startOver(createEditor(state.cantus, species, arrangement()));
-        return;
-      }
       const layout = arrangement();
       runSlow(
         it.exercise.loading.cantus,
-        () => runInWorker({ kind: 'completable', style, cantus: state.cantus, voices: layout.voices, cantusVoice: layout.cantusVoice, species, active: layout.active ?? activeOf() }),
+        () => runInWorker({ kind: 'completable', style, cantus: state.cantus, voices: layout.voices, cantusVoice: layout.cantusVoice, species, active: layout.active ?? activeOf(), ...(layout.mixed ? { mixed: layout.mixed } : {}) }),
         (ok) => (ok ? startOver(createEditor(state.cantus, species, arrangement())) : regenerate()),
       );
     }
@@ -571,6 +563,7 @@ export function exerciseScreen(initialSpecies: Species = 1, initialVoices: 2 | 3
           cantusVoice: layout.cantusVoice,
           species: wanted.species,
           active: layout.active ?? activeOf(),
+          ...(layout.mixed ? { mixed: layout.mixed } : {}),
           seed: Math.floor(Math.random() * 1_000_000),
         }),
       (solved) => {
@@ -757,7 +750,7 @@ export function exerciseScreen(initialSpecies: Species = 1, initialVoices: 2 | 3
         const mine = mixedPlaces[place] ?? 1;
         const select = h('select', {
           onchange: (event) => {
-            mixedPlaces = mixedPlaces.map((value, index) => (index === place ? (Number((event.target as HTMLSelectElement).value) as Species) : value));
+            mixedPlaces = normaliseMixed(mixedPlaces.map((value, index) => (index === place ? (Number((event.target as HTMLSelectElement).value) as Species) : value)), place);
             keepOrRegenerate();
             syncSetup();
           },
@@ -784,7 +777,6 @@ export function exerciseScreen(initialSpecies: Species = 1, initialVoices: 2 | 3
     cantusVoiceSelect.value = String(cantusVoice);
     activeVoiceRow.hidden = voices === 2 || species === 1 || isMixed;
     fillMixedRows();
-    solutionButton.hidden = isMixed;
     activeVoiceSelect.replaceChildren(...writtenVoices().map((voice) => option(String(voice), it.exercise.voiceNames[voices]?.[voice] ?? '')));
     activeVoiceSelect.value = String(activeOf());
     modeSelect.value = setup.mode;

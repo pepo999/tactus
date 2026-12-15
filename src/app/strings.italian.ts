@@ -167,11 +167,10 @@ export const italian = {
     activeVoice: 'La voce che segue la specie',
     modulation: 'Modulazione',
     modulationNeedsLength: 'La modulazione chiede almeno 10 note: la lunghezza è stata portata a 10.',
-    keyMajor: 'maggiore',
-    keyMinor: 'minore',
+    keyMajor: 'Magg',
+    keyMinor: 'min',
     mixedVoice: 'Specie di questa voce',
     mixedTitle: 'Specie miste',
-    mixedNoSolution: 'Nelle specie miste non c’è la soluzione: correggi il tuo lavoro.',
     voiceNames: {
       3: ['Superiore', 'Centrale', 'Inferiore'],
       4: ['Soprano', 'Contralto', 'Tenore', 'Basso'],

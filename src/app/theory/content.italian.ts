@@ -1184,12 +1184,12 @@ export const THEORY_MODULATION_CANON: TheorySection = {
 
 export const THEORY_MIXED_IT: SpeciesTheory = {
   title: 'Specie miste',
-  summary: 'Ogni voce scritta ha la sua specie (prima, seconda, terza, quarta o quinta) sopra o sotto un canto fermo; almeno due voci si muovono. Il programma non scrive una soluzione: scrivi tu e premi «Correggi».',
+  summary: 'Ogni voce scritta ha la sua specie (prima, seconda, terza, quarta o quinta) sopra o sotto un canto fermo; si muovono due voci, e almeno una è fiorita (quinta specie), come nelle mescolanze descritte da Dubois. Scrivi tu e premi «Correggi»; «Mostra soluzione» ne scrive una.',
   sections: [
     {
       heading: 'Come si usa',
       items: [
-        'Per ogni voce che scrivi scegli la sua specie. Almeno due voci devono essere in una specie dalla seconda in poi; le altre restano in semibreve (prima specie).',
+        'Per ogni voce che scrivi scegli la sua specie. Due voci si muovono e una delle due è fiorita; le altre restano in semibreve (prima specie). Se scegli una combinazione che non è tra queste, il programma cambia un’altra voce per rispettarla.',
         'Ogni voce ha il ritmo della propria specie: nella seconda, terza e quarta specie la voce comincia con una pausa che il programma scrive per te; nella quinta scegli tu i valori delle note.',
         'Cambiando la specie di una voce l’esercizio viene riscritto: il canto fermo resta, le note di quella voce no.',
       ],

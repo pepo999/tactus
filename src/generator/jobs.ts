@@ -3,18 +3,20 @@
  * run them in a Web Worker (the page stays alive and can show a loader) and the tests can run them directly.
  * Nothing here knows about the page.
  */
-import { placeCantus, seededRandom, type Exercise, type Metre, type Species, type Tonality } from '../core';
+import { asKey, placeCantus, seededRandom, type Exercise, type Metre, type Species, type Tonality } from '../core';
 import { DEFAULT_STYLE, type CounterpointStyle } from '../rules/style';
 import { GenerationError, generateCantusFirmus } from './cantusFirmus';
 import type { Solution } from './solver';
-import { hasSpecies1Solution, solveSpecies1 } from './solver';
+import { cantusNotesOf, hasSpecies1Solution, solveSpecies1 } from './solver';
 import { hasSpecies5Solution } from './solver5';
 import { hasSpecies2Solution, hasSpecies3Solution, hasSpecies4Solution, solveSpecies2, solveSpecies3, solveSpecies4 } from './solver2';
 import { solveSpecies5 } from './solver5';
 import { hasMultiSolution, solveMulti } from './solverMulti';
 import { famousHarmonyMelodies, famousMeasuredMelodies, generateHarmonyMelody, generateMeasuredMelody, harmonizable, solveHarmony, type HarmonyMelody, type HarmonySolution } from './harmony';
 import { fastSolution, hasMultiSpeciesSolution, solveMultiSpecies } from './solverMultiSpecies';
+import { raisedLeadingTone } from '../rules/cantusFirmus';
 import { tonalMultiSpeciesSupported } from '../rules/tonal/multiSpecies';
+import { hasMixedSolution, solveMixed, type MovingVoice } from './solverMixed';
 
 /** Where the cantus firmus is and how many voices there are (the part of an editor arrangement that decides what can be solved). */
 export interface VoiceLayout {
@@ -32,6 +34,8 @@ export interface ExerciseKind {
   readonly style?: CounterpointStyle;
   /** Tonal: the cantus firmus makes an excursion to a related key (needs 10 notes or more); absent = one key. */
   readonly modulate?: boolean;
+  /** Tonal mixed species: the species of every voice (1 for the cantus firmus and the voices in semibreves). */
+  readonly mixed?: readonly Species[];
 }
 
 export interface CantusJob extends VoiceLayout, ExerciseKind {
@@ -109,6 +113,29 @@ const CHECK_SECONDS = 20;
 const SLOW_ATTEMPTS = 20;
 const SLOW_CHECK_SECONDS = 120;
 
+/**
+ * Tonal minor, species 2 and 3 with the counterpoint above a cantus firmus that ends 2-1: the cadence needs the leading tone on the
+ * weak half of the penultimate bar, which only a perfect downbeat (the octave or the fifth over the second degree) can reach, and the
+ * rules on perfect intervals leave no way in. Measured on 12 cantus firmi in A and D minor: none could be completed (the search ran
+ * 10-40 s to find out), against all of those ending 7-1; species 1, 4 and 5 and the counterpoint below are not affected.
+ */
+function endsOnSecondDegree(cantus: Exercise): boolean {
+  if (asKey(cantus.tonality)?.scale !== 'minor') return false;
+  const notes = cantusNotesOf(cantus);
+  const penultimate = notes.at(-2)?.pitch;
+  const raised = raisedLeadingTone(cantus.tonality);
+  return penultimate !== undefined && raised !== undefined && (penultimate.step !== raised.step || penultimate.alter !== raised.alter);
+}
+
+/** The voices that move in a mixed exercise. */
+function movingOf(mixed: readonly Species[]): MovingVoice[] {
+  return mixed.flatMap((species, voice) => (species === 1 ? [] : [{ voice, species: species as MovingVoice['species'] }]));
+}
+
+/** Mixed species: each check is short (a cantus firmus that is not solved quickly is dropped for another), the whole search has a cap. */
+const MIXED_CHECK_SECONDS = 5;
+const MIXED_TOTAL_SECONDS = 100;
+
 /** True when the cantus firmus can be completed in this layout, species and active voice (always so with two voices). */
 export function completable(cantus: Exercise, layout: VoiceLayout & ExerciseKind, seconds = CHECK_SECONDS): boolean {
   const { voices, cantusVoice, species, active, style = DEFAULT_STYLE } = layout;
@@ -117,10 +144,12 @@ export function completable(cantus: Exercise, layout: VoiceLayout & ExerciseKind
     const position = cantusVoice === 1 ? 'above' : 'below';
     // a cantus firmus that modulates is not checked by the generator for a counterpoint, so even the first species is searched here
     if (species === 1 && cantus.sections) return hasSpecies1Solution(cantus, position, style);
+    if (style === 'tonal' && (species === 2 || species === 3) && position === 'above' && endsOnSecondDegree(cantus)) return false;
     if (style === 'modal' || species === 1) return true;
     return species === 5 ? hasSpecies5Solution(cantus, position, style) : species === 4 ? hasSpecies4Solution(cantus, position, style) : species === 3 ? hasSpecies3Solution(cantus, position, style) : hasSpecies2Solution(cantus, position, style);
   }
   const deadline = Date.now() + seconds * 1000;
+  if (layout.mixed) return hasMixedSolution({ cantus: placeCantus(cantus, voices, cantusVoice), voices, cantusVoice, moving: movingOf(layout.mixed), deadline });
   cantus = placeCantus(cantus, voices, cantusVoice); // the solver keeps every voice in its range, so where the cantus firmus lies matters
   // the skeleton in semibreves decides for the first species; after it the species has to be writable over the chords as well,
   // which is what the solver's fast search does (it is the same search a solution falls back to, so a solution always exists)
@@ -134,6 +163,15 @@ export function newCantus(job: CantusJob, check: (cantus: Exercise, layout: Voic
   const { tonality, length, seed, style, modulate } = job;
   let cantus = generateCantus(tonality, length, seed, style, modulate);
   if (job.voices === 2 && (style ?? DEFAULT_STYLE) === 'modal') return cantus; // always completable, see `completable`
+  if (job.mixed) {
+    // short checks on many cantus firmi, up to a total time; the last one is kept if none was solved
+    const stop = Date.now() + MIXED_TOTAL_SECONDS * 1000;
+    for (let attempt = 0; Date.now() < stop; attempt++) {
+      if (attempt > 0) cantus = generateCantus(tonality, length, seed + 17 * attempt, style, modulate);
+      if (check(cantus, job, MIXED_CHECK_SECONDS)) return cantus;
+    }
+    return cantus;
+  }
   for (let attempt = 0; attempt < MULTI_ATTEMPTS + SLOW_ATTEMPTS; attempt++) {
     const slow = attempt >= MULTI_ATTEMPTS;
     if (attempt > 0) cantus = generateCantus(tonality, length, seed + 17 * attempt, style, modulate);
@@ -147,6 +185,7 @@ export function solutionFor(job: SolutionJob): Solution | undefined {
   const { cantus, voices, cantusVoice, species, active, seed, style } = job;
   if (voices !== 2) {
     const tonal = style === 'tonal' ? { style } : {};
+    if (job.mixed) return solveMixed({ cantus: placeCantus(cantus, voices, cantusVoice), voices, cantusVoice, moving: movingOf(job.mixed) });
     if (species !== 1) {
       // the last resort is the very search `completable` ran (seed 0), so a cantus firmus that was offered always gets a solution
       return solveMultiSpecies({ cantus, voices, cantusVoice, active, species, seed, ...tonal }) ?? fastSolution({ cantus, voices, cantusVoice, active, species, ...tonal });
@@ -204,6 +243,7 @@ export function runJob(job: Job): JobResults[Job['kind']] {
 export function isQuick(job: Job): boolean {
   // a tonal second to fifth species needs a search to know that the cantus firmus can be completed
   if ('style' in job && job.style === 'tonal' && 'species' in job && job.species !== 1) return false;
+  if ('mixed' in job && job.mixed) return false;
   if ('modulate' in job && job.modulate) return false; // a modulating cantus firmus may need several tries and a search
   return 'voices' in job && job.voices === 2 && job.kind !== 'solution';
 }

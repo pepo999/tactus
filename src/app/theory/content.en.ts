@@ -1122,12 +1122,12 @@ export const THEORY_MODULATION_CANON: TheorySection = {
 
 export const THEORY_MIXED_IT: SpeciesTheory = {
   title: 'Mixed species',
-  summary: 'Each voice you write has its own species (first, second, third, fourth or fifth) over or under a cantus firmus; at least two voices move. The program writes no solution: write the voices yourself and press "Check".',
+  summary: 'Each voice you write has its own species (first, second, third, fourth or fifth) over or under a cantus firmus; two voices move, and at least one of them is florid (fifth species), as in the mixtures Dubois describes. Write the voices yourself and press "Check"; "Show solution" writes one.',
   sections: [
     {
       heading: 'How to use it',
       items: [
-        'For each voice you write, choose its species. At least two voices must be in a species from the second on; the others stay in semibreves (first species).',
+        'For each voice you write, choose its species. Two voices move and one of the two is florid; the others stay in semibreves (first species). If you pick a combination that is not among these, the program changes another voice to keep to them.',
         'Each voice has the rhythm of its own species: in the second, third and fourth species the voice opens with a rest that the program writes for you; in the fifth you choose the note values.',
         'Changing the species of a voice writes the exercise again: the cantus firmus stays, the notes of that voice do not.',
       ],

@@ -166,11 +166,10 @@ export const english: Strings = {
     activeVoice: 'The voice that follows the species',
     modulation: 'Modulation',
     modulationNeedsLength: 'Modulation needs at least 10 notes: the length was raised to 10.',
-    keyMajor: 'major',
-    keyMinor: 'minor',
+    keyMajor: 'maj',
+    keyMinor: 'min',
     mixedVoice: 'Species of this voice',
     mixedTitle: 'Mixed species',
-    mixedNoSolution: 'Mixed species have no solution: check your own work.',
     voiceNames: {
       3: ['Upper', 'Middle', 'Lower'],
       4: ['Soprano', 'Alto', 'Tenor', 'Bass'],

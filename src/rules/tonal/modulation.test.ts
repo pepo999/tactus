@@ -59,3 +59,16 @@ describe('modulation: the counterpoint line', () => {
     expect(bad(line(sections([0, C], [3, G], [7, C]))).length).toBeLessThan(bad(line()).length);
   });
 });
+
+describe('the natural seventh does not rise to the tonic of a minor key', () => {
+  const natural = (ex: Exercise): number[] => checkCantusFirmusIn('tonal', ex).filter((v) => v.ruleId === 'minorAlterations').map((v) => v.notes[0]!.eventIndex);
+  const secs = sections([0, C], [3, Am], [8, C]);
+  it('flags G natural up to A in the section in A minor, not the raised G sharp', () => {
+    expect(natural(cantusIn('C4 D4 E4 F4 G4 A4 G4 F4 E4 D4 C4', secs))).toContain(4);
+    expect(natural(cantusIn('C4 D4 E4 F4 G#4 A4 G4 F4 E4 D4 C4', secs))).not.toContain(4);
+  });
+  it('accepts it in the pivot bar when the old key owns the note', () => {
+    // bar 3 is the first bar of the section: G is a note of C major too
+    expect(natural(cantusIn('C4 D4 E4 G4 A4 G4 F4 E4 D4 C4', sections([0, C], [3, Am], [8, C])))).not.toContain(3);
+  });
+});

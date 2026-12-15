@@ -56,7 +56,7 @@ const FILLINGS = 300;
 /** Once a filling without errors is found, this many more are tried for one without suggestions. */
 const MORE_AFTER_FIRST = 25;
 /** How far the weak half may be from the downbeat note, in diatonic steps. */
-const REACH = 5;
+export const REACH = 5;
 
 function pitchesAt(voice: Voice, bar: number): Pitch | undefined {
   const event = voice.events[bar];
@@ -344,7 +344,7 @@ const TONAL_FILLINGS = 4;
 /** Chords tried at a node. */
 const CHORDS_PER_NODE = 30;
 /** Slots per bar of the active voice, by species (the fourth: the tied note and the weak half). */
-const SLOTS: Readonly<Record<number, number>> = { 2: 2, 3: 4, 4: 2 };
+export const SLOTS: Readonly<Record<number, number>> = { 2: 2, 3: 4, 4: 2 };
 
 /**
  * Species 5: the figures of a bar the solver draws (in eighths of a bar; no ties, no limping crotchets, one pair of quavers at most) and how
@@ -365,7 +365,7 @@ const valueClassOf = (units: readonly number[]): string => {
 };
 
 /** The bar figures of a florid line: not the same one three times, not more than two bars of one prevailing value, the penultimate bar ends on a note of at least a crotchet (its last note is the cadence); the last bar is one semibreve. */
-function floridLayout(bars: number, random: Random, plain: boolean, withRest: boolean): number[][] {
+export function floridLayout(bars: number, random: Random, plain: boolean, withRest: boolean): number[][] {
   const layout: number[][] = [];
   for (let bar = 0; bar < bars - 1; bar++) {
     const recent = layout.slice(-2).map(valueClassOf);

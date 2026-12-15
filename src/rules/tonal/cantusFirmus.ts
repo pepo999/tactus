@@ -22,7 +22,7 @@ import { isLeap, isStep, melodicLine, type PlacedNote } from '../analysis';
 import { cantusEnding, cantusStart, raisedLeadingTone } from '../cantusFirmus';
 import { monotonicSegments, pairs, runs, violation } from '../helpers';
 import { forbiddenLeapLine } from '../melodic';
-import type { Rule } from '../types';
+import type { Rule, Violation } from '../types';
 import { keyOfNote, keysOfNote } from './keys';
 
 /** S&S: "two to four leaps" (three or possibly four is the usual maximum). */
@@ -88,11 +88,18 @@ export const cantusPenultimateLeap: Rule = (exercise) => {
  */
 export const tonalNonDiatonic: Rule = (exercise) => {
   const line = lineOf(exercise);
-  return line.flatMap((placed, index) => {
+  return line.flatMap((placed, index): Violation[] => {
     const pitchClass = placed.note.pitch;
     const next = line[index + 1];
     // in a modulating exercise every key the note may belong to counts (the key of its bar, and across a pivot the key on the other side);
     // in the home key the raised notes are for the end of the line, in another key for the notes that lead to its tonic
+    const barKey = keyOfNote(exercise, placed.ref);
+    if (isMinor(barKey) && next && samePitchClass(next.note.pitch, tonicOf(barKey)) && directionBetween(pitchClass, next.note.pitch) === 'ascending') {
+      const natural7 = scalePitchClasses(barKey)[6];
+      // the natural seventh does not rise to the tonic (the raised one does); across a pivot the other key may own the note
+      const pivot = keysOfNote(exercise, placed.ref).some((other) => !sameKey(other, barKey) && scalePitchClasses(other).some((pc) => samePitchClass(pc, pitchClass)));
+      if (natural7 && samePitchClass(natural7, pitchClass) && !pivot) return [violation('minorAlterations', 'error', [placed.ref], { degree: 7, natural: 1 })];
+    }
     return keysOfNote(exercise, placed.ref).some((tonality) => {
       const home = sameKey(tonality, exercise.tonality);
       if (scalePitchClasses(tonality).some((pc) => samePitchClass(pc, pitchClass))) return true;
