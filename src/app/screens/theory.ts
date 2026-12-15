@@ -15,7 +15,8 @@ import { checkHarmony } from '../../rules';
 import { it } from '../strings.it';
 import { ornamentExamples } from '../theory/ornamentExamples';
 import { createNotationView } from '../notation/view';
-import { SCORE_RULES, THEORY_IT, THEORY_LABELS, THEORY_MULTI_IT, THEORY_MULTI_SPECIES2_IT, THEORY_MULTI_SPECIES3_IT, THEORY_MULTI_SPECIES4_IT, THEORY_MULTI_SPECIES5_IT, THEORY_HARMONY_IT, THEORY_HARMONY_ORNAMENTS_IT, THEORY_CANON_IT, THEORY_CANON_FAMILIES, THEORY_TONAL_IT, THEORY_TONAL_MULTI_IT, THEORY_TONAL_MULTI_SPECIES2_IT, THEORY_TONAL_MULTI_SPECIES3_IT, THEORY_TONAL_MULTI_SPECIES4_IT, THEORY_TONAL_MULTI_SPECIES5_IT } from '../theory/content.it';
+import { SCORE_RULES, THEORY_IT, THEORY_LABELS, THEORY_MULTI_IT, THEORY_MULTI_SPECIES2_IT, THEORY_MULTI_SPECIES3_IT, THEORY_MULTI_SPECIES4_IT, THEORY_MULTI_SPECIES5_IT, THEORY_HARMONY_IT, THEORY_HARMONY_ORNAMENTS_IT, THEORY_CANON_IT,
+  THEORY_MIXED_IT, THEORY_MODULATION, THEORY_MODULATION_CANON, THEORY_CANON_FAMILIES, THEORY_TONAL_IT, THEORY_TONAL_MULTI_IT, THEORY_TONAL_MULTI_SPECIES2_IT, THEORY_TONAL_MULTI_SPECIES3_IT, THEORY_TONAL_MULTI_SPECIES4_IT, THEORY_TONAL_MULTI_SPECIES5_IT } from '../theory/content.it';
 import { CANON_EXAMPLES, canonExamplesFor } from '../theory/canonExamples';
 import { captionOf, examplesFor, type TheoryExample } from '../theory/examples';
 import { runInWorker } from '../solverClient';
@@ -56,7 +57,7 @@ export function theoryScreen(species: Species, voices: 2 | 3 | 4 = 2, style: Cou
         h('h1', {}, `${THEORY_LABELS.help} · ${theory.title}`),
       ),
       h('section', { class: 'card' }, h('p', {}, theory.summary), h('p', { class: 'muted small' }, (voices === 2 ? THEORY_LABELS.twoVoices : THEORY_LABELS.moreVoices))),
-      ...theory.sections.map((section) =>
+      ...[...theory.sections, ...(tonal ? [THEORY_MODULATION] : [])].map((section) =>
         h('section', { class: 'card' }, h('h2', {}, section.heading), h('ul', {}, ...section.items.map((item) => h('li', {}, item)))),
       ),
       h('h2', { class: 'page-heading' }, THEORY_LABELS.examples),
@@ -136,8 +137,26 @@ export const canonTheoryScreen: Screen = (context) => {
       h('h1', {}, `${THEORY_LABELS.help} · ${theory.title}`),
     ),
     h('section', { class: 'card' }, h('p', {}, theory.summary)),
-    ...theory.sections.map((section) => h('section', { class: 'card' }, h('h2', {}, section.heading), h('ul', {}, ...section.items.map((item) => h('li', {}, item))))),
+    ...[...theory.sections, THEORY_MODULATION_CANON].map((section) => h('section', { class: 'card' }, h('h2', {}, section.heading), h('ul', {}, ...section.items.map((item) => h('li', {}, item))))),
     h('h2', { class: 'page-heading' }, THEORY_LABELS.examples),
     ...families,
+  );
+};
+
+/** Mixed species (tonal, three or four voices): the rules in words, with no solver-built examples. */
+export const mixedTheoryScreen: Screen = (context) => {
+  const theory = THEORY_MIXED_IT;
+  return h(
+    'main',
+    { class: 'screen theory' },
+    h(
+      'header',
+      { class: 'bar' },
+      h('button', { class: 'back', 'aria-label': THEORY_LABELS.close, onclick: () => context.back() }, icon('arrowLeft')),
+      h('h1', {}, `${THEORY_LABELS.help} · ${theory.title}`),
+    ),
+    h('section', { class: 'card' }, h('p', {}, theory.summary)),
+    ...[...theory.sections, THEORY_MODULATION].map((section) => h('section', { class: 'card' }, h('h2', {}, section.heading), h('ul', {}, ...section.items.map((item) => h('li', {}, item))))),
+    h('section', { class: 'card' }, h('h2', {}, THEORY_LABELS.scoreHeading), h('ul', {}, ...SCORE_RULES.map((item) => h('li', {}, item)))),
   );
 };

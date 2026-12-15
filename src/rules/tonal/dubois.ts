@@ -14,7 +14,9 @@ import {
   tonicOf,
   type Exercise,
   type Pitch,
+  type Tonality,
 } from '../../core';
+import { keyOfNote } from './keys';
 import {
   counterpointIndices,
   harmonicPoints,
@@ -58,8 +60,8 @@ function lines(exercise: Exercise): PlacedNote[][] {
   });
 }
 
-const degree = (exercise: Exercise, pitch: Pitch): number => {
-  const tonic = tonicOf(exercise.tonality);
+const degree = (exercise: Exercise, pitch: Pitch, tonality: Tonality = exercise.tonality): number => {
+  const tonic = tonicOf(tonality);
   return (((STEP_SEMITONES[pitch.step] + pitch.alter - STEP_SEMITONES[tonic.step] - tonic.alter) % 12) + 12) % 12;
 };
 
@@ -154,13 +156,15 @@ export const duboisCrossing: Rule = duboisCrossingOf(0, 1);
  * does not rise to the tonic; or (major) the bass falling from the fourth to the third degree with the leading tone following above.
  */
 export const tritoneRelationOf = (upper: number, lower: number): Rule => (exercise) => {
-  const major = scalePitchClasses(exercise.tonality)[2];
-  const isMajor = major !== undefined && degree(exercise, { ...major, octave: 4 }) === 4;
   return pairs(harmonicPoints(exercise, upper, lower)).flatMap(([previous, current]): Violation[] => {
-    const from = degree(exercise, previous.lower.note.pitch);
-    const to = degree(exercise, current.lower.note.pitch);
-    const fifthToFourth = from === 7 && to === 5 && degree(exercise, previous.upper.note.pitch) === 11 && degree(exercise, current.upper.note.pitch) !== 0;
-    const fourthToThird = isMajor && from === 5 && to === 4 && degree(exercise, current.upper.note.pitch) === 11;
+    // the key of the point (the home key unless the exercise modulates)
+    const local = keyOfNote(exercise, previous.lower.ref);
+    const major = scalePitchClasses(local)[2];
+    const isMajor = major !== undefined && degree(exercise, { ...major, octave: 4 }, local) === 4;
+    const from = degree(exercise, previous.lower.note.pitch, local);
+    const to = degree(exercise, current.lower.note.pitch, local);
+    const fifthToFourth = from === 7 && to === 5 && degree(exercise, previous.upper.note.pitch, local) === 11 && degree(exercise, current.upper.note.pitch, local) !== 0;
+    const fourthToThird = isMajor && from === 5 && to === 4 && degree(exercise, current.upper.note.pitch, local) === 11;
     return fifthToFourth || fourthToThird ? [violation('tritoneRelation', 'error', refs(previous, current))] : [];
   });
 };

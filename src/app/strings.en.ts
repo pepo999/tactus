@@ -164,6 +164,13 @@ export const english: Strings = {
     voicesLabel: 'Voices',
     cantusVoice: 'The cantus firmus is in the voice',
     activeVoice: 'The voice that follows the species',
+    modulation: 'Modulation',
+    modulationNeedsLength: 'Modulation needs at least 10 notes: the length was raised to 10.',
+    keyMajor: 'major',
+    keyMinor: 'minor',
+    mixedVoice: 'Species of this voice',
+    mixedTitle: 'Mixed species',
+    mixedNoSolution: 'Mixed species have no solution: check your own work.',
     voiceNames: {
       3: ['Upper', 'Middle', 'Lower'],
       4: ['Soprano', 'Alto', 'Tenor', 'Bass'],
@@ -238,6 +245,7 @@ export const english: Strings = {
     title: 'Canon',
     menuSubtitle: 'The follower imitates the leader',
     withCantus: 'Cantus firmus',
+    modulation: 'Modulation',
     freeVoice: 'Free voice',
     freePlace: 'The free voice lies',
     freeAbove: 'above the voices in imitation',
@@ -330,6 +338,7 @@ export const english: Strings = {
     voices: { 2: 'Two voices', 3: 'Three voices', 4: 'Four voices' },
     /** The short forms used in the exercise's title and setup. */
     shortVoices: { 2: '2 voices', 3: '3 voices', 4: '4 voices' },
+    mixed: 'Mixed species',
     shortSpecies: { 1: '1st species', 2: '2nd species', 3: '3rd species', 4: '4th species', 5: '5th species' },
     species: {
       1: { title: 'First species', subtitle: 'Note against note' },

@@ -70,7 +70,7 @@ function specOf(value: unknown): CanonSpec | undefined {
   }
   const cantus = CANTUS_PARTS.find((part) => part === value.cantus);
   if (value.cantus !== undefined && !cantus) return undefined;
-  return { ...(cantus ? { cantus } : {}), interval, transposition, ...(mirror ? { inversion: mirror } : {}), ...(retrograde === 1 || retrograde === 2 ? { retrograde } : {}), scale, delay, bars, coda, ...(more ? { more } : {}) };
+  return { ...(cantus ? { cantus } : {}), ...(value.modulate === true ? { modulate: true as const } : {}), interval, transposition, ...(mirror ? { inversion: mirror } : {}), ...(retrograde === 1 || retrograde === 2 ? { retrograde } : {}), scale, delay, bars, coda, ...(more ? { more } : {}) };
 }
 
 function trackOf(value: unknown, bars: number): Track | undefined {

@@ -124,6 +124,12 @@ function runPairs(exercise: Exercise, rules: readonly Rule[]): Violation[] {
   return unique(found);
 }
 
+/** The pair rules on two voices that BOTH move (any two florid lines, whatever their species), as the findings of the whole exercise. */
+export function pairFindings(exercise: Exercise, a: number, b: number): Violation[] {
+  const view = pairView(exercise, a, b);
+  return remap(PAIR_RULES.flatMap((rule) => rule(view)), [a, b]).flatMap((v) => loosen(exercise, a, b, v) ?? []);
+}
+
 /** Every pair rule on every pair of voices. */
 export const canonPairs: Rule = (exercise) => [...runPairs(exercise, PAIR_RULES), ...outerTritone(exercise)];
 /** Crossing: an error in the first and last bar, tolerated inside, only a remark between two voices a unison or a second apart (a round, where it cannot be avoided). */

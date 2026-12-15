@@ -23,6 +23,7 @@ import {
   type Species,
   type Step,
   type Tonality,
+  tonalityAt,
   type Voice,
   type VoiceEvent,
 } from '../../core';
@@ -59,6 +60,11 @@ export interface Arrangement {
   readonly style?: CounterpointStyle;
   /** Armonia with decorations ("Fioriture"): every written voice may split a beat into two quavers and tie into the next beat. Left out = off. */
   readonly ornaments?: true;
+  /**
+   * Mixed species (tonal, three or four voices): the species of every voice of the exercise, highest first (the cantus firmus voice
+   * has 1). Two or more voices move; `species` and `active` then say nothing more than the first moving voice. Left out = not mixed.
+   */
+  readonly mixed?: readonly Species[];
 }
 
 export interface EditorState {
@@ -79,6 +85,8 @@ export interface EditorState {
   readonly style?: CounterpointStyle;
   /** See `Arrangement.ornaments`; only set when on. */
   readonly ornaments?: true;
+  /** See `Arrangement.mixed`; only set for mixed species. */
+  readonly mixed?: readonly Species[];
 }
 
 /**
@@ -113,7 +121,7 @@ export function arrangementOf(where: CounterpointPosition | Arrangement): Arrang
 }
 
 export function createEditor(cantus: Exercise, species: Species, where: CounterpointPosition | Arrangement): EditorState {
-  const { voices, cantusVoice, active: chosen, keepRegister, style, ornaments } = arrangementOf(where);
+  const { voices, cantusVoice, active: chosen, keepRegister, style, ornaments, mixed } = arrangementOf(where);
   if (!keepRegister) cantus = placeCantus(cantus, voices, cantusVoice);
   const written = Array.from({ length: voices }, (_, voice) => voice).filter((voice) => voice !== cantusVoice);
   const active = chosen ?? (written[0] as number);
@@ -126,7 +134,7 @@ export function createEditor(cantus: Exercise, species: Species, where: Counterp
   };
   const trackIn = (kind: Species): Track =>
     Array.from({ length: barCount }, (_, bar) => (cantus.metre ? cellsOf([slotUnits(bar)]) : cellsOf(defaultPattern(kind, bar, barCount))));
-  const state: EditorState = { species, active, voices, cantusVoice, cantus, tracks: written.map((voice) => trackIn(voice === active ? species : 1)), ...(keepRegister ? { keepRegister } : {}), ...(style === 'tonal' ? { style } : {}), ...(ornaments ? { ornaments } : {}) };
+  const state: EditorState = { species, active, voices, cantusVoice, cantus, tracks: written.map((voice) => trackIn(mixed ? (mixed[voice] ?? 1) : voice === active ? species : 1)), ...(keepRegister ? { keepRegister } : {}), ...(style === 'tonal' ? { style } : {}), ...(ornaments ? { ornaments } : {}), ...(mixed ? { mixed } : {}) };
   return withFixedRest(state);
 }
 
@@ -141,13 +149,16 @@ export function isFixedRest(state: EditorState, ref: CellRef): boolean {
 
 /** The exercise with its fixed opening rest, if it has one (also for a saved exercise that had something else there). */
 export function withFixedRest(state: EditorState): EditorState {
-  const ref: CellRef = { voice: state.active, bar: 0, cell: 0 };
-  return isFixedRest(state, ref) ? putContent(state, ref, { kind: 'rest' }) : state;
+  return counterpointVoices(state).reduce((current, voice) => {
+    const ref: CellRef = { voice, bar: 0, cell: 0 };
+    return isFixedRest(current, ref) ? putContent(current, ref, { kind: 'rest' }) : current;
+  }, state);
 }
 
 /** The species a voice being written is in: the species of the exercise for the active voice, the first for the others. */
 export function speciesOfVoice(state: EditorState, voice?: number): Species {
   const written = voice ?? (state.voices === 2 ? state.active : (counterpointVoices(state)[0] as number));
+  if (state.mixed) return state.mixed[written] ?? 1;
   return written === state.active ? state.species : 1;
 }
 
@@ -250,8 +261,9 @@ function chainOf(state: EditorState, ref: CellRef): CellRef[] {
 // ---------------------------------------------------------------- pitches
 
 /** The pitch on this line or space of the staff, spelled as the mode or key does (the raised notes are chosen with ♯). */
-export function spell(state: EditorState, diatonic: number): Pitch {
-  return spellIn(state.cantus.tonality, diatonic);
+export function spell(state: EditorState, diatonic: number, bar?: number): Pitch {
+  // in a bar of another key (modulation) the note is spelled as that key does
+  return spellIn(bar === undefined ? state.cantus.tonality : tonalityAt(state.cantus, bar), diatonic);
 }
 
 /** The same for a bare tonality (the canon editor has no cantus firmus). */
@@ -273,14 +285,14 @@ function setChainPitch(state: EditorState, ref: CellRef, pitch: Pitch): EditorSt
 /** Puts a note on a line or space in a cell (a note in a tie moves with the whole tie). */
 export function placeNote(state: EditorState, ref: CellRef, diatonic: number): EditorState {
   if (!cellAt(state, ref)) return state;
-  return setChainPitch(state, ref, spell(state, diatonic));
+  return setChainPitch(state, ref, spell(state, diatonic, ref.bar));
 }
 
 /** Moves a note one step up (1) or down (-1) the staff. */
 export function shiftNote(state: EditorState, ref: CellRef, delta: 1 | -1): EditorState {
   const content = cellAt(state, ref)?.content;
   if (content?.kind !== 'note') return state;
-  return setChainPitch(state, ref, spell(state, diatonicIndex(content.pitch) + delta));
+  return setChainPitch(state, ref, spell(state, diatonicIndex(content.pitch) + delta, ref.bar));
 }
 
 /**
@@ -290,7 +302,7 @@ export function shiftNote(state: EditorState, ref: CellRef, delta: 1 | -1): Edit
 export function setAccidental(state: EditorState, ref: CellRef, choice: AccidentalChoice): EditorState {
   const content = cellAt(state, ref)?.content;
   if (content?.kind !== 'note') return state;
-  const normal = spell(state, diatonicIndex(content.pitch)).alter;
+  const normal = spell(state, diatonicIndex(content.pitch), ref.bar).alter;
   const alter: Alter =
     choice === 'natural' ? 0 : choice === 'sharp' ? (content.pitch.alter === 1 ? normal : 1) : content.pitch.alter === -1 ? normal : -1;
   return setChainPitch(state, ref, { ...content.pitch, alter });
@@ -540,7 +552,7 @@ export function placeNoteWithValue(state: EditorState, ref: CellRef, diatonic: n
   const cell = cellAt(state, ref);
   if (!cell) return state;
   if (!valuePolicy(state, ref) || cell.content.kind !== 'empty') return placeNote(state, ref, diatonic);
-  const content: CellContent = { kind: 'note', pitch: spell(state, diatonic), tiedToNext: false };
+  const content: CellContent = { kind: 'note', pitch: spell(state, diatonic, ref.bar), tiedToNext: false };
   for (const value of [units, unitsOfCell(cell), 8, 4, 2, 1]) {
     const changed = rewrite(state, ref, value, content);
     if (changed) return changed;
@@ -649,7 +661,7 @@ function orderVoices(state: EditorState, make: (voice: number) => Voice | undefi
 /** The whole exercise, ready for the rules engine, when it is complete. */
 export function toExercise(state: EditorState): Exercise | undefined {
   const voices = orderVoices(state, (voice) => toVoice(state, voice));
-  return voices ? exercise({ tonality: state.cantus.tonality, voices, source: state.cantus.source, ...(state.cantus.metre ? { metre: state.cantus.metre } : {}) }) : undefined;
+  return voices ? exercise({ tonality: state.cantus.tonality, voices, source: state.cantus.source, ...(state.cantus.metre ? { metre: state.cantus.metre } : {}), ...(state.cantus.sections ? { sections: state.cantus.sections } : {}) }) : undefined;
 }
 
 /**

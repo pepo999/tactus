@@ -13,11 +13,12 @@ import {
   type PitchClass,
   type Species,
   type Tonality,
+  asKey,
   type Voice,
   cantusDrift,
   CLEAR_DRIFT,
 } from '../../core';
-import { generateCantus, MAX_CANTUS_LENGTH, MIN_CANTUS_LENGTH } from '../../generator';
+import { generateCantus, MAX_CANTUS_LENGTH, MIN_CANTUS_LENGTH, MIN_MODULATING_LENGTH } from '../../generator';
 import {
   checkExercise,
   SCORING,
@@ -76,7 +77,7 @@ import { cancelJobs, runInWorker } from '../solverClient';
 import { playbackTempo, TEMPO_UNIT_REFRESH, tempoControl, tempoUnitAccess } from '../tempoControl';
 import { THEORY_LABELS } from '../theory/content.it';
 import { settingsScreen } from './settings';
-import { theoryScreen } from './theory';
+import { mixedTheoryScreen, theoryScreen } from './theory';
 import { buildNotation, type NotationSource } from '../notation/model';
 import { markKey } from '../notation/render';
 import { createNotationView } from '../notation/view';
@@ -96,17 +97,25 @@ function tonicName(tonic: PitchClass): string {
   return `${it.exercise.tonicLetters[tonic.step]}${tonic.alter === 1 ? '♯' : tonic.alter === -1 ? '♭' : ''}`;
 }
 
+/** "Sol maggiore", "La minore": the key a modulating exercise passes to. */
+function keyLabel(tonality: Tonality): string {
+  const named = asKey(tonality);
+  return named ? `${tonicName(named.tonic)} ${named.scale === 'major' ? it.exercise.keyMajor : it.exercise.keyMinor}` : '';
+}
+
 function option(value: string, label: string): HTMLOptionElement {
   return h('option', { value }, label);
 }
 
-export function exerciseScreen(initialSpecies: Species = 1, initialVoices: 2 | 3 | 4 = 2): Screen {
+export function exerciseScreen(initialSpecies: Species = 1, initialVoices: 2 | 3 | 4 = 2, mixedMode = false): Screen {
   return (context) => {
     // ---- what the user is working on
     /** Modal (Fux) or tonal rules, from the settings; it changes when the user changes it there or on the menu. */
     let style: CounterpointStyle = context.settings().counterpointStyle;
     /** Chosen on the counterpoint menu, like the number of voices: neither changes while the screen is open. */
-    const species: Species = initialSpecies;
+    /** Mixed species (tonal, three or four voices): every voice being written has a species of its own; there is no solution to show. */
+    const isMixed = mixedMode && initialVoices >= 3;
+    const species: Species = isMixed ? 2 : initialSpecies;
     /** The tempo box, built with the page; it shows the unit of the species on the page. */
     let tempoBox: HTMLElement | undefined;
     let position: 'above' | 'below' = 'above';
@@ -115,26 +124,46 @@ export function exerciseScreen(initialSpecies: Species = 1, initialVoices: 2 | 3
     let cantusVoice = voices - 1;
     /** With more voices and a species after the first: the voice that moves in the species (never the cantus firmus). */
     let activeVoice = 0;
+    /** Mixed species: the species of each voice being written, by its place among the written voices (the first two move, as a start). */
+    let mixedPlaces: Species[] = [3, 2, 1];
+    const mixedList = (): Species[] => {
+      let place = 0;
+      return Array.from({ length: voices }, (_, voice) => (voice === cantusVoice ? 1 : (mixedPlaces[place++] ?? 1)));
+    };
+    const takeMixed = (editor: EditorState): void => {
+      if (editor.mixed) mixedPlaces = editor.mixed.filter((_, voice) => voice !== editor.cantusVoice);
+    };
     const writtenVoices = (): number[] => Array.from({ length: voices }, (_, voice) => voice).filter((voice) => voice !== cantusVoice);
     const activeOf = (): number => (writtenVoices().includes(activeVoice) ? activeVoice : (writtenVoices()[0] as number));
-    const arrangement = (): Arrangement => (voices === 2 ? { ...arrangementOf(position), ...(style === 'tonal' ? { style } : {}) } : { voices, cantusVoice, active: activeOf(), ...(style === 'tonal' ? { style } : {}) });
+    const arrangement = (): Arrangement => {
+      if (voices === 2) return { ...arrangementOf(position), ...(style === 'tonal' ? { style } : {}) };
+      if (isMixed) {
+        const list = mixedList();
+        return { voices, cantusVoice, active: list.findIndex((value) => value !== 1), style: 'tonal', mixed: list };
+      }
+      return { voices, cantusVoice, active: activeOf(), ...(style === 'tonal' ? { style } : {}) };
+    };
     /** Mode (or major/minor) and tonic of the cantus firmus: random at the start, then the user's choice. */
     let setup = randomChoice(Math.floor(Math.random() * 1_000_000_000), style);
     let length = 9;
+    /** Tonal only: the cantus firmus passes to a related key and back (needs 10 notes or more); never changed by "Nuovo canto fermo". */
+    let modulate = false;
     let seed = Math.floor(Math.random() * 1_000_000);
     /** What was saved from earlier sessions, one slot for each species and number of voices. */
     let work: WorkSlots = loadWork(localStorage);
     /** A saved exercise is brought back only if something was written in it; an empty one is made again, with a new mode and tonic. */
     const usableSlot = (sp: Species, vs: 2 | 3 | 4): SavedWork | undefined => {
-      const saved = work[slotKey(sp, vs, style)];
+      const saved = work[slotKey(sp, vs, style, isMixed)];
       return saved && filledCount(saved.editor) > 0 ? saved : undefined;
     };
     const resumed = usableSlot(species, voices);
     if (resumed) {
       setup = choiceOf(resumed.editor.cantus.tonality);
       length = barCount(resumed.editor);
+      modulate = resumed.editor.cantus.sections !== undefined;
       cantusVoice = resumed.editor.cantusVoice;
       activeVoice = resumed.editor.active;
+      takeMixed(resumed.editor);
       if (voices === 2) position = cantusVoice === 1 ? 'above' : 'below';
     }
     // a new exercise starts with a cantus firmus at once (quick to make); with more voices it is replaced, after the check that it
@@ -178,8 +207,10 @@ export function exerciseScreen(initialSpecies: Species = 1, initialVoices: 2 | 3
     function adopt(saved: SavedWork): void {
       setup = choiceOf(saved.editor.cantus.tonality);
       length = barCount(saved.editor);
+      modulate = saved.editor.cantus.sections !== undefined;
       cantusVoice = saved.editor.cantusVoice;
       activeVoice = saved.editor.active;
+      takeMixed(saved.editor);
       if (saved.editor.voices === 2) position = cantusVoice === 1 ? 'above' : 'below';
       startOver(saved.editor);
     }
@@ -222,9 +253,14 @@ export function exerciseScreen(initialSpecies: Species = 1, initialVoices: 2 | 3
       const layout = arrangement();
       const tonality = tonalityOf(setup.mode, setup.tonic);
       const wanted = { species, arrangement: layout };
+      if (isMixed) {
+        // no solver: the cantus firmus is not checked for a completion
+        startOver(createEditor(generateCantus(tonality, length, seed, style, modulate), wanted.species, wanted.arrangement));
+        return;
+      }
       runSlow(
         it.exercise.loading.cantus,
-        () => runInWorker({ kind: 'cantus', style, tonality, length, seed, voices: layout.voices, cantusVoice: layout.cantusVoice, species: wanted.species, active: layout.active ?? activeOf() }),
+        () => runInWorker({ kind: 'cantus', style, tonality, length, seed, voices: layout.voices, cantusVoice: layout.cantusVoice, species: wanted.species, active: layout.active ?? activeOf(), ...(modulate ? { modulate } : {}) }),
         (cantus) => {
           const better = byDirection && voices === 2 ? positionFor(cantus) : undefined;
           if (!better || better === position) {
@@ -249,6 +285,10 @@ export function exerciseScreen(initialSpecies: Species = 1, initialVoices: 2 | 3
 
     /** Keeps the cantus firmus if it can be completed in the chosen arrangement, otherwise makes a new one. */
     function keepOrRegenerate(): void {
+      if (isMixed) {
+        startOver(createEditor(state.cantus, species, arrangement()));
+        return;
+      }
       const layout = arrangement();
       runSlow(
         it.exercise.loading.cantus,
@@ -356,7 +396,7 @@ export function exerciseScreen(initialSpecies: Species = 1, initialVoices: 2 | 3
       // a solution on the page is not saved as the user's work: what was there before it is kept
       work = saveWorkSlot(localStorage, work, { editor: solutionOn() ? (hist.past[(solutionDepth as number) - 1] ?? state) : state }, style).slots;
       const tonality = state.cantus.tonality;
-      view.show(buildNotation(sources(), tonality, { numberMeasures: true }), marks());
+      view.show(buildNotation(sources(), tonality, { numberMeasures: true, ...(state.cantus.sections ? { keyChanges: state.cantus.sections.slice(1).map((section) => ({ bar: section.bar, label: keyLabel(section.tonality) })) } : {}) }), marks());
       sourceLine.textContent =
         state.cantus.source.kind === 'generated'
           ? `${it.exercise.source}: ${it.exercise.generated}, ${it.exercise.seed} ${state.cantus.source.seed}`
@@ -473,7 +513,7 @@ export function exerciseScreen(initialSpecies: Species = 1, initialVoices: 2 | 3
 
     veil.hidden = !solutionOn();
     solutionButton.textContent = solutionOn() ? it.exercise.hideSolution : it.exercise.solution;
-    valueRow.hidden = state.species !== 5;
+    valueRow.hidden = !counterpointVoices(state).some((voice) => speciesOfVoice(state, voice) === 5);
     ([8, 4, 2, 1] as const).forEach((units, index) => {
       const button = valueButtons[index] as HTMLButtonElement;
       button.classList.toggle('active', noteValue === units);
@@ -499,7 +539,7 @@ export function exerciseScreen(initialSpecies: Species = 1, initialVoices: 2 | 3
 
   function play(withCantus: boolean): void {
     const { voices, indexes } = playbackVoices(state, withCantus);
-    const tempo = playbackTempo(context, `species${species}`);
+    const tempo = playbackTempo(context, isMixed ? 'mixed' : `species${species}`);
     player.play(
       { mode: withCantus ? 'all' : 'counterpoint', notes: tempered(context, toSeconds(playbackEvents(voices, indexes), tempo), state.cantus.tonality), sequences: voices, tempo },
       context.settings().sound,
@@ -565,7 +605,7 @@ export function exerciseScreen(initialSpecies: Species = 1, initialVoices: 2 | 3
       const lost: string[] = [];
       if (imperfectPenalty >= 0.5) lost.push(`${it.exercise.lostImperfect} ${percent(imperfectShare)} (${it.exercise.lostOf} ${percent(SCORING.imperfectTarget)}): −${Math.round(imperfectPenalty)}`);
       if (contraryPenalty >= 0.5) lost.push(`${it.exercise.lostContrary} ${percent(contraryShare)} (${it.exercise.lostOf} ${percent(SCORING.contraryTarget)}): −${Math.round(contraryPenalty)}`);
-      recordFirstCheck({ skill: `${style === 'tonal' ? 'tonal' : 'counterpoint'}:${state.species}:${state.voices}`, score: score.score, passed: score.passed, errors: errorRules(violations), suggestions: suggestionCount(violations) }, fingerprintOf(state));
+      if (!isMixed) recordFirstCheck({ skill: `${style === 'tonal' ? 'tonal' : 'counterpoint'}:${state.species}:${state.voices}`, score: score.score, passed: score.passed, errors: errorRules(violations), suggestions: suggestionCount(violations) }, fingerprintOf(state));
       findings = { violations, score: score.score, passed: score.passed, lost };
     } catch (error) {
       if (!(error instanceof UnsupportedExerciseError)) throw error;
@@ -673,7 +713,7 @@ export function exerciseScreen(initialSpecies: Species = 1, initialVoices: 2 | 3
   });
 
   // ---- the page
-  tempoBox = tempoControl(context, 'tempo', false, tempoUnitAccess(context, () => `species${species}`));
+  tempoBox = tempoControl(context, 'tempo', false, tempoUnitAccess(context, () => (isMixed ? 'mixed' : `species${species}`)));
   const titleHeading = h('h1', {}, it.exercise.title);
   const positionSelect = h(
     'select',
@@ -706,22 +746,55 @@ export function exerciseScreen(initialSpecies: Species = 1, initialVoices: 2 | 3
     },
   });
   const cantusVoiceRow = row(it.exercise.cantusVoice, cantusVoiceSelect);
+  /** Mixed species: one row for each voice being written, to choose its species (at least two voices keep moving). */
+  const mixedRows = h('div', {});
+  function fillMixedRows(): void {
+    mixedRows.hidden = !isMixed;
+    if (!isMixed) return;
+    const moving = mixedPlaces.slice(0, writtenVoices().length).filter((value) => value !== 1).length;
+    mixedRows.replaceChildren(
+      ...writtenVoices().map((voice, place) => {
+        const mine = mixedPlaces[place] ?? 1;
+        const select = h('select', {
+          onchange: (event) => {
+            mixedPlaces = mixedPlaces.map((value, index) => (index === place ? (Number((event.target as HTMLSelectElement).value) as Species) : value));
+            keepOrRegenerate();
+            syncSetup();
+          },
+        });
+        for (const sp of [1, 2, 3, 4, 5] as const) {
+          const choice = option(String(sp), it.menu.shortSpecies[sp]);
+          // two voices at least must move: the last two cannot go back to the first species
+          if (sp === 1 && mine !== 1 && moving <= 2) choice.disabled = true;
+          select.append(choice);
+        }
+        select.value = String(mine);
+        return row(`${it.exercise.mixedVoice}: ${it.exercise.voiceNames[voices]?.[voice] ?? ''}`, select);
+      }),
+    );
+  }
   const activeVoiceRow = row(it.exercise.activeVoice, activeVoiceSelect);
 
   /** Shows what the current choices need: the position with two voices, the voice of the cantus firmus with more. */
   function syncSetup(): void {
-    titleHeading.textContent = `${it.menu.shortSpecies[species]} - ${it.menu.shortVoices[voices]}`;
+    titleHeading.textContent = `${isMixed ? it.exercise.mixedTitle : it.menu.shortSpecies[species]} - ${it.menu.shortVoices[voices]}`;
     positionRow.hidden = voices !== 2;
     cantusVoiceRow.hidden = voices === 2;
     cantusVoiceSelect.replaceChildren(...Array.from({ length: voices }, (_, voice) => option(String(voice), it.exercise.voiceNames[voices]?.[voice] ?? '')));
     cantusVoiceSelect.value = String(cantusVoice);
-    activeVoiceRow.hidden = voices === 2 || species === 1;
+    activeVoiceRow.hidden = voices === 2 || species === 1 || isMixed;
+    fillMixedRows();
+    solutionButton.hidden = isMixed;
     activeVoiceSelect.replaceChildren(...writtenVoices().map((voice) => option(String(voice), it.exercise.voiceNames[voices]?.[voice] ?? '')));
     activeVoiceSelect.value = String(activeOf());
     modeSelect.value = setup.mode;
     showTonics();
     lengthSelect.value = String(length);
     positionSelect.value = position;
+    modulateRow.hidden = style !== 'tonal';
+    modulateSelect.value = modulate ? '1' : '0';
+    // a modulating cantus firmus needs room for the excursion: the shorter lengths wait until it is switched off
+    for (const choice of Array.from(lengthSelect.options)) choice.disabled = modulate && Number(choice.value) < MIN_MODULATING_LENGTH;
   }
 
   const modeSelect = h(
@@ -772,6 +845,24 @@ export function exerciseScreen(initialSpecies: Species = 1, initialVoices: 2 | 3
     ),
   );
   lengthSelect.value = String(length);
+  /** Tonal only: the cantus firmus modulates to a related key and comes back. A setting of the exercise: "Nuovo canto fermo" leaves it as it is. */
+  const modulateSelect = h(
+    'select',
+    {
+      onchange: (event) => {
+        modulate = (event.target as HTMLSelectElement).value === '1';
+        if (modulate && length < MIN_MODULATING_LENGTH) {
+          length = MIN_MODULATING_LENGTH;
+          say(it.exercise.modulationNeedsLength);
+        }
+        syncSetup();
+        regenerate();
+      },
+    },
+    option('0', it.canon.no),
+    option('1', it.canon.yes),
+  );
+  const modulateRow = row(it.exercise.modulation, modulateSelect);
   syncSetup();
 
   /** The style was changed (settings or menu): the mode choices follow it, and its own saved work comes back. */
@@ -779,7 +870,13 @@ export function exerciseScreen(initialSpecies: Species = 1, initialVoices: 2 | 3
     if (next === style) return;
     stopPlayback();
     player.stop();
+    if (isMixed && next !== 'tonal') {
+      // mixed species are tonal only: back to the menu
+      context.back();
+      return;
+    }
     style = next;
+    if (style !== 'tonal') modulate = false;
     const modes = modeChoicesFor(style);
     modeSelect.replaceChildren(...modes.map((mode) => option(mode, it.exercise.modes[mode])));
     if (!modes.includes(setup.mode)) setup = randomChoice(Math.floor(Math.random() * 1_000_000_000), style);
@@ -813,9 +910,11 @@ export function exerciseScreen(initialSpecies: Species = 1, initialVoices: 2 | 3
       positionRow,
       cantusVoiceRow,
       activeVoiceRow,
+      mixedRows,
       row(it.exercise.mode, modeSelect),
       row(it.exercise.tonic, tonicSelect),
       row(it.exercise.length, lengthSelect),
+      modulateRow,
     ),
     h('section', { class: 'card' }, sourceLine, h('div', { class: 'sheet' }, view.mount(overlay, player.playhead), veil)),
     h('section', { class: 'card' },
@@ -841,7 +940,7 @@ export function exerciseScreen(initialSpecies: Species = 1, initialVoices: 2 | 3
       titleHeading,
       h('button', { class: 'back print-btn', 'aria-label': it.exercise.savePdf, title: it.exercise.savePdf, onclick: () => { const model = view.model(); if (model) void printSheet({ title: titleHeading.textContent ?? '', lines: [sourceLine.textContent ?? ''], model }); } }, icon('print')),
       h('button', { class: 'back gear', 'aria-label': it.exercise.openSettings, onclick: () => context.open(settingsScreen) }, icon('gear')),
-      h('button', { class: 'back help', 'aria-label': THEORY_LABELS.help, onclick: () => context.open(theoryScreen(species, voices, style)) }, '?'),
+      h('button', { class: 'back help', 'aria-label': THEORY_LABELS.help, onclick: () => context.open(isMixed ? mixedTheoryScreen : theoryScreen(species, voices, style)) }, '?'),
     ),
     // the loader is next to the body, not in it: the body cannot be used while it works, the loader's button can
     h('div', { class: 'exercise-page' }, body, loader),

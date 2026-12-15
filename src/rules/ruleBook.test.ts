@@ -23,9 +23,9 @@ describe('style plumbing (no behaviour change)', () => {
     expect(ruleBookFor('modal', dorianSpecies1Above)).toBeDefined();
   });
 
-  it('the tonal rules cover species 1 to 5 in two voices and the first species in more voices, and refuse two moving voices in more voices', () => {
+  it('the tonal rules cover species 1 to 5 in two voices and the first species in more voices, and judge two moving voices in more voices as a mixture', () => {
     expect(ruleBookFor('tonal', dorianSpecies1Above)).toBeDefined();
     expect(ruleBookFor('tonal', species5Example)).toBeDefined();
-    expect(() => checkExercise(unsupportedExample, 'tonal')).toThrow(UnsupportedExerciseError);
+    expect(() => checkExercise(unsupportedExample, 'tonal')).not.toThrow();
   });
 });

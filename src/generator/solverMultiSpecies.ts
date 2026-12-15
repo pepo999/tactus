@@ -158,7 +158,7 @@ function fill(skeleton: Exercise, active: number, cantus: Exercise, species: 2 |
   const around = (pitch: Pitch, bar: number): Pitch[] => {
     const found = new Map<string, Pitch>();
     for (const position of ['above', 'below'] as const) {
-      for (const candidate of diatonicCandidates(cantus, pitch, position, bar === bars - 2)) {
+      for (const candidate of diatonicCandidates(cantus, pitch, position, bar === bars - 2, undefined, undefined, bar)) {
         if (Math.abs(candidate.octave * 7 + candidate.step - (pitch.octave * 7 + pitch.step)) <= REACH) found.set(formatPitch(candidate), candidate);
       }
     }
@@ -241,7 +241,7 @@ function fill(skeleton: Exercise, active: number, cantus: Exercise, species: 2 |
   if (!last) return undefined;
   events.push(note(last, (cantusNotesOf(cantus)[bars - 1] as Note).duration));
   const voicesBuilt = skeleton.voices.map((voice, index) => (index === active ? counterpoint(species, events) : voice.role === 'cantusFirmus' ? cantusFirmus(voice.events) : voice));
-  return exercise({ tonality: skeleton.tonality, voices: voicesBuilt, source: skeleton.source });
+  return exercise({ tonality: skeleton.tonality, voices: voicesBuilt, source: skeleton.source, ...(skeleton.sections ? { sections: skeleton.sections } : {}) });
 }
 
 /** Bar figures of the fifth species without ties or rests (none that makes the singing "limp"), in eighths. */
@@ -313,6 +313,7 @@ function solveSyncopated({ cantus, voices, cantusVoice, active, seed = 0 }: Mult
       tonality: skeleton.exercise.tonality,
       voices: skeleton.exercise.voices.map((voice, index) => (index === active ? counterpoint(4, events) : voice.role === 'cantusFirmus' ? cantusFirmus(voice.events) : voice)),
       source: skeleton.exercise.source,
+      ...(skeleton.exercise.sections ? { sections: skeleton.exercise.sections } : {}),
     });
     const found = checkExercise(built);
     if (found.some((v) => v.severity === 'error')) continue;
@@ -444,6 +445,7 @@ function searchTonal(
         return counterpoint(1, chords.slice(0, count).map((chord) => note(chord[voice] as Pitch, unit)));
       }),
       source: cantus.source,
+      ...(cantus.sections ? { sections: cantus.sections } : {}),
     });
   const chordsSoFar = (): Exercise =>
     exercise({
@@ -452,6 +454,7 @@ function searchTonal(
         voice === cantusVoice ? cantusFirmus(cantusNotes.slice(0, chords.length)) : counterpoint(1, chords.map((chord) => note(chord[voice] as Pitch, unit))),
       ),
       source: cantus.source,
+      ...(cantus.sections ? { sections: cantus.sections } : {}),
     });
   const build = (): Exercise => {
     const lastBar = slotBar[line.length - 1] as number;
@@ -464,13 +467,14 @@ function searchTonal(
   };
 
   const around = new Map<string, Pitch[]>();
-  const poolFor = (chordNote: Pitch): Pitch[] => {
-    const name = formatPitch(chordNote);
+  const poolFor = (chordNote: Pitch, bar: number): Pitch[] => {
+    // the notes depend on the key of the bar when the cantus firmus modulates
+    const name = `${formatPitch(chordNote)}${cantus.sections ? `@${bar}` : ''}`;
     let found = around.get(name);
     if (!found) {
       const made = new Map<string, Pitch>();
       for (const position of ['above', 'below'] as const) {
-        for (const candidate of diatonicCandidates(cantus, chordNote, position, false, 'tonal')) {
+        for (const candidate of diatonicCandidates(cantus, chordNote, position, false, 'tonal', undefined, bar)) {
           if (Math.abs(candidate.octave * 7 + candidate.step - (chordNote.octave * 7 + chordNote.step)) <= REACH) made.set(formatPitch(candidate), candidate);
         }
       }
@@ -494,7 +498,7 @@ function searchTonal(
     const chord = chords[bar] as Chord;
     const own = chord[active] as Pitch;
     const before = previousPitch();
-    let pool = poolFor(own);
+    let pool = poolFor(own, bar);
     if (species === 5) {
       // a struck downbeat and a minim are consonant with every voice; a quaver (the second of a pair, and the note after the pair) moves by step
       if (slot === (barStart[bar] as number) || (slotUnits[slot] as number) >= 4) pool = pool.filter((p) => consonantWithAll(p, chord));

@@ -58,6 +58,8 @@ export interface NotationModel {
   readonly measureCount: number;
   /** The number to write above each bar (`null`: none, as for an upbeat bar); absent when the sheet shows no numbers. */
   readonly measureNumbers?: readonly (number | null)[];
+  /** A short text to write above the bars where the key changes (modulation), by bar; `null` or absent: none. */
+  readonly keyLabels?: readonly (string | null)[];
   /** Draw no bar lines (a free sheet whose bars are only used to lay out the notes). */
   readonly noBarlines?: boolean;
 }
@@ -94,6 +96,8 @@ export interface BuildOptions {
   readonly mergeTies?: boolean;
   /** Write the number of each bar above the staff (an upbeat bar has none, the first full bar is 1). */
   readonly numberMeasures?: boolean;
+  /** The names of the keys of a modulating exercise: from each bar (0-based) the text to show. */
+  readonly keyChanges?: readonly { readonly bar: number; readonly label: string }[];
   /** Hide the bar lines. */
   readonly noBarlines?: boolean;
 }
@@ -174,7 +178,7 @@ export function vexKey(pitch: Pitch): string {
 export function buildNotation(
   sources: readonly NotationSource[],
   tonality: Tonality,
-  { measureLength = WHOLE, measureCount = 0, firstMeasureLength = measureLength, timeSignature, mergeTies = false, numberMeasures = false, noBarlines = false }: BuildOptions = {},
+  { measureLength = WHOLE, measureCount = 0, firstMeasureLength = measureLength, timeSignature, mergeTies = false, numberMeasures = false, noBarlines = false, keyChanges }: BuildOptions = {},
 ): NotationModel {
   const keyAlters = keyAlterations(tonality);
   const voices = sources.map((source, voiceIndex) => ({
@@ -190,6 +194,7 @@ export function buildNotation(
     ...(timeSignature ? { timeSignature } : {}),
     measureCount: count,
     ...(noBarlines ? { noBarlines } : {}),
+    ...(keyChanges && keyChanges.length > 0 ? { keyLabels: Array.from({ length: count }, (_, bar) => keyChanges.find((change) => change.bar === bar)?.label ?? null) } : {}),
     ...(numberMeasures ? { measureNumbers: measureNumbersFor(count, compareDurations(firstMeasureLength, measureLength) < 0) } : {}),
     voices: voices.map((voice) => ({
       ...voice,

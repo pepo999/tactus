@@ -7,6 +7,10 @@
  */
 import {
   cantusFirmus,
+  cantusFirmusOf,
+  asKey,
+  modulationTargets,
+  type KeySection,
   exercise,
   intervalBetween,
   note,
@@ -29,7 +33,7 @@ import {
 } from '../rules';
 import { checkCantusFirmusIn } from '../rules/ruleBook';
 import { DEFAULT_STYLE, type CounterpointStyle } from '../rules/style';
-import { MAX_LEAPS, outlinedDissonance, raisedSixth, tonalCantusPrefixRules } from '../rules/tonal/cantusFirmus';
+import { MAX_LEAPS, outlinedDissonance, raisedSixth, tonalCantusPrefixRules, tonalNonDiatonic } from '../rules/tonal/cantusFirmus';
 import { hasSpecies1Solution } from './solver';
 
 export const MIN_CANTUS_LENGTH = 8;
@@ -50,18 +54,40 @@ export interface CantusFirmusOptions {
   readonly seed: number;
   /** The rules to follow. Default: modal. */
   readonly style?: CounterpointStyle;
+  /**
+   * Tonal only: the cantus firmus makes one excursion to a related key and comes back (`Exercise.sections`): 3 to 5 bars, never in the first
+   * two bars or the last three, so it needs 10 notes or more. Every note is judged in the key of its bar by the same rules as the checker.
+   */
+  readonly modulate?: boolean;
 }
+
+/** The shortest cantus firmus that can modulate (two bars at home, three to five away, three at home again). */
+export const MIN_MODULATING_LENGTH = 10;
 
 export class GenerationError extends Error {}
 
-export function generateCantusFirmus({ tonality, length, seed, style = DEFAULT_STYLE }: CantusFirmusOptions): Exercise {
+export function generateCantusFirmus({ tonality, length, seed, style = DEFAULT_STYLE, modulate = false }: CantusFirmusOptions): Exercise {
   if (!Number.isInteger(length) || length < MIN_CANTUS_LENGTH || length > MAX_CANTUS_LENGTH) {
     throw new RangeError(`Length must be an integer from ${MIN_CANTUS_LENGTH} to ${MAX_CANTUS_LENGTH}, got ${length}`);
   }
+  if (modulate && (style !== 'tonal' || !asKey(tonality) || length < MIN_MODULATING_LENGTH)) {
+    throw new RangeError('A modulating cantus firmus is tonal, in a major or minor key, and has at least 10 notes');
+  }
   const random = seededRandom(seed);
   const source = { kind: 'generated', seed } as const;
+  /** The excursion planned for this attempt. */
+  let plan: { target: Tonality; start: number; end: number; sections: KeySection[] } | undefined;
   const build = (pitches: readonly Pitch[]): Exercise =>
-    exercise({ tonality, voices: [cantusFirmus(pitches.map((p) => note(p, WHOLE)))], source });
+    exercise({ tonality, voices: [cantusFirmus(pitches.map((p) => note(p, WHOLE)))], source, ...(plan ? { sections: plan.sections } : {}) });
+  /** A key, a start (not before bar 2) and an end (at most bar length-3, where the home key is back) for one attempt. */
+  function planExcursion(): void {
+    const targets = modulationTargets(tonality);
+    const target = random.weightedOrder(targets, () => 1)[0] as Tonality;
+    const span = 3 + Math.floor(random.next() * 3);
+    const latestStart = length - 3 - span;
+    const start = 2 + Math.floor(random.next() * (latestStart - 2 + 1));
+    plan = { target, start, end: start + span, sections: [{ bar: 0, tonality }, { bar: start, tonality: target }, { bar: start + span, tonality }] };
+  }
 
   const tonal = style === 'tonal';
   const tonic = tonicPitch(tonality);
@@ -85,12 +111,30 @@ export function generateCantusFirmus({ tonality, length, seed, style = DEFAULT_S
     if (position === length - 1) return finals;
     if (position === length - 2) return penultimates;
     if (tonal && position === length - 3 && sixthBelow) return [...pool, sixthBelow];
+    if (plan && position >= plan.start - 1 && position <= plan.end) return excursionPool(plan.target);
     return pool;
+  }
+
+  /** The notes of the home key and of the target key (and the raised seventh of a minor target), for the bars of the excursion and the pivots around it. */
+  function excursionPool(target: Tonality): readonly Pitch[] {
+    const away = candidatePitches(target, tonic);
+    const all = [...pool, ...away];
+    const raised = raisedLeadingTone(target);
+    if (raised) {
+      for (const octave of [tonic.octave - 1, tonic.octave, tonic.octave + 1]) all.push({ step: raised.step, alter: raised.alter, octave });
+    }
+    const unique: Pitch[] = [];
+    for (const p of all) if (!unique.some((q) => pitchEquals(q, p))) unique.push(p);
+    const base = tonic.octave * 7 + tonic.step;
+    return unique.filter((p) => p.octave * 7 + p.step >= base + LOWEST_DEGREE && p.octave * 7 + p.step <= base + HIGHEST_DEGREE);
   }
 
   /** A beginning that can still become a valid cantus firmus. */
   function promising(prefix: Exercise): boolean {
     if (!prefixRules.every((rule) => rule(prefix).length === 0)) return false;
+    // modulating: the new note must belong to the key of its bar (the end of the line, with its raised notes, is chosen by `candidatesAt`)
+    const last = melody.length - 1;
+    if (plan && last < length - 3 && tonalNonDiatonic(prefix).some((v) => v.notes.some((n) => n.eventIndex === last))) return false;
     if (leapCount(melody) > maxLeaps) return false;
     // An outlined tritone that does not involve the last note can no longer change.
     const lastIndex = melody.length - 1;
@@ -99,11 +143,18 @@ export function generateCantusFirmus({ tonality, length, seed, style = DEFAULT_S
 
   /** No errors, no suggestions, and a first-species counterpoint exists above and below. */
   function complete(candidate: Exercise): boolean {
-    return (
-      checkCantusFirmusIn(style, candidate).length === 0 &&
-      hasSpecies1Solution(candidate, 'above', style) &&
-      hasSpecies1Solution(candidate, 'below', style)
-    );
+    if (checkCantusFirmusIn(style, candidate).length !== 0) return false;
+    if (plan) return realExcursion(candidate, plan);
+    return hasSpecies1Solution(candidate, 'above', style) && hasSpecies1Solution(candidate, 'below', style);
+  }
+
+  /** The excursion must be heard: a note that is not in the home key, and the tonic of the new key. (The solver for a modulating cantus firmus is stage 5.) */
+  function realExcursion(candidate: Exercise, planned: NonNullable<typeof plan>): boolean {
+    const line = cantusFirmusOf(candidate).events.flatMap((event, index) => (event.kind === 'note' && index >= planned.start && index < planned.end ? [event.pitch] : []));
+    const home = scalePitchClasses(tonality);
+    const away = line.some((p) => !home.some((pc) => isPitchClass(p, pc)));
+    const arrives = line.some((p) => isPitchClass(p, tonicOf(planned.target)));
+    return away && arrives;
   }
 
   function search(): boolean {
@@ -125,6 +176,7 @@ export function generateCantusFirmus({ tonality, length, seed, style = DEFAULT_S
   for (let attempt = 0; attempt < MAX_ATTEMPTS; attempt++) {
     melody.length = 1;
     steps = 0;
+    if (modulate) planExcursion();
     if (search()) return build(melody);
   }
   throw new GenerationError(`No cantus firmus found (length ${length}, seed ${seed})`);

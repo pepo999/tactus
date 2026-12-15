@@ -1159,3 +1159,49 @@ export const THEORY_CANON_FAMILIES: readonly string[] = [
   'A contrattempo (alla quinta sopra, entrata dopo tre semiminime)',
   'Sul canto fermo (risposta alla quarta sotto, canto fermo al basso)',
 ];
+
+/** Mixed species (tonal, three or four voices): text only, no solver examples. */
+/** The key changes of the tonal exercises (the setting "Modulazione"), added to the tonal species pages and to the mixed species page. */
+export const THEORY_MODULATION: TheorySection = {
+  heading: 'Modulazione',
+  items: [
+    'Con "Modulazione: Sì" il canto fermo lascia per una volta la tonalità d\'impianto per una tonalità vicina, e poi torna: la modulazione dura da tre a cinque battute e non tocca mai le prime due né le ultime tre, perciò l\'esercizio è lungo almeno dieci battute.',
+    'In maggiore le tonalità vicine sono la dominante, la sottodominante e la relativa minore; in minore la relativa maggiore e la dominante minore. L\'impostazione è spenta all\'inizio e "Nuovo canto fermo" non la cambia.',
+    'Sopra il pentagramma il nome della nuova tonalità compare dove cambia. Una nota che appartiene alla nuova tonalità non è un errore nelle battute della modulazione; nella battuta di passaggio si accettano le note di entrambe le tonalità (il pivot).',
+    'Le alterazioni si scrivono come sempre con i tasti ♯ ♮ ♭; la battuta finale torna sempre alla tonalità d\'impianto, con la cadenza ordinaria.',
+  ],
+};
+
+/** The modulation setting of the canon. */
+export const THEORY_MODULATION_CANON: TheorySection = {
+  heading: 'Modulazione nel canone',
+  items: [
+    'Con "Modulazione: Sì" la proposta e le voci libere possono usare le note delle tonalità vicine alla tonalità d\'impianto (la scala della dominante, della sottodominante o della relativa, con la sesta e la settima alzate del minore) senza che siano segnate come errori di tonalità.',
+    'Le risposte seguono la proposta come sempre: la risposta di una nota alterata porta con sé l\'alterazione. Il canone non scrive nomi di tonalità sopra il pentagramma: le alterazioni si mettono con i tasti ♯ ♮ ♭.',
+    'Solo il controllo melodico è reso più largo: gli accordi si giudicano ancora nella tonalità d\'impianto, quindi una modulazione che fa suonare male gli accordi può avere comunque segnalazioni.',
+  ],
+};
+
+export const THEORY_MIXED_IT: SpeciesTheory = {
+  title: 'Specie miste',
+  summary: 'Ogni voce scritta ha la sua specie (prima, seconda, terza, quarta o quinta) sopra o sotto un canto fermo; almeno due voci si muovono. Il programma non scrive una soluzione: scrivi tu e premi «Correggi».',
+  sections: [
+    {
+      heading: 'Come si usa',
+      items: [
+        'Per ogni voce che scrivi scegli la sua specie. Almeno due voci devono essere in una specie dalla seconda in poi; le altre restano in semibreve (prima specie).',
+        'Ogni voce ha il ritmo della propria specie: nella seconda, terza e quarta specie la voce comincia con una pausa che il programma scrive per te; nella quinta scegli tu i valori delle note.',
+        'Cambiando la specie di una voce l’esercizio viene riscritto: il canto fermo resta, le note di quella voce no.',
+      ],
+    },
+    {
+      heading: 'Come si corregge',
+      items: [
+        'Ogni voce in movimento è giudicata contro le voci ferme (il canto fermo e le voci in semibreve) con le regole della propria specie, e la sua linea con le regole melodiche di quella specie.',
+        'Due voci in movimento sono giudicate fra loro come due linee fiorite: una dissonanza battuta da tutte e due è un errore; sul tempo forte una dissonanza deve essere una sincope preparata e risolta; altrove solo una nota di passaggio o di volta.',
+        'Gli accordi di ogni battuta (con ogni voce in movimento ridotta alla sua nota d’accordo) sono giudicati come negli esercizi in prima specie a più voci; con la terza o la quinta specie vale anche la regola sugli accordi dentro la battuta.',
+        'Queste regole sono una proposta da rivedere: nelle specie miste Dubois dà poche regole nuove, e il programma applica insieme quelle delle singole specie.',
+      ],
+    },
+  ],
+};

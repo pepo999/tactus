@@ -1,4 +1,5 @@
 import { durationEquals, formatDuration } from './duration';
+import { keyAt, keySections, type KeySection } from './modulation';
 import type { Tonality } from './tonality';
 import type { Metre } from './timeSignature';
 import type { CanonSpec } from './canon';
@@ -22,6 +23,11 @@ export interface Exercise {
   readonly metre?: Metre;
   /** Set on a canon: the setup the follower was derived from. A canon has two or more counterpoint voices and no cantus firmus. */
   readonly canon?: CanonSpec;
+  /**
+   * Modulation (tonal exercises with a key): the key from each bar of the cantus firmus on, the first section being the home key at bar 0.
+   * Absent = the whole exercise is in `tonality`. See `docs/modulation-design.md`.
+   */
+  readonly sections?: readonly KeySection[];
 }
 
 /**
@@ -49,6 +55,9 @@ export function exercise(fields: Exercise): Exercise {
       throw new RangeError(`An exercise needs exactly one cantus firmus, got ${cantusCount}`);
     }
   }
+  if (fields.sections && !keySections(fields.tonality, fields.sections)) {
+    throw new RangeError('The key sections must start at bar 0 in the home key and go only to related keys');
+  }
   const lengths = voices.map(totalDuration);
   const [first] = lengths;
   if (first && lengths.some((length) => !durationEquals(length, first))) {
@@ -61,4 +70,14 @@ export function cantusFirmusOf(ex: Exercise): Voice {
   const cantus = ex.voices.find((voice) => voice.role === 'cantusFirmus');
   if (!cantus) throw new RangeError('Exercise has no cantus firmus');
   return cantus;
+}
+
+/** The key in force at a bar (an event of the cantus firmus; the bar of a canon or of a measured exercise counts the same way): the home key if the exercise does not modulate. */
+export function tonalityAt(ex: Exercise, bar: number): Tonality {
+  return keyAt(ex.tonality, ex.sections, bar);
+}
+
+/** Whether the exercise passes to another key somewhere. */
+export function modulates(ex: Exercise): boolean {
+  return (ex.sections?.length ?? 0) > 1;
 }

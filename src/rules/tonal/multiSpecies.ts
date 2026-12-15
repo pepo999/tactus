@@ -42,6 +42,7 @@ import {
   unisonByClash,
   unisonNeighbour,
 } from './dubois';
+import { pairFindings } from '../canon/pairs';
 import { isDiminishedSix, tonalMultiPrefix, tonalMultiRules } from './multivoice';
 import {
   antiparallelPerfects,
@@ -264,7 +265,7 @@ export const tonalMultiSpeciesRhythm = (shape: MultiSpeciesShape): Rule => (exer
   const kit = kitOf(shape);
   const others = exercise.voices.map((_v, index) => index).filter((index) => index !== shape.active);
   const written = exercise.voices.filter((_v, index) => index !== shape.active);
-  const base = remap(species1Rhythm(makeExercise({ tonality: exercise.tonality, voices: written, source: exercise.source })), others);
+  const base = remap(species1Rhythm(makeExercise({ tonality: exercise.tonality, voices: written, source: exercise.source, ...(exercise.sections ? { sections: exercise.sections } : {}) })), others);
   const cantusIndex = exercise.voices.findIndex((voice) => voice.role === 'cantusFirmus');
   const own = kit.rhythm(pairExercise(exercise, shape.active, cantusIndex));
   return [...base, ...remap(own, sorted(shape.active, cantusIndex))];
@@ -278,8 +279,12 @@ export const tonalMultiSpeciesRhythm = (shape: MultiSpeciesShape): Rule => (exer
  */
 export const speciesStart: Rule = (exercise) => {
   const shape = multiSpeciesShape(exercise);
+  return shape ? speciesStartOf(exercise, shape) : [];
+};
+
+function speciesStartOf(exercise: Exercise, shape: MultiSpeciesShape): Violation[] {
   const bass = bassOf(exercise);
-  if (!shape || shape.species !== 2 || shape.active === bass) return [];
+  if (shape.species !== 2 || shape.active === bass) return [];
   const events = exercise.voices[shape.active]?.events ?? [];
   const index = events.findIndex((event) => event.kind === 'note');
   const own = pitchOf(exercise, shape.active, index);
@@ -366,13 +371,14 @@ function finalRise(exercise: Exercise, v: Violation): boolean {
 }
 
 /** The pair and melody rules of the active voice; `pair` and `melody` choose the full lists or the ones for a beginning. */
-function activeFindings(exercise: Exercise, shape: MultiSpeciesShape, pair: readonly Rule[], melody: readonly Rule[], outerPair: readonly Rule[], crossing: boolean): Violation[] {
+function activeFindings(exercise: Exercise, shape: MultiSpeciesShape, pair: readonly Rule[], melody: readonly Rule[], outerPair: readonly Rule[], crossing: boolean, moving: ReadonlySet<number> = new Set()): Violation[] {
   const { active } = shape;
   const bass = bassOf(exercise);
-  const others = exercise.voices.map((_v, index) => index).filter((index) => index !== active);
+  // another voice that moves is judged against this one by the rules for two moving lines (`tonalMixedRules`), not as a given melody
+  const others = exercise.voices.map((_v, index) => index).filter((index) => index !== active && !moving.has(index));
   const found: Violation[] = [];
   // the line of the active voice: judged once, as the lower voice of the pair if it is the bass or an inner one (valleys count as climaxes there)
-  const partner = (active === bass ? others[0] : others.find((index) => index > active)) as number;
+  const partner = ((active === bass ? others[0] : others.find((index) => index > active)) ?? others[0]) as number;
   const own = pairExercise(exercise, active, partner);
   found.push(...remap(melody.flatMap((rule) => rule(own)), sorted(active, partner)).flatMap((v) => loosen(exercise, active, partner, v) ?? []));
   for (const other of others) {
@@ -468,3 +474,86 @@ export const tonalMultiSpeciesPrefix = (shape: MultiSpeciesShape, ignoreLast?: n
     );
 };
 
+
+// ---------------------------------------------------------------- mixed species
+
+/** Two or more counterpoint voices in different species (species 1 is a voice in semibreves), over one cantus firmus. */
+export interface MixedShape {
+  readonly moving: readonly MultiSpeciesShape[];
+}
+
+/**
+ * Three or four voices where at least two counterpoint voices move (species 2-5, in any combination, each with its own); undefined
+ * for anything else (one moving voice is `tonalMultiSpeciesShape`, none is first species).
+ */
+export function tonalMixedShape(exercise: Exercise): MixedShape | undefined {
+  if (exercise.voices.length < 3 || exercise.voices.length > 4) return undefined;
+  const moving: MultiSpeciesShape[] = [];
+  for (const [index, voice] of exercise.voices.entries()) {
+    if (voice.role === 'counterpoint' && voice.species !== 1) {
+      if (!KITS[voice.species]) return undefined;
+      moving.push({ species: voice.species, active: index });
+    }
+  }
+  return moving.length >= 2 ? { moving } : undefined;
+}
+
+/** Every moving voice has the rhythm of its species, every other voice is in semibreves. */
+export const tonalMixedRhythm = (mixed: MixedShape): Rule => (exercise) => {
+  const movingIndexes = new Set(mixed.moving.map((m) => m.active));
+  const kept = exercise.voices.map((_v, index) => index).filter((index) => !movingIndexes.has(index));
+  const base = remap(species1Rhythm(makeExercise({ tonality: exercise.tonality, voices: kept.map((index) => exercise.voices[index] as Voice), source: exercise.source, ...(exercise.sections ? { sections: exercise.sections } : {}) })), kept);
+  const cantusIndex = exercise.voices.findIndex((voice) => voice.role === 'cantusFirmus');
+  const own = mixed.moving.flatMap((m) => remap(kitOf(m).rhythm(pairExercise(exercise, m.active, cantusIndex)), sorted(m.active, cantusIndex)));
+  return [...base, ...own];
+};
+
+/** The chords at the semibreve, every moving voice reduced to its chord note, judged by the first-species rules for more voices. */
+function mixedChordFindings(exercise: Exercise, mixed: MixedShape): Violation[] {
+  let chords = exercise;
+  const eventOf = new Map<number, (bar: number) => number>();
+  for (const m of mixed.moving) {
+    const reduced = chordExercise(chords, m.active, kitOf(m).perBar, m.species);
+    if (!reduced) return [];
+    chords = reduced.chords;
+    eventOf.set(m.active, reduced.eventOf);
+  }
+  const all = tonalMultiRules(exercise.voices.length as 3 | 4).flatMap((rule) => rule(chords));
+  const mapped = remap(all, exercise.voices.map((_v, index) => index), (voice, event) => eventOf.get(voice)?.(event) ?? event);
+  return mapped.filter((v) => !v.notes.some((n) => eventOf.has(n.voiceIndex)) || CHORD_KEEP.includes(v.ruleId));
+}
+
+/** An upper-voice tritone of a downbeat dissonance that all the voices make into the diminished 6 chord, found by time (the voices move at different speeds). */
+function acceptedMixedTritone(exercise: Exercise, v: Violation): boolean {
+  if (v.ruleId !== 'dissonance' || v.notes.length < 2 || v.notes.some((n) => n.voiceIndex === bassOf(exercise))) return false;
+  const pitches = v.notes.map((n) => pitchOf(exercise, n.voiceIndex, n.eventIndex));
+  const [a, b] = pitches;
+  if (!a || !b || !isTritone(a, b)) return false;
+  const time = Math.max(...v.notes.map((n) => startOf(exercise.voices[n.voiceIndex] as Voice, n.eventIndex)));
+  const chord = exercise.voices.flatMap((voice) => {
+    const pitch = soundingAt(voice, time);
+    return pitch ? [pitch] : [];
+  });
+  return chord.length === exercise.voices.length && isDiminishedSix(chord);
+}
+
+/**
+ * All the tonal rules for several voices moving in their own species over the cantus firmus (Dubois' mixtures of species; decided by
+ * Claude, to be reviewed). Each moving voice has the rules of its species against every voice that is NOT moving (the cantus firmus and
+ * the semibreve voices) and its own line; two moving voices are judged by the rules for any two florid lines (a dissonance struck by
+ * both is an error, one on the downbeat is a suspension, elsewhere a passing or neighbour note); the chords at the semibreve are judged
+ * as in the other exercises with more voices.
+ */
+export const tonalMixedRules = (mixed: MixedShape): readonly Rule[] => [
+  (exercise) => {
+    const movingIndexes = new Set(mixed.moving.map((m) => m.active));
+    const found: Violation[] = [...mixedChordFindings(exercise, mixed)];
+    if (mixed.moving.some((m) => m.species === 3 || m.species === 5)) found.push(...chordsInBar(exercise));
+    for (const m of mixed.moving) {
+      const kit = kitOf(m);
+      found.push(...speciesStartOf(exercise, m), ...activeFindings(exercise, m, kit.pair, kit.melody, kit.outerPair, true, movingIndexes));
+    }
+    for (const [i, a] of mixed.moving.entries()) for (const b of mixed.moving.slice(i + 1)) found.push(...pairFindings(exercise, a.active, b.active));
+    return unique(found.filter((v) => !acceptedMixedTritone(exercise, v)));
+  },
+];

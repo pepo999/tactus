@@ -78,7 +78,7 @@ function chordsFor(cantus: Exercise, cantusNotes: readonly Note[], bar: number, 
   const cf = (cantusNotes[bar] as Note).pitch;
   const pool = new Map<string, Pitch>();
   for (const position of ['above', 'below'] as const) {
-    for (const pitch of diatonicCandidates(cantus, cf, position, bar === cantusNotes.length - 2, style, tonal ? TONAL_REACH : undefined)) pool.set(formatPitch(pitch), pitch);
+    for (const pitch of diatonicCandidates(cantus, cf, position, bar === cantusNotes.length - 2, style, tonal ? TONAL_REACH : undefined, bar)) pool.set(formatPitch(pitch), pitch);
   }
   const candidates = [...pool.values()].filter((p) => intervalBetween(p, cf).number <= (tonal ? TONAL_REACH + 1 : 13));
   const chords: Chord[] = [];
@@ -214,7 +214,7 @@ function chordsExercise(cantus: Exercise, voices: number, cantusVoice: number, l
       ? cantusFirmus(cantusNotes.slice(from, from + line.length))
       : counterpoint(1, line.map((chord) => note(chord[voice] as Pitch, (cantusNotes[0] as Note).duration))),
   );
-  return exercise({ tonality: cantus.tonality, voices: built, source: cantus.source });
+  return exercise({ tonality: cantus.tonality, voices: built, source: cantus.source, ...(cantus.sections ? { sections: cantus.sections } : {}) });
 }
 
 /** The chords each bar may have in the tonal setting (an empty list: the cantus firmus cannot be completed), over the placed cantus firmus. */

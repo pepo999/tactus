@@ -7,7 +7,7 @@ import { placeCantus, seededRandom, type Exercise, type Metre, type Species, typ
 import { DEFAULT_STYLE, type CounterpointStyle } from '../rules/style';
 import { GenerationError, generateCantusFirmus } from './cantusFirmus';
 import type { Solution } from './solver';
-import { solveSpecies1 } from './solver';
+import { hasSpecies1Solution, solveSpecies1 } from './solver';
 import { hasSpecies5Solution } from './solver5';
 import { hasSpecies2Solution, hasSpecies3Solution, hasSpecies4Solution, solveSpecies2, solveSpecies3, solveSpecies4 } from './solver2';
 import { solveSpecies5 } from './solver5';
@@ -30,6 +30,8 @@ export interface ExerciseKind {
   readonly active: number;
   /** The rules to follow; absent = modal (Fux). */
   readonly style?: CounterpointStyle;
+  /** Tonal: the cantus firmus makes an excursion to a related key (needs 10 notes or more); absent = one key. */
+  readonly modulate?: boolean;
 }
 
 export interface CantusJob extends VoiceLayout, ExerciseKind {
@@ -84,11 +86,11 @@ export interface JobResults {
 export type ResultOf<J extends Job> = JobResults[J['kind']];
 
 /** A cantus firmus for this tonality and length; the next seed if the first one cannot be generated. */
-export function generateCantus(tonality: Tonality, length: number, seed: number, style: CounterpointStyle = DEFAULT_STYLE): Exercise {
+export function generateCantus(tonality: Tonality, length: number, seed: number, style: CounterpointStyle = DEFAULT_STYLE, modulate = false): Exercise {
   try {
-    return generateCantusFirmus({ tonality, length, seed, style });
+    return generateCantusFirmus({ tonality, length, seed, style, ...(modulate ? { modulate } : {}) });
   } catch (error) {
-    if (error instanceof GenerationError) return generateCantusFirmus({ tonality, length, seed: seed + 1, style });
+    if (error instanceof GenerationError) return generateCantusFirmus({ tonality, length, seed: seed + 1, style, ...(modulate ? { modulate } : {}) });
     throw error;
   }
 }
@@ -112,8 +114,10 @@ export function completable(cantus: Exercise, layout: VoiceLayout & ExerciseKind
   const { voices, cantusVoice, species, active, style = DEFAULT_STYLE } = layout;
   if (voices === 2) {
     // modal: every generated cantus firmus can be completed; tonal: a first-species solution is checked by the generator, species 2 to 5 here
-    if (style === 'modal' || species === 1) return true;
     const position = cantusVoice === 1 ? 'above' : 'below';
+    // a cantus firmus that modulates is not checked by the generator for a counterpoint, so even the first species is searched here
+    if (species === 1 && cantus.sections) return hasSpecies1Solution(cantus, position, style);
+    if (style === 'modal' || species === 1) return true;
     return species === 5 ? hasSpecies5Solution(cantus, position, style) : species === 4 ? hasSpecies4Solution(cantus, position, style) : species === 3 ? hasSpecies3Solution(cantus, position, style) : hasSpecies2Solution(cantus, position, style);
   }
   const deadline = Date.now() + seconds * 1000;
@@ -127,12 +131,12 @@ export function completable(cantus: Exercise, layout: VoiceLayout & ExerciseKind
 
 /** Every generated cantus firmus can be completed in two voices; with more voices some cannot, so those are skipped. */
 export function newCantus(job: CantusJob, check: (cantus: Exercise, layout: VoiceLayout & ExerciseKind, seconds: number) => boolean = completable): Exercise {
-  const { tonality, length, seed, style } = job;
-  let cantus = generateCantus(tonality, length, seed, style);
+  const { tonality, length, seed, style, modulate } = job;
+  let cantus = generateCantus(tonality, length, seed, style, modulate);
   if (job.voices === 2 && (style ?? DEFAULT_STYLE) === 'modal') return cantus; // always completable, see `completable`
   for (let attempt = 0; attempt < MULTI_ATTEMPTS + SLOW_ATTEMPTS; attempt++) {
     const slow = attempt >= MULTI_ATTEMPTS;
-    if (attempt > 0) cantus = generateCantus(tonality, length, seed + 17 * attempt, style);
+    if (attempt > 0) cantus = generateCantus(tonality, length, seed + 17 * attempt, style, modulate);
     if (check(cantus, job, slow ? SLOW_CHECK_SECONDS : CHECK_SECONDS)) return cantus;
   }
   return cantus;
@@ -200,5 +204,6 @@ export function runJob(job: Job): JobResults[Job['kind']] {
 export function isQuick(job: Job): boolean {
   // a tonal second to fifth species needs a search to know that the cantus firmus can be completed
   if ('style' in job && job.style === 'tonal' && 'species' in job && job.species !== 1) return false;
+  if ('modulate' in job && job.modulate) return false; // a modulating cantus firmus may need several tries and a search
   return 'voices' in job && job.voices === 2 && job.kind !== 'solution';
 }

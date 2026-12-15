@@ -58,7 +58,7 @@ import { createNotationView } from '../notation/view';
 import { it } from '../strings.it';
 import { tempered } from '../temper';
 import { violationMessage } from '../violationText';
-import { samePitchClass, tonicsFor } from '../tonalityChoice';
+import { randomChoice, samePitchClass, tonicsFor } from '../tonalityChoice';
 import { playbackTempo, tempoControl, tempoUnitAccess } from '../tempoControl';
 import { THEORY_LABELS } from '../theory/content.it';
 import { loadCanonWork, saveCanonWork } from '../work';
@@ -332,7 +332,16 @@ export const canonScreenWith = (voices: number): Screen => (context) => {
       onclick: () => {
         player.stop();
         view.scrollToStart();
-        commit(newCantusFirmus(state, randomSeed()));
+        // everything about the given voice is drawn again: the melody, the key and the voice that sings it (the other settings stay)
+        const seed = randomSeed();
+        const { mode, tonic } = randomChoice(seed, 'tonal');
+        const tonality = key(tonic, mode === 'aeolian' ? 'minor' : 'major');
+        const parts = offeredValues(state.spec, 'cantus');
+        const part = parts[Math.floor(Math.random() * parts.length)];
+        const spec = part === undefined ? state.spec : (applyChoice(state.spec, 'cantus', part) ?? state.spec);
+        const moved = setSpec(state, { ...spec, inversion: spec.inversion, more: spec.more, retrograde: spec.retrograde, cantus: spec.cantus }, tonality);
+        commit(newCantusFirmus(moved ?? state, seed));
+        syncSetup();
       },
     },
     it.exercise.newCantus,
@@ -443,6 +452,7 @@ export const canonScreenWith = (voices: number): Screen => (context) => {
       case 'type': return text.types[value as CanonType];
       case 'unit': return text.units[value as 1 | 2];
       case 'withCantus':
+      case 'modulate':
       case 'free': return value === 'yes' ? text.yes : text.no;
       case 'cantus': return text.cantusParts[value as CantusPart];
       case 'transposition': return text.transpositions[value as 'tonal' | 'real'];
@@ -559,6 +569,7 @@ export const canonScreenWith = (voices: number): Screen => (context) => {
     row(it.canon.bars, choiceSelect('bars')),
     row(it.canon.coda, choiceSelect('coda')),
     row(it.canon.tonality, h('span', { class: 'pair' }, scaleSelect, tonicSelect)),
+    row(it.canon.modulation, choiceSelect('modulate')),
     divider1,
     row(placeLabel, choiceSelect('place')),
     row(axisLabel, choiceSelect('axis')),

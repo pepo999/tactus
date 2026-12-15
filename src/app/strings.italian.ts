@@ -165,6 +165,13 @@ export const italian = {
     voicesLabel: 'Voci',
     cantusVoice: 'Il canto fermo è nella voce',
     activeVoice: 'La voce che segue la specie',
+    modulation: 'Modulazione',
+    modulationNeedsLength: 'La modulazione chiede almeno 10 note: la lunghezza è stata portata a 10.',
+    keyMajor: 'maggiore',
+    keyMinor: 'minore',
+    mixedVoice: 'Specie di questa voce',
+    mixedTitle: 'Specie miste',
+    mixedNoSolution: 'Nelle specie miste non c’è la soluzione: correggi il tuo lavoro.',
     voiceNames: {
       3: ['Superiore', 'Centrale', 'Inferiore'],
       4: ['Soprano', 'Contralto', 'Tenore', 'Basso'],
@@ -240,6 +247,7 @@ export const italian = {
     title: 'Canone',
     menuSubtitle: 'La risposta imita la proposta',
     withCantus: 'Canto fermo',
+    modulation: 'Modulazione',
     freeVoice: 'Voce libera',
     freePlace: 'La voce libera sta',
     freeAbove: 'sopra le voci in imitazione',
@@ -332,6 +340,7 @@ export const italian = {
     voices: { 2: 'Due voci', 3: 'Tre voci', 4: 'Quattro voci' },
     /** The short forms used in the exercise's title and setup. */
     shortVoices: { 2: '2 voci', 3: '3 voci', 4: '4 voci' },
+    mixed: 'Specie miste',
     shortSpecies: { 1: '1a specie', 2: '2a specie', 3: '3a specie', 4: '4a specie', 5: '5a specie' },
     species: {
       1: { title: 'Prima specie', subtitle: 'Nota contro nota' },

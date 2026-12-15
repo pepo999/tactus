@@ -3,7 +3,7 @@
  * follows the decisions recorded in CLAUDE.md, which in turn follow Fux's Gradus ad Parnassum.
  */
 import type { Species } from '../../core';
-import type { SpeciesTheory, TheoryLabels } from './content.italian';
+import type { SpeciesTheory, TheoryLabels, TheorySection } from './content.italian';
 
 export const THEORY_LABELS: TheoryLabels = {
   help: 'Theory',
@@ -1097,3 +1097,49 @@ export const THEORY_CANON_FAMILIES: readonly string[] = [
   'Counter-time (a fifth above, entering after three crotchets)',
   'Over a cantus firmus (the follower a fourth below, cantus firmus in the bass)',
 ];
+
+/** Mixed species (tonal, three or four voices): text only, no solver examples. */
+/** The key changes of the tonal exercises (the setting "Modulation"), added to the tonal species pages and to the mixed species page. */
+export const THEORY_MODULATION: TheorySection = {
+  heading: 'Modulation',
+  items: [
+    'With "Modulation: Yes" the cantus firmus leaves the home key once for a neighbouring key, and then returns: the excursion lasts three to five bars and never touches the first two or the last three, so the exercise is at least ten bars long.',
+    'In major the neighbouring keys are the dominant, the subdominant and the relative minor; in minor, the relative major and the dominant minor. The setting is off at first and "New cantus firmus" does not change it.',
+    'Above the staff the name of the new key appears where it changes. A note that belongs to the new key is not an error in the bars of the excursion; in the bar of the change the notes of both keys are accepted (the pivot).',
+    'Accidentals are written as always with the ♯ ♮ ♭ buttons; the last bar always returns to the home key, with the ordinary cadence.',
+  ],
+};
+
+/** The modulation setting of the canon. */
+export const THEORY_MODULATION_CANON: TheorySection = {
+  heading: 'Modulation in the canon',
+  items: [
+    'With "Modulation: Yes" the leader and the free voices may use the notes of the keys neighbouring the home key (the scale of the dominant, subdominant or relative, with the raised sixth and seventh of a minor one) without being marked as errors of key.',
+    'The answers follow the leader as always: the answer to an altered note carries the alteration. The canon writes no key names above the staff: accidentals are put with the ♯ ♮ ♭ buttons.',
+    'Only the melodic check is widened: the chords are still judged in the home key, so a modulation that makes the chords sound wrong may still draw findings.',
+  ],
+};
+
+export const THEORY_MIXED_IT: SpeciesTheory = {
+  title: 'Mixed species',
+  summary: 'Each voice you write has its own species (first, second, third, fourth or fifth) over or under a cantus firmus; at least two voices move. The program writes no solution: write the voices yourself and press "Check".',
+  sections: [
+    {
+      heading: 'How to use it',
+      items: [
+        'For each voice you write, choose its species. At least two voices must be in a species from the second on; the others stay in semibreves (first species).',
+        'Each voice has the rhythm of its own species: in the second, third and fourth species the voice opens with a rest that the program writes for you; in the fifth you choose the note values.',
+        'Changing the species of a voice writes the exercise again: the cantus firmus stays, the notes of that voice do not.',
+      ],
+    },
+    {
+      heading: 'How it is checked',
+      items: [
+        'Each moving voice is judged against the voices that do not move (the cantus firmus and the voices in semibreves) by the rules of its own species, and its line by the melodic rules of that species.',
+        'Two moving voices are judged against each other as two florid lines: a dissonance struck by both is an error; on the downbeat a dissonance must be a prepared, resolved suspension; elsewhere only a passing or neighbour note.',
+        'The chords of each bar (with every moving voice reduced to its chord note) are judged as in the first-species exercises in more voices; with the third or fifth species the rule about the chords inside the bar applies too.',
+        'These rules are a proposal to be reviewed: Dubois gives few new rules for mixtures, and the program applies those of the single species together.',
+      ],
+    },
+  ],
+};

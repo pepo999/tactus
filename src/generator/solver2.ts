@@ -231,7 +231,7 @@ function search(
     for (let slot = line.length; slot < (lastBar + 1) * parts && lastBar < bars - 1; slot++) events.push(rest(part(lastBar)));
     const cp = counterpoint(syncopated ? 4 : parts === 2 ? 2 : 3, events);
     const cf = cantusFirmus(cantusNotes.slice(0, lastBar + 1));
-    return exercise({ tonality: cantus.tonality, voices: above ? [cp, cf] : [cf, cp], source: cantus.source });
+    return exercise({ tonality: cantus.tonality, voices: above ? [cp, cf] : [cf, cp], source: cantus.source, ...(cantus.sections ? { sections: cantus.sections } : {}) });
   };
 
   /** Remarks never count; the last note is not judged until the next one exists. */
@@ -248,7 +248,7 @@ function search(
   };
 
   const options = cantusNotes.map((cf, bar) => {
-    const all = diatonicCandidates(cantus, cf.pitch, position, bar === bars - 2, style);
+    const all = diatonicCandidates(cantus, cf.pitch, position, bar === bars - 2, style, undefined, bar);
     return { downbeat: all.filter((p) => isConsonance(intervalBetween(p, cf.pitch))), weak: all };
   });
 
@@ -278,7 +278,7 @@ function search(
     const tiny = (final: Pitch) => {
       const cp = counterpoint(parts === 4 ? 3 : 4, [...Array.from({ length: parts - 1 }, () => rest(crotchet)), note(p, crotchet), note(final, last.duration)]);
       const cf = cantusFirmus(cantusNotes.slice(-2));
-      return exercise({ tonality: cantus.tonality, voices: above ? [cp, cf] : [cf, cp], source: cantus.source });
+      return exercise({ tonality: cantus.tonality, voices: above ? [cp, cf] : [cf, cp], source: cantus.source, ...(cantus.sections ? { sections: cantus.sections } : {}) });
     };
     const ok = ending.some((f) => tonalCadence(tiny(f)).every((v) => v.severity === 'remark'));
     cadenceMemo.set(key, ok);

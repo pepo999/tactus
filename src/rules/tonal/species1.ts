@@ -33,6 +33,7 @@ import type { NoteRef, Rule, RuleId, Severity, Violation } from '../types';
 import { leapsInRowLine, raisedSixth } from './cantusFirmus';
 import { raisedLeadingTone } from '../cantusFirmus';
 import { duboisCrossing, duboisLinePrefix, duboisLineRules, duboisRepeatedNote, tritoneRelation } from './dubois';
+import { keyOfNote, keysOfNote } from './keys';
 
 const UPPER = 0;
 const LOWER = 1;
@@ -241,17 +242,20 @@ function isChromaticLowerNeighbour(exercise: Exercise, line: readonly PlacedNote
  * and the natural seventh does not go up to the tonic.
  */
 export const tonalNonDiatonicLine: Rule = (exercise) => {
-  const scale = scalePitchClasses(exercise.tonality);
-  const minor = isMinorKey(exercise.tonality);
-  const seventh = minor ? raisedLeadingTone(exercise.tonality) : undefined;
-  const sixth = minor ? raisedSixth(exercise.tonality) : undefined;
-  const tonic = tonicOf(exercise.tonality);
   return counterpointLines(exercise).flatMap((line) =>
     line.flatMap((placed, index): Violation[] => {
       const pc = placed.note.pitch;
       const next = line[index + 1];
+      // the key of the note's bar (the home key unless the exercise modulates); across a pivot a note of the key on the other side is accepted
+      const tonality = keyOfNote(exercise, placed.ref);
+      const scale = scalePitchClasses(tonality);
+      const minor = isMinorKey(tonality);
+      const seventh = minor ? raisedLeadingTone(tonality) : undefined;
+      const sixth = minor ? raisedSixth(tonality) : undefined;
+      const tonic = tonicOf(tonality);
       const inScale = scale.some((s) => samePc(s, pc));
       if (!inScale && isChromaticLowerNeighbour(exercise, line, index)) return [];
+      if (!inScale && keysOfNote(exercise, placed.ref).some((other) => scalePitchClasses(other).some((s) => samePc(s, pc)))) return [];
       if (!inScale && !(seventh && samePc(seventh, pc)) && !(sixth && samePc(sixth, pc))) {
         return [violation('tonalNonDiatonic', 'error', [placed.ref])];
       }

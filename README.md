@@ -6,7 +6,7 @@ A mobile-first web app for learning species counterpoint following Fux's *Gradus
 
 Work in progress. The app contains:
 
-- counterpoint exercises: species 1 to 5 with two voices, and with three and four voices (species 1 to 5 in the editor; the rules for more than two voices are still under review);
+- counterpoint exercises in two rule settings, chosen in the settings: modal (Fux, the default) and tonal (Dubois). Both have species 1 to 5 with two voices, and with three and four voices (the rules for more than two voices are still under review). The tonal setting also has mixed species (each written voice in its own species), modulation to related keys, and canons;
 - Armonia: four-voice harmony exercises;
 - ear training: melodic and harmonic intervals, melodic dictation, rhythmic solfeggio;
 - a metronome, a tuner, progress charts, badges, and a settings screen (sound, themes, Italian or English).
@@ -52,6 +52,8 @@ Every push to `main` runs `.github/workflows/deploy.yml` (typecheck, build, publ
 src/
   core/        music model, seeded random numbers, playback, tuner and progress/badge rules: no I/O, no UI
   rules/       rules engine: pure functions from an exercise to violations
+    tonal/     the tonal setting (Dubois), with its modulation and mixed-species rules
+    canon/     the canon rules (tonal setting only)
     fixtures/  Fux's examples used as test data
   generator/   cantus firmus generation and the solvers (run in a Web Worker in the app)
   ear/         ear training: exercise generators, answer checkers and famous melodies
@@ -75,7 +77,9 @@ Badges (`src/core/badges.ts`, storage in `src/app/badgeStore.ts`) are earned by 
 
 Each violation is either an **error** (a hard rule, such as parallel fifths) or a **suggestion** (a stylistic issue). `scoreExercise` turns the violations into a score out of 100 and a pass/fail result (pass mark 60).
 
-The list of rules, the split between errors and suggestions, and the score weights are decided by the project owner. They are described in `CLAUDE.md` and in the comments of `src/rules/score.ts`. The cantus firmus rules (`checkCantusFirmus`, in `src/rules/cantusFirmus.ts`) use the same split.
+The list of rules, the split between errors and suggestions, and the score weights are decided by the project owner. They are described in `CLAUDE.md` and in the comments of `src/rules/score.ts`. The cantus firmus rules (`checkCantusFirmus`, in `src/rules/cantusFirmus.ts`, modal only; `checkCantusFirmusIn` takes the setting) use the same split.
+
+The modal setting follows Fux. The tonal setting follows Dubois: `docs/dubois-rules-sheet.md` gives each rule and its class, and the shared tonal rules are in `src/rules/tonal/dubois.ts`. `checkExercise` takes the setting as its second argument (`checkExercise(exercise, 'tonal')`; the default is `'modal'`).
 
 Test fixtures are transcribed from the Latin first edition of Fux (IMSLP 286170), with page references.
 
@@ -105,7 +109,7 @@ console.log(scoreExercise(ex, violations)); // { score, passed, breakdown }
 
 Notes are written as `pitch:duration`, for example `C4:1/2` (a minim), `C4:1/2~` (tied to the next note) or `R:1/2` (rest). Durations are fractions of a whole note.
 
-`checkExercise` throws `UnsupportedExerciseError` for anything other than two voices with one first-species counterpoint. A cantus firmus on its own is checked with `checkCantusFirmus`.
+`checkExercise` throws `UnsupportedExerciseError` when no rule book covers the exercise (`ruleBookFor` returns nothing, for example a modal exercise with more than one voice outside the first species). A canon is checked with the tonal setting only. A cantus firmus on its own is checked with `checkCantusFirmus`.
 
 Generation example: a random cantus firmus in the Dorian mode, a first-species counterpoint above it from the solver, then the same checks:
 

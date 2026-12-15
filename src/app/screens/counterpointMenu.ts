@@ -24,6 +24,7 @@ export const counterpointMenuScreen: Screen = (context) => {
     CANON_VOICES.includes(voices)
       ? h('button', { class: 'chip', onclick: () => context.open(canonScreenWith(voices)) }, it.canon.title)
       : h('button', { class: 'chip', disabled: '' }, `${it.canon.title} · ${it.menu.soon}`);
+  const mixedChip = (voices: 3 | 4): HTMLElement => h('button', { class: 'chip', onclick: () => context.open(exerciseScreen(2, voices, true)) }, it.menu.mixed);
   function fillChips(): void {
     for (const voices of VOICE_CHOICES) {
       chipsOf.get(voices)?.replaceChildren(
@@ -35,6 +36,7 @@ export const counterpointMenuScreen: Screen = (context) => {
             ready ? it.menu.shortSpecies[species] : `${it.menu.shortSpecies[species]} · ${it.menu.soon}`,
           );
         }),
+        ...(current() === 'tonal' && voices >= 3 ? [mixedChip(voices as 3 | 4)] : []),
         ...(current() === 'tonal' ? [canonChip(voices)] : []),
       );
     }

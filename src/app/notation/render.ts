@@ -169,6 +169,18 @@ export function renderNotation(container: HTMLElement, model: NotationModel, opt
         group.setAttribute('opacity', '0.6');
         group.setAttribute('pointer-events', 'none');
       }
+      const label = model.keyLabels?.[measure];
+      if (label && staves[0]) {
+        // the name of the new key, above the top staff, after the bar number
+        const stave = staves[0];
+        const group = context.openGroup('key-label');
+        context.setFont('Hanken Grotesk, sans-serif', 10, 'bold');
+        context.setFillStyle(colors.ink);
+        context.fillText(label, (isFirst ? stave.getNoteStartX() : stave.getX()) + 16, stave.getYForLine(0) - 4);
+        context.closeGroup();
+        group.setAttribute('opacity', '0.75');
+        group.setAttribute('pointer-events', 'none');
+      }
       const first = staves[0];
       const last = staves[staves.length - 1];
       if (first && last && staves.length > 1) {

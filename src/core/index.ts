@@ -21,3 +21,4 @@ export * from './canon';
 export * from './masterVolume';
 export * from './temperament';
 export * from './keyboard';
+export * from './modulation';

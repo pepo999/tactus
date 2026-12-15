@@ -230,7 +230,7 @@ function search(
     }
     const cp = counterpoint(5, events);
     const cf = cantusFirmus(cantusNotes.slice(0, lastBar + 1));
-    return exercise({ tonality: cantus.tonality, voices: above ? [cp, cf] : [cf, cp], source: cantus.source });
+    return exercise({ tonality: cantus.tonality, voices: above ? [cp, cf] : [cf, cp], source: cantus.source, ...(cantus.sections ? { sections: cantus.sections } : {}) });
   };
 
   const acceptable = (candidate: Exercise, lastPlaced: number): boolean =>
@@ -244,7 +244,7 @@ function search(
     );
 
   const choices = cantusNotes.map((cf, bar) => {
-    const all = diatonicCandidates(cantus, cf.pitch, position, bar === bars - 2, style);
+    const all = diatonicCandidates(cantus, cf.pitch, position, bar === bars - 2, style, undefined, bar);
     return { consonant: all.filter((p) => isConsonance(intervalBetween(p, cf.pitch))), all };
   });
 
@@ -273,7 +273,7 @@ function search(
     const tiny = (final: Pitch) => {
       const cp = counterpoint(5, [...before, note(p, unitDuration(units, bars - 2)), note(final, lastCantus.duration)]);
       const cf = cantusFirmus(cantusNotes.slice(-2));
-      return exercise({ tonality: cantus.tonality, voices: above ? [cp, cf] : [cf, cp], source: cantus.source });
+      return exercise({ tonality: cantus.tonality, voices: above ? [cp, cf] : [cf, cp], source: cantus.source, ...(cantus.sections ? { sections: cantus.sections } : {}) });
     };
     const ok = ending.some((f) => tonalCadence(tiny(f)).every((v) => v.severity === 'remark'));
     cadenceMemo.set(key, ok);

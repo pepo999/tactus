@@ -47,6 +47,11 @@ export interface CanonSpec {
    * sings. Two voices imitating (no `more`) or three (one in `more`), never four.
    */
   readonly cantus?: CantusPart;
+  /**
+   * The leader and the free voices may leave the home key for a related one (see `docs/modulation-design.md`): their notes of the
+   * related keys are not errors. The followers answer the leader as always. Absent: the canon stays in the home key.
+   */
+  readonly modulate?: true;
   /** Followers after the first (the first one lives in the fields above): absent or empty = a canon in two voices. */
   readonly more?: readonly FollowerSpec[];
 }

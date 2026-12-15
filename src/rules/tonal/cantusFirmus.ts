@@ -16,12 +16,14 @@ import {
   type Exercise,
   type PitchClass,
   type Tonality,
+  sameKey,
 } from '../../core';
 import { isLeap, isStep, melodicLine, type PlacedNote } from '../analysis';
 import { cantusEnding, cantusStart, raisedLeadingTone } from '../cantusFirmus';
 import { monotonicSegments, pairs, runs, violation } from '../helpers';
 import { forbiddenLeapLine } from '../melodic';
 import type { Rule } from '../types';
+import { keyOfNote, keysOfNote } from './keys';
 
 /** S&S: "two to four leaps" (three or possibly four is the usual maximum). */
 export const MIN_LEAPS = 2;
@@ -86,18 +88,23 @@ export const cantusPenultimateLeap: Rule = (exercise) => {
  */
 export const tonalNonDiatonic: Rule = (exercise) => {
   const line = lineOf(exercise);
-  const scale = scalePitchClasses(exercise.tonality);
-  const seventh = raisedLeadingTone(exercise.tonality);
-  const sixth = raisedSixth(exercise.tonality);
   return line.flatMap((placed, index) => {
     const pitchClass = placed.note.pitch;
-    if (scale.some((pc) => samePitchClass(pc, pitchClass))) return [];
-    if (index === line.length - 2 && seventh && samePitchClass(seventh, pitchClass)) return [];
-    if (index === line.length - 3 && sixth && samePitchClass(sixth, pitchClass)) {
-      const next = line[index + 1];
-      if (seventh && next && samePitchClass(seventh, next.note.pitch)) return [];
-    }
-    return [violation('tonalNonDiatonic', 'error', [placed.ref])];
+    const next = line[index + 1];
+    // in a modulating exercise every key the note may belong to counts (the key of its bar, and across a pivot the key on the other side);
+    // in the home key the raised notes are for the end of the line, in another key for the notes that lead to its tonic
+    return keysOfNote(exercise, placed.ref).some((tonality) => {
+      const home = sameKey(tonality, exercise.tonality);
+      if (scalePitchClasses(tonality).some((pc) => samePitchClass(pc, pitchClass))) return true;
+      const seventh = raisedLeadingTone(tonality);
+      const sixth = raisedSixth(tonality);
+      const tonic = tonicOf(tonality);
+      if (seventh && samePitchClass(seventh, pitchClass) && (home ? index === line.length - 2 : next !== undefined && samePitchClass(next.note.pitch, tonic))) return true;
+      if (sixth && samePitchClass(sixth, pitchClass) && (home ? index === line.length - 3 : true) && next && seventh && samePitchClass(seventh, next.note.pitch)) return true;
+      return false;
+    })
+      ? []
+      : [violation('tonalNonDiatonic', 'error', [placed.ref])];
   });
 };
 
@@ -135,10 +142,10 @@ export const climaxOnLeadingTone: Rule = (exercise) => {
   const line = lineOf(exercise);
   if (line.length === 0) return [];
   const highest = Math.max(...line.map(({ note }) => midi(note.pitch)));
-  const tonic = tonicOf(exercise.tonality);
   const semitones = (pc: PitchClass) => STEP_SEMITONES[pc.step] + pc.alter;
   return line.flatMap((placed) => {
     if (midi(placed.note.pitch) !== highest) return [];
+    const tonic = tonicOf(keyOfNote(exercise, placed.ref));
     const below = (((semitones(tonic) - semitones(placed.note.pitch)) % 12) + 12) % 12;
     return below === 1 ? [violation('climaxOnLeadingTone', 'error', [placed.ref])] : [];
   });

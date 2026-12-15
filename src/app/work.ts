@@ -22,7 +22,8 @@ export interface SavedWork {
 export type WorkSlots = Readonly<Record<string, SavedWork>>;
 
 /** One slot for each style, species and number of voices; the modal keys are the old ones (`2:3`), the tonal ones start with `tonal:`. */
-export function slotKey(species: Species, voices: 2 | 3 | 4, style: CounterpointStyle = DEFAULT_STYLE): string {
+export function slotKey(species: Species, voices: 2 | 3 | 4, style: CounterpointStyle = DEFAULT_STYLE, mixed = false): string {
+  if (mixed) return `${style === 'tonal' ? 'tonal:' : ''}mixed:${voices}`;
   return style === 'tonal' ? `tonal:${species}:${voices}` : `${species}:${voices}`;
 }
 
@@ -35,8 +36,9 @@ export function parseWork(data: unknown): WorkSlots {
     const state = parseEditorState(editor);
     if (!state) continue;
     // a tonal slot always holds a tonal editor (saves from before the style was stored in the editor get it here)
-    if (key === slotKey(state.species, state.voices, 'tonal')) slots[key] = { editor: { ...state, style: 'tonal' } };
-    else if (key === slotKey(state.species, state.voices, 'modal') && state.style === undefined) slots[key] = { editor: state };
+    const mixed = state.mixed !== undefined;
+    if (key === slotKey(state.species, state.voices, 'tonal', mixed)) slots[key] = { editor: { ...state, style: 'tonal' } };
+    else if (!mixed && key === slotKey(state.species, state.voices, 'modal') && state.style === undefined) slots[key] = { editor: state };
   }
   return slots;
 }
@@ -52,7 +54,7 @@ export function loadWork(storage: KeyValueStorage): WorkSlots {
 
 /** Puts one slot in the saved work. Returns the new slots, and whether the storage accepted them. */
 export function saveWorkSlot(storage: KeyValueStorage, slots: WorkSlots, work: SavedWork, style: CounterpointStyle = DEFAULT_STYLE): { slots: WorkSlots; saved: boolean } {
-  const next = { ...slots, [slotKey(work.editor.species, work.editor.voices, style)]: work };
+  const next = { ...slots, [slotKey(work.editor.species, work.editor.voices, style, work.editor.mixed !== undefined)]: work };
   try {
     const plain = Object.fromEntries(Object.entries(next).map(([key, value]) => [key, { editor: serializeEditor(value.editor) }]));
     storage.setItem(WORK_STORAGE_KEY, JSON.stringify(plain));

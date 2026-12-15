@@ -97,7 +97,7 @@ export function pairExercise(exercise: Exercise, active: number, other: number):
     const voice = exercise.voices[index] as Voice;
     return index === active ? voice : cantusFirmus(voice.events);
   });
-  return makeExercise({ tonality: exercise.tonality, voices, source: exercise.source });
+  return makeExercise({ tonality: exercise.tonality, voices, source: exercise.source, ...(exercise.sections ? { sections: exercise.sections } : {}) });
 }
 
 const bassOf = (exercise: Exercise) => exercise.voices.length - 1;
@@ -142,7 +142,7 @@ export function chordExercise(exercise: Exercise, active: number, per: number, s
   if (!length || pitches.length !== bars) return undefined;
   const reduced = counterpoint(1, pitches.map((pitch) => note(pitch, length)));
   const voices = exercise.voices.map((v, index) => (index === active ? reduced : v));
-  return { chords: makeExercise({ tonality: exercise.tonality, voices, source: exercise.source }), eventOf: (bar) => picks[bar] as number };
+  return { chords: makeExercise({ tonality: exercise.tonality, voices, source: exercise.source, ...(exercise.sections ? { sections: exercise.sections } : {}) }), eventOf: (bar) => picks[bar] as number };
 }
 
 function key(v: Violation): string {
@@ -166,7 +166,7 @@ export function unique(violations: readonly Violation[]): Violation[] {
 export const multiSpeciesRhythm = (shape: MultiSpeciesShape): Rule => (exercise) => {
   const others = exercise.voices.map((_v, index) => index).filter((index) => index !== shape.active);
   const first = exercise.voices.map((voice, index) => (index === shape.active ? undefined : voice)).filter((voice): voice is Voice => voice !== undefined);
-  const withoutActive = makeExercise({ tonality: exercise.tonality, voices: first, source: exercise.source });
+  const withoutActive = makeExercise({ tonality: exercise.tonality, voices: first, source: exercise.source, ...(exercise.sections ? { sections: exercise.sections } : {}) });
   const base = remap(species1Rhythm(withoutActive), others);
   const cantusIndex = exercise.voices.findIndex((voice) => voice.role === 'cantusFirmus');
   const pair = pairExercise(exercise, shape.active, cantusIndex);

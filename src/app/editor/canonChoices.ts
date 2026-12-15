@@ -17,7 +17,7 @@ export const CANON_TYPES: readonly CanonType[] = ['similar', 'contrary', 'retrog
 const severalVoices = (spec: CanonSpec): boolean => (spec.more?.length ?? 0) > 0;
 
 /** The selects of the setup. `place` is the interval or, with an inversion, above / below. */
-export type ChoiceField = 'type' | 'withCantus' | 'free' | 'cantus' | 'unit' | 'place' | 'axis' | 'transposition' | 'delay' | 'place2' | 'axis2' | 'delay2' | 'place3' | 'axis3' | 'delay3' | 'bars' | 'coda';
+export type ChoiceField = 'type' | 'withCantus' | 'free' | 'cantus' | 'unit' | 'place' | 'axis' | 'transposition' | 'delay' | 'place2' | 'axis2' | 'delay2' | 'place3' | 'axis3' | 'delay3' | 'bars' | 'coda' | 'modulate';
 
 export type ChoiceValue = string | number;
 
@@ -93,6 +93,7 @@ const FOLLOWER_FIELD: Partial<Record<ChoiceField, readonly [number, 'place' | 'a
 export function valueOf(spec: CanonSpec, field: ChoiceField): ChoiceValue {
   if (field === 'type') return typeOf(spec);
   if (field === 'transposition') return spec.transposition;
+  if (field === 'modulate') return spec.modulate ? 'yes' : 'no';
   if (field === 'bars') return spec.bars;
   if (field === 'coda') return spec.coda;
   if (field === 'unit') return spec.retrograde ?? 0;
@@ -204,6 +205,16 @@ function ofType(spec: CanonSpec, type: CanonType): CanonSpec {
 /** The setup that results from choosing `value` in `field`, or `undefined` when no setup can have that value. */
 export function applyChoice(spec: CanonSpec, field: ChoiceField, value: ChoiceValue): CanonSpec | undefined {
   if (value === valueOf(spec, field)) return spec;
+  if (field === 'modulate') {
+    const { modulate: _was, ...rest } = spec;
+    return value === 'yes' ? { ...rest, modulate: true } : rest;
+  }
+  const next = applyBase(spec, field, value);
+  // the modulation setting belongs to the whole exercise: no other choice changes it
+  return next && spec.modulate ? { ...next, modulate: true } : next;
+}
+
+function applyBase(spec: CanonSpec, field: ChoiceField, value: ChoiceValue): CanonSpec | undefined {
   if (field === 'type') return severalVoices(spec) ? undefined : repair(ofType(spec, value as CanonType), field);
   if (field === 'transposition') return repair({ ...spec, transposition: value as CanonSpec['transposition'] }, field);
   if (field === 'bars') return repair({ ...spec, bars: value as number }, field);
@@ -233,6 +244,7 @@ export function applyChoice(spec: CanonSpec, field: ChoiceField, value: ChoiceVa
 export function offeredValues(spec: CanonSpec, field: ChoiceField): ChoiceValue[] {
   if (field === 'type') return severalVoices(spec) ? [] : [...CANON_TYPES];
   if (field === 'transposition') return ['tonal', 'real'];
+  if (field === 'modulate') return ['no', 'yes'];
   if (field === 'withCantus') return totalVoices(spec) >= 3 ? ['no', 'yes'] : [];
   if (field === 'free') return spec.cantus && totalVoices(spec) === 4 ? ['no', 'yes'] : [];
   if (field === 'cantus') return spec.cantus ? [...CANTUS_PARTS] : [];

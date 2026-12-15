@@ -10,7 +10,7 @@ import type { CounterpointStyle } from './style';
 import { cantusFirmusRules } from './cantusFirmus';
 import { tonalCantusRules } from './tonal/cantusFirmus';
 import { tonalMultiRhythm, tonalMultiRules } from './tonal/multivoice';
-import { tonalMultiSpeciesRhythm, tonalMultiSpeciesRules, tonalMultiSpeciesShape } from './tonal/multiSpecies';
+import { tonalMixedRhythm, tonalMixedRules, tonalMixedShape, tonalMultiSpeciesRhythm, tonalMultiSpeciesRules, tonalMultiSpeciesShape } from './tonal/multiSpecies';
 import { tonalSpecies1Rhythm, tonalSpecies1Rules } from './tonal/species1';
 import { tonalSpecies2Rhythm, tonalSpecies2Rules } from './tonal/species2';
 import { tonalSpecies3Rhythm, tonalSpecies3Rules } from './tonal/species3';
@@ -43,6 +43,8 @@ function tonalRuleBook(exercise: Exercise): RuleBook | undefined {
   }
   const moving = tonalMultiSpeciesShape(exercise);
   if (moving) return { structure: tonalMultiSpeciesRhythm(moving), rules: tonalMultiSpeciesRules(moving) };
+  const mixed = tonalMixedShape(exercise);
+  if (mixed) return { structure: tonalMixedRhythm(mixed), rules: tonalMixedRules(mixed) };
   const [first] = exercise.voices.filter((voice) => voice.role === 'counterpoint');
   if (exercise.voices.length !== 2 || !first || first.role !== 'counterpoint') return undefined;
   if (first.species === 1) return { structure: tonalSpecies1Rhythm, rules: tonalSpecies1Rules };

@@ -15,6 +15,8 @@ import {
   scalePitchClasses,
   seededRandom,
   type Exercise,
+  keyAt,
+  type Tonality,
   type Note,
   type Pitch,
   type Random,
@@ -135,14 +137,14 @@ function search(
   const build = (pitches: readonly Pitch[]): Exercise => {
     const cp = counterpoint(1, pitches.map((p, i) => note(p, (cantusNotes[i] as Note).duration)));
     const cf = cantusFirmus(cantusNotes.slice(0, pitches.length));
-    return exercise({ tonality: cantus.tonality, voices: position === 'above' ? [cp, cf] : [cf, cp], source: cantus.source });
+    return exercise({ tonality: cantus.tonality, voices: position === 'above' ? [cp, cf] : [cf, cp], source: cantus.source, ...(cantus.sections ? { sections: cantus.sections } : {}) });
   };
   // Remarks never count: they are neither errors nor suggestions.
   const acceptable = (violations: readonly { severity: string }[]) =>
     violations.every((v) => v.severity === 'remark' || (!strict && v.severity === 'suggestion'));
 
   const prefixRules = style === 'tonal' ? tonalSpecies1Prefix : PREFIX_RULES;
-  const candidates = cantusNotes.map((cf, index) => candidatePitches(cantus, cf.pitch, position, index === length - 2, style));
+  const candidates = cantusNotes.map((cf, index) => candidatePitches(cantus, cf.pitch, position, index === length - 2, style, index));
   const line: Pitch[] = [];
   let steps = 0;
 
@@ -195,8 +197,8 @@ function search(
  * the counterpoint's side, up to a fifth across it (crossing). Before the
  * final, the raised leading tone is added (the cadence needs it).
  */
-function candidatePitches(cantus: Exercise, cf: Pitch, position: CounterpointPosition, penultimate: boolean, style: CounterpointStyle): Pitch[] {
-  return diatonicCandidates(cantus, cf, position, penultimate, style).filter((p) => isConsonance(intervalBetween(p, cf)));
+function candidatePitches(cantus: Exercise, cf: Pitch, position: CounterpointPosition, penultimate: boolean, style: CounterpointStyle, bar: number): Pitch[] {
+  return diatonicCandidates(cantus, cf, position, penultimate, style, undefined, bar).filter((p) => isConsonance(intervalBetween(p, cf)));
 }
 
 /** Like `candidatePitches`, but dissonant pitches are kept too (second species passing notes). */
@@ -207,8 +209,11 @@ export function diatonicCandidates(
   penultimate: boolean,
   style: CounterpointStyle = DEFAULT_STYLE,
   reach: number = MAX_DISTANCE,
+  bar?: number,
 ): Pitch[] {
-  const scale = scalePitchClasses(cantus.tonality);
+  // in an exercise that modulates, the notes of the key of the bar (and across a pivot of the key on the other side); otherwise the home key
+  const keys = bar !== undefined && cantus.sections ? keysAtBar(cantus, bar) : [cantus.tonality];
+  const scales = keys.map((tonality) => scalePitchClasses(tonality));
   const leadingTone = raisedLeadingTone(cantus.tonality);
   const cfIndex = cf.octave * 7 + cf.step;
   const pitches: Pitch[] = [];
@@ -216,12 +221,16 @@ export function diatonicCandidates(
     const index = position === 'above' ? cfIndex + distance : cfIndex - distance;
     const step = (((index % 7) + 7) % 7) as Step;
     const octave = Math.floor(index / 7);
-    const natural = scale.find((pc) => pc.step === step);
-    if (natural) pitches.push({ step, alter: natural.alter, octave });
+    for (const scale of scales) {
+      const natural = scale.find((pc) => pc.step === step);
+      if (natural && !pitches.some((p) => p.octave === octave && p.step === step && p.alter === natural.alter)) pitches.push({ step, alter: natural.alter, octave });
+    }
     if (style === 'tonal') {
       // minor: the raised sixth and seventh may be used anywhere (the rules say where they may go)
-      for (const raised of [leadingTone, raisedSixth(cantus.tonality)]) {
-        if (raised && raised.step === step) pitches.push({ step, alter: raised.alter, octave });
+      for (const tonality of keys) {
+        for (const raised of [raisedLeadingTone(tonality), raisedSixth(tonality)]) {
+          if (raised && raised.step === step && !pitches.some((p) => p.octave === octave && p.step === step && p.alter === raised.alter)) pitches.push({ step, alter: raised.alter, octave });
+        }
       }
     } else if (penultimate && leadingTone && leadingTone.step === step) pitches.push({ step, alter: leadingTone.alter, octave });
   }
@@ -237,4 +246,14 @@ export function preference(pitch: Pitch, cf: Pitch, previous: Pitch | undefined,
     if (motionBetween(previous, pitch, previousCf, cf) === 'contraryMotion') weight *= 2;
   }
   return weight;
+}
+
+/** The keys the counterpoint note of a bar may use: the key of the bar and, around a change of key, the key on the other side. */
+function keysAtBar(cantus: Exercise, bar: number): Tonality[] {
+  const keys = [keyAt(cantus.tonality, cantus.sections, bar)];
+  for (const section of cantus.sections ?? []) {
+    if (section.bar === bar) keys.push(keyAt(cantus.tonality, cantus.sections, bar - 1));
+    if (section.bar === bar + 1) keys.push(section.tonality);
+  }
+  return keys;
 }

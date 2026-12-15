@@ -14,7 +14,9 @@ import {
   tonalLeapsInRow,
   tonalNonDiatonicLine,
 } from '../tonal/species1';
-import type { Exercise } from '../../core';
+import { asKey, relatedKeys, scalePitchClasses, type Exercise, type PitchClass } from '../../core';
+import { raisedLeadingTone } from '../cantusFirmus';
+import { raisedSixth } from '../tonal/cantusFirmus';
 import type { NoteRef, Rule, Violation } from '../types';
 import { eventStarts } from './clock';
 import { canonContext, type CanonContext, type FollowerContext } from './structure';
@@ -88,10 +90,31 @@ function withoutDerivedAccidentals(findings: readonly Violation[], context: Cano
   });
 }
 
+const samePc = (a: PitchClass, b: PitchClass): boolean => a.step === b.step && a.alter === b.alter;
+
+/**
+ * A canon that may modulate: a note of the leader or of a free voice that belongs to a related key of the home key (its scale, or the
+ * raised sixth and seventh of a minor one) is not outside the key. The home key's own check stays for every other note.
+ */
+function withoutRelatedKeyNotes(findings: readonly Violation[], exercise: Exercise): Violation[] {
+  if (!exercise.canon?.modulate || !asKey(exercise.tonality)) return [...findings];
+  const allowed: PitchClass[] = relatedKeys(exercise.tonality).flatMap(({ tonality }) => {
+    const extra = asKey(tonality)?.scale === 'minor' ? [raisedLeadingTone(tonality), raisedSixth(tonality)].filter((pc): pc is PitchClass => pc !== undefined) : [];
+    return [...scalePitchClasses(tonality), ...extra];
+  });
+  return findings.filter((finding) => {
+    if (finding.ruleId !== 'tonalNonDiatonic' && finding.ruleId !== 'minorAlterations') return true;
+    return !finding.notes.every((n) => {
+      const event = exercise.voices[n.voiceIndex]?.events[n.eventIndex];
+      return event?.kind === 'note' && allowed.some((pc) => samePc(pc, event.pitch));
+    });
+  });
+}
+
 /** Every melodic rule, on all voices, with the echoes merged. */
 export const canonLines: Rule = (exercise) => {
   const context = canonContext(exercise);
   if (!context) return [];
-  const found = withoutDerivedAccidentals(lineRules(exercise, context).flatMap((rule) => rule(exercise)), context);
+  const found = withoutRelatedKeyNotes(withoutDerivedAccidentals(lineRules(exercise, context).flatMap((rule) => rule(exercise)), context), exercise);
   return mergeEchoes(found, context);
 };

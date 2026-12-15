@@ -52,7 +52,9 @@ describe('tonal species 2, three and four voices: the rule book', () => {
       voices: [counterpoint(5, parseEvents(`${Array.from({ length: 8 }, () => 'G4:1/2 G4:1/2').join(' ')} C5:1`)), counterpoint(5, parseEvents(`${Array.from({ length: 8 }, () => 'G3:1/2 G3:1/2').join(' ')} C4:1`)), cantusFirmus(parseEvents(semibreves(BASS3)))],
       source: { kind: 'generated', seed: 0 },
     });
-    expect(ruleBookFor('tonal', fourth)).toBeUndefined();
+    // two moving voices are a mixture of species (`tonalMixedShape`), judged by their own rule book
+    expect(multiSpeciesShape(fourth)).toBeUndefined();
+    expect(ruleBookFor('tonal', fourth)).toBeDefined();
   });
 
   it('well-formed exercises have no errors, with the cantus firmus in the bass, with three and with four voices', () => {

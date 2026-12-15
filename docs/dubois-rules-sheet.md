@@ -93,9 +93,16 @@ Which notes make the chords (decided by Claude, to review): the held notes; in t
 every consonant note reached or left by a leap. Notes moved through by step are ambiguous and are never counted, so the rule
 only speaks when two chords are certain. A chord is any triad of the key, told by the note names.
 
+## Mixed species (three and four voices; decided by Claude, to be reviewed)
+Two or more written voices move, each in its own species (2-5), the others in semibreves, over a cantus firmus (`tonalMixedShape`,
+`tonalMixedRules` in `src/rules/tonal/multiSpecies.ts`). A moving voice is judged against every voice that does not move by the rules of its
+own species (its kit) and by the melodic rules of that species; two moving voices are judged against each other as two florid lines
+(`pairFindings` in `rules/canon/pairs.ts`: a dissonance struck by both is an error, on the downbeat a suspension, elsewhere a passing or
+neighbour note); the chords at the semibreve (each moving voice reduced to its chord note) go through the first-species rules for more voices;
+`chordsInBar` applies when any voice is in species 3 or 5. No solver: "Correggi" only.
+
 ## Not implemented (decided by Claude, to review)
-Modulation to related keys (the app stays in one key); seventh chords and their preparation; the unresolved seventh tied with the bass (p. 20, 7 bis); the mixtures of
-species, five to eight voices and double choir; the infinite canon.
+Modulation to related keys (the app stays in one key); seventh chords and their preparation; the unresolved seventh tied with the bass (p. 20, 7 bis); five to eight voices and double choir; the infinite canon.
 
 ## Differences from Salzer & Schachter
 | Topic | S&S (before) | Dubois (now) |
