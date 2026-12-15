@@ -469,8 +469,9 @@ export const italian = {
       just: 'Rapporti puri dalla tonica (5/4, 3/2...); alcune quinte, come Re-La in Do, sono stonate.',
     },
     wolf: 'Su tastiera e accordatore la quinta tra il 1° grado alzato e il 6° abbassato (Do♯-La♭ in Do) è il «lupo»: molto stonata. Gli esercizi non la sentono mai.',
-    tonic: 'Tonica di tastiera e accordatore',
-    tonicHint: 'Gli esercizi usano la loro tonica.',
+    tonic: 'Tonica',
+    ownTonic: 'Tonica dell’esercizio',
+    tonicHint: 'Con «Tonica dell’esercizio» gli esercizi usano la propria tonica, mentre tastiera e accordatore usano Do (o l’ultima tonica scelta). Con una tonica scelta, tutto è accordato da quella.',
   },
   transcribe: {
     title: 'Trascrivi una melodia',

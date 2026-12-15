@@ -153,8 +153,9 @@ describe('intervalDeviation', () => {
 
 describe('parseTemperamentSettings and the demo', () => {
   it('repairs junk, an unknown id and a tonic that is not on offer', () => {
-    expect(parseTemperamentSettings(undefined)).toEqual({ id: 'equal', tonic: C });
-    expect(parseTemperamentSettings({ id: 'vallotti', tonic: { step: 6, alter: -1 } })).toEqual({ id: 'vallotti', tonic: { step: 6, alter: -1 } });
+    expect(parseTemperamentSettings(undefined)).toEqual({ id: 'equal', tonic: C, followExercise: true });
+    expect(parseTemperamentSettings({ id: 'vallotti', tonic: { step: 6, alter: -1 } })).toEqual({ id: 'vallotti', tonic: { step: 6, alter: -1 }, followExercise: true });
+    expect(parseTemperamentSettings({ id: 'just', followExercise: false }).followExercise).toBe(false);
     expect(parseTemperamentSettings({ id: 'x', tonic: { step: 3, alter: 1 } }).id).toBe('equal');
     expect(parseTemperamentSettings({ id: 'just', tonic: { step: 1, alter: 1 } }).tonic).toEqual(C);
   });

@@ -6,7 +6,7 @@ A mobile-first web app for learning species counterpoint following Fux's *Gradus
 
 Work in progress. The app contains:
 
-- counterpoint exercises in two rule settings, chosen in the settings: modal (Fux, the default) and tonal (Dubois). Both have species 1 to 5 with two voices, and with three and four voices (the rules for more than two voices are still under review). The tonal setting also has mixed species (each written voice in its own species), modulation to related keys, and canons;
+- counterpoint exercises in two rule settings, chosen in the settings: modal (Fux, the default) and tonal (Dubois). Both have species 1 to 5 with two voices, and with three and four voices (the rules for more than two voices are still under review). The tonal setting also has mixed species (three and four voices: two voices move, one of them florid in species 5, and the others stay in semibreves), modulation to related keys, and canons;
 - Armonia: four-voice harmony exercises;
 - ear training: melodic and harmonic intervals, melodic dictation, rhythmic solfeggio;
 - a metronome, a tuner, progress charts, badges, and a settings screen (sound, themes, Italian or English).

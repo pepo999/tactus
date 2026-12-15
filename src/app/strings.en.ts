@@ -467,8 +467,9 @@ export const english: Strings = {
       just: 'Pure ratios from the tonic (5/4, 3/2...); some fifths, like D-A in C, are out of tune.',
     },
     wolf: 'On the keyboard and the tuner the fifth between the raised 1st and the lowered 6th degree (C♯-A♭ in C) is the “wolf”: badly out of tune. Exercises never hear it.',
-    tonic: 'Tonic for the keyboard and the tuner',
-    tonicHint: 'Exercises use their own tonic.',
+    tonic: 'Tonic',
+    ownTonic: 'Exercise\'s tonic',
+    tonicHint: 'With "Exercise\'s tonic" exercises use their own tonic, while the keyboard and the tuner use C (or the last tonic chosen). With a tonic chosen, everything is tuned from it.',
   },
   transcribe: {
     title: 'Transcribe a melody',

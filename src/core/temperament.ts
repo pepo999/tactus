@@ -46,15 +46,17 @@ export const INSTRUMENT_TONICS: readonly PitchClass[] = [pc(0), pc(1), pc(2), pc
 export interface TemperamentSettings {
   readonly id: TemperamentId;
   readonly tonic: PitchClass;
+  /** Music with a key (exercises, Armonia, canon, dictation) is tuned from its own tonic (true, the default) or from `tonic` like the instruments (false). */
+  readonly followExercise: boolean;
 }
-export const DEFAULT_TEMPERAMENT_SETTINGS: TemperamentSettings = { id: DEFAULT_TEMPERAMENT, tonic: pc(0) };
+export const DEFAULT_TEMPERAMENT_SETTINGS: TemperamentSettings = { id: DEFAULT_TEMPERAMENT, tonic: pc(0), followExercise: true };
 
 /** Forgiving reading: an unknown temperament is equal, a tonic that is not on offer is C. */
 export function parseTemperamentSettings(data: unknown): TemperamentSettings {
   const source = (typeof data === 'object' && data !== null ? data : {}) as Record<string, unknown>;
   const tonic = source.tonic as Partial<PitchClass> | undefined;
   const found = INSTRUMENT_TONICS.find((t) => t.step === tonic?.step && t.alter === tonic?.alter);
-  return { id: isTemperamentId(source.id) ? source.id : DEFAULT_TEMPERAMENT, tonic: found ?? pc(0) };
+  return { id: isTemperamentId(source.id) ? source.id : DEFAULT_TEMPERAMENT, tonic: found ?? pc(0), followExercise: source.followExercise !== false };
 }
 
 const STEP_FIFTHS = [0, 2, 4, -1, 1, 3, 5] as const;

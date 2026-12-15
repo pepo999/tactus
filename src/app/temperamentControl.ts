@@ -10,6 +10,8 @@ import { tempered } from './temper';
 
 /** Quarter notes per minute of the demo cadence: fixed, faster than the exercises' default. */
 const CADENCE_TEMPO = 108;
+/** The value of the tonic select that means "the tonic of the exercise". */
+const OWN = 'own';
 
 /** `onChange` is called after the temperament or the instrument tonic changed (the keyboard redraws its key names). */
 export function temperamentControl(context: AppContext, onChange?: () => void): HTMLElement {
@@ -33,11 +35,14 @@ export function temperamentControl(context: AppContext, onChange?: () => void): 
     'select',
     {
       onchange: (event) => {
-        const tonic = INSTRUMENT_TONICS[Number((event.target as HTMLSelectElement).value)];
-        if (tonic) context.update({ temperament: { ...current(), tonic } });
+        const value = (event.target as HTMLSelectElement).value;
+        const tonic = INSTRUMENT_TONICS[Number(value)];
+        if (value === OWN) context.update({ temperament: { ...current(), followExercise: true } });
+        else if (tonic) context.update({ temperament: { ...current(), tonic, followExercise: false } });
         onChange?.();
       },
     },
+    h('option', { value: OWN }, text.ownTonic),
     ...INSTRUMENT_TONICS.map((tonic, index) => h('option', { value: String(index) }, tonicName(tonic))),
   );
   const tonicRow = h('div', {}, h('label', { class: 'row' }, h('span', {}, `${text.tonic}:`), tonicSelect), h('p', { class: 'muted small' }, text.tonicHint));
@@ -49,13 +54,13 @@ export function temperamentControl(context: AppContext, onChange?: () => void): 
   }, withIcon('play', text.listen));
 
   function refresh(): void {
-    const { id, tonic } = current();
+    const { id, tonic, followExercise } = current();
     select.value = id;
     line.textContent = text.lines[id as TemperamentId];
     const tonicBased = anchorOf(id) === 'tonic';
     tonicRow.hidden = !tonicBased;
     wolf.hidden = !hasTonicWolf(id);
-    tonicSelect.value = String(INSTRUMENT_TONICS.findIndex((t) => t.step === tonic.step && t.alter === tonic.alter));
+    tonicSelect.value = followExercise ? OWN : String(INSTRUMENT_TONICS.findIndex((t) => t.step === tonic.step && t.alter === tonic.alter));
   }
   refresh();
   return h('div', {}, h('label', { class: 'row' }, h('span', {}, `${text.label}:`), select), line, wolf, tonicRow, h('div', { class: 'actions' }, listen));

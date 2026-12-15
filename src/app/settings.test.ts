@@ -38,7 +38,7 @@ describe('app settings', () => {
 
   it('save and load back', () => {
     const storage = fakeStorage();
-    const settings = { theme: 'dark' as const, sound: SOUND_PRESETS[2]?.settings ?? DEFAULT_APP_SETTINGS.sound, tempo: 96, tempoUnits: { species1: 'semibreve' as const, harmony: 'minim' as const }, intervalTempo: 80, tapOffset: 20, tuning: 442, sheetView: 'full' as const, counterpointStyle: 'tonal' as const, metronome: { ...DEFAULT_APP_SETTINGS.metronome, bpm: 132, flash: true }, language: 'en' as const, playhead: false, audioBuffer: 'large' as const, masterVolume: 0.9, temperament: { id: 'meantone' as const, tonic: { step: 3 as const, alter: 0 as const } }, keyboard: { ...DEFAULT_APP_SETTINGS.keyboard, colors: 'inverted' as const, names: true, fullKeyWidth: 60, first: 60 }, userPresets: [{ name: 'Mio suono', settings: SOUND_PRESETS[3]?.settings ?? DEFAULT_APP_SETTINGS.sound }], tuner: { colors: true, noteColors: DEFAULT_APP_SETTINGS.tuner.noteColors.map((color, index) => (index === 0 ? '#123456' : color)) } };
+    const settings = { theme: 'dark' as const, sound: SOUND_PRESETS[2]?.settings ?? DEFAULT_APP_SETTINGS.sound, tempo: 96, tempoUnits: { species1: 'semibreve' as const, harmony: 'minim' as const }, intervalTempo: 80, tapOffset: 20, tuning: 442, sheetView: 'full' as const, counterpointStyle: 'tonal' as const, metronome: { ...DEFAULT_APP_SETTINGS.metronome, bpm: 132, flash: true }, language: 'en' as const, playhead: false, audioBuffer: 'large' as const, masterVolume: 0.9, temperament: { id: 'meantone' as const, tonic: { step: 3 as const, alter: 0 as const }, followExercise: false }, keyboard: { ...DEFAULT_APP_SETTINGS.keyboard, colors: 'inverted' as const, names: true, fullKeyWidth: 60, first: 60 }, userPresets: [{ name: 'Mio suono', settings: SOUND_PRESETS[3]?.settings ?? DEFAULT_APP_SETTINGS.sound }], tuner: { colors: true, noteColors: DEFAULT_APP_SETTINGS.tuner.noteColors.map((color, index) => (index === 0 ? '#123456' : color)) } };
     expect(saveSettings(storage, settings)).toBe(true);
     expect(loadSettings(storage)).toEqual(settings);
   });
@@ -49,9 +49,9 @@ describe('app settings', () => {
   });
 
   it('old saves have equal temperament and the default keyboard; junk is repaired', () => {
-    expect(parseAppSettings({}).temperament).toEqual({ id: 'equal', tonic: { step: 0, alter: 0 } });
+    expect(parseAppSettings({}).temperament).toEqual({ id: 'equal', tonic: { step: 0, alter: 0 }, followExercise: true });
     expect(parseAppSettings({}).keyboard).toEqual(DEFAULT_APP_SETTINGS.keyboard);
-    expect(parseAppSettings({ temperament: { id: 'nope', tonic: { step: 3, alter: 1 } } }).temperament).toEqual({ id: 'equal', tonic: { step: 3, alter: 1 } });
+    expect(parseAppSettings({ temperament: { id: 'nope', tonic: { step: 3, alter: 1 } } }).temperament).toEqual({ id: 'equal', tonic: { step: 3, alter: 1 }, followExercise: true });
     expect(parseAppSettings({ temperament: { id: 'just', tonic: { step: 1, alter: 1 } } }).temperament.tonic).toEqual({ step: 0, alter: 0 });
   });
 
