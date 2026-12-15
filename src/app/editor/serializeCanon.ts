@@ -65,7 +65,7 @@ function specOf(value: unknown): CanonSpec | undefined {
         if (!isObject(inv) || (inv.axis !== 1 && inv.axis !== 3 && inv.axis !== 5) || (inv.register !== 'above' && inv.register !== 'below')) return undefined;
         own = { axis: inv.axis, register: inv.register };
       }
-      more.push({ interval: item.interval, ...(own ? { inversion: own } : {}), delay: item.delay });
+      more.push({ interval: item.interval, ...(own ? { inversion: own } : {}), delay: item.delay, ...(item.free === true ? { free: true as const } : {}) });
     }
   }
   const cantus = CANTUS_PARTS.find((part) => part === value.cantus);

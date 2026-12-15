@@ -839,9 +839,11 @@ export function boundaryMarks(state: CanonEditorState): CanonBoundaries {
   };
   const more = voicesOf(state.spec)
     .slice(2)
-    .map((voice, i) => {
+    .flatMap((voice, i) => {
+      // a free voice has no canonic part to mark
+      if (state.spec.more?.[i]?.free) return [];
       const view = layoutView(layoutN, i + 1);
-      return { voice, start: mark(voice, view.followerStart), end: mark(voice, view.followerEnd) };
+      return [{ voice, start: mark(voice, view.followerStart), end: mark(voice, view.followerEnd) }];
     });
   return { leaderEnd: mark('leader', layout.leaderCanonic), followerStart: mark('follower', layout.followerStart), followerEnd: mark('follower', layout.followerEnd), more };
 }

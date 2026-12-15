@@ -137,7 +137,8 @@ h3 {
   gap: 0.5rem;
   margin: 0.4rem 0;
 }
-.row select {
+.row select,
+.row .select-menu {
   grid-column: 2 / 4;
 }
 .value {
@@ -197,7 +198,8 @@ input[type='range'] {
   align-items: center;
   margin-bottom: 1rem;
 }
-.toolbar select {
+.toolbar select,
+.toolbar .select-menu {
   width: auto;
 }
 
@@ -369,14 +371,16 @@ input[type='range'] {
 .row.wide {
   grid-template-columns: 8rem 1fr;
 }
-.row.wide select {
+.row.wide select,
+.row.wide .select-menu {
   grid-column: auto;
 }
 .row.stack {
   grid-template-columns: 1fr;
   gap: 0.25rem;
 }
-.row.stack select {
+.row.stack select,
+.row.stack .select-menu {
   min-width: 0;
 }
 .pair {
@@ -1118,7 +1122,8 @@ details[open] > summary {
   gap: 0.5rem;
   align-items: center;
 }
-.preset-row select {
+.preset-row select,
+.preset-row .select-menu {
   flex: 1;
   min-width: 0;
 }
@@ -1467,4 +1472,99 @@ details[open] > summary {
 }
 .sheet-bars .tool {
   min-width: 2.75rem;
+}
+
+/* in-app dropdowns (`selectMenu.ts`): the native select stays in the page, hidden, and this button and list mirror it */
+.select-native {
+  display: none !important;
+}
+.select-menu {
+  position: relative;
+  min-width: 0;
+  width: 100%;
+}
+.select-trigger,
+.select-option {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  width: 100%;
+  padding: 0.5rem;
+  font: inherit;
+  color: var(--text);
+  text-align: left;
+  cursor: pointer;
+}
+.select-trigger {
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+}
+.select-trigger:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+.select-current {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.select-chevron {
+  display: inline-flex;
+  flex: none;
+}
+.select-chevron svg {
+  width: 1rem;
+  height: 1rem;
+}
+.select-list {
+  position: fixed;
+  z-index: 50;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.25);
+  overscroll-behavior: contain;
+}
+.select-list[hidden] {
+  display: none;
+}
+.select-option {
+  flex: none;
+  background: none;
+  border: 0;
+  border-radius: 0;
+}
+.select-option[aria-selected='true'] {
+  background: var(--accent);
+  color: var(--accent-text);
+}
+.select-option:disabled {
+  opacity: 0.45;
+}
+
+/* a line with a name in the middle, between the blocks of a long setup */
+.setup-divider {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  margin: 1rem 0 0.4rem;
+  color: var(--muted);
+  font-size: 0.85rem;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+.setup-divider::before,
+.setup-divider::after {
+  content: '';
+  flex: 1;
+  border-top: 1px solid var(--border);
+}
+.setup-divider[hidden] {
+  display: none;
 }

@@ -959,11 +959,27 @@ export const THEORY_CANON_IT: SpeciesTheory = {
     {
       heading: 'The canon over a cantus firmus',
       items: [
-        'In the menu, under “Three voices”, the “Canon over a cantus firmus” button opens a canon between two voices built over a given cantus firmus: three voices in all. You write only the leader (and the free parts); the follower appears by itself and the cantus firmus cannot be changed.',
+        'In the three-voice canon (menu “Three voices”, “Canon” button) the “Cantus firmus” setting set to “Yes” puts a given cantus firmus in place of the second follower: the leader and one follower sing over it, three voices in all. You write only the leader (and the free parts); the follower appears by itself and the cantus firmus cannot be changed.',
         '“Cantus firmus sung by” gives it to the soprano, alto, tenor or bass (the starting choice); “New cantus firmus” prepares another. The types of canon are the same as with two voices.',
         'Start from the cantus firmus: every note of the leader has to agree with the note of the cantus firmus sounding with it, and also with the one the follower will meet a bar later (or after the distance chosen). So look ahead before writing.',
         'The check looks at every pair of voices and, once all have entered, at the chords the three voices make on every bar. The melody of the cantus firmus itself is not judged.',
         'In the penultimate bar the three voices must make a dominant chord. With the cantus firmus in the bass on the second degree it is the sixth chord on the seventh degree (in C: D, F, B): the two upper voices make a tritone with each other, which is allowed here.',
+      ],
+    },
+    {
+      heading: 'Three voices in imitation over a cantus firmus',
+      items: [
+        'In the four-voice canon (menu “Four voices”, “Canon” button) the “Cantus firmus” setting set to “Yes” puts a given cantus firmus in place of the third follower: the leader and two followers sing over it, four voices in all. As in the three-voice canon over a cantus firmus, you write only the leader (and the free parts); the two followers appear by themselves, the cantus firmus cannot be changed and “New cantus firmus” prepares another.',
+        'Each follower has its own interval, its own entry (a bar after the previous one, or more) and, if you like, its own inversion. The starting point is one follower a fifth above after a bar and one an octave above after two, with the cantus firmus in the bass.',
+        'The check is the one of the other canons with more voices: every pair of voices, then the chords of each bar once all four have entered. In the penultimate bar the chord is a dominant (with the cantus firmus in the bass on the second degree, the sixth chord on the seventh degree). There is no solution to show: write, listen and press “Correggi”.',
+      ],
+    },
+    {
+      heading: 'Two voices in imitation and a free voice over a cantus firmus',
+      items: [
+        'In the four-voice canon, with “Cantus firmus” on “Yes”, the “Free voice” setting on “Yes” puts a free voice in place of the second follower: the leader and one follower imitate, the cantus firmus is given, and the fourth voice you write yourself from start to finish, imitating nothing. The setting only says whether it lies above or below the voices in imitation.',
+        'The free voice is judged like any other melody (leaps, florid rhythm, a semibreve in the last bar) and has to agree with all the other voices on every note. The chords of each bar are checked from the moment the follower has entered.',
+        'It is usually easiest to write it after the leader: it can fill the gaps in the harmony, move in contrary motion to the voices in imitation and prepare the cadence. With “Free voice” on “No” the second follower comes back.',
       ],
     },
     {

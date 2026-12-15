@@ -34,7 +34,7 @@ function build(exercise: Exercise): Sonorities | undefined {
   const layout = spec ? canonLayoutN(spec) : undefined;
   if (!spec || !layout) return undefined;
   const voices = exercise.voices.length;
-  const firstBar = Math.ceil((layout.followers[layout.followers.length - 1] as { start: number }).start / BAR);
+  const firstBar = Math.ceil(Math.max(...layout.followers.map((f) => f.start)) / BAR);
   const lastBar = layout.total / BAR - 1;
   const chords: { pitch: Pitch; ref: NoteRef }[][] = [];
   for (let bar = firstBar; bar <= lastBar; bar++) {

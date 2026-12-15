@@ -48,7 +48,7 @@ import {
   type CanonEditorState,
   type CanonVoice,
 } from '../editor/canon';
-import { applyChoice, DEFAULT_CANON_SPEC, DEFAULT_CANON_CF_SPEC, DEFAULT_CANON3_SPEC, DEFAULT_CANON4_SPEC, offeredValues, typeOf, valueOf, type CanonType, type ChoiceField, type ChoiceValue } from '../editor/canonChoices';
+import { applyChoice, DEFAULT_CANON_SPEC, DEFAULT_CANON3_SPEC, DEFAULT_CANON4_SPEC, offeredValues, typeOf, valueOf, type CanonType, type ChoiceField, type ChoiceValue } from '../editor/canonChoices';
 import { locateCell } from '../editor/hit';
 import { canRedo, canUndo, emptyHistory, record, redo, undo, type History } from '../editor/history';
 import { unitsOfCell } from '../editor/model';
@@ -99,12 +99,12 @@ export function intervalLabel(steps: number): string {
 const sortedValues = (values: ChoiceValue[]): ChoiceValue[] => [...values].sort((a, b) => (typeof a === 'number' && typeof b === 'number' ? a - b : String(a).localeCompare(String(b))));
 
 /**
- * The canon screen for two, three or four voices, or (`overCantus`) for two voices imitating over a given cantus firmus; each has
- * its own saved slot and setup.
+ * The canon screen for two, three or four voices; each has its own saved slot and setup. With three or four voices a setting
+ * switches a given cantus firmus on: it takes the place of the last follower.
  */
-export const canonScreenWith = (voices: number, overCantus = false): Screen => (context) => {
-  const resumed = loadCanonWork(localStorage, voices, overCantus);
-  const firstSpec = overCantus ? DEFAULT_CANON_CF_SPEC : voices === 4 ? DEFAULT_CANON4_SPEC : voices === 3 ? DEFAULT_CANON3_SPEC : DEFAULT_CANON_SPEC;
+export const canonScreenWith = (voices: number): Screen => (context) => {
+  const resumed = loadCanonWork(localStorage, voices);
+  const firstSpec = voices === 4 ? DEFAULT_CANON4_SPEC : voices === 3 ? DEFAULT_CANON3_SPEC : DEFAULT_CANON_SPEC;
   const kept = resumed !== undefined && resumed.leader.flat().some((cell) => cell.content.kind === 'note');
   const freshTonality = (): Tonality => START_KEYS[Math.floor(Math.random() * START_KEYS.length)] as Tonality;
   let state: CanonEditorState = kept ? resumed : (newCanonState(firstSpec, freshTonality(), randomSeed()) as CanonEditorState);
@@ -428,9 +428,13 @@ export const canonScreenWith = (voices: number, overCantus = false): Screen => (
   const fieldSelects = new Map<ChoiceField, HTMLSelectElement>();
   const placeLabel = h('span', {}, it.canon.place);
   const delayLabelEl = h('span', {}, it.canon.delay);
-  const place2Label = h('span', {}, it.canon.place2);
-  const place3Label = h('span', {}, it.canon.place3);
+  const place2Label = h('span', {}, it.canon.place);
+  const place3Label = h('span', {}, it.canon.place);
   const axisLabel = h('span', {}, it.canon.axis);
+  const divider = (text: string) => h('div', { class: 'setup-divider', role: 'separator' }, h('span', {}, text));
+  const divider1 = divider(it.canon.answer);
+  const divider2 = divider(it.canon.answer2);
+  const divider3 = divider(it.canon.answer3);
   const transpositionLabel = h('span', {}, it.canon.transposition);
 
   function choiceLabel(field: ChoiceField, value: ChoiceValue): string {
@@ -438,6 +442,8 @@ export const canonScreenWith = (voices: number, overCantus = false): Screen => (
     switch (field) {
       case 'type': return text.types[value as CanonType];
       case 'unit': return text.units[value as 1 | 2];
+      case 'withCantus':
+      case 'free': return value === 'yes' ? text.yes : text.no;
       case 'cantus': return text.cantusParts[value as CantusPart];
       case 'transposition': return text.transpositions[value as 'tonal' | 'real'];
       case 'axis':
@@ -451,7 +457,9 @@ export const canonScreenWith = (voices: number, overCantus = false): Screen => (
       // an interval, or for an inversion the side of the leader it answers on
       case 'place':
       case 'place2':
-      case 'place3': return typeof value === 'string' ? text.registers[value as 'above' | 'below'] : intervalLabel(value);
+      case 'place3':
+        if (field === 'place2' && state.spec.more?.[0]?.free) return Number(value) > 0 ? text.freeAbove : text.freeBelow;
+        return typeof value === 'string' ? text.registers[value as 'above' | 'below'] : intervalLabel(value);
     }
   }
 
@@ -461,7 +469,7 @@ export const canonScreenWith = (voices: number, overCantus = false): Screen => (
         const raw = select.value;
         const value: ChoiceValue = typeof valueOf(state.spec, field) === 'string' ? raw : Number(raw);
         const spec = applyChoice(state.spec, field, value);
-        const changed = spec ? setSpec(state, { ...spec, inversion: spec.inversion, more: spec.more, retrograde: spec.retrograde }) : undefined;
+        const changed = spec ? setSpec(state, { ...spec, inversion: spec.inversion, more: spec.more, retrograde: spec.retrograde, cantus: spec.cantus }) : undefined;
         if (!changed) say(it.canon.noLayout);
         else commit(changed);
         syncSetup();
@@ -503,24 +511,32 @@ export const canonScreenWith = (voices: number, overCantus = false): Screen => (
       select.value = String(current);
     }
     const type = typeOf(state.spec);
+    const free = state.spec.more?.[0]?.free === true;
     const several = state.more.length > 0;
     const shown = (field: ChoiceField, visible: boolean): void => {
       (fieldSelects.get(field)?.closest('label') as HTMLElement).hidden = !visible;
     };
-    placeLabel.textContent = state.spec.inversion ? it.canon.register : several ? it.canon.placeFirst : it.canon.place;
-    delayLabelEl.textContent = several ? it.canon.delayFirst : it.canon.delay;
-    axisLabel.textContent = several ? it.canon.axisFirst : it.canon.axis;
+    placeLabel.textContent = state.spec.inversion ? it.canon.register : it.canon.place;
+    delayLabelEl.textContent = it.canon.delay;
+    axisLabel.textContent = it.canon.axis;
+    divider1.firstElementChild!.textContent = several ? it.canon.answerFirst : it.canon.answer;
     // one setting for every answer
     transpositionLabel.textContent = several ? it.canon.transpositionAll : it.canon.transposition;
-    place2Label.textContent = state.spec.more?.[0]?.inversion ? it.canon.register2 : it.canon.place2;
-    place3Label.textContent = state.spec.more?.[1]?.inversion ? it.canon.register3 : it.canon.place3;
+    place2Label.textContent = free ? it.canon.freePlace : state.spec.more?.[0]?.inversion ? it.canon.register : it.canon.place;
+    divider2.firstElementChild!.textContent = free ? it.canon.freeVoice : it.canon.answer2;
+    place3Label.textContent = state.spec.more?.[1]?.inversion ? it.canon.register : it.canon.place;
+    divider2.hidden = !several;
+    divider3.hidden = state.more.length < 2;
     // the type is a choice of the two-voice canon only (the number of voices comes from the counterpoint menu)
     shown('type', !several);
     // the axis belongs to inversions; with more voices every answer may be one, and has its own selects
     shown('axis', several || type === 'contrary' || type === 'retrograde' || type === 'countertime');
     shown('unit', type === 'retrograde');
-    shown('cantus', overCantus);
-    for (const field of ['place2', 'axis2', 'delay2'] as const) shown(field, several);
+    shown('withCantus', voices >= 3);
+    shown('free', offeredValues(state.spec, 'free').length > 0);
+    shown('cantus', state.spec.cantus !== undefined);
+    newCantusButton.hidden = state.spec.cantus === undefined;
+    for (const field of ['place2', 'axis2', 'delay2'] as const) shown(field, several && (field === 'place2' || !free));
     for (const field of ['place3', 'axis3', 'delay3'] as const) shown(field, state.more.length > 1);
     const { scale, tonic } = tonalityOf();
     scaleSelect.value = scale;
@@ -533,22 +549,28 @@ export const canonScreenWith = (voices: number, overCantus = false): Screen => (
     'details',
     { class: 'card' },
     h('summary', {}, it.canon.setup),
+    // what is true of the whole exercise first, then one block for each answer
     row(it.canon.type, choiceSelect('type')),
-    row(it.canon.cantusPart, choiceSelect('cantus')),
-    row(placeLabel, choiceSelect('place')),
-    row(transpositionLabel, choiceSelect('transposition')),
-    row(axisLabel, choiceSelect('axis')),
-    row(delayLabelEl, choiceSelect('delay')),
     row(it.canon.unit, choiceSelect('unit')),
-    row(place2Label, choiceSelect('place2')),
-    row(it.canon.axis2, choiceSelect('axis2')),
-    row(it.canon.delay2, choiceSelect('delay2')),
-    row(place3Label, choiceSelect('place3')),
-    row(it.canon.axis3, choiceSelect('axis3')),
-    row(it.canon.delay3, choiceSelect('delay3')),
+    row(transpositionLabel, choiceSelect('transposition')),
+    row(it.canon.withCantus, choiceSelect('withCantus')),
+    row(it.canon.freeVoice, choiceSelect('free')),
+    row(it.canon.cantusPart, choiceSelect('cantus')),
     row(it.canon.bars, choiceSelect('bars')),
     row(it.canon.coda, choiceSelect('coda')),
     row(it.canon.tonality, h('span', { class: 'pair' }, scaleSelect, tonicSelect)),
+    divider1,
+    row(placeLabel, choiceSelect('place')),
+    row(axisLabel, choiceSelect('axis')),
+    row(delayLabelEl, choiceSelect('delay')),
+    divider2,
+    row(place2Label, choiceSelect('place2')),
+    row(it.canon.axis, choiceSelect('axis2')),
+    row(it.canon.delay, choiceSelect('delay2')),
+    divider3,
+    row(place3Label, choiceSelect('place3')),
+    row(it.canon.axis, choiceSelect('axis3')),
+    row(it.canon.delay, choiceSelect('delay3')),
   );
   scaleSelect.replaceChildren(option('major', it.canon.major), option('minor', it.canon.minor));
   syncSetup();
@@ -560,7 +582,7 @@ export const canonScreenWith = (voices: number, overCantus = false): Screen => (
     h('section', { class: 'card' }, h('div', { class: 'tools' }, up, down, sharp, natural, flat, tieButton, clearButton, clearAllButton, undoButton, redoButton), valueRow),
     issueLine,
     h('div', { class: 'play-row' }, h('div', { class: 'chips play' }, playAll, playLeader, pauseButton, stopButton), tempoControl(context, 'tempo', false, tempoUnitAccess(context, () => 'canon'))),
-    ...(overCantus ? [h('div', { class: 'actions' }, newCantusButton)] : []),
+    h('div', { class: 'actions' }, newCantusButton),
     h('div', { class: 'actions' }, checkButton),
     message,
     result,
@@ -572,8 +594,8 @@ export const canonScreenWith = (voices: number, overCantus = false): Screen => (
       'header',
       { class: 'bar' },
       h('button', { class: 'back', onclick: () => { stopPlayback(); player.stop(); context.back(); } }, icon('arrowLeft')),
-      h('h1', {}, overCantus ? it.canon.titleOnCantus : it.canon.title),
-      h('button', { class: 'back print-btn', 'aria-label': it.exercise.savePdf, title: it.exercise.savePdf, onclick: () => { const model = view.model(); if (model) void printSheet({ title: overCantus ? it.canon.titleOnCantus : it.canon.title, lines: [], model }); } }, icon('print')),
+      h('h1', {}, it.canon.title),
+      h('button', { class: 'back print-btn', 'aria-label': it.exercise.savePdf, title: it.exercise.savePdf, onclick: () => { const model = view.model(); if (model) void printSheet({ title: it.canon.title, lines: [], model }); } }, icon('print')),
       h('button', { class: 'back gear', 'aria-label': it.exercise.openSettings, onclick: () => context.open(settingsScreen) }, icon('gear')),
       h('button', { class: 'back help', 'aria-label': THEORY_LABELS.help, onclick: () => context.open(canonTheoryScreen) }, '?'),
     ),

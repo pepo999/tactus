@@ -89,24 +89,31 @@ export function saveHarmonyWork(storage: KeyValueStorage, state: EditorState): b
 // ---------------------------------------------------------------- canon (one slot: the exercise being written)
 
 export const CANON_STORAGE_KEY = 'counterpoint-trainer.canon';
-/** Two voices keep the old key; three and four voices have a slot of their own, and so does the canon over a cantus firmus. */
-const canonKey = (voices: number, overCantus: boolean): string =>
-  overCantus ? `${CANON_STORAGE_KEY}.cf` : voices === 2 ? CANON_STORAGE_KEY : `${CANON_STORAGE_KEY}.${voices}`;
+/** Two voices keep the old key; three and four voices have a slot each (with or without a given cantus firmus: it is a setting of the canon). */
+const canonKey = (voices: number): string => (voices === 2 ? CANON_STORAGE_KEY : `${CANON_STORAGE_KEY}.${voices}`);
+/** The slots of the canon over a cantus firmus before it became a setting (by the number of imitating voices). */
+const legacyCantusKey = (voices: number): string => (voices === 3 ? `${CANON_STORAGE_KEY}.cf` : `${CANON_STORAGE_KEY}.cf3`);
 
-/** The canon saved last, or undefined (nothing saved, or damaged: dropped, never a crash). */
-export function loadCanonWork(storage: KeyValueStorage, voices = 2, overCantus = false): CanonEditorState | undefined {
-  try {
-    const raw = storage.getItem(canonKey(voices, overCantus));
-    const state = raw === null ? undefined : parseCanon(JSON.parse(raw));
-    return state && (overCantus ? state.spec.cantus !== undefined : state.spec.cantus === undefined && state.more.length + 2 === voices) ? state : undefined;
-  } catch {
-    return undefined;
-  }
+/** The number of voices of a saved canon, the given cantus firmus included. */
+export const canonVoiceCount = (state: CanonEditorState): number => state.more.length + (state.spec.cantus !== undefined ? 3 : 2);
+
+/** The canon saved last for this number of voices, or undefined (nothing saved, or damaged: dropped, never a crash). */
+export function loadCanonWork(storage: KeyValueStorage, voices = 2): CanonEditorState | undefined {
+  const read = (key: string): CanonEditorState | undefined => {
+    try {
+      const raw = storage.getItem(key);
+      const state = raw === null ? undefined : parseCanon(JSON.parse(raw));
+      return state && canonVoiceCount(state) === voices ? state : undefined;
+    } catch {
+      return undefined;
+    }
+  };
+  return read(canonKey(voices)) ?? (voices > 2 ? read(legacyCantusKey(voices)) : undefined);
 }
 
 export function saveCanonWork(storage: KeyValueStorage, state: CanonEditorState): boolean {
   try {
-    storage.setItem(canonKey(state.more.length + 2, state.spec.cantus !== undefined), JSON.stringify(serializeCanon(state)));
+    storage.setItem(canonKey(canonVoiceCount(state)), JSON.stringify(serializeCanon(state)));
     return true;
   } catch {
     return false;

@@ -1021,11 +1021,27 @@ export const THEORY_CANON_IT: SpeciesTheory = {
     {
       heading: 'Il canone sul canto fermo',
       items: [
-        'Nel menu, sotto “Tre voci”, il pulsante “Canone sul canto fermo” apre un canone tra due voci costruito sopra un canto fermo dato: tre voci in tutto. Scrivi solo la proposta (e le parti libere); la risposta compare da sola e il canto fermo non si modifica.',
+        'Nel canone a tre voci (menu “Tre voci”, pulsante “Canone”) l’impostazione “Canto fermo” su “Sì” mette un canto fermo dato al posto della seconda risposta: la proposta e una risposta cantano sopra di esso, tre voci in tutto. Scrivi solo la proposta (e le parti libere); la risposta compare da sola e il canto fermo non si modifica.',
         '“Canto fermo nella voce” lo mette al soprano, al contralto, al tenore o al basso (è la scelta iniziale); “Nuovo canto fermo” ne prepara un altro. Puoi scegliere gli stessi tipi di canone del canone a due voci.',
         'Comincia dal canto fermo: ogni nota della proposta deve andare d’accordo con la nota del canto fermo che suona insieme, e anche con quella che la risposta incontrerà una battuta dopo (o dopo la distanza scelta). Guarda quindi avanti prima di scrivere.',
         'La verifica guarda ogni coppia di voci e, da quando sono entrate tutte, gli accordi che le tre voci formano a ogni battuta. La melodia del canto fermo non viene giudicata.',
         'Alla penultima battuta le tre voci devono formare un accordo di dominante. Con il canto fermo al basso sul secondo grado è l’accordo di sesta sul settimo grado (in do: re, fa, si): le due voci superiori formano tra loro un tritono, che qui è permesso.',
+      ],
+    },
+    {
+      heading: 'Tre voci in imitazione sul canto fermo',
+      items: [
+        'Nel canone a quattro voci (menu “Quattro voci”, pulsante “Canone”) l’impostazione “Canto fermo” su “Sì” mette un canto fermo dato al posto della terza risposta: la proposta e due risposte sopra di esso, quattro voci in tutto. Come nel canone sul canto fermo a tre voci, scrivi solo la proposta (e le parti libere); le due risposte compaiono da sole, il canto fermo non si modifica e “Nuovo canto fermo” ne prepara un altro.',
+        'Ogni risposta ha il suo intervallo, la sua entrata (una battuta dopo la precedente, o più) e, se vuoi, la sua inversione. Il punto di partenza è una risposta alla quinta sopra dopo una battuta e una all’ottava sopra dopo due, con il canto fermo al basso.',
+        'La verifica è quella degli altri canoni con più voci: ogni coppia di voci, poi gli accordi di ogni battuta da quando sono entrate tutte e quattro. Alla penultima battuta l’accordo è di dominante (con il canto fermo al basso sul secondo grado, di sesta sul settimo grado). Non c’è una soluzione da mostrare: scrivi, ascolta e premi “Correggi”.',
+      ],
+    },
+    {
+      heading: 'Due voci in imitazione e una voce libera sul canto fermo',
+      items: [
+        'Nel canone a quattro voci, con “Canto fermo” su “Sì”, l’impostazione “Voce libera” su “Sì” mette una voce libera al posto della seconda risposta: la proposta e una risposta imitano, il canto fermo è dato, e la quarta voce la scrivi tu dall’inizio alla fine, senza imitare nulla. Dice solo se sta sopra o sotto le voci in imitazione.',
+        'La voce libera è giudicata come ogni altra melodia (salti, ritmo fiorito, ultima battuta in semibreve) e deve andare d’accordo con tutte le altre voci a ogni nota. Gli accordi di ogni battuta si controllano da quando è entrata la risposta.',
+        'Di solito si comincia dalla voce libera dopo aver scritto la proposta: essa può riempire i vuoti dell’armonia, muoversi per moto contrario alle voci in imitazione e preparare la cadenza. Con “Voce libera” su “No” torna la seconda risposta.',
       ],
     },
     {

@@ -26,6 +26,7 @@ import { startThemeClock } from './badgeStore';
 import { toastBadges } from './toast';
 import { THEME_CHANGED } from './notation/view';
 import { createNavigation } from './navigation';
+import { installSelectMenus } from './selectMenu';
 import './style.css';
 
 const root = document.getElementById('app') as HTMLElement;
@@ -129,3 +130,5 @@ if (linked) context.open(linked);
 
 // Offline use and installation (GitHub Pages): the service worker lives in public/sw.js. Not registered while developing.
 if ('serviceWorker' in navigator && import.meta.env.PROD) void navigator.serviceWorker.register('./sw.js');
+
+installSelectMenus();

@@ -43,8 +43,8 @@ export interface CanonSpec {
   /** Free bars at the end of every voice (0-2 in two voices; three voices allow more, up to `MAX_CODA`). */
   readonly coda: number;
   /**
-   * Set when the two voices imitate over a given cantus firmus in semibreves, as long as the canon: where that third voice
-   * sings. Not with `more`.
+   * Set when the voices imitate over a given cantus firmus in semibreves, as long as the canon: where that extra voice
+   * sings. Two voices imitating (no `more`) or three (one in `more`), never four.
    */
   readonly cantus?: CantusPart;
   /** Followers after the first (the first one lives in the fields above): absent or empty = a canon in two voices. */
@@ -58,6 +58,12 @@ export interface FollowerSpec {
   readonly inversion?: { readonly axis: InversionAxis; readonly register: Register };
   /** The entry, in eighths from the LEADER's start: a whole number of bars, more than the previous follower's. */
   readonly delay: number;
+  /**
+   * A free voice instead of a follower (Dubois: two voices in imitation and one free voice over a cantus firmus): it imitates nothing,
+   * the user writes all of it. Only as the one entry of `more`, with a cantus firmus. Its `interval` is 8 above or -8 below the
+   * imitating voices (it only places its staff), its `delay` 0.
+   */
+  readonly free?: true;
 }
 
 export const MAX_CODA = 4;
@@ -161,9 +167,14 @@ export interface CanonLayoutN {
  */
 export function canonLayoutN(spec: CanonSpec): CanonLayoutN | undefined {
   const count = followerCount(spec);
-  if (count > MAX_CANON_VOICES - 1 || (spec.cantus && count > 1)) return undefined;
+  if (count > MAX_CANON_VOICES - 1 || (spec.cantus && count > 2)) return undefined;
   const first = canonLayout(followerView(spec, 0));
   if (!first) return undefined;
+  if (spec.more?.some((f) => f.free)) {
+    // one imitating follower, the free voice, and the given cantus firmus
+    if (!spec.cantus || spec.more.length !== 1) return undefined;
+    return { total: first.total, codaStart: first.codaStart, leaderCanonic: first.leaderCanonic, followers: [{ start: first.followerStart, end: first.followerEnd }, { start: 0, end: 0 }] };
+  }
   if (count === 1) return { total: first.total, codaStart: first.codaStart, leaderCanonic: first.leaderCanonic, followers: [{ start: first.followerStart, end: first.followerEnd }] };
   if (spec.scale !== 1 || spec.retrograde) return undefined;
   const delays = [spec.delay, ...(spec.more ?? []).map((f) => f.delay)];
@@ -259,7 +270,9 @@ export function canonOrder(spec: CanonSpec): { leader: number; followers: number
 export function cantusIndex(spec: CanonSpec): number | undefined {
   if (!spec.cantus) return undefined;
   if (spec.cantus === 'soprano') return 0;
-  return spec.cantus === 'bass' ? followerCount(spec) + 1 : 1;
+  if (spec.cantus === 'bass') return followerCount(spec) + 1;
+  // with four voices the alto is the second and the tenor the third; with three they share the middle
+  return spec.cantus === 'tenor' ? followerCount(spec) : 1;
 }
 
 /** The given voice is at no particular distance from the others: far from all of them, on its side. */
@@ -499,6 +512,8 @@ function mapPitches(leader: readonly TimedPitch[], spec: CanonSpec, tonality: To
  * inflections of a tonal answer. Notes that need a double accidental are reported (by leader index) and nothing is derived.
  */
 export function deriveFollower(leader: readonly TimedPitch[], spec: CanonSpec, tonality: Tonality, layout: CanonLayout): Derived {
+  // a free voice has no canonic part: nothing to derive
+  if (layout.followerEnd <= layout.followerStart) return { ok: true, notes: [] };
   const pitches = mapPitches(leader, spec, tonality);
   const bad = pitches.flatMap((p, index) => (p ? [] : [index]));
   if (bad.length > 0) return { ok: false, unrepresentable: bad };
