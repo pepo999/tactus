@@ -70,7 +70,8 @@ const MAX_GAP_SHARE = 0.3;
  * Converts to seconds. `quarterNotesPerMinute` is the usual metronome mark;
  * a whole note is four quarter notes. Floats appear only here, at the audio boundary.
  * When a voice plays the same pitch twice in a row with no silence between, the first note is cut a little
- * short (a breath), or the two would sound like one long note. This applies to every exercise that is played.
+ * short (a breath), or the two would sound like one long note. Unisons between voices are sounded once
+ * (see `mergeUnisons`). This applies to every exercise that is played.
  */
 export function toSeconds(events: readonly PlaybackEvent[], quarterNotesPerMinute: number): TimedNote[] {
   if (!(quarterNotesPerMinute > 0)) {
@@ -80,7 +81,7 @@ export function toSeconds(events: readonly PlaybackEvent[], quarterNotesPerMinut
   const at = (fraction: Offset): number => (fraction.numerator / fraction.denominator) * secondsPerWholeNote;
   const key = (voiceIndex: number, pitch: number, seconds: number): string => `${voiceIndex}:${pitch}:${seconds.toFixed(6)}`;
   const starts = new Set(events.map((event) => key(event.voiceIndex, event.midi, at(event.start))));
-  return events.map((event) => {
+  const timed = events.map((event) => {
     const startSeconds = at(event.start);
     const durationSeconds = at(event.duration);
     const repeated = starts.has(key(event.voiceIndex, event.midi, startSeconds + durationSeconds));
@@ -89,9 +90,46 @@ export function toSeconds(events: readonly PlaybackEvent[], quarterNotesPerMinut
       midi: event.midi,
       ...(event.pitch ? { pitch: event.pitch } : {}),
       startSeconds,
-      durationSeconds: repeated ? durationSeconds - Math.min(REPEAT_GAP_SECONDS, durationSeconds * MAX_GAP_SHARE) : durationSeconds,
+      durationSeconds: repeated ? breathe(durationSeconds) : durationSeconds,
     };
   });
+  return mergeUnisons(timed);
+}
+
+/** A note cut short by the breath before the same pitch is struck again. */
+const breathe = (seconds: number): number => seconds - Math.min(REPEAT_GAP_SECONDS, seconds * MAX_GAP_SHARE);
+
+/**
+ * Two voices on the same pitch at the same time would add their identical waves (twice as loud, heavy on the harmonics), so
+ * the pitch sounds only once (owner's request). Struck together: one note, as long as the longer. Struck while the other still
+ * holds it: the held one stops (with a breath, so the new attack is heard) and the new one lasts at least to where the held one
+ * would have ended, so the pitch is not lost early.
+ */
+function mergeUnisons(notes: readonly TimedNote[]): TimedNote[] {
+  const same = 1e-6;
+  const sounding = new Map<number, { index: number; end: number }>();
+  const out: (TimedNote | undefined)[] = [...notes];
+  const order = notes.map((_note, index) => index).sort((a, b) => notes[a]!.startSeconds - notes[b]!.startSeconds || a - b);
+  for (const index of order) {
+    const note = notes[index]!;
+    let end = note.startSeconds + note.durationSeconds;
+    const before = sounding.get(note.midi);
+    const held = before ? out[before.index] : undefined;
+    if (before && held && held.voiceIndex !== note.voiceIndex && note.startSeconds < before.end - same) {
+      // Ends a breath apart are the same length, one of them cut short before its voice strikes again: keep the breath.
+      end = Math.abs(end - before.end) <= REPEAT_GAP_SECONDS + same ? Math.min(end, before.end) : Math.max(end, before.end);
+      if (note.startSeconds - held.startSeconds < same) {
+        out[before.index] = { ...held, durationSeconds: end - held.startSeconds };
+        out[index] = undefined;
+        sounding.set(note.midi, { index: before.index, end });
+        continue;
+      }
+      out[before.index] = { ...held, durationSeconds: breathe(note.startSeconds - held.startSeconds) };
+      out[index] = { ...note, durationSeconds: end - note.startSeconds };
+    }
+    sounding.set(note.midi, { index, end });
+  }
+  return out.filter((note): note is TimedNote => note !== undefined);
 }
 
 /** The tempo of playback, in quarter notes per minute (bpm). */

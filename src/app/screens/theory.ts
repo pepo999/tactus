@@ -57,6 +57,8 @@ export function theoryScreen(species: Species, voices: 2 | 3 | 4 = 2, style: Cou
         h('h1', {}, `${THEORY_LABELS.help} · ${theory.title}`),
       ),
       h('section', { class: 'card' }, h('p', {}, theory.summary), h('p', { class: 'muted small' }, (voices === 2 ? THEORY_LABELS.twoVoices : THEORY_LABELS.moreVoices))),
+      // two voices, tonal: the rules as three lists (errors, suggestions, remarks) under one heading
+      ...(tonal && voices === 2 ? [h('h2', { class: 'page-heading' }, THEORY_LABELS.rules)] : []),
       ...[...theory.sections, ...(tonal ? [THEORY_MODULATION] : [])].map((section) =>
         h('section', { class: 'card' }, h('h2', {}, section.heading), h('ul', {}, ...section.items.map((item) => h('li', {}, item)))),
       ),

@@ -69,6 +69,11 @@ generating cantus firmus.** Never duplicate rules between checker and generator.
   pass mark 60; one error alone passes, one error + one suggestion or two errors
   do not (error −38, suggestion −4); imperfect consonances below 50% and contrary
   motion below 40% cost up to −15 each, in proportion. See `src/rules/score.ts`.
+- A suggestion of one kind (one rule) costs once in a bar, however many notes show it (owner's request: third and fifth species
+  have more notes and were failing on repeats); errors are all counted; every finding is still shown. Armonia is not capped
+  (its findings are already one per beat or move). `chargedSuggestions` in `src/rules/score.ts`.
+- Unisons in playback (owner's request): voices on the same pitch sound it once; a unison arriving while another voice holds the
+  note stops the held one and attacks again (`mergeUnisons` in `core/playback.ts`).
 - Cantus firmus sources:
   - examples from Fux;
   - chorale melodies (simplified if necessary);
@@ -1151,3 +1156,9 @@ generating cantus firmus.** Never duplicate rules between checker and generator.
 
 ## Temperament: tonic choice (owner's request, built 2026-12-15)
 - `TemperamentSettings.followExercise` (default true; old saves load as true): the "Tonica" select of the Accordatura card has a first entry "Tonica dell'esercizio" (the default: exercises, Armonia, canon and dictation are tuned from their own tonic, keyboard/tuner/test note from the stored tonic, C unless one was chosen) and then the twelve tonics; choosing one sets `tonic` and `followExercise = false`, so EVERY playback is tuned from it (an F sharp exercise from C shows the wolf of meantone/Pythagorean/just; that is the point). `tempered()` in `app/temper.ts` decides. Only the tonic-based temperaments (Pythagorean, meantone, just) show the row.
+
+## Theory pages: three lists (owner's request; tonal two voices first, the rest waits for their approval)
+- The "?" page keeps its intro (title and summary) and shows the rules under a "Regole" heading as flat lists, Errori,
+  Suggerimenti and Osservazioni, the species' own rules first and then those carried over (`THEORY_TONAL_IT`, both languages).
+  Each list must follow the rules actually in that species' rule book (`rules/tonal/species*.ts`, `dubois.ts`): change the text
+  with the rule. Still to do: tonal three and four voices, the modal pages.

@@ -3,7 +3,8 @@
  * The weights are the project owner's decisions (see CLAUDE.md):
  * - one error alone still passes; one error with one suggestion, or two errors, do not;
  * - an exercise without errors can still fail if it sounds bad (many suggestions,
- *   few imperfect consonances, little contrary motion).
+ *   few imperfect consonances, little contrary motion);
+ * - a suggestion of one kind costs once in a bar, however many notes show it (errors are all counted).
  */
 import { motionBetween, type Exercise } from '../core';
 import { harmonicPoints, isImperfectConsonance } from './analysis';
@@ -57,7 +58,7 @@ export function scoreExercise(exercise: Exercise, violations: readonly Violation
     imperfectShare,
     contraryShare,
     errorPenalty: errors * SCORING.errorPenalty,
-    suggestionPenalty: suggestions * SCORING.suggestionPenalty,
+    suggestionPenalty: chargedSuggestions(exercise, violations) * SCORING.suggestionPenalty,
     imperfectPenalty: shortfallPenalty(imperfectShare, SCORING.imperfectTarget),
     contraryPenalty: shortfallPenalty(contraryShare, SCORING.contraryTarget),
   };
@@ -65,6 +66,31 @@ export function scoreExercise(exercise: Exercise, violations: readonly Violation
     breakdown.errorPenalty + breakdown.suggestionPenalty + breakdown.imperfectPenalty + breakdown.contraryPenalty;
   const score = Math.max(0, Math.round(100 - total));
   return { score, passed: score >= SCORING.passMark, breakdown };
+}
+
+/**
+ * How many suggestions cost points: each rule counts once in a bar (owner's decision: with four notes a bar, one habit would
+ * otherwise cost four times what it does in first species). A finding belongs to the bar of the latest note it names.
+ */
+export function chargedSuggestions(exercise: Exercise, violations: readonly Violation[]): number {
+  const bars = exercise.voices.map((voice) => {
+    let onset = 0;
+    return voice.events.map((event) => {
+      // canon and species bars are one semibreve long; the small term keeps a sum of fractions from falling short of the bar line
+      const bar = Math.floor(onset + 1e-9);
+      onset += event.duration.numerator / event.duration.denominator;
+      return bar;
+    });
+  });
+  const charged = new Set<string>();
+  let unplaced = 0;
+  for (const violation of violations) {
+    if (violation.severity !== 'suggestion') continue;
+    const found = violation.notes.map((ref) => bars[ref.voiceIndex]?.[ref.eventIndex]).filter((bar) => bar !== undefined);
+    if (found.length === 0) unplaced++;
+    else charged.add(`${violation.ruleId}@${Math.max(...found)}`);
+  }
+  return charged.size + unplaced;
 }
 
 /** Full penalty at share 0, none at or above the target, linear in between. */
