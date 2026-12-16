@@ -370,10 +370,9 @@ describe('messages of the decorations', () => {
     }
   });
 
-  it('says where an afterbeat finding is, and the three explanations of an unexplained note', () => {
+  it('has three explanations of an unexplained note, with the article joined to the voice', () => {
     const base: Violation = { ruleId: 'unexplainedNote', severity: 'error', notes: [], params: { bar: 2, beat: 3, half: 2, voice: 2 } };
-    expect(messageIt(base)).toContain('seconda croma');
-    expect(messageEn(base)).toContain('second quaver');
+    expect(messageIt(base)).toContain('del tenore');
     for (const reason of ['chromatic', 'delayed', 'none']) {
       expect(messageIt({ ...base, params: { ...base.params, reason } })).not.toBe(messageIt({ ...base, params: { ...base.params, reason: reason === 'none' ? 'chromatic' : 'none' } }));
     }

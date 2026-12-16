@@ -62,6 +62,9 @@ generating cantus firmus.** Never duplicate rules between checker and generator.
   accepts or comments on (e.g. two fifths saved by a leap), so the user learns. A remark
   never changes the score.
 - Feedback must show *where* and *why* an exercise is wrong.
+- Findings that read the same (same severity and text) are one row with all their bars (owner's request; `app/findingGroups.ts`, counterpoint and canon
+  screens). Keep a message free of per-note details (such as the interval's name) when many notes can show it. Armonia too: its texts carry no
+  place, the row's heading does (`harmonyPlaces`: "Battuta 3, movimento 2", or "Battute 3.2, 5.1").
 - **Score**: every completed exercise gets a score out of 100 and a passed / not passed
   outcome. An exercise without errors can still score low (or fail) if it sounds bad:
   e.g. few imperfect consonances, little contrary motion, many suggestions.

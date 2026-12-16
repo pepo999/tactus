@@ -4,11 +4,6 @@
 import type { Quality } from '../core';
 import type { RuleId, Violation } from './types';
 
-const where = (v: Violation): string => {
-  const place = Number(v.params.beat) > 0 ? `Bar ${v.params.bar}, beat ${v.params.beat}` : `Bar ${v.params.bar}`;
-  return v.params.half === 2 ? `${place}, second quaver` : place;
-};
-
 const NUMBER_NAMES: Record<number, string> = {
   1: 'unison',
   2: 'second',
@@ -242,14 +237,9 @@ const MESSAGES: Record<RuleId, (violation: Violation) => string> = {
       ? 'Tripled note: better only in the first and the last chord.'
       : 'Doubled fifth: the bass (or the third) is the preferred doubling; the fifth only at the beginning and at the end.',
   incompleteChords: (v) => `${v.params.count} incomplete chords in a row: they are allowed, but not many.`,
-  outerSpacing: (v) =>
-    v.params.reason === 'close'
-      ? `The outer voices are a ${intervalOf(v)} apart: in the middle they stay at least a fifth apart.`
-      : v.severity === 'error'
-      ? `The outer voices are a ${intervalOf(v)} apart: better not beyond two octaves.`
-      : `The outer voices are a ${intervalOf(v)} apart: better to stay within a thirteenth.`,
+  outerSpacing: () => 'The outer voices are more than two octaves apart.',
   middleVoiceLow: () => 'With the outer voices an octave or more apart, the middle voice is better placed closer to the top than to the bottom.',
-  upperSpacing: (v) => `Two neighbouring upper voices are a ${intervalOf(v)} apart: better to stay within an octave.`,
+  upperSpacing: () => 'Neighbouring upper voices are more than an octave apart.',
   crossRelation: () => "Cross relation: a note and its chromatic alteration appear in different voices on neighbouring notes. It can sound fine, but it implies chromaticism, which is not suited to the exercise.",
   downbeatPerfects: () => "Fifths or octaves on consecutive downbeats in similar motion: better avoided, unless the second is reached by contrary motion or by steps all in one direction.",
   ottavaBattuta: () => "Octave on the downbeat reached by contrary motion with a leap of the upper voice from the weak beat (ottava battuta): better avoided.",
@@ -300,12 +290,12 @@ const MESSAGES: Record<RuleId, (violation: Violation) => string> = {
     `${v.params.count} consecutive ${v.params.number === 3 ? 'thirds' : 'sixths'}: the voices lose their independence. No more than three in a row.`,
   leapNotRecovered: (v) =>
     v.params.relaxed === 1
-      ? `After the leap of a ${intervalOf(v)} it is better to change direction.`
-      : `After the leap of a ${intervalOf(v)} it is better to continue by step in the opposite direction.`,
+      ? 'After a leap it is better to change direction.'
+      : 'After a leap it is better to continue by step in the opposite direction.',
   consecutiveLeaps: () => 'Two consecutive leaps in the same direction: better to alternate leaps and steps.',
   outlinedTritone: () => 'The melodic line outlines a tritone (mi contra fa): better to avoid it.',
   multipleClimax: () => 'The highest note is reached more than once: the line is more beautiful with a single climax.',
-  voiceSpacing: (v) => `The voices are a ${intervalOf(v)} apart: better to stay within a tenth.`,
+  voiceSpacing: (v) => `The voices are more than a ${v.params.limit === 12 ? 'twelfth' : 'tenth'} apart.`,
   voiceCrossing: (v) =>
     v.params.tonal === 1
       ? v.severity === 'error'
@@ -315,53 +305,53 @@ const MESSAGES: Record<RuleId, (violation: Violation) => string> = {
         : 'The voices stay crossed for more than a bar: a crossing should be brief.'
       : (v.severity === 'error' ? 'The voices must not cross.' : 'The voices cross: better to avoid it.'),
   // harmony
-  unknownChord: (v) => `${where(v)}: the notes do not make a chord of the key (the chords used are the main degrees and the dominant seventh).`,
-  missingThird: (v) => `${where(v)}: the chord has no third, which gives it its major or minor character.`,
-  leadingToneDoubled: (v) => `${where(v)}: the leading tone is doubled; it should rise to the tonic in two voices, and that would give parallel octaves.`,
-  seventhDoubled: (v) => `${where(v)}: the seventh of the chord is doubled; it is a dissonance and should be used only once.`,
-  harmonyParallel: (v) => `${where(v)}: parallel ${v.params.kind === 'fifth' ? 'fifths' : 'octaves'} between ${voiceName(v.params.voice)} and ${voiceName(v.params.voice2)}.`,
+  unknownChord: (v) => `the notes do not make a chord of the key (the chords used are the main degrees and the dominant seventh).`,
+  missingThird: (v) => `the chord has no third, which gives it its major or minor character.`,
+  leadingToneDoubled: (v) => `the leading tone is doubled; it should rise to the tonic in two voices, and that would give parallel octaves.`,
+  seventhDoubled: (v) => `the seventh of the chord is doubled; it is a dissonance and should be used only once.`,
+  harmonyParallel: (v) => `parallel ${v.params.kind === 'fifth' ? 'fifths' : 'octaves'} between ${voiceName(v.params.voice)} and ${voiceName(v.params.voice2)}.`,
   harmonyLeap: (v) =>
-    `${where(v)}: ${voiceName(v.params.voice)} makes an unsingable leap (${
+    `${voiceName(v.params.voice)} makes an unsingable leap (${
       v.params.reason === 'wide' ? 'wider than an octave' : v.params.reason === 'seventh' ? 'a seventh' : v.params.reason === 'tritone' ? 'a tritone' : 'an augmented second'
     }).`,
-  leadingToneResolution: (v) => `${where(v)}: the leading tone (${voiceName(v.params.voice)}) must rise to the tonic going from the dominant to the tonic.`,
-  seventhResolution: (v) => `${where(v)}: the seventh (${voiceName(v.params.voice)}) must fall by step in the next chord.`,
+  leadingToneResolution: (v) => `the leading tone (${voiceName(v.params.voice)}) must rise to the tonic going from the dominant to the tonic.`,
+  seventhResolution: (v) => `the seventh (${voiceName(v.params.voice)}) must fall by step in the next chord.`,
   harmonyCadence: (v) =>
     v.params.reason === 'final'
       ? 'The exercise must end on the tonic chord.'
       : 'The final tonic chord must be preceded by the dominant (V or V7): it is the perfect cadence.',
-  leadingToneFrustrated: (v) => `${where(v)}: the leading tone in an inner voice (${voiceName(v.params.voice)}) falls to the fifth of the tonic: Bach does it often, here it is accepted.`,
-  contraryPerfect: (v) => `${where(v)}: ${v.params.kind === 'fifth' ? 'fifths' : 'octaves'} in contrary motion between ${voiceName(v.params.voice)} and ${voiceName(v.params.voice2)}: some treatises forbid them.`,
-  hiddenPerfect: (v) => `${where(v)}: hidden ${v.params.kind === 'fifth' ? 'fifth' : 'octave'} between the outer voices (similar motion with a leap of the soprano).`,
-  harmonyCrossing: (v) => `${where(v)}: ${voiceName(v.params.voice)} and ${voiceName(v.params.voice2)} cross.`,
-  harmonyOverlap: (v) => `${where(v)}: ${voiceName(v.params.voice)} goes past the previous note of the neighbouring voice.`,
-  harmonySpacing: (v) => `${where(v)}: ${voiceName(v.params.voice)} and ${voiceName(v.params.voice2)} are more than an octave apart.`,
-  outOfRange: (v) => `${where(v)}: the note of ${voiceName(v.params.voice)} is outside the range of the voice.`,
-  doubledThird: (v) => `${where(v)}: the third of a major chord is doubled; better to double the root.`,
-  sixFour: (v) => `${where(v)}: a six-four chord outside the cadence (tonic six-four before the dominant).`,
-  diminishedRoot: (v) => `${where(v)}: a diminished chord in root position; it is usually used in first inversion.`,
-  innerLeap: (v) => `${where(v)}: ${voiceName(v.params.voice)} leaps more than a fifth; inner voices should move gently.`,
-  harmonyRepeatedOverBar: (v) => `${where(v)}: the same chord on the last beat and on the downbeat of the bar: it sounds like one chord held over the bar line. Change the chord or the position of the notes.`,
+  leadingToneFrustrated: (v) => `the leading tone in an inner voice (${voiceName(v.params.voice)}) falls to the fifth of the tonic: Bach does it often, here it is accepted.`,
+  contraryPerfect: (v) => `${v.params.kind === 'fifth' ? 'fifths' : 'octaves'} in contrary motion between ${voiceName(v.params.voice)} and ${voiceName(v.params.voice2)}: some treatises forbid them.`,
+  hiddenPerfect: (v) => `hidden ${v.params.kind === 'fifth' ? 'fifth' : 'octave'} between the outer voices (similar motion with a leap of the soprano).`,
+  harmonyCrossing: (v) => `${voiceName(v.params.voice)} and ${voiceName(v.params.voice2)} cross.`,
+  harmonyOverlap: (v) => `${voiceName(v.params.voice)} goes past the previous note of the neighbouring voice.`,
+  harmonySpacing: (v) => `${voiceName(v.params.voice)} and ${voiceName(v.params.voice2)} are more than an octave apart.`,
+  outOfRange: (v) => `the note of ${voiceName(v.params.voice)} is outside the range of the voice.`,
+  doubledThird: (v) => `the third of a major chord is doubled; better to double the root.`,
+  sixFour: (v) => `a six-four chord outside the cadence (tonic six-four before the dominant).`,
+  diminishedRoot: (v) => `a diminished chord in root position; it is usually used in first inversion.`,
+  innerLeap: (v) => `${voiceName(v.params.voice)} leaps more than a fifth; inner voices should move gently.`,
+  harmonyRepeatedOverBar: (v) => `the same chord on the last beat and on the downbeat of the bar: it sounds like one chord held over the bar line. Change the chord or the position of the notes.`,
   // harmony with decorations
   unexplainedNote: (v) =>
     v.params.reason === 'chromatic'
-      ? `${where(v)}: a note of ${voiceName(v.params.voice)} is chromatic; at this level the notes outside the chord must belong to the key.`
+      ? `a note of ${voiceName(v.params.voice)} is chromatic; at this level the notes outside the chord must belong to the key.`
       : v.params.reason === 'delayed'
-      ? `${where(v)}: the suspension of ${voiceName(v.params.voice)} resolves onto a different chord; it must resolve over the same chord, on the next beat.`
-      : `${where(v)}: a note of ${voiceName(v.params.voice)} is neither a chord tone nor an accepted non-chord tone (passing tone, neighbour tone, suspension, appoggiatura, anticipation, escape tone).`,
-  suspensionPreparation: (v) => `${where(v)}: the suspension in ${voiceName(v.params.voice)} is not prepared: the note must be a tone of the previous chord and then tied.`,
-  suspensionResolution: (v) => `${where(v)}: the suspension in ${voiceName(v.params.voice)} must resolve by step downwards.`,
-  suspensionDoubledResolution: (v) => `${where(v)}: the resolution note of the suspension in ${voiceName(v.params.voice)} already sounds in another voice; avoid doubling it (only a ninth over the bass is an exception).`,
-  suspensionShortPreparation: (v) => `${where(v)}: the preparation of the suspension in ${voiceName(v.params.voice)} is shorter than the dissonance; better to make it at least as long.`,
-  accentedDoubledResolution: (v) => `${where(v)}: the non-chord tone of ${voiceName(v.params.voice)} resolves to a note that already sounds in another voice; better to avoid it.`,
-  retardation: (v) => `${where(v)}: rising suspension of the leading tone in ${voiceName(v.params.voice)} (it rises to the tonic): accepted, but less common than the falling suspension.`,
-  appoggiatura: (v) => `${where(v)}: appoggiatura in ${voiceName(v.params.voice)}: accepted; some textbooks avoid it in four-part exercises.`,
-  anticipationByLeap: (v) => `${where(v)}: anticipation in ${voiceName(v.params.voice)} reached by leap; it is usually reached by step.`,
-  unaccentedAppoggiatura: (v) => `${where(v)}: unaccented appoggiatura in ${voiceName(v.params.voice)} (a leap to the non-chord tone, then a step); passing or neighbour tones are preferable.`,
-  minorPassingSpelling: (v) => `${where(v)}: in the minor key a passing tone rises with the raised sixth and seventh and falls with the natural ones.`,
-  clashingOrnaments: (v) => `${where(v)}: two non-chord tones together (${voiceName(v.params.voice)} and ${voiceName(v.params.voice2)}) make a dissonance with each other; better to move them a third or a sixth apart.`,
-  busyBeat: (v) => `${where(v)}: all three written voices have a quaver on the same beat; better to share the decorations between the voices.`,
-  leadingToneTransferred: (v) => `${where(v)}: the leading tone of ${voiceName(v.params.voice)} moves to another tone of the same chord before resolving: accepted, another voice carries the resolution.`,
+      ? `the suspension of ${voiceName(v.params.voice)} resolves onto a different chord; it must resolve over the same chord, on the next beat.`
+      : `a note of ${voiceName(v.params.voice)} is neither a chord tone nor an accepted non-chord tone (passing tone, neighbour tone, suspension, appoggiatura, anticipation, escape tone).`,
+  suspensionPreparation: (v) => `the suspension in ${voiceName(v.params.voice)} is not prepared: the note must be a tone of the previous chord and then tied.`,
+  suspensionResolution: (v) => `the suspension in ${voiceName(v.params.voice)} must resolve by step downwards.`,
+  suspensionDoubledResolution: (v) => `the resolution note of the suspension in ${voiceName(v.params.voice)} already sounds in another voice; avoid doubling it (only a ninth over the bass is an exception).`,
+  suspensionShortPreparation: (v) => `the preparation of the suspension in ${voiceName(v.params.voice)} is shorter than the dissonance; better to make it at least as long.`,
+  accentedDoubledResolution: (v) => `the non-chord tone of ${voiceName(v.params.voice)} resolves to a note that already sounds in another voice; better to avoid it.`,
+  retardation: (v) => `rising suspension of the leading tone in ${voiceName(v.params.voice)} (it rises to the tonic): accepted, but less common than the falling suspension.`,
+  appoggiatura: (v) => `appoggiatura in ${voiceName(v.params.voice)}: accepted; some textbooks avoid it in four-part exercises.`,
+  anticipationByLeap: (v) => `anticipation in ${voiceName(v.params.voice)} reached by leap; it is usually reached by step.`,
+  unaccentedAppoggiatura: (v) => `unaccented appoggiatura in ${voiceName(v.params.voice)} (a leap to the non-chord tone, then a step); passing or neighbour tones are preferable.`,
+  minorPassingSpelling: (v) => `in the minor key a passing tone rises with the raised sixth and seventh and falls with the natural ones.`,
+  clashingOrnaments: (v) => `two non-chord tones together (${voiceName(v.params.voice)} and ${voiceName(v.params.voice2)}) make a dissonance with each other; better to move them a third or a sixth apart.`,
+  busyBeat: (v) => `all three written voices have a quaver on the same beat; better to share the decorations between the voices.`,
+  leadingToneTransferred: (v) => `the leading tone of ${voiceName(v.params.voice)} moves to another tone of the same chord before resolving: accepted, another voice carries the resolution.`,
   noOrnaments: () => 'No decorations used: the answer is correct as it is, the decorations level was not used.',
   canonStructure: (v) =>
     v.params.reason === 'layout'
@@ -418,5 +408,5 @@ export function messageEn(violation: Violation): string {
   if (violation.params.cadence === 1) {
     return 'In the last move of the cadence Fux allows perfect-to-perfect motion with the bass, because otherwise it cannot be done (p. 86). No penalty.';
   }
-  return MESSAGES[violation.ruleId](violation);
+  return capitalize(MESSAGES[violation.ruleId](violation));
 }

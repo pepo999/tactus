@@ -177,7 +177,7 @@ export const multiSpacing: Rule = (exercise) =>
   exercise.voices.slice(1).flatMap((_voice, index) =>
     harmonicPoints(exercise, index, index + 1)
       .filter((point) => point.interval.number > 12)
-      .map((point) => violation('voiceSpacing', 'suggestion', pairRefs(point), intervalParams(point.interval))),
+      .map((point) => violation('voiceSpacing', 'suggestion', pairRefs(point), { limit: 12, ...intervalParams(point.interval) })),
   );
 
 /** A voice above one that should be higher. */

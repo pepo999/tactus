@@ -58,6 +58,7 @@ import { createNotationView } from '../notation/view';
 import { it } from '../strings.it';
 import { tempered } from '../temper';
 import { violationMessage } from '../violationText';
+import { groupFindings } from '../findingGroups';
 import { randomChoice, samePitchClass, tonicsFor } from '../tonalityChoice';
 import { playbackTempo, tempoControl, tempoUnitAccess } from '../tempoControl';
 import { THEORY_LABELS } from '../theory/content.it';
@@ -365,9 +366,9 @@ export const canonScreenWith = (voices: number): Screen => (context) => {
     redraw();
   }
 
-  function barsOf(violation: Violation): string {
+  function barsOf(violations: readonly Violation[]): string {
     const bars = new Set(
-      violation.notes.map((ref) => {
+      violations.flatMap((violation) => violation.notes).map((ref) => {
         const voice = voiceOfStaff(state.spec, ref.voiceIndex);
         return (voice ? (refOfEventIndex(state, voice, ref.eventIndex)?.bar ?? 0) : ref.eventIndex) + 1;
       }),
@@ -390,8 +391,8 @@ export const canonScreenWith = (voices: number): Screen => (context) => {
       h(
         'ul',
         { class: 'findings' },
-        ...sorted.map((violation) =>
-          h('li', { class: `finding ${violation.severity}` }, h('strong', {}, `${it.exercise.severity[violation.severity]}${barsOf(violation) ? ` · ${barsOf(violation)}` : ''}`), h('span', {}, ` ${violationMessage(violation)}`)),
+        ...groupFindings(sorted, violationMessage).map(({ severity, message, violations }) =>
+          h('li', { class: `finding ${severity}` }, h('strong', {}, `${it.exercise.severity[severity]}${barsOf(violations) ? ` · ${barsOf(violations)}` : ''}`), h('span', {}, ` ${message}`)),
         ),
       ),
     );

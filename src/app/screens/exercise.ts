@@ -85,6 +85,7 @@ import { createNotationView } from '../notation/view';
 import { it } from '../strings.it';
 import { tempered } from '../temper';
 import { violationMessage } from '../violationText';
+import { groupFindings } from '../findingGroups';
 import { choiceOf, modeChoicesFor, randomChoice, samePitchClass, tonalityOf, tonicsFor, type ModeChoice } from '../tonalityChoice';
 import { loadWork, saveWorkSlot, slotKey, type SavedWork, type WorkSlots } from '../work';
 import { COUNTERPOINT_STYLE_CHANGED } from '../settings';
@@ -607,10 +608,10 @@ export function exerciseScreen(initialSpecies: Species = 1, initialVoices: 2 | 3
     redraw();
   }
 
-  function barsOf(violation: Violation): string {
+  function barsOf(violations: readonly Violation[]): string {
     const written = counterpointVoices(state);
     const bars = new Set(
-      violation.notes.map((ref) => (written.includes(ref.voiceIndex) ? (refOfEventIndex(state, ref.eventIndex, ref.voiceIndex)?.bar ?? 0) : ref.eventIndex) + 1),
+      violations.flatMap((violation) => violation.notes).map((ref) => (written.includes(ref.voiceIndex) ? (refOfEventIndex(state, ref.eventIndex, ref.voiceIndex)?.bar ?? 0) : ref.eventIndex) + 1),
     );
     const sorted = [...bars].sort((a, b) => a - b);
     if (sorted.length === 0) return '';
@@ -640,12 +641,12 @@ export function exerciseScreen(initialSpecies: Species = 1, initialVoices: 2 | 3
       h(
         'ul',
         { class: 'findings' },
-        ...sorted.map((violation) =>
+        ...groupFindings(sorted, violationMessage).map(({ severity, message, violations }) =>
           h(
             'li',
-            { class: `finding ${violation.severity}` },
-            h('strong', {}, `${it.exercise.severity[violation.severity]}${barsOf(violation) ? ` · ${barsOf(violation)}` : ''}`),
-            h('span', {}, ` ${violationMessage(violation)}`),
+            { class: `finding ${severity}` },
+            h('strong', {}, `${it.exercise.severity[severity]}${barsOf(violations) ? ` · ${barsOf(violations)}` : ''}`),
+            h('span', {}, ` ${message}`),
           ),
         ),
       ),

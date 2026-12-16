@@ -51,6 +51,7 @@ import { cancelJobs, runInWorker } from '../solverClient';
 import { it, localAuthor, localLocation } from '../strings.it';
 import { tempered } from '../temper';
 import { violationMessage } from '../violationText';
+import { groupFindings, harmonyPlaces } from '../findingGroups';
 import { samePitchClass, tonicsFor } from '../tonalityChoice';
 import { playbackTempo, tempoControl, tempoUnitAccess } from '../tempoControl';
 import { THEORY_LABELS } from '../theory/content.it';
@@ -464,9 +465,10 @@ export const harmonyScreen: Screen = (context) => {
       h(
         'ul',
         { class: 'findings' },
-        ...sorted.map((violation) =>
-          h('li', { class: `finding ${violation.severity}` }, h('strong', {}, `${it.exercise.severity[violation.severity]} · ${it.exercise.bar} ${Number(violation.params.bar) || (violation.notes[0]?.eventIndex ?? 0) + 1}${Number(violation.params.beat) > 0 ? `, ${it.harmony.beat} ${violation.params.beat}` : ''}${Number(violation.params.half) === 2 ? `, ${it.harmony.secondQuaver}` : ''}`), h('span', {}, ` ${violationMessage(violation)}`)),
-        ),
+        ...groupFindings(sorted, violationMessage).map(({ severity, message, violations }) => {
+          const places = harmonyPlaces(violations, { bar: it.exercise.bar, bars: it.exercise.bars, beat: it.harmony.beat, secondQuaver: it.harmony.secondQuaver });
+          return h('li', { class: `finding ${severity}` }, h('strong', {}, `${it.exercise.severity[severity]}${places ? ` · ${places}` : ''}`), h('span', {}, ` ${message}`));
+        }),
       ),
     );
   }
