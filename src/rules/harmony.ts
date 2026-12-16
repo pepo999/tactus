@@ -408,15 +408,18 @@ export function checkHarmony(exercise: Exercise, options: HarmonyOptions = {}): 
 /**
  * Score out of 100: the same weights as the counterpoint (an error -38, a suggestion -4, contrary motion between the outer voices
  * below 40% costs up to 15), without the share of imperfect consonances, which means nothing in chords (decided on the owner's
- * delegation, to be reviewed).
+ * delegation, to be reviewed). As in counterpoint, a suggestion of one kind costs once in a bar; here the bar is the written one
+ * (the findings carry it, so metres, upbeats and decorated beats need no counting of notes).
  */
 export function scoreHarmony(exercise: Exercise, violations: readonly Violation[], options: HarmonyOptions = {}): Score {
   // with decorations the contrary motion is that of the skeleton (one note per beat), so they neither help nor hurt it
   const basis = options.ornaments ? skeletonExercise(exercise) ?? exercise : exercise;
   const { breakdown } = scoreExercise(basis, violations);
-  const total = breakdown.errorPenalty + breakdown.suggestionPenalty + breakdown.contraryPenalty;
+  const charged = new Set(violations.filter((found) => found.severity === 'suggestion').map((found) => `${found.ruleId}@${found.params.bar}`));
+  const suggestionPenalty = charged.size * SCORING.suggestionPenalty;
+  const total = breakdown.errorPenalty + suggestionPenalty + breakdown.contraryPenalty;
   const score = Math.max(0, Math.round(100 - total));
-  return { score, passed: score >= SCORING.passMark, breakdown: { ...breakdown, imperfectPenalty: 0 } };
+  return { score, passed: score >= SCORING.passMark, breakdown: { ...breakdown, suggestionPenalty, imperfectPenalty: 0 } };
 }
 
 /** The chords of an exercise as roman numerals: "I – IV – V6 – I". */

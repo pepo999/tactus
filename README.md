@@ -75,7 +75,9 @@ Badges (`src/core/badges.ts`, storage in `src/app/badgeStore.ts`) are earned by 
 
 ## Rules and scoring
 
-Each violation is either an **error** (a hard rule, such as parallel fifths) or a **suggestion** (a stylistic issue). `scoreExercise` turns the violations into a score out of 100 and a pass/fail result (pass mark 60).
+Each violation is an **error** (a hard rule, such as parallel fifths), a **suggestion** (a stylistic issue) or a **remark** (a choice that is tolerated, explained so that the user learns from it; it never changes the score). `scoreExercise` turns the violations into a score out of 100 and a pass/fail result (pass mark 60). Every error counts, while a suggestion of one kind is charged only once in a bar, however many notes show it; all of them are still listed. Armonia has its own `scoreHarmony`, with the same rule over its written bars.
+
+The "?" help pages in the app list the rules in the same groups: what the editor sets up, errors, suggestions and remarks.
 
 The list of rules, the split between errors and suggestions, and the score weights are decided by the project owner. They are described in `CLAUDE.md` and in the comments of `src/rules/score.ts`. The cantus firmus rules (`checkCantusFirmus`, in `src/rules/cantusFirmus.ts`, modal only; `checkCantusFirmusIn` takes the setting) use the same split.
 

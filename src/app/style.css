@@ -484,6 +484,22 @@ details[open] > summary {
   margin: 0.4rem 0;
   line-height: 1.4;
 }
+/* A small heading inside a long list of rules, with a line running to each side. */
+.theory h3 {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  margin: 1rem 0 0.4rem;
+  font-size: 0.95rem;
+  color: var(--muted);
+}
+.theory h3::before,
+.theory h3::after {
+  content: '';
+  flex: 1;
+  border-top: 1px solid currentColor;
+  opacity: 0.4;
+}
 .chip:disabled {
   cursor: default;
 }

@@ -7,6 +7,7 @@ import type { Species } from '../../core';
 import type { HarmonyMelody } from '../../generator';
 import type { CounterpointStyle } from '../../rules';
 import type { Screen } from '../context';
+import type { TheorySection } from '../theory/content.it';
 import { h } from '../dom';
 import { icon } from '../icons';
 import { buildNotation, metreOptions } from '../notation/model';
@@ -20,6 +21,15 @@ import { SCORE_RULES, THEORY_IT, THEORY_LABELS, THEORY_MULTI_IT, THEORY_MULTI_SP
 import { CANON_EXAMPLES, canonExamplesFor } from '../theory/canonExamples';
 import { captionOf, examplesFor, type TheoryExample } from '../theory/examples';
 import { runInWorker } from '../solverClient';
+
+const list = (items: readonly string[]): HTMLElement => h('ul', {}, ...items.map((item) => h('li', {}, item)));
+
+/** A card of rules; a long list comes in groups, each under its own small heading. */
+const sectionCard = (section: TheorySection): HTMLElement =>
+  h('section', { class: 'card' }, h('h2', {}, section.heading), ...(section.groups ? section.groups.flatMap((group) => [h('h3', {}, group.heading), list(group.items)]) : [list(section.items)]));
+
+/** The lists of rules of a page whose first sections explain the exercise, under their own heading. */
+const ruleCards = (rules: readonly TheorySection[] = []): HTMLElement[] => [h('h2', { class: 'page-heading' }, THEORY_LABELS.rules), ...rules.map(sectionCard)];
 
 export function theoryScreen(species: Species, voices: 2 | 3 | 4 = 2, style: CounterpointStyle = 'modal'): Screen {
   return (context) => {
@@ -57,10 +67,10 @@ export function theoryScreen(species: Species, voices: 2 | 3 | 4 = 2, style: Cou
         h('h1', {}, `${THEORY_LABELS.help} · ${theory.title}`),
       ),
       h('section', { class: 'card' }, h('p', {}, theory.summary), h('p', { class: 'muted small' }, (voices === 2 ? THEORY_LABELS.twoVoices : THEORY_LABELS.moreVoices))),
-      // two voices, tonal: the rules as three lists (errors, suggestions, remarks) under one heading
-      ...(tonal && voices === 2 ? [h('h2', { class: 'page-heading' }, THEORY_LABELS.rules)] : []),
+      // the rules as lists (errors, suggestions, remarks), after what the editor sets up, under one heading
+      h('h2', { class: 'page-heading' }, THEORY_LABELS.rules),
       ...[...theory.sections, ...(tonal ? [THEORY_MODULATION] : [])].map((section) =>
-        h('section', { class: 'card' }, h('h2', {}, section.heading), h('ul', {}, ...section.items.map((item) => h('li', {}, item)))),
+        sectionCard(section),
       ),
       h('h2', { class: 'page-heading' }, THEORY_LABELS.examples),
       ...examples,
@@ -72,7 +82,7 @@ export function theoryScreen(species: Species, voices: 2 | 3 | 4 = 2, style: Cou
 /** The rules of the harmony exercise, with an example the solver writes over the melody being worked on. */
 export function harmonyTheoryScreen(melody: HarmonyMelody, ornaments = false): Screen {
   return (context) => {
-    const theory = ornaments ? { ...THEORY_HARMONY_ORNAMENTS_IT, sections: [...THEORY_HARMONY_IT.sections, ...THEORY_HARMONY_ORNAMENTS_IT.sections] } : THEORY_HARMONY_IT;
+    const theory = ornaments ? THEORY_HARMONY_ORNAMENTS_IT : THEORY_HARMONY_IT;
     // the decorations page also shows three little exercises written by hand (plain, decorated, one wrong note), judged by the real checker
     const handmade = (): HTMLElement[] => {
       const examples = ornamentExamples();
@@ -105,9 +115,8 @@ export function harmonyTheoryScreen(melody: HarmonyMelody, ornaments = false): S
         h('h1', {}, `${THEORY_LABELS.help} · ${theory.title}`),
       ),
       h('section', { class: 'card' }, h('p', {}, theory.summary)),
-      ...theory.sections.map((section) =>
-        h('section', { class: 'card' }, h('h2', {}, section.heading), h('ul', {}, ...section.items.map((item) => h('li', {}, item)))),
-      ),
+      ...theory.sections.map(sectionCard),
+      ...ruleCards(theory.rules),
       h('h2', { class: 'page-heading' }, THEORY_LABELS.examples),
       ...(ornaments ? handmade() : []),
       pending,
@@ -139,7 +148,9 @@ export const canonTheoryScreen: Screen = (context) => {
       h('h1', {}, `${THEORY_LABELS.help} · ${theory.title}`),
     ),
     h('section', { class: 'card' }, h('p', {}, theory.summary)),
-    ...[...theory.sections, THEORY_MODULATION_CANON].map((section) => h('section', { class: 'card' }, h('h2', {}, section.heading), h('ul', {}, ...section.items.map((item) => h('li', {}, item))))),
+    ...theory.sections.map(sectionCard),
+    ...ruleCards(theory.rules),
+    sectionCard(THEORY_MODULATION_CANON),
     h('h2', { class: 'page-heading' }, THEORY_LABELS.examples),
     ...families,
   );
@@ -158,7 +169,9 @@ export const mixedTheoryScreen: Screen = (context) => {
       h('h1', {}, `${THEORY_LABELS.help} · ${theory.title}`),
     ),
     h('section', { class: 'card' }, h('p', {}, theory.summary)),
-    ...[...theory.sections, THEORY_MODULATION].map((section) => h('section', { class: 'card' }, h('h2', {}, section.heading), h('ul', {}, ...section.items.map((item) => h('li', {}, item))))),
+    ...theory.sections.map(sectionCard),
+    ...ruleCards(theory.rules),
+    sectionCard(THEORY_MODULATION),
     h('section', { class: 'card' }, h('h2', {}, THEORY_LABELS.scoreHeading), h('ul', {}, ...SCORE_RULES.map((item) => h('li', {}, item)))),
   );
 };

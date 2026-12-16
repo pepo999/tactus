@@ -70,8 +70,10 @@ generating cantus firmus.** Never duplicate rules between checker and generator.
   do not (error −38, suggestion −4); imperfect consonances below 50% and contrary
   motion below 40% cost up to −15 each, in proportion. See `src/rules/score.ts`.
 - A suggestion of one kind (one rule) costs once in a bar, however many notes show it (owner's request: third and fifth species
-  have more notes and were failing on repeats); errors are all counted; every finding is still shown. Armonia is not capped
-  (its findings are already one per beat or move). `chargedSuggestions` in `src/rules/score.ts`.
+  have more notes and were failing on repeats); errors are all counted; every finding is still shown. Armonia has the same cap over its
+  written bars (owner agreed): `scoreHarmony` counts rule + `params.bar`, so 3/4, upbeats and decorated beats are right. **To be confirmed by the owner's tests:** the cap is
+  per rule and bar across ALL voices, in counterpoint with 3-4 voices and in Armonia. If those scores turn out too generous, the
+  proposed middle way is to charge the same rule at most twice per bar, once for each different set of voices. `chargedSuggestions` in `src/rules/score.ts`.
 - Unisons in playback (owner's request): voices on the same pitch sound it once; a unison arriving while another voice holds the
   note stops the held one and attacks again (`mergeUnisons` in `core/playback.ts`).
 - Cantus firmus sources:
@@ -1157,8 +1159,15 @@ generating cantus firmus.** Never duplicate rules between checker and generator.
 ## Temperament: tonic choice (owner's request, built 2026-12-15)
 - `TemperamentSettings.followExercise` (default true; old saves load as true): the "Tonica" select of the Accordatura card has a first entry "Tonica dell'esercizio" (the default: exercises, Armonia, canon and dictation are tuned from their own tonic, keyboard/tuner/test note from the stored tonic, C unless one was chosen) and then the twelve tonics; choosing one sets `tonic` and `followExercise = false`, so EVERY playback is tuned from it (an F sharp exercise from C shows the wolf of meantone/Pythagorean/just; that is the point). `tempered()` in `app/temper.ts` decides. Only the tonic-based temperaments (Pythagorean, meantone, just) show the row.
 
-## Theory pages: three lists (owner's request; tonal two voices first, the rest waits for their approval)
+## Theory pages: three lists (owner's request; all counterpoint pages, both styles, both languages)
+- Wording approved by the owner (species 2 was the model): first "Forma dell'esercizio" (what the editor sets up, so it
+  cannot be broken there, but a learner writing on paper must know it), then Errori, each a full sentence with "deve / non
+  deve" (or "è ammesso solo"), Suggerimenti start with the action in the infinitive ("Evitare…", "Cambiare…"; English "Avoid…", "Change…"), Osservazioni "È tollerato…". Use the same split and wording on any
+  new rules page.
 - The "?" page keeps its intro (title and summary) and shows the rules under a "Regole" heading as flat lists, Errori,
-  Suggerimenti and Osservazioni, the species' own rules first and then those carried over (`THEORY_TONAL_IT`, both languages).
+  Suggerimenti and Osservazioni, the species' own rules first and then those carried over (`theory/content.italian.ts` and `content.en.ts`).
   Each list must follow the rules actually in that species' rule book (`rules/tonal/species*.ts`, `dubois.ts`): change the text
-  with the rule. Still to do: tonal three and four voices, the modal pages.
+  with the rule. Canon, Armonia (with and without decorations) and mixed-species pages use the same lists: their `sections` explain
+the exercise and `SpeciesTheory.rules` holds the lists, drawn after them under the "Regole" heading (`ruleCards` in `screens/theory.ts`).
+The mixed-species lists reuse the florid three/four-voice page. On every counterpoint page the Errori card is split
+  under small headings (`TheorySection.groups`): Dissonanze, Inizio, fine e cadenza (two voices only), Accordi, Moto tra le voci, Melodia.

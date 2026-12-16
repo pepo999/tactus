@@ -160,3 +160,23 @@ describe('harmony with real measures', () => {
     expect(checkHarmony(good()).every((v) => v.params.beat === undefined)).toBe(true);
   });
 });
+
+describe('scoreHarmony: suggestions once per written bar', () => {
+  // the findings are made by hand: the cap reads only the rule and the bar of each
+  const suggestion = (ruleId: string, bar: number): Violation => ({ ruleId, severity: 'suggestion', notes: [], params: { bar } }) as unknown as Violation;
+  const penalty = (ex: Exercise, violations: readonly Violation[]) => scoreHarmony(ex, violations).breakdown.suggestionPenalty;
+
+  it('charges a kind once in a bar, whatever the beat, and again in another bar', () => {
+    const repeated = [suggestion('doubledThird', 1), suggestion('doubledThird', 1), suggestion('doubledThird', 2), suggestion('harmonyOverlap', 1)];
+    expect(penalty(good(), repeated)).toBe(3 * 4);
+  });
+
+  it('follows the bars of 3/4 with an upbeat', () => {
+    const ex = measured([I, I, I, V, V, I], 3, 1);
+    const found = checkHarmony(ex).filter((v) => v.severity === 'suggestion');
+    const kinds = new Set(found.map((v) => `${v.ruleId}@${v.params.bar}`));
+    expect(penalty(ex, checkHarmony(ex))).toBe(kinds.size * 4);
+    expect(penalty(ex, [suggestion('doubledThird', 0), suggestion('doubledThird', 1)])).toBe(2 * 4);
+  });
+});
+

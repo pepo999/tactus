@@ -33,36 +33,70 @@ export const SCORE_RULES: readonly string[] = [
 
 const MELODIC_ERRORS = 'Forbidden melodic leaps: augmented and diminished, sevenths, larger than an octave, the major sixth and the descending minor sixth.';
 
-const OPENING_CLOSING: readonly string[] = [
-  'You begin with a perfect consonance: unison, fifth or octave (the fifth is not allowed if the counterpoint is below the cantus firmus).',
-  'You end with the octave or the unison, with both voices on the final.',
-  'Cadence: the last-but-one note makes a major sixth that opens onto the octave, or a minor third that closes onto the unison, with both voices moving by step in contrary motion. The leading tone is raised, except in the Phrygian mode.',
-];
-
-const PARALLELS: readonly string[] = [
-  'No parallel fifths or octaves (or unisons), and none reached by similar motion (“hidden” fifths and octaves).',
-  'The octave is not reached by a leap of the counterpoint from a wider interval in contrary motion.',
-  'The unison is neither reached nor left by a leap of the counterpoint, and is not used in the middle of the exercise.',
-];
-
-const SPECIES1_SUGGESTIONS =
-  'Suggestions: repeated notes; more than three thirds or sixths in a row; a leap not recovered by step in the opposite direction; two leaps in a row in the same direction; an outlined tritone; more than one climax; voices more than a tenth apart; crossed voices.';
-
-const SPECIES2_SUGGESTIONS =
-  'Suggestions: the same as in first species, with thirds and sixths counted only on the strong beats; after a leap of a fourth or more it is enough to change direction (by step or by leap), because Fux leaps within the bar all the time.';
-
 export const THEORY_IT: Readonly<Record<Species, SpeciesTheory>> = {
   1: {
     title: 'First species',
     summary: 'Note against note: one semibreve of counterpoint for every semibreve of the cantus firmus.',
     sections: [
-      { heading: 'Intervals', items: ['Only consonances: unison, third, fifth, sixth, octave. In two voices the fourth is a dissonance.'] },
-      { heading: 'Beginning, ending and cadence', items: OPENING_CLOSING },
-      { heading: 'Motion between the voices', items: PARALLELS },
-      { heading: 'Melody', items: [MELODIC_ERRORS, SPECIES1_SUGGESTIONS] },
       {
-        heading: 'What Fux leaves to the composer’s choice',
-        items: ['The “octava battuta” (from the tenth to the octave by step in contrary motion) is not flagged.'],
+        heading: 'Shape of the exercise',
+        items: [
+          'The counterpoint has one semibreve for each note of the cantus firmus.',
+        ],
+      },
+      {
+        heading: 'Errors',
+        items: [],
+        groups: [
+          {
+            heading: 'Dissonances',
+            items: [
+              'The two voices must always be consonant: third, sixth, fifth, octave or unison. The fourth is a dissonance.',
+            ],
+          },
+          {
+            heading: 'Beginning, end and cadence',
+            items: [
+              'The first note must form a unison, fifth or octave with the cantus firmus; the fifth is not allowed with the counterpoint below.',
+              'The last bar must have the final in both voices, at the unison or the octave.',
+              'At the cadence a major sixth must open onto the octave, or a minor third close onto the unison, the voices moving by step in contrary motion.',
+            ],
+          },
+          {
+            heading: 'Motion between the voices',
+            items: [
+              'The voices must not reach a fifth or an octave by moving in the same direction.',
+              'The octave must not be reached by a leap of the counterpoint closing in from a wider interval in contrary motion.',
+              'The unison must not be reached or left by a leap of the counterpoint.',
+              'The voices must form a unison only in the first or last bar.',
+            ],
+          },
+          {
+            heading: 'Melody',
+            items: [
+              'There must be no augmented or diminished leaps, sevenths, leaps beyond the octave, major sixths or descending minor sixths.',
+            ],
+          },
+        ],
+      },
+      {
+        heading: 'Suggestions',
+        items: [
+          'Do not repeat the same note.',
+          'Do not have more than three thirds or sixths in a row.',
+          'After a leap of a fourth or more, come back by step.',
+          'Do not make two leaps in a row in the same direction (two thirds are allowed).',
+          'Do not run through a tritone in one direction.',
+          'Touch the highest note only once.',
+          'Do not take the voices more than a tenth apart.',
+          'Avoid crossing the voices.',
+        ],
+      },
+      {
+        heading: 'Remarks',
+        items: [
+          'The "ottava battuta" (from the tenth to the octave by step in contrary motion) is tolerated.',
+        ],
       },
     ],
   },
@@ -72,29 +106,69 @@ export const THEORY_IT: Readonly<Record<Species, SpeciesTheory>> = {
       'Two minims of counterpoint against every semibreve of the cantus firmus. The first is on the strong beat, the second on the weak. You may begin with a minim rest; the last bar is a semibreve.',
     sections: [
       {
-        heading: 'Dissonance',
+        heading: 'Shape of the exercise',
         items: [
-          'On the strong beat only consonances.',
-          'On the weak beat a dissonance is allowed only as a passing note: reached and left by step in the same direction. Neighbour notes are errors.',
+          'The counterpoint may begin with a minim rest.',
+          'Each bar has two minims; the last has a semibreve.',
         ],
       },
       {
-        heading: 'Cadence',
-        items: [
-          'The last-but-one bar begins with a fifth (or with a sixth where the diatonic fifth is not perfect: “mi contra fa”).',
-          'The cadence of first species falls on the weak beat of the last-but-one bar.',
+        heading: 'Errors',
+        items: [],
+        groups: [
+          {
+            heading: 'Dissonances',
+            items: [
+              'On the first beat the two voices must be consonant.',
+              'On the second beat a dissonance is allowed only as a passing note: the voice must reach it and leave it by step, in the same direction.',
+            ],
+          },
+          {
+            heading: 'Beginning, end and cadence',
+            items: [
+              'The first note must form a unison, fifth or octave with the cantus firmus; the fifth is not allowed with the counterpoint below.',
+              'The last bar must have the final in both voices, at the unison or the octave.',
+              'The penultimate bar must begin with a fifth, or with a sixth where the fifth of the scale is not perfect.',
+              'The cadence must fall on the second beat of the penultimate bar.',
+              'At the cadence a major sixth must open onto the octave, or a minor third close onto the unison, the voices moving by step in contrary motion.',
+            ],
+          },
+          {
+            heading: 'Motion between the voices',
+            items: [
+              'The voices must not reach a fifth or an octave by moving in the same direction.',
+              'There must be no two fifths or octaves by similar motion on the first beats of neighbouring bars, unless a leap of a fourth or more separates them.',
+              'Except at the beginning and end, there must be no unison on a first beat.',
+            ],
+          },
+          {
+            heading: 'Melody',
+            items: [
+              'There must be no augmented or diminished leaps, sevenths, leaps beyond the octave, major sixths or descending minor sixths.',
+            ],
+          },
         ],
       },
       {
-        heading: 'Motion between the voices',
+        heading: 'Suggestions',
         items: [
-          'Two fifths or octaves on consecutive strong beats in similar motion are an error, even with a note between them.',
-          'Remark: Fux allows them if there is a leap of a fourth or more between the two (p. 58).',
-          'A unison on a strong beat in the middle: error. On a weak beat it is only a remark (Fux uses it in his examples).',
-          'The rules of first species also apply to the beginning, the ending, parallel or hidden motion between neighbouring notes and melodic leaps.',
+          'Do not have the same interval (third or sixth) on more than three first beats in a row.',
+          'Do not repeat the same note.',
+          'Change direction after a leap of a fourth or more.',
+          'Do not make two leaps in a row in the same direction (two thirds are allowed).',
+          'Do not run through a tritone in one direction.',
+          'Touch the highest note only once.',
+          'Do not take the voices more than a tenth apart.',
+          'Avoid crossing the voices.',
         ],
       },
-      { heading: 'Melody', items: [MELODIC_ERRORS, SPECIES2_SUGGESTIONS] },
+      {
+        heading: 'Remarks',
+        items: [
+          'Two fifths or octaves on first beats separated by a leap of a fourth or more are tolerated (Fux, p. 58).',
+          'A unison on the second beat is tolerated.',
+        ],
+      },
     ],
   },
   3: {
@@ -103,23 +177,68 @@ export const THEORY_IT: Readonly<Record<Species, SpeciesTheory>> = {
       'Four crotchets of counterpoint against every semibreve of the cantus firmus; you may begin with a crotchet rest; the last bar is a semibreve.',
     sections: [
       {
-        heading: 'Dissonance',
+        heading: 'Shape of the exercise',
         items: [
-          'On the first crotchet only consonances.',
-          'On the second and the fourth a dissonance is allowed only as a passing note (reached and left by step in the same direction).',
-          'The third may be dissonant only if it is a passing note between a consonant second and a consonant fourth (Fux’s “diminutio saltus tertiae”).',
-          'Neighbour notes and dissonances reached or left by a leap are errors.',
-          'Allowed exception, the cambiata (Fux pp. 64-65): a dissonant second crotchet reached by a step down may leap a third down to a consonant third crotchet.',
+          'The counterpoint may begin with a crotchet rest.',
+          'Each bar has four crotchets; the last has a semibreve.',
         ],
       },
       {
-        heading: 'As in second species',
-        items: [
-          'Cadence, rules on the unison, melodic leaps (with the recovery of the larger leap) and thirds and sixths counted on the strong beats.',
-          'Two exceptions, because Fux’s examples (pp. 66-67) do otherwise: there is no rule on the first crotchet of the last-but-one bar (Fux begins with a third), and fifths or octaves on consecutive strong beats are only a remark.',
+        heading: 'Errors',
+        items: [],
+        groups: [
+          {
+            heading: 'Dissonances',
+            items: [
+              'On the first beat the two voices must be consonant.',
+              'On the second and fourth crotchet a dissonance is allowed only as a passing note, by step in one direction; the cambiata is the exception (after a step down, a leap of a third down onto a consonance).',
+              'The third crotchet may be dissonant only as a passing note between two consonances.',
+            ],
+          },
+          {
+            heading: 'Beginning, end and cadence',
+            items: [
+              'The first note must form a unison, fifth or octave with the cantus firmus; the fifth is not allowed with the counterpoint below.',
+              'The last bar must have the final in both voices, at the unison or the octave.',
+              'The cadence must fall on the last crotchet of the penultimate bar.',
+              'At the cadence a major sixth must open onto the octave, or a minor third close onto the unison, the voices moving by step in contrary motion.',
+            ],
+          },
+          {
+            heading: 'Motion between the voices',
+            items: [
+              'The voices must not reach a fifth or an octave by moving in the same direction.',
+              'Except at the beginning and end, there must be no unison on a first beat.',
+            ],
+          },
+          {
+            heading: 'Melody',
+            items: [
+              'There must be no augmented or diminished leaps, sevenths, leaps beyond the octave, major sixths or descending minor sixths.',
+            ],
+          },
         ],
       },
-      { heading: 'Melody', items: [MELODIC_ERRORS, SPECIES2_SUGGESTIONS] },
+      {
+        heading: 'Suggestions',
+        items: [
+          'Do not have the same interval (third or sixth) on more than three first beats in a row.',
+          'Do not repeat the same note.',
+          'Change direction after a leap of a fourth or more.',
+          'Do not make two leaps in a row in the same direction (two thirds are allowed).',
+          'Do not run through a tritone in one direction.',
+          'Touch the highest note only once.',
+          'Do not take the voices more than a tenth apart.',
+          'Avoid crossing the voices.',
+        ],
+      },
+      {
+        heading: 'Remarks',
+        items: [
+          'Fifths or octaves on the first beats of two neighbouring bars are tolerated.',
+          'A unison off the first beat is tolerated.',
+        ],
+      },
     ],
   },
   4: {
@@ -128,27 +247,68 @@ export const THEORY_IT: Readonly<Record<Species, SpeciesTheory>> = {
       'Syncopation: two minims against every semibreve; the second minim is tied over to the strong beat of the next bar, where possible. You may begin with a minim rest; the last bar is a semibreve, not tied.',
     sections: [
       {
-        heading: 'The tie',
+        heading: 'Shape of the exercise',
         items: [
-          'The strong beat may be dissonant only if the note is tied from the previous bar and has its preparation (a consonance on the weak beat before).',
-          'The tied dissonance is a second, a fourth or a seventh (with their compounds) and is resolved by a step down onto a consonance: never up, never by a leap.',
-          'The weak beat of a bar that prepares or resolves a tie is consonant; in a bar without a tie the minims are free as in second species (passing notes only).',
+          'The counterpoint may begin with a minim rest.',
+          'Each bar has two minims, and the second is tied into the next bar.',
+          'The last bar has a semibreve, which nothing is tied into.',
         ],
       },
       {
-        heading: 'Motion between the voices',
-        items: [
-          'Fifths, octaves or unisons on consecutive weak beats in similar motion are an error (“retardatione sublata”: take away the tie and they would be parallel; this is how Fux forbids the ties 1-2 and 8-9). A remark if there is a leap of a fourth or more between the two.',
-          'The unison on the weak beat (the 2-1 resolution) is only a remark.',
-          'For the rest the beginning, ending, cadence (the weak beat of the last-but-one bar is the sixth or the third), motion, unison and leaps of second species apply.',
+        heading: 'Errors',
+        items: [],
+        groups: [
+          {
+            heading: 'Dissonances',
+            items: [
+              'On the first beat a dissonance must be a suspension of a second, fourth or seventh, tied from the previous bar and resolved by falling a step onto a consonance.',
+              'The second beat must be consonant; only where the syncopation is interrupted may it be a passing note.',
+            ],
+          },
+          {
+            heading: 'Beginning, end and cadence',
+            items: [
+              'The first note must form a unison, fifth or octave with the cantus firmus; the fifth is not allowed with the counterpoint below.',
+              'The last bar must have the final in both voices, at the unison or the octave.',
+              'The cadence must fall on the second beat of the penultimate bar.',
+              'At the cadence a major sixth must open onto the octave, or a minor third close onto the unison, the voices moving by step in contrary motion.',
+            ],
+          },
+          {
+            heading: 'Motion between the voices',
+            items: [
+              'The voices must not reach a fifth or an octave by moving in the same direction.',
+              'There must be no fifths or octaves by similar motion on the second beats of neighbouring bars (without the tie they would be parallel).',
+              'Except at the beginning and end, there must be no unison on a first beat.',
+            ],
+          },
+          {
+            heading: 'Melody',
+            items: [
+              'There must be no augmented or diminished leaps, sevenths, leaps beyond the octave, major sixths or descending minor sixths.',
+            ],
+          },
         ],
       },
       {
         heading: 'Suggestions',
         items: [
-          'A tied seventh with the counterpoint below the cantus firmus: Fux leaves it out “on the authority of the classics” (p. 72).',
-          'A missed tie: the weak beat held over the next note of the cantus firmus would be a consonance (not a unison), but the counterpoint changes note: “no occasion is to be passed over” (p. 74).',
-          'The other suggestions of second species, without counting runs of thirds and sixths (the 7-6 chain is the species itself).',
+          'Avoid the suspension of a seventh with the counterpoint below.',
+          'Tie whenever the held note would be consonant.',
+          'Do not repeat the same note.',
+          'Change direction after a leap of a fourth or more.',
+          'Do not make two leaps in a row in the same direction (two thirds are allowed).',
+          'Do not run through a tritone in one direction.',
+          'Touch the highest note only once.',
+          'Do not take the voices more than a tenth apart.',
+          'Avoid crossing the voices.',
+        ],
+      },
+      {
+        heading: 'Remarks',
+        items: [
+          'Two fifths or octaves on second beats separated by a leap of a fourth or more are tolerated.',
+          'A unison on the second beat is tolerated.',
         ],
       },
     ],
@@ -159,39 +319,72 @@ export const THEORY_IT: Readonly<Record<Species, SpeciesTheory>> = {
       'Florid counterpoint: Fux says that nothing new is needed “except the concinnity of the melody”. The rules of species 2-4 apply, according to the place in the bar.',
     sections: [
       {
-        heading: 'Rhythm of the bar',
+        heading: 'Shape of the exercise',
         items: [
-          'A bar is a semibreve, two minims, a minim and two crotchets, two crotchets and a minim, or four crotchets.',
-          'The second or the fourth crotchet may be divided into two quavers.',
-          'The first note may be preceded by a minim or crotchet rest.',
-          'A note does not cross the barline, except with a tie from a minim on the weak half to the minim that opens the next bar (never in the last). The last bar is a semibreve.',
+          'The counterpoint may begin with a minim or crotchet rest.',
+          'Each bar has a semibreve; two minims; a minim and two crotchets; two crotchets and a minim; or four crotchets.',
+          'The second or fourth crotchet may be split into two quavers.',
+          'A tie crosses the barline only from a minim on the second beat to the next minim, never into the last bar.',
+          'The last bar is a semibreve.',
         ],
       },
       {
-        heading: 'Dissonance',
-        items: [
-          'On the strong beat fourth species applies: only a tied and prepared dissonance, resolved by a step down.',
-          'Elsewhere a dissonance is only a passing note, by step in one direction between two consonances; neighbour notes and leaps are errors. The cambiata of third species is allowed.',
-          'A note tied over the barline is consonant.',
-        ],
-      },
-      {
-        heading: 'Motion between the voices',
-        items: [
-          'Fifths and octaves on consecutive strong beats: an error if there are fewer than three notes between them, a remark otherwise (Fux does it in second species against third).',
+        heading: 'Errors',
+        items: [],
+        groups: [
+          {
+            heading: 'Dissonances',
+            items: [
+              'On the first beat a dissonance must be a suspension of a second, fourth or seventh, tied from the previous bar and resolved by falling a step onto a consonance.',
+              'Off the first beat a dissonance is allowed only as a passing note between two consonances, or in the cambiata; a note tied forward must be consonant.',
+            ],
+          },
+          {
+            heading: 'Beginning, end and cadence',
+            items: [
+              'The first note must form a unison, fifth or octave with the cantus firmus; the fifth is not allowed with the counterpoint below.',
+              'The last bar must have the final in both voices, at the unison or the octave.',
+              'At the cadence a major sixth must open onto the octave, or a minor third close onto the unison, the voices moving by step in contrary motion.',
+            ],
+          },
+          {
+            heading: 'Motion between the voices',
+            items: [
+              'The voices must not reach a fifth or an octave by moving in the same direction.',
+              'There must be no two fifths or octaves by similar motion on the first beats of neighbouring bars with fewer than three notes between them, nor between the notes preparing neighbouring ties.',
+              'Except at the beginning and end, there must be no unison on a first beat.',
+            ],
+          },
+          {
+            heading: 'Melody',
+            items: [
+              'There must be no augmented or diminished leaps, sevenths, leaps beyond the octave, major sixths or descending minor sixths.',
+            ],
+          },
         ],
       },
       {
         heading: 'Suggestions',
         items: [
-          'Two crotchets at the start of a bar with no tie after them: Fux warns that “the singing seems to limp” (p. 80).',
-          'The same bar figure for more than three bars in a row.',
-          'The melodic suggestions of second species.',
+          'Avoid the suspension of a seventh with the counterpoint below.',
+          'Do not follow two crotchets with an untied minim: the line limps.',
+          'Do not repeat the same bar figure for more than three bars.',
+          'Do not repeat the same note.',
+          'Change direction after a leap of a fourth or more.',
+          'Do not make two leaps in a row in the same direction (two thirds are allowed).',
+          'Do not run through a tritone in one direction.',
+          'Touch the highest note only once.',
+          'Do not take the voices more than a tenth apart.',
+          'Avoid crossing the voices.',
         ],
       },
       {
-        heading: 'Warning',
-        items: ['Fux’s examples for this species are hard to read and the rules were not compared with them: here the program’s own test cases apply.'],
+        heading: 'Remarks',
+        items: [
+          'Two fifths or octaves on first beats separated by a leap of a fourth or more are tolerated (Fux, p. 58).',
+          'Fifths or octaves on the first beats of two neighbouring bars are tolerated with at least three notes between them.',
+          'A unison off the first beat is tolerated.',
+        ],
       },
     ],
   },
@@ -204,41 +397,61 @@ export const THEORY_MULTI_IT: SpeciesTheory = {
     'Note against note in every voice. One voice sings the cantus firmus (it can be any voice): the others are written against it. Fux is less strict than in two voices, but the check remains that of first species for every pair of voices.',
   sections: [
     {
-      heading: 'Intervals',
+      heading: 'Shape of the exercise',
       items: [
-        'Every voice must be consonant with the lowest voice: against the bass the fourth is a dissonance.',
-        'Between two upper voices the interval is consonant or a perfect fourth (supported by the bass).',
+        'Each voice has one semibreve for each note of the cantus firmus.',
       ],
     },
     {
-      heading: 'Beginning, ending and cadence',
-      items: [
-        'You begin with a perfect consonance between the outer voices (no fifth if the bass is a voice of the counterpoint).',
-        'The last chord has the final in the bass: the outer voices are at the octave or the unison, the others at the unison, the octave or the fifth (the third is omitted).',
-        'Cadence: the bass and at least one upper voice make sixth → octave or third → unison, by step in contrary motion.',
+      heading: 'Errors',
+      items: [],
+        groups: [
+          {
+            heading: 'Chords',
+            items: [
+              'Every voice must be consonant with the bass; against the bass the fourth is a dissonance.',
+              'Two upper voices must be consonant or a perfect fourth apart.',
+              'The outer voices must begin on a perfect consonance; the fifth is not allowed if the bass is a counterpoint voice.',
+              'The last chord must have the final in the bass; the top voice must be at the octave or unison, the others at the unison, fifth or octave.',
+              'At the cadence the bass and at least one upper voice must go from a major sixth to the octave, or a minor third to the unison, by step in contrary motion.',
+            ],
+          },
+          {
+            heading: 'Motion between the voices',
+            items: [
+              'No two voices may move in parallel fifths, octaves or unisons.',
+            ],
+          },
+          {
+            heading: 'Melody',
+            items: [
+              'There must be no augmented or diminished leaps, sevenths, leaps beyond the octave, major sixths or descending minor sixths.',
+            ],
+          },
       ],
-    },
-    {
-      heading: 'Motion between the voices',
-      items: ['No parallel fifths, octaves or unisons between any two voices.', MELODIC_ERRORS],
     },
     {
       heading: 'Suggestions',
       items: [
-        'A fifth or octave reached by similar motion between any two voices (Fux allows it when it cannot be avoided, p. 87).',
-        'A chord with no third or no fifth over the bass, except the first and the last: Fux wants “the triad wherever nothing prevents it” (p. 82); a sixth in place of the fifth avoids parallels.',
-        'A unison in the middle of the exercise; neighbouring voices more than a twelfth apart; crossed voices.',
-        'The melodic suggestions of first species, for every voice.',
+        'Avoid reaching a fifth or an octave by similar motion.',
+        'Give every inner chord its third and fifth over the bass.',
+        'Do not take two neighbouring voices more than a twelfth apart.',
+        'Avoid crossing the voices.',
+        'Avoid the unison in the middle of the exercise.',
+        'Do not repeat the same note.',
+        'After a leap of a fourth or more, come back by step.',
+        'Do not make two leaps in a row in the same direction (two thirds are allowed).',
+        'Do not run through a tritone in one direction.',
+        'Touch the highest note only once.',
       ],
     },
     {
       heading: 'Remarks',
-      items: ['In the last move towards a correct cadence, perfect-to-perfect motion with the bass is accepted by Fux “because it cannot be otherwise” (p. 86): no penalty.'],
+      items: [
+        'Perfect-to-perfect motion with the bass in the last move of a correct cadence is tolerated (Fux, p. 86).',
+      ],
     },
-    {
-      heading: 'Score',
-      items: ['The proportion of thirds and sixths and that of contrary motion are counted between the outer voices.'],
-    },
+    { heading: 'Score', items: ['The shares of thirds and sixths and of contrary motion are counted between the outer voices.'] },
   ],
 };
 
@@ -251,8 +464,6 @@ const MULTI_HARMONY_RULES: readonly string[] = [
 const MULTI_COMMON_SUGGESTIONS =
   'A fifth or octave by similar motion between two voices (Fux allows it where it cannot be avoided), a unison in the middle of the exercise, the third in the last chord, chords with no third or no fifth over the bass, crossed or too distant voices.';
 
-const MULTI_SCORE: readonly string[] = ['The proportion of thirds and sixths and that of contrary motion are counted between the outer voices.'];
-
 const MULTI_PERFECT_REMARK = 'In the last move towards a correct cadence, perfect-to-perfect motion with the bass is accepted “because it cannot be otherwise” (p. 86).';
 
 /** Second species in three and four voices: Fux's model, one voice in minims over the others in semibreves. */
@@ -262,28 +473,77 @@ export const THEORY_MULTI_SPECIES2_IT: SpeciesTheory = {
     'As Fux does (pp. 94-100), only one voice, the active voice, sings two minims for every note of the cantus firmus; the other voices stay in semibreves, in first species. You can choose which voice is the active one. The full rules of second species apply to the active voice against the outer voices; with the other voices the harmony is checked.',
   sections: [
     {
-      heading: 'The active voice',
+      heading: 'Shape of the exercise',
       items: [
-        'The strong beat (first minim) must be consonant with all the other voices; against the bass the fourth is a dissonance.',
-        'The weak beat may be dissonant only as a passing note (reached and left by step, in the same direction).',
-        'In the last-but-one bar the weak beat makes the cadence note (sixth or third over the cantus firmus); a tie from the weak beat of the third-last bar into the last-but-one is allowed (Fux, p. 96), judged as a syncopation.',
-        'You may begin with a minim rest.',
+        'Only one voice follows the species; the others are in semibreves.',
+        'The species voice may begin with a minim rest.',
+        'Each bar has two minims; the last has a semibreve.',
+        'A tie is possible only from the third-last into the penultimate bar, whose first beat may then be a suspension.',
+        'The chord of each bar is judged on the note of the first beat, in the penultimate bar on the cadence note.',
       ],
     },
-    { heading: 'Harmony between the voices', items: MULTI_HARMONY_RULES },
+    {
+      heading: 'Errors',
+      items: [],
+        groups: [
+          {
+            heading: 'Dissonances',
+            items: [
+              'On the first beat the species voice must be consonant with all the others (between two upper voices the perfect fourth counts too).',
+              'On the second beat a dissonance is allowed only as a passing note: the voice must reach it and leave it by step, in the same direction.',
+            ],
+          },
+          {
+            heading: 'Chords',
+            items: [
+              'Every voice must be consonant with the bass; against the bass the fourth is a dissonance.',
+              'Two upper voices must be consonant or a perfect fourth apart.',
+              'The outer voices must begin on a perfect consonance; the fifth is not allowed if the bass is a counterpoint voice.',
+              'The last chord must have the final in the bass; the top voice must be at the octave or unison, the others at the unison, fifth or octave.',
+              'At the cadence the bass and at least one upper voice must go from a major sixth to the octave, or a minor third to the unison, by step in contrary motion.',
+            ],
+          },
+          {
+            heading: 'Motion between the voices',
+            items: [
+              'No two voices may move in parallel fifths, octaves or unisons.',
+              'There must be no two fifths or octaves by similar motion on the first beats of neighbouring bars, unless a leap of a fourth or more separates them.',
+            ],
+          },
+          {
+            heading: 'Melody',
+            items: [
+              'There must be no augmented or diminished leaps, sevenths, leaps beyond the octave, major sixths or descending minor sixths.',
+            ],
+          },
+      ],
+    },
     {
       heading: 'Suggestions',
       items: [
-        MULTI_COMMON_SUGGESTIONS,
-        'The third in the last chord: Fux excuses it “by necessity” (p. 96), but it is better avoided.',
-        'The melodic suggestions of second species for the active voice.',
+        'Avoid reaching a fifth or an octave by similar motion.',
+        'Give every inner chord its third and fifth over the bass.',
+        'Do not take two neighbouring voices more than a twelfth apart.',
+        'Avoid crossing the voices.',
+        'Avoid the unison in the middle of the exercise.',
+        'Avoid the major third in the last chord.',
+        'Do not repeat the same note.',
+        'Change direction after a leap of a fourth or more.',
+        'Do not make two leaps in a row in the same direction (two thirds are allowed).',
+        'Do not run through a tritone in one direction.',
+        'Touch the highest note only once.',
       ],
     },
     {
       heading: 'Remarks',
-      items: ['Two fifths or two octaves on strong beats saved by a leap of a third in the active voice (Fux, p. 94, only with more than two voices).', MULTI_PERFECT_REMARK],
+      items: [
+        'Two fifths or octaves on first beats separated by a leap of a fourth or more are tolerated (Fux, p. 58).',
+        'Saving two fifths or octaves on first beats with a leap of a third is tolerated (Fux, p. 94).',
+        'A unison on the second beat is tolerated.',
+        'Perfect-to-perfect motion with the bass in the last move of a correct cadence is tolerated (Fux, p. 86).',
+      ],
     },
-    { heading: 'Score', items: MULTI_SCORE },
+    { heading: 'Score', items: ['The shares of thirds and sixths and of contrary motion are counted between the outer voices.'] },
   ],
 };
 
@@ -294,28 +554,75 @@ export const THEORY_MULTI_SPECIES3_IT: SpeciesTheory = {
     'As Fux does (pp. 100-110), only one voice, the active voice, sings four crotchets for every note of the cantus firmus; the other voices stay in semibreves, in first species. You can choose which voice is the active one. The rules of third species apply to the active voice against the outer voices; with the other voices the harmony is checked.',
   sections: [
     {
-      heading: 'The active voice',
+      heading: 'Shape of the exercise',
       items: [
-        'The first crotchet (strong beat) must be consonant with all the other voices; against the bass the fourth is a dissonance.',
-        'On the second and the fourth crotchet a dissonance is allowed only as a passing note (by step in the same direction); the third crotchet is dissonant only if it is a passing note between two consonances (“diminutio saltus tertiae”).',
-        'The cambiata: a dissonant second crotchet reached by a step down may leap a third down to a consonant third crotchet (Fux, pp. 64-65).',
-        'In the last-but-one bar the last crotchet makes the cadence note (sixth or third over the cantus firmus). You may begin with a crotchet rest.',
+        'Only one voice follows the species; the others are in semibreves.',
+        'The species voice may begin with a crotchet rest.',
+        'Each bar has four crotchets; the last has a semibreve.',
+        'The chord of each bar is judged on the note of the first beat, in the penultimate bar on the cadence note.',
       ],
     },
-    { heading: 'Harmony between the voices', items: MULTI_HARMONY_RULES },
+    {
+      heading: 'Errors',
+      items: [],
+        groups: [
+          {
+            heading: 'Dissonances',
+            items: [
+              'On the first beat the species voice must be consonant with all the others (between two upper voices the perfect fourth counts too).',
+              'On the second and fourth crotchet a dissonance is allowed only as a passing note, by step in one direction; the cambiata is the exception (after a step down, a leap of a third down onto a consonance).',
+              'The third crotchet may be dissonant only as a passing note between two consonances.',
+            ],
+          },
+          {
+            heading: 'Chords',
+            items: [
+              'Every voice must be consonant with the bass; against the bass the fourth is a dissonance.',
+              'Two upper voices must be consonant or a perfect fourth apart.',
+              'The outer voices must begin on a perfect consonance; the fifth is not allowed if the bass is a counterpoint voice.',
+              'The last chord must have the final in the bass; the top voice must be at the octave or unison, the others at the unison, fifth or octave.',
+              'At the cadence the bass and at least one upper voice must go from a major sixth to the octave, or a minor third to the unison, by step in contrary motion.',
+            ],
+          },
+          {
+            heading: 'Motion between the voices',
+            items: [
+              'No two voices may move in parallel fifths, octaves or unisons.',
+            ],
+          },
+          {
+            heading: 'Melody',
+            items: [
+              'There must be no augmented or diminished leaps, sevenths, leaps beyond the octave, major sixths or descending minor sixths.',
+            ],
+          },
+      ],
+    },
     {
       heading: 'Suggestions',
       items: [
-        MULTI_COMMON_SUGGESTIONS,
-        'The third in the last chord: Fux excuses it “by necessity”, but it is better avoided.',
-        'The melodic suggestions of third species for the active voice.',
+        'Avoid reaching a fifth or an octave by similar motion.',
+        'Give every inner chord its third and fifth over the bass.',
+        'Do not take two neighbouring voices more than a twelfth apart.',
+        'Avoid crossing the voices.',
+        'Avoid the unison in the middle of the exercise.',
+        'Avoid the major third in the last chord.',
+        'Do not repeat the same note.',
+        'Change direction after a leap of a fourth or more.',
+        'Do not make two leaps in a row in the same direction (two thirds are allowed).',
+        'Do not run through a tritone in one direction.',
+        'Touch the highest note only once.',
       ],
     },
     {
       heading: 'Remarks',
-      items: ['Fifths or octaves on the strong beats of neighbouring bars, with three notes between them: Fux does it in his examples, it is only a remark.', MULTI_PERFECT_REMARK],
+      items: [
+        'Fifths or octaves on the first beats of two neighbouring bars are tolerated.',
+        'A unison off the first beat is tolerated.',
+        'Perfect-to-perfect motion with the bass in the last move of a correct cadence is tolerated (Fux, p. 86).',
+      ],
     },
-    { heading: 'Score', items: MULTI_SCORE },
+    { heading: 'Score', items: ['The shares of thirds and sixths and of contrary motion are counted between the outer voices.'] },
   ],
 };
 
@@ -326,36 +633,78 @@ export const THEORY_MULTI_SPECIES4_IT: SpeciesTheory = {
     'As Fux does (pp. 110-125), only one voice, the active voice, syncopates: the second minim of every bar is tied to the first of the next; the other voices stay in semibreves, in first species. You can choose which voice is the active one. The rules of fourth species apply to the active voice against the outer voices; with the other voices the harmony is checked.',
   sections: [
     {
-      heading: 'The active voice',
+      heading: 'Shape of the exercise',
       items: [
-        'The tied note on the strong beat may be dissonant: a second, a fourth or a seventh (and their compounds) against the voice that clashes, and it must fall by step onto a consonance (never rise, never leap).',
-        'The note that prepares the tie (the second minim of the bar before) and the one that resolves it must be consonant.',
-        'Where the tie is not possible, the bar is filled with minims as in second species (passing notes only).',
-        'In the last-but-one bar the second minim makes the cadence note (sixth or third over the cantus firmus); the last bar is a semibreve, not tied. You may begin with a minim rest.',
+        'Only one voice follows the species; the others are in semibreves.',
+        'The species voice may begin with a minim rest.',
+        'Each bar has two minims, and the second is tied into the next bar.',
+        'The last bar has a semibreve, which nothing is tied into.',
+        'The chord of each bar is judged on the note struck on the second beat (in the first bar on the first note).',
       ],
     },
     {
-      heading: 'Harmony between the voices',
-      items: [
-        'In every bar the chord is made by the note struck on the weak beat, the tie taken away (“retardatione sublata”): the rules of first species in more voices apply (consonance with the bass, perfect fourth allowed between two upper voices, beginning, ending and cadence).',
-        'No parallel fifths, octaves or unisons between any two voices, even with the ties taken away.',
-        MELODIC_ERRORS,
+      heading: 'Errors',
+      items: [],
+        groups: [
+          {
+            heading: 'Dissonances',
+            items: [
+              'On the first beat a dissonance must be a suspension of a second, fourth or seventh, tied from the previous bar and resolved by falling a step onto a consonance.',
+              'The second beat must be consonant; only where the syncopation is interrupted may it be a passing note.',
+            ],
+          },
+          {
+            heading: 'Chords',
+            items: [
+              'Every voice must be consonant with the bass; against the bass the fourth is a dissonance.',
+              'Two upper voices must be consonant or a perfect fourth apart.',
+              'The outer voices must begin on a perfect consonance; the fifth is not allowed if the bass is a counterpoint voice.',
+              'The last chord must have the final in the bass; the top voice must be at the octave or unison, the others at the unison, fifth or octave.',
+              'At the cadence the bass and at least one upper voice must go from a major sixth to the octave, or a minor third to the unison, by step in contrary motion.',
+            ],
+          },
+          {
+            heading: 'Motion between the voices',
+            items: [
+              'No two voices may move in parallel fifths, octaves or unisons.',
+              'There must be no fifths or octaves by similar motion on the second beats of neighbouring bars (without the tie they would be parallel).',
+            ],
+          },
+          {
+            heading: 'Melody',
+            items: [
+              'There must be no augmented or diminished leaps, sevenths, leaps beyond the octave, major sixths or descending minor sixths.',
+            ],
+          },
       ],
     },
     {
       heading: 'Suggestions',
       items: [
-        'A missed tie, when the held note would have been consonant and another is struck (“no occasion is to be passed over”, p. 74).',
-        'A seventh in a tie with the counterpoint below the cantus firmus (Fux omits it “on the authority of the classics”, p. 72).',
-        MULTI_COMMON_SUGGESTIONS,
-        'The melodic suggestions of second species for the active voice.',
+        'Avoid reaching a fifth or an octave by similar motion.',
+        'Give every inner chord its third and fifth over the bass.',
+        'Do not take two neighbouring voices more than a twelfth apart.',
+        'Avoid crossing the voices.',
+        'Avoid the unison in the middle of the exercise.',
+        'Avoid the major third in the last chord.',
+        'Avoid the suspension of a seventh with the counterpoint below.',
+        'Tie whenever the held note would be consonant.',
+        'Do not repeat the same note.',
+        'Change direction after a leap of a fourth or more.',
+        'Do not make two leaps in a row in the same direction (two thirds are allowed).',
+        'Do not run through a tritone in one direction.',
+        'Touch the highest note only once.',
       ],
     },
     {
       heading: 'Remarks',
-      items: ['The 2-1 move on the weak beat (unison) and two fifths or octaves saved by a leap of a fourth or more.', MULTI_PERFECT_REMARK],
+      items: [
+        'Two fifths or octaves on second beats separated by a leap of a fourth or more are tolerated.',
+        'A unison on the second beat is tolerated.',
+        'Perfect-to-perfect motion with the bass in the last move of a correct cadence is tolerated (Fux, p. 86).',
+      ],
     },
-    { heading: 'Score', items: MULTI_SCORE },
+    { heading: 'Score', items: ['The shares of thirds and sixths and of contrary motion are counted between the outer voices.'] },
   ],
 };
 
@@ -366,40 +715,82 @@ export const THEORY_MULTI_SPECIES5_IT: SpeciesTheory = {
     'As Fux does (pp. 125-136), only one voice, the active voice, sings in a florid way (semibreve, minims, crotchets, quavers and ties); the other voices stay in semibreves, in first species. You can choose which voice is the active one and, as in two voices, you choose the note values. The rules apply to the active voice against the outer voices; with the other voices the harmony is checked.',
   sections: [
     {
-      heading: 'The rhythm of the active voice',
+      heading: 'Shape of the exercise',
       items: [
-        'Every bar is a semibreve, two minims, a minim and two crotchets, two crotchets and a minim, or four crotchets; the second and the fourth crotchet may be two quavers.',
-        'A note does not cross the barline, except with a tie from a minim on the weak half to the minim that opens the next bar (never towards the last bar). You may begin with a minim or crotchet rest. The last bar is a semibreve.',
+        'Only one voice follows the species; the others are in semibreves.',
+        'The species voice may begin with a minim or crotchet rest.',
+        'Each bar has a semibreve; two minims; a minim and two crotchets; two crotchets and a minim; or four crotchets.',
+        'The second or fourth crotchet may be split into two quavers.',
+        'A tie crosses the barline only from a minim on the second beat to the next minim, never into the last bar.',
+        'The last bar is a semibreve.',
+        'The chord of each bar is judged on the first note struck, in the penultimate bar on the last.',
       ],
     },
     {
-      heading: 'Dissonances of the active voice',
-      items: [
-        'The strong beat is consonant with all the other voices, except for a tied dissonance (second, fourth or seventh) that falls by step onto a consonance.',
-        'Elsewhere a dissonance is only a passing note between two consonances (the cambiata too); a note tied into the next bar is always consonant.',
-      ],
-    },
-    {
-      heading: 'Harmony between the voices',
-      items: [
-        'In every bar the chord is made by the first note struck (in the last-but-one bar by the last note, the cadence): the rules of first species in more voices apply (consonance with the bass, perfect fourth allowed between two upper voices, beginning, ending and cadence).',
-        'No parallel fifths, octaves or unisons between any two voices.',
-        MELODIC_ERRORS,
+      heading: 'Errors',
+      items: [],
+        groups: [
+          {
+            heading: 'Dissonances',
+            items: [
+              'On the first beat a dissonance must be a suspension of a second, fourth or seventh, tied from the previous bar and resolved by falling a step onto a consonance.',
+              'Off the first beat a dissonance is allowed only as a passing note between two consonances, or in the cambiata; a note tied forward must be consonant.',
+            ],
+          },
+          {
+            heading: 'Chords',
+            items: [
+              'Every voice must be consonant with the bass; against the bass the fourth is a dissonance.',
+              'Two upper voices must be consonant or a perfect fourth apart.',
+              'The outer voices must begin on a perfect consonance; the fifth is not allowed if the bass is a counterpoint voice.',
+              'The last chord must have the final in the bass; the top voice must be at the octave or unison, the others at the unison, fifth or octave.',
+              'At the cadence the bass and at least one upper voice must go from a major sixth to the octave, or a minor third to the unison, by step in contrary motion.',
+            ],
+          },
+          {
+            heading: 'Motion between the voices',
+            items: [
+              'No two voices may move in parallel fifths, octaves or unisons.',
+              'There must be no two fifths or octaves by similar motion on the first beats of neighbouring bars with fewer than three notes between them, nor between the notes preparing neighbouring ties.',
+            ],
+          },
+          {
+            heading: 'Melody',
+            items: [
+              'There must be no augmented or diminished leaps, sevenths, leaps beyond the octave, major sixths or descending minor sixths.',
+            ],
+          },
       ],
     },
     {
       heading: 'Suggestions',
       items: [
-        'Two crotchets at the start of the bar with no tie after them (“the singing seems to limp”, p. 80); the same figure for more than three bars in a row.',
-        MULTI_COMMON_SUGGESTIONS,
-        'The melodic suggestions of second species for the active voice.',
+        'Avoid reaching a fifth or an octave by similar motion.',
+        'Give every inner chord its third and fifth over the bass.',
+        'Do not take two neighbouring voices more than a twelfth apart.',
+        'Avoid crossing the voices.',
+        'Avoid the unison in the middle of the exercise.',
+        'Avoid the major third in the last chord.',
+        'Avoid the suspension of a seventh with the counterpoint below.',
+        'Do not follow two crotchets with an untied minim: the line limps.',
+        'Do not repeat the same bar figure for more than three bars.',
+        'Do not repeat the same note.',
+        'Change direction after a leap of a fourth or more.',
+        'Do not make two leaps in a row in the same direction (two thirds are allowed).',
+        'Do not run through a tritone in one direction.',
+        'Touch the highest note only once.',
       ],
     },
     {
       heading: 'Remarks',
-      items: ['Fifths or octaves on the strong beats of neighbouring bars, with at least three notes between them.', MULTI_PERFECT_REMARK],
+      items: [
+        'Two fifths or octaves on first beats separated by a leap of a fourth or more are tolerated (Fux, p. 58).',
+        'Fifths or octaves on the first beats of two neighbouring bars are tolerated with at least three notes between them.',
+        'A unison off the first beat is tolerated.',
+        'Perfect-to-perfect motion with the bass in the last move of a correct cadence is tolerated (Fux, p. 86).',
+      ],
     },
-    { heading: 'Score', items: MULTI_SCORE },
+    { heading: 'Score', items: ['The shares of thirds and sixths and of contrary motion are counted between the outer voices.'] },
   ],
 };
 
@@ -408,49 +799,81 @@ export const THEORY_HARMONY_IT: SpeciesTheory = {
   title: 'Four-voice harmony',
   summary:
     'One voice (soprano, alto, tenor or bass) is given; you write the other three, with one chord for every beat of the bar, in 4/4 or 3/4. Every chord is a chord of the key (major or minor), recognised from the notes. The rules shared by all textbooks are errors; where textbooks differ, the rule is a suggestion or a remark.',
-  sections: [
+  sections: [],
+  rules: [
     {
-      heading: 'Chords',
+      heading: 'Shape of the exercise',
       items: [
-        'The notes of every beat must form a chord of the key: the triads of the degrees, the dominant seventh (V7). The minor key uses the raised sixth and seventh (V, vii°, IV).',
-        'The third is never omitted. The root is preferably doubled; a doubled third in a major chord is a suggestion.',
-        'The leading tone is not doubled (in the dominant chord and in vii°); the seventh of the chord is not doubled.',
-        'Inversions are allowed (6, 6/4); the 6/4 is accepted as a cadential one (I 6/4 before V, on a strong beat) and, on a weak beat, as a passing or neighbour chord (the bass moves by step or stays); otherwise it is a suggestion.',
-      ],
-    },
-    {
-      heading: 'Movement between the chords',
-      items: [
-        'No parallel fifths or octaves between any two voices.',
-        'The leading tone rises to the tonic going from V (or vii°) to I; in an inner voice it may fall to the fifth (a remark).',
-        'The seventh falls by step in the next chord.',
-        'The written voices make no unsingable leaps: beyond the octave, a seventh, a tritone, or an augmented second (sixth–seventh in the minor).',
-      ],
-    },
-    {
-      heading: 'Bars and beats',
-      items: [
-        'One chord is written for every beat: in 4/4 the first and third beats are strong, in 3/4 only the first. The exercise may begin with an upbeat (an incomplete bar, counted as 0; the first full bar is bar 1).',
-        'A long note of the given melody (a minim, for example) lasts two beats: the chord may change while the note stays. A seventh that is held in the same seventh chord does not have to resolve yet.',
+        'One voice (the melody) is given; you write the other three.',
+        'One chord is written for every beat: in 4/4 the first and third beats are strong, in 3/4 only the first.',
+        'The exercise may begin with an upbeat: an incomplete bar, counted as 0; the first full bar is bar 1.',
+        'A long note of the melody lasts more than one beat: the chord may change while the note stays.',
         'The melodies of chorales and songs are simplified: the note sounding on each beat is kept.',
+        'The last bar is a single chord.',
       ],
     },
     {
-      heading: 'Cadence',
-      items: ['The last chord is the tonic, preceded by the dominant; the tonic in root position (otherwise it is a suggestion). The last bar is a single chord.'],
+      heading: 'Errors',
+      items: [],
+      groups: [
+        {
+          heading: 'Chords',
+          items: [
+            'The notes of every beat must form a chord of the key: a triad of one of the degrees or the dominant seventh (V7). The minor key uses the raised sixth and seventh (V, vii°, IV).',
+            'The third of the chord must not be missing.',
+            'The leading tone must not be doubled (in the dominant chord and in vii°), and neither must the seventh of the chord.',
+          ],
+        },
+        {
+          heading: 'Beginning, end and cadence',
+          items: [
+            'The last chord must be the tonic, preceded by the dominant.',
+          ],
+        },
+        {
+          heading: 'Motion between the voices',
+          items: [
+            'No two voices may move in parallel fifths, octaves or unisons.',
+            'Going from V (or vii°) to I the leading tone must rise to the tonic.',
+            'The seventh of a chord must fall by step; it may stay only if the chord stays the same.',
+          ],
+        },
+        {
+          heading: 'Melody',
+          items: [
+            'The written voices must not leap beyond the octave, by a seventh, by a tritone, or by an augmented second (sixth–seventh in the minor).',
+          ],
+        },
+      ],
     },
     {
       heading: 'Suggestions',
       items: [
-        'Fifths and octaves in contrary motion; a fifth or octave between the outer voices by similar motion with a leap of the soprano.',
-        'Crossed voices, or voices that go past the previous note of the neighbouring voice; upper voices more than an octave apart; wide leaps in the inner voices; voices outside their range.',
-        'The root in the bass of the diminished seventh-degree chord.',
-        'The same chord on the last beat of a bar and on the first beat of the next (not after an upbeat): it sounds like one chord held over the bar line.',
+        'Double the root rather than the third of a major chord.',
+        'Do not put the root of the diminished seventh-degree chord in the bass.',
+        'Use the 6/4 only as a cadential one (I 6/4 before V, on a strong beat) or, on a weak beat, as a passing or neighbour chord (the bass moves by step or stays).',
+        'End with the tonic in root position.',
+        'Do not repeat the same chord on the last beat of a bar and the first of the next (except after an upbeat and on the final chord).',
+        'Avoid two fifths or two octaves in contrary motion.',
+        'Avoid reaching a fifth or an octave between the outer voices by similar motion with a leap of the soprano.',
+        'Do not cross the voices.',
+        'Do not let a voice pass the note that the neighbouring voice has just left.',
+        'Keep soprano and alto, and alto and tenor, within an octave.',
+        'Stay within the range of each voice.',
+        'Do not let the alto or the tenor leap more than a fifth.',
+      ],
+    },
+    {
+      heading: 'Remarks',
+      items: [
+        'It is tolerated that the leading tone of an inner voice falls to the fifth.',
       ],
     },
     {
       heading: 'Score',
-      items: ['As in counterpoint (error −38, suggestion −4); contrary motion between the outer voices below 40% costs up to −15. Imperfect consonances do not count.'],
+      items: [
+        'As in counterpoint (error −38, suggestion −4); contrary motion between the outer voices below 40% costs up to −15. Imperfect consonances do not count.',
+      ],
     },
   ],
 };
@@ -465,16 +888,7 @@ export const THEORY_HARMONY_ORNAMENTS_IT: SpeciesTheory = {
       heading: 'The idea',
       items: [
         'There is always one chord on every beat, as in plain harmony. Decorations are extra notes inside the beat: they are not chords and do not change their number.',
-        'A plain answer is also correct here; the checker mentions it in a remark and takes no points off.',
-      ],
-    },
-    {
-      heading: 'What a voice can do in a beat',
-      items: [
-        'Hold a crotchet.',
-        'Split it into two quavers (the second is the “afterbeat” of the beat).',
-        'Tie its last note into the next beat, to hold it longer or to make a suspension. There are no rests and no semiquavers. The last bar is a single chord and is not split.',
-        'All three written voices may be decorated, the bass included; the given melody stays as it is.',
+        'The second quaver is the “afterbeat” of the beat.',
       ],
     },
     {
@@ -482,65 +896,118 @@ export const THEORY_HARMONY_ORNAMENTS_IT: SpeciesTheory = {
       items: [
         'The chord is the one formed by the notes sounding at the start of the beat.',
         'If one of those notes is a suspension or an appoggiatura (a non-chord tone on the beat), the note it resolves to is read in its place. The reading with the fewest replacements wins.',
-        'If no reading gives a chord of the key, the chord is not recognised (an error, as in plain harmony).',
       ],
     },
     {
-      heading: 'Passing and neighbour tones',
+      heading: 'The decorations',
       items: [
-        'Passing tone: on the second quaver, it joins by step, in the same direction, two notes a third apart.',
+        'Passing tone: it joins by step, in the same direction, two notes a third apart. It may fall on the second quaver or on the beat.',
         'Neighbour tone: it leaves a chord note by step and comes back to the same note.',
-        'In the minor key, between the fifth and the tonic you rise through the raised sixth and seventh and fall through the natural ones; the opposite is a suggestion.',
-        'Non-chord tones must belong to the key: a chromatic note is an unexplained note (an error).',
-      ],
-    },
-    {
-      heading: 'Anticipation and escape tone',
-      items: [
-        'Anticipation: the quaver anticipates the note of the next beat, which belongs to the next chord; it is reached by step (by leap it is a suggestion).',
+        'Anticipation: the second quaver anticipates the note of the next beat.',
         'Escape tone: it leaves the chord by step and leaps in the opposite direction to a note of the next chord.',
+        'Suspension: a note of the previous chord is tied over the beat where the chord changes and then resolves, usually downwards (4-3, 7-6, 9-8 and, in the bass, 2-3).',
+        'Appoggiatura: a non-chord tone on the beat, reached by leap and left by step.',
+      ],
+    },
+  ],
+  rules: [
+    {
+      heading: 'Shape of the exercise',
+      items: [
+        'One voice (the melody) is given; you write the other three.',
+        'One chord is written for every beat: in 4/4 the first and third beats are strong, in 3/4 only the first.',
+        'The exercise may begin with an upbeat: an incomplete bar, counted as 0; the first full bar is bar 1.',
+        'A long note of the melody lasts more than one beat: the chord may change while the note stays.',
+        'The melodies of chorales and songs are simplified: the note sounding on each beat is kept.',
+        'The last bar is a single chord.',
+        'In every beat a written voice may hold a crotchet, split it into two quavers or tie its last note into the next beat. There are no rests and no semiquavers, and the last bar is not split.',
+        'All three written voices may be decorated, the bass included; the given melody stays as it is.',
       ],
     },
     {
-      heading: 'Suspension',
-      items: [
-        'A suspension has three moments: the preparation (the note belongs to the previous chord), the dissonance (the note is tied over the beat where the chord changes) and the resolution (it falls by step, in the same voice, on the second half of the beat or on the next beat with the same chord).',
-        'The usual forms are 4-3, 7-6, 9-8 and, in the bass, 2-3. A suspension that is not prepared, or does not fall by step, is an error.',
-        'The note of resolution must not sound in another voice together with the suspension (except a ninth over the bass): it is an error.',
-        'A suspension with a short preparation is a suggestion. The upward suspension of the leading tone (retardation) is accepted with a remark.',
-      ],
-    },
-    {
-      heading: 'Appoggiatura and accented passing tone',
-      items: [
-        'The appoggiatura (a non-chord tone on the beat, reached by leap and left by step) is accepted with a remark: some textbooks avoid it in four-part harmony.',
-        'The accented passing tone (reached and left by step) is accepted without comment.',
-      ],
-    },
-    {
-      heading: 'Fifths and octaves',
-      items: [
-        'Decorations neither make nor cure parallel fifths and octaves: they are an error between any two voices also from a beat to its quaver, or from the quaver to the next beat.',
-        'A suspension does not save fifths: the chord read on the skeleton is the one of the resolution.',
-      ],
-    },
-    {
-      heading: 'Leading tone and seventh',
-      items: [
-        'The leading tone and the seventh resolve from the last chord note the voice sounds in the beat: if the leading tone goes to another note of the same chord without resolving, you get a remark.',
-        'A held seventh that becomes a suspension resolves at its resolution.',
+      heading: 'Errors',
+      items: [],
+      groups: [
+        {
+          heading: 'Chords',
+          items: [
+            'The notes of every beat must form a chord of the key: a triad of one of the degrees or the dominant seventh (V7). The minor key uses the raised sixth and seventh (V, vii°, IV).',
+            'The third of the chord must not be missing.',
+            'The leading tone must not be doubled (in the dominant chord and in vii°), and neither must the seventh of the chord.',
+          ],
+        },
+        {
+          heading: 'Beginning, end and cadence',
+          items: [
+            'The last chord must be the tonic, preceded by the dominant.',
+          ],
+        },
+        {
+          heading: 'Motion between the voices',
+          items: [
+            'No two voices may move in parallel fifths, octaves or unisons.',
+            'Going from V (or vii°) to I the leading tone must rise to the tonic.',
+            'The seventh of a chord must fall by step; it may stay only if the chord stays the same.',
+          ],
+        },
+        {
+          heading: 'Melody',
+          items: [
+            'The written voices must not leap beyond the octave, by a seventh, by a tritone, or by an augmented second (sixth–seventh in the minor).',
+          ],
+        },
+        {
+          heading: 'Decorations',
+          items: [
+            'Every non-chord tone must be one of the decorations described above, and belong to the key.',
+            'A suspension must be prepared: the note must belong to the chord on which it begins.',
+            'A suspension must resolve by step, in the same voice, over the same chord.',
+            'The note of resolution must not sound in another voice together with the suspension (except a ninth over the bass).',
+            'Quavers must not create parallel fifths or octaves, and do not cure those from one beat to the next.',
+          ],
+        },
       ],
     },
     {
       heading: 'Suggestions',
       items: [
-        'Two non-chord tones that clash (a second, seventh, ninth or tritone); all three written voices with a quaver on the same beat (“busy beat”).',
-        'A wide leap in an inner voice; crossed voices or voices out of their range also on the quavers.',
+        'Double the root rather than the third of a major chord.',
+        'Do not put the root of the diminished seventh-degree chord in the bass.',
+        'Use the 6/4 only as a cadential one (I 6/4 before V, on a strong beat) or, on a weak beat, as a passing or neighbour chord (the bass moves by step or stays).',
+        'End with the tonic in root position.',
+        'Do not repeat the same chord on the last beat of a bar and the first of the next (except after an upbeat and on the final chord).',
+        'Avoid two fifths or two octaves in contrary motion.',
+        'Avoid reaching a fifth or an octave between the outer voices by similar motion with a leap of the soprano.',
+        'Do not cross the voices.',
+        'Do not let a voice pass the note that the neighbouring voice has just left.',
+        'Keep soprano and alto, and alto and tenor, within an octave.',
+        'Stay within the range of each voice.',
+        'Do not let the alto or the tenor leap more than a fifth.',
+        'Prepare a suspension with a note that is not too short.',
+        'Do not double in another voice the note on which an appoggiatura or an accented passing tone resolves.',
+        'Reach an anticipation by step.',
+        'Avoid an appoggiatura on the second quaver.',
+        'In the minor key, pass through the raised sixth and seventh going up and the natural ones going down.',
+        'Avoid two non-chord tones that clash (a second, seventh, ninth or tritone).',
+        'Do not give all three written voices a quaver on the same beat.',
+      ],
+    },
+    {
+      heading: 'Remarks',
+      items: [
+        'It is tolerated that the leading tone of an inner voice falls to the fifth.',
+        'The appoggiatura is tolerated, though some textbooks avoid it in four-part harmony.',
+        'The retardation of the leading tone, resolving up to the tonic, is tolerated.',
+        'It is tolerated that the leading tone moves to another note of the same chord without resolving.',
+        'An answer with no decorations is tolerated: no points are lost.',
       ],
     },
     {
       heading: 'Score',
-      items: ['As in plain harmony (error −38, suggestion −4). Contrary motion is counted on the skeleton (one note per beat), so decorations neither help nor hurt it.'],
+      items: [
+        'As in counterpoint (error −38, suggestion −4); contrary motion between the outer voices below 40% costs up to −15. Imperfect consonances do not count.',
+        'Contrary motion is counted on the skeleton (one note per beat), so decorations neither help nor hurt it.',
+      ],
     },
   ],
 };
@@ -552,56 +1019,86 @@ export const THEORY_TONAL_MULTI_IT: SpeciesTheory = {
     'Note against note in every voice, in a major or minor key. One voice sings the cantus firmus (any voice); every chord is consonant. The reference is Théodore Dubois, Treatise on Counterpoint and Fugue.',
   sections: [
     {
-      heading: 'Chords',
+      heading: 'Shape of the exercise',
       items: [
-        'Every voice is consonant with the bass (a fourth over the bass is a dissonance). Between two upper voices: a consonance, a perfect fourth (a sixth chord) or a tritone, but only in the diminished sixth chord. Seconds and sevenths between upper voices are errors.',
-        'The leading tone may be doubled. A note tripled in the middle and a doubled fifth are suggestions. A chord may be incomplete.',
-        'Two voices repeating their note together, and more than two chords in a row with two upper voices moving in thirds or sixths with the bass, are suggestions.',
+        'Each voice has one semibreve for each note of the cantus firmus.',
       ],
     },
     {
-      heading: 'Beginning, end and cadence',
-      items: [
-        'Begin on the tonic chord with the tonic in the bass; the other voices are a unison, third, fifth or octave over it.',
-        'The last chord is the tonic chord, with the tonic in the bass and only notes of the chord.',
-        'Cadence: the penultimate bar is a complete dominant chord (root position or first inversion) or the leading-tone chord in first inversion. A leading tone that does not rise to the tonic, or a second degree of an outer voice that does not fall, is a suggestion. The dominant in root position (the bass leaps to the tonic) is a remark.',
+      heading: 'Errors',
+      items: [],
+        groups: [
+          {
+            heading: 'Chords',
+            items: [
+              'Every voice must be consonant with the bass; against the bass the fourth is a dissonance.',
+              'Two upper voices must be consonant or a perfect fourth apart; the tritone is allowed only in the diminished sixth chord.',
+              'The first chord must be the tonic chord, with the tonic in the bass.',
+              'The last chord must be the tonic chord, with the tonic in the bass and only notes of the chord.',
+              'The penultimate bar must be a complete dominant chord (root position or first inversion) or the leading-tone chord in first inversion.',
+            ],
+          },
+          {
+            heading: 'Motion between the voices',
+            items: [
+              'No two voices may move in parallel fifths or octaves.',
+              'There must not be two fifths or two octaves in a row, not even by contrary motion.',
+              'The outer voices must not reach a fifth or an octave by moving in the same direction.',
+              'The voices must not go from a unison to an octave, or back.',
+              'Except at the beginning and end, two voices must not be in unison (with four voices, between tenor and bass it is only a suggestion).',
+              'The voices must not cross in the first and last bar.',
+              'The bass must not fall from the 5th to the 4th degree if the leading tone in the upper voice does not rise to the tonic. In major it must not fall from the 4th to the 3rd with the leading tone above either.',
+            ],
+          },
+          {
+            heading: 'Melody',
+            items: [
+              'Leaps must not exceed the perfect fifth; the minor sixth and the octave are exceptions.',
+              'Chromatic notes must not be used.',
+              'In minor the leading tone must rise to the tonic, the raised sixth must go to the leading tone and the natural seventh must not rise to the tonic.',
+              'The same note must not be heard three times in a row.',
+            ],
+          },
       ],
     },
     {
-      heading: 'Motion between the voices',
+      heading: 'Suggestions',
       items: [
-        'Errors: parallel fifths and octaves, or by contrary motion, between any two voices; hidden fifths and octaves between the outer voices.',
-        'Between the other voices a hidden fifth or octave is accepted if one of the two moves by step, otherwise it is a suggestion.',
-        'A unison in the middle is an error (with four voices, between tenor and bass it is only a suggestion).',
-        'Neighbouring voices that cross: an error in the first and last bar; elsewhere a remark, a suggestion if the crossing lasts more than a bar. Overlap is a suggestion.',
-        'Error: the false tritone between the outer voices (the bass falls from the 5th to the 4th degree while the leading tone above does not rise to the tonic, or, in major, from the 4th to the 3rd with the leading tone above).',
-        'The outer voices are no more than two octaves apart and neighbouring upper voices no more than an octave (suggestions).',
+        'Take the leading tone to the tonic at the cadence.',
+        'Take the second degree of an outer voice down to the tonic at the cadence.',
+        'Where an inner voice is involved, reach a fifth or octave by similar motion only with one of the two voices moving by step.',
+        'Do not pass with a voice the note the neighbouring voice has just left.',
+        'Do not let a crossing of the voices last more than a bar.',
+        'Do not triple a note in the middle of the exercise.',
+        'Do not double the fifth of the chord.',
+        'Do not take the outer voices more than two octaves apart.',
+        'Do not take two neighbouring upper voices more than an octave apart.',
+        'Do not repeat a note in two voices at once.',
+        'Do not move two upper voices together in thirds or sixths with the bass for more than two chords.',
+        'Do not have more than three thirds or sixths in a row.',
+        'Use few fifths and octaves between the outer voices in the middle of the exercise, about one every four bars.',
+        'Avoid a note of one voice being altered at once in the other (false relation).',
+        'Change direction after a leap of a fourth or more.',
+        'Do not make two leaps in a row in the same direction (two thirds are allowed), nor more than two leaps in a row.',
+        'Touch the highest note only once.',
+        'Do not cover a seventh or a ninth with two leaps in the same direction.',
+        'Do not run through an augmented fourth or fifth in one direction.',
+        'Stay within an eleventh between the lowest and the highest note.',
+        'Do not repeat the same figure at once.',
       ],
     },
     {
-      heading: 'The melody of each voice',
+      heading: 'Remarks',
       items: [
-        'Allowed: seconds, thirds, perfect fourth and fifth, minor sixth and octave; every other leap (the major sixth too) is an error. Notes outside the key are errors; in minor the raised sixth and seventh go up.',
-        'A note may be heard twice in a row, not three times.',
-        'Suggestions: a leap of a fourth or more not followed by a change of direction, consecutive leaps, a repeated high point, the same small figure repeated, a line beyond an eleventh, an augmented fourth or fifth outlined in one direction, too many parallel thirds or sixths, too many perfect consonances between the outer voices, chromatic false relation.',
+        'A dominant in root position at the cadence, the bass leaping to the tonic, is tolerated.',
+        'A brief crossing of the voices in the middle of the exercise is tolerated.',
       ],
     },
-    {
-      heading: 'Score',
-      items: ['The share of thirds and sixths and that of contrary motion are counted between the outer voices.'],
-    },
+    { heading: 'Score', items: ['The shares of thirds and sixths and of contrary motion are counted between the outer voices.'] },
   ],
 };
 
 /** The chords, motion and melody that species 2 to 5 share in three and four voices. */
-const MULTI_CHORDS_IT = 'The chords follow the rules of the first species: consonant with the bass, the leading tone may be doubled, a tripled note or a doubled fifth are suggestions.';
-const MULTI_MOTION_IT = [
-  'Errors: parallel fifths and octaves, or by contrary motion, between the species voice and another; hidden fifths and octaves between the outer voices. With an inner voice a hidden fifth or octave is accepted if one of the two voices moves by step, otherwise it is a suggestion.',
-  'Neighbouring voices do not cross in the first and last bar (error); elsewhere a crossing is a remark, a suggestion if it lasts more than a bar.',
-];
-const MULTI_LINE_IT = 'The melody follows the two-voice rules: leaps only up to the fifth, the minor sixth and the octave; no repeated minims or crotchets; suggestions for leaps not recovered, consecutive leaps, a repeated high point, repeated figures and a range beyond an eleventh.';
-const MULTI_SCORE_IT = { heading: 'Score', items: ['The share of thirds and sixths and that of contrary motion are counted between the outer voices.'] };
-
 /** Tonal second species in three and four voices (the rules are in `rules/tonal/multiSpecies.ts`). */
 export const THEORY_TONAL_MULTI_SPECIES2_IT: SpeciesTheory = {
   title: 'Tonal counterpoint · 2nd species in three and four voices',
@@ -609,30 +1106,95 @@ export const THEORY_TONAL_MULTI_SPECIES2_IT: SpeciesTheory = {
     'One voice (your choice, never the cantus firmus) moves in minims, two for each bar of the cantus firmus; the others are in semibreves. The rules of the second species hold between the voice in minims and each of the others, plus those of the chords.',
   sections: [
     {
-      heading: 'Beginning, chords and cadence',
+      heading: 'Shape of the exercise',
       items: [
-        'The voice in minims begins with a minim rest. When it is not the bass, its first note is a unison, fifth or octave with the bass.',
-        MULTI_CHORDS_IT,
-        'The note looked at is the one on the first beat of each bar (in the penultimate bar the second minim, which makes the cadence).',
+        'Only one voice follows the species; the others are in semibreves.',
+        'The species voice begins with a minim rest.',
+        'Each bar has two minims; the last has a semibreve.',
+        'The chord of each bar is judged on the note of the first beat, in the penultimate bar on the cadence note.',
       ],
     },
     {
-      heading: 'Dissonance',
-      items: [
-        'The first beat is consonant with every voice (between two upper voices a perfect fourth counts too).',
-        'The second minim is consonant or a passing note, by step in one direction, right against both other voices.',
+      heading: 'Errors',
+      items: [],
+        groups: [
+          {
+            heading: 'Dissonances',
+            items: [
+              'On the first beat the species voice must be consonant with all the others (between two upper voices the perfect fourth counts too).',
+              'On the second beat a dissonance is allowed only as a passing note: the voice must reach it and leave it by step, in the same direction.',
+            ],
+          },
+          {
+            heading: 'Chords',
+            items: [
+              'If the species voice is not the bass, its first note must be a unison, fifth or octave with the bass.',
+              'Every voice must be consonant with the bass; against the bass the fourth is a dissonance.',
+              'Two upper voices must be consonant or a perfect fourth apart; the tritone is allowed only in the diminished sixth chord.',
+              'The first chord must be the tonic chord, with the tonic in the bass.',
+              'The last chord must be the tonic chord, with the tonic in the bass and only notes of the chord.',
+              'The penultimate bar must be a complete dominant chord (root position or first inversion) or the leading-tone chord in first inversion.',
+            ],
+          },
+          {
+            heading: 'Motion between the voices',
+            items: [
+              'No two voices may move in parallel fifths or octaves.',
+              'There must not be two fifths or two octaves in a row, not even by contrary motion.',
+              'The outer voices must not reach a fifth or an octave by moving in the same direction.',
+              'Two fifths, or two octaves, must have at least two minims between them. For fifths one is enough if the second falls on the second beat and is a passing note or comes by contrary motion.',
+              'The voices must not go from a unison to an octave, or back.',
+              'In the middle two voices must not be in unison on a first beat (with four voices, between tenor and bass it is only a suggestion).',
+              'The voices must not cross in the first and last bar.',
+              'The bass must not fall from the 5th to the 4th degree if the leading tone in the upper voice does not rise to the tonic. In major it must not fall from the 4th to the 3rd with the leading tone above either.',
+            ],
+          },
+          {
+            heading: 'Melody',
+            items: [
+              'Two leaps in the same direction must not together cover a seventh or a ninth.',
+              'Leaps must not exceed the perfect fifth; the minor sixth and the octave are exceptions.',
+              'Chromatic notes must not be used, except a short lower neighbour note.',
+              'In minor the leading tone must rise to the tonic, the raised sixth must go to the leading tone and the natural seventh must not rise to the tonic.',
+              'The same minim must not be repeated, except into the last bar.',
+            ],
+          },
       ],
     },
     {
-      heading: 'Motion between the voices',
+      heading: 'Suggestions',
       items: [
-        ...MULTI_MOTION_IT,
-        'Two fifths or octaves less than two minims apart are errors (for a fifth a passing note or contrary motion on the weak beat is enough).',
-        'A unison in the middle on the first beat is an error; on the weak beat it is a remark if it is reached and left by step in opposite directions.',
+        'Take the leading tone to the tonic at the cadence.',
+        'Take the second degree of an outer voice down to the tonic at the cadence.',
+        'Where an inner voice is involved, reach a fifth or octave by similar motion only with one of the two voices moving by step.',
+        'Avoid a dissonant minim a semitone from the other voice.',
+        'Do not reach a unison from a minor second.',
+        'Do not have the same interval (third or sixth) on more than three first beats in a row.',
+        'Do not pass with a voice the note the neighbouring voice has just left.',
+        'Do not let a crossing of the voices last more than a bar.',
+        'Do not triple a note in the middle of the exercise.',
+        'Do not double the fifth of the chord.',
+        'Do not take the outer voices more than two octaves apart.',
+        'Do not take two neighbouring upper voices more than an octave apart.',
+        'Use few fifths and octaves between the outer voices in the middle of the exercise, about one every four bars.',
+        'Avoid a note of one voice being altered at once in the other (false relation).',
+        'Change direction after a leap of a fourth or more.',
+        'Do not make two leaps in a row in the same direction (two thirds are allowed), nor more than two leaps in a row.',
+        'Do not run through an augmented fourth or fifth in one direction.',
+        'Stay within an eleventh between the lowest and the highest note.',
+        'Do not repeat the same figure at once.',
+        'Touch the highest note only once.',
       ],
     },
-    { heading: 'Melody', items: [MULTI_LINE_IT, 'A minim may be repeated only when going into the last bar.'] },
-    MULTI_SCORE_IT,
+    {
+      heading: 'Remarks',
+      items: [
+        'A unison on the second beat is tolerated.',
+        'A dominant in root position at the cadence, the bass leaping to the tonic, is tolerated.',
+        'A brief crossing of the voices in the middle of the exercise is tolerated.',
+      ],
+    },
+    { heading: 'Score', items: ['The shares of thirds and sixths and of contrary motion are counted between the outer voices.'] },
   ],
 };
 
@@ -643,37 +1205,97 @@ export const THEORY_TONAL_MULTI_SPECIES3_IT: SpeciesTheory = {
     'One voice (your choice, never the cantus firmus) moves in crotchets, four for each bar of the cantus firmus; the others are in semibreves. The rules of the third species hold between the voice in crotchets and each of the others, plus those of the chords.',
   sections: [
     {
-      heading: 'Beginning, chords and cadence',
+      heading: 'Shape of the exercise',
       items: [
-        'The voice in crotchets begins with a crotchet rest.',
-        MULTI_CHORDS_IT,
-        'The note looked at is the one on the first beat of each bar (in the penultimate bar the fourth crotchet, which makes the cadence).',
+        'Only one voice follows the species; the others are in semibreves.',
+        'The species voice begins with a crotchet rest.',
+        'Each bar has four crotchets; the last has a semibreve.',
+        'The chord of each bar is judged on the note of the first beat, in the penultimate bar on the cadence note.',
       ],
     },
     {
-      heading: 'Dissonance',
-      items: [
-        'The first beat is consonant with every voice.',
-        'The other crotchets may be dissonant only as passing or neighbour notes, by step, between two consonances, and must be right against both other voices.',
+      heading: 'Errors',
+      items: [],
+        groups: [
+          {
+            heading: 'Dissonances',
+            items: [
+              'On the first beat the species voice must be consonant with all the others (between two upper voices the perfect fourth counts too).',
+              'On the second, third and fourth crotchet a dissonance is allowed only as a passing or neighbour note: the voice must reach it and leave it by step, and the notes before and after must be consonant.',
+              'A unison must not be ornamented with a neighbour note.',
+            ],
+          },
+          {
+            heading: 'Chords',
+            items: [
+              'The first bar, and a penultimate bar of crotchets, must hold one chord only; elsewhere at most two, of two crotchets each. The note on the first beat and consonances reached or left by leap count.',
+              'Every voice must be consonant with the bass; against the bass the fourth is a dissonance.',
+              'Two upper voices must be consonant or a perfect fourth apart; the tritone is allowed only in the diminished sixth chord.',
+              'The first chord must be the tonic chord, with the tonic in the bass.',
+              'The last chord must be the tonic chord, with the tonic in the bass and only notes of the chord.',
+              'The penultimate bar must be a complete dominant chord (root position or first inversion) or the leading-tone chord in first inversion.',
+            ],
+          },
+          {
+            heading: 'Motion between the voices',
+            items: [
+              'No two voices may move in parallel fifths or octaves.',
+              'There must not be two fifths or two octaves in a row, not even by contrary motion.',
+              'The outer voices must not reach a fifth or an octave by moving in the same direction.',
+              'Two fifths, or two octaves, must have at least four crotchets between them, unless the second is not on a first beat and is a passing or neighbour note or comes by contrary motion. Two fifths both in the second half of their bars are not allowed.',
+              'The voices must not go from a unison to an octave, or back.',
+              'In the middle two voices must not be in unison on a first beat (with four voices, between tenor and bass it is only a suggestion).',
+              'The voices must not cross in the first and last bar.',
+              'The bass must not fall from the 5th to the 4th degree if the leading tone in the upper voice does not rise to the tonic. In major it must not fall from the 4th to the 3rd with the leading tone above either.',
+            ],
+          },
+          {
+            heading: 'Melody',
+            items: [
+              'The minor sixth must stay within a bar, without crossing the barline.',
+              'Two leaps in the same direction must not together cover a seventh or a ninth.',
+              'Leaps must not exceed the perfect fifth; the minor sixth and the octave are exceptions.',
+              'Chromatic notes must not be used, except a short lower neighbour note.',
+              'In minor the leading tone must rise to the tonic, the raised sixth must go to the leading tone and the natural seventh must not rise to the tonic.',
+              'The same crotchet must not be repeated.',
+            ],
+          },
       ],
     },
     {
-      heading: 'Motion between the voices',
+      heading: 'Suggestions',
       items: [
-        ...MULTI_MOTION_IT,
-        'Two fifths or octaves need four crotchets between them; with fewer they are accepted only if the second is not on a first beat and is a passing or neighbour note or comes by contrary motion.',
+        'Take the leading tone to the tonic at the cadence.',
+        'Take the second degree of an outer voice down to the tonic at the cadence.',
+        'Where an inner voice is involved, reach a fifth or octave by similar motion only with one of the two voices moving by step.',
+        'Do not reach a unison from a minor second.',
+        'Do not make a third over the barline that goes on in the same direction.',
+        'Do not have the same interval (third or sixth) on more than three first beats in a row.',
+        'Do not pass with a voice the note the neighbouring voice has just left.',
+        'Do not let a crossing of the voices last more than a bar.',
+        'Do not triple a note in the middle of the exercise.',
+        'Do not double the fifth of the chord.',
+        'Do not take the outer voices more than two octaves apart.',
+        'Do not take two neighbouring upper voices more than an octave apart.',
+        'Use few fifths and octaves between the outer voices in the middle of the exercise, about one every four bars.',
+        'Avoid a note of one voice being altered at once in the other (false relation).',
+        'Change direction after a leap of a fourth or more.',
+        'Do not make two leaps in a row in the same direction (two thirds are allowed), nor more than two leaps in a row.',
+        'Do not run through an augmented fourth or fifth in one direction.',
+        'Stay within an eleventh between the lowest and the highest note.',
+        'Do not repeat the same figure at once.',
+        'Touch the highest note only once; repeating it as a decoration is allowed.',
       ],
     },
     {
-      heading: 'Chords in a bar',
+      heading: 'Remarks',
       items: [
-        'The first bar sounds one chord only.',
-        'Elsewhere a bar of four crotchets may hold two, only if they take two crotchets each; the penultimate bar holds one.',
-        'What counts is the note on the first beat and the consonances reached or left by leap: passing and neighbour notes do not.',
+        'A unison off the first beat is tolerated.',
+        'A dominant in root position at the cadence, the bass leaping to the tonic, is tolerated.',
+        'A brief crossing of the voices in the middle of the exercise is tolerated.',
       ],
     },
-    { heading: 'Melody', items: [MULTI_LINE_IT, 'A minor sixth does not cross the barline (error); a third across it that goes on the same way is a suggestion.'] },
-    MULTI_SCORE_IT,
+    { heading: 'Score', items: ['The shares of thirds and sixths and of contrary motion are counted between the outer voices.'] },
   ],
 };
 
@@ -684,30 +1306,98 @@ export const THEORY_TONAL_MULTI_SPECIES4_IT: SpeciesTheory = {
     'One voice (your choice, never the cantus firmus) is syncopated: the second minim of each bar is tied to the first of the next, never into the last; the others are in semibreves. The rules of the fourth species hold between the syncopated voice and each of the others, plus those of the chords.',
   sections: [
     {
-      heading: 'Beginning, chords and cadence',
+      heading: 'Shape of the exercise',
       items: [
-        'The syncopated voice begins with a minim rest.',
-        MULTI_CHORDS_IT,
-        'The chord of each bar is made by the note the syncopated voice strikes on the weak half (the first sounding note in bar 1).',
+        'Only one voice follows the species; the others are in semibreves.',
+        'The species voice begins with a minim rest.',
+        'Each bar has two minims, and the second is tied into the next bar.',
+        'The last bar has a semibreve, which nothing is tied into.',
+        'The chord of each bar is judged on the note struck on the second beat (in the first bar on the first note).',
       ],
     },
     {
-      heading: 'Syncopation and dissonance',
-      items: [
-        'The weak half is consonant with every voice. The note held on the strong beat is consonant or a suspension: a second, fourth or seventh, prepared and resolved by a step down onto a consonance, right against the other voices too.',
-        'Forms: 4-3, 7-6 and 9-8 with the suspended voice above; 2-3 and 9-10 below; 4-5 below is a suggestion; 2-1 above and 7-8 below are errors.',
-        'Interrupting the syncopation once is a remark; more often, or when a suspension was possible, it is a suggestion.',
+      heading: 'Errors',
+      items: [],
+        groups: [
+          {
+            heading: 'Dissonances',
+            items: [
+              'On the first beat a dissonance must be a suspension: a tied note, prepared by a consonance and resolved by falling a step onto a consonance.',
+              'Suspensions must be 4-3, 7-6 or 9-8 with the counterpoint above, 2-3, 4-5 or 9-10 with the counterpoint below. 2-1 above and 7-8 below are not used.',
+              'The second beat must be consonant; only where the syncopation is interrupted may it be a passing note.',
+            ],
+          },
+          {
+            heading: 'Chords',
+            items: [
+              'Every voice must be consonant with the bass; against the bass the fourth is a dissonance.',
+              'Two upper voices must be consonant or a perfect fourth apart; the tritone is allowed only in the diminished sixth chord.',
+              'The first chord must be the tonic chord, with the tonic in the bass.',
+              'The last chord must be the tonic chord, with the tonic in the bass and only notes of the chord.',
+              'The penultimate bar must be a complete dominant chord (root position or first inversion) or the leading-tone chord in first inversion.',
+            ],
+          },
+          {
+            heading: 'Motion between the voices',
+            items: [
+              'There must be no fifths or octaves on the second beats of two neighbouring bars.',
+              'No two voices may move in parallel fifths or octaves.',
+              'There must not be two fifths or two octaves in a row, not even by contrary motion.',
+              'The outer voices must not reach a fifth or an octave by moving in the same direction.',
+              'The voices must not go from a unison to an octave, or back.',
+              'In the middle two voices must not be in unison on a first beat (with four voices, between tenor and bass it is only a suggestion).',
+              'The voices must not cross in the first and last bar.',
+            ],
+          },
+          {
+            heading: 'Melody',
+            items: [
+              'Two leaps in the same direction must not together cover a seventh or a ninth.',
+              'Leaps must not exceed the perfect fifth; the minor sixth and the octave are exceptions.',
+              'Chromatic notes must not be used, except a short lower neighbour note.',
+              'In minor the leading tone must rise to the tonic, the raised sixth must go to the leading tone and the natural seventh must not rise to the tonic.',
+              'The syncopated note must not be repeated.',
+            ],
+          },
       ],
     },
     {
-      heading: 'Motion between the voices',
+      heading: 'Suggestions',
       items: [
-        ...MULTI_MOTION_IT,
-        'Fifths and octaves on the weak halves of neighbouring bars are errors (a fifth by contrary motion is a remark). A unison in the middle on the strong beat is always an error.',
+        'Take the leading tone to the tonic at the cadence.',
+        'Take the second degree of an outer voice down to the tonic at the cadence.',
+        'Where an inner voice is involved, reach a fifth or octave by similar motion only with one of the two voices moving by step.',
+        'Use the 4-5 suspension with the counterpoint below with reserve.',
+        'Do not interrupt the syncopation where a suspension is possible.',
+        'Interrupt the syncopation once at most.',
+        'Do not pass with a voice the note the neighbouring voice has just left.',
+        'Do not let a crossing of the voices last more than a bar.',
+        'Do not triple a note in the middle of the exercise.',
+        'Do not double the fifth of the chord.',
+        'Do not take the outer voices more than two octaves apart.',
+        'Do not take two neighbouring upper voices more than an octave apart.',
+        'Use few fifths and octaves between the outer voices in the middle of the exercise, about one every four bars.',
+        'Avoid a note of one voice being altered at once in the other (false relation).',
+        'Change direction after a leap of a fourth or more.',
+        'Do not make two leaps in a row in the same direction (two thirds are allowed), nor more than two leaps in a row.',
+        'Do not run through an augmented fourth or fifth in one direction.',
+        'Stay within an eleventh between the lowest and the highest note.',
+        'Do not repeat the same figure at once.',
+        'Touch the highest note only once.',
       ],
     },
-    { heading: 'Melody', items: [MULTI_LINE_IT] },
-    MULTI_SCORE_IT,
+    {
+      heading: 'Remarks',
+      items: [
+        'Interrupting the syncopation once, where no suspension was possible, is tolerated.',
+        'An octave on the first beats of two neighbouring bars is tolerated, though weak (fifths are free).',
+        'Fifths on the second beats of two neighbouring bars are tolerated when reached by contrary motion.',
+        'A unison on the second beat is tolerated.',
+        'A dominant in root position at the cadence, the bass leaping to the tonic, is tolerated.',
+        'A brief crossing of the voices in the middle of the exercise is tolerated.',
+      ],
+    },
+    { heading: 'Score', items: ['The shares of thirds and sixths and of contrary motion are counted between the outer voices.'] },
   ],
 };
 
@@ -718,34 +1408,107 @@ export const THEORY_TONAL_MULTI_SPECIES5_IT: SpeciesTheory = {
     'One voice (your choice, never the cantus firmus) is florid: you choose the values (minims, crotchets, pairs of quavers, ties) as in the two-voice 5th species; the others are in semibreves.',
   sections: [
     {
-      heading: 'Beginning, chords and cadence',
+      heading: 'Shape of the exercise',
       items: [
-        'The best start is a rest (a minim or a crotchet); starting on a note is a suggestion.',
-        MULTI_CHORDS_IT,
-        'The chord of each bar is made by the first note the florid voice strikes; in the penultimate bar by the last one, the cadence.',
+        'Only one voice follows the species; the others are in semibreves.',
+        'Each bar has two minims; a minim and two crotchets; two crotchets and a minim; or four crotchets.',
+        'A single pair of quavers in a bar may take the place of the second or fourth crotchet.',
+        'The semibreve is used only in the last bar.',
+        'The chord of each bar is judged on the first note struck, in the penultimate bar on the last.',
       ],
     },
     {
-      heading: 'Dissonance',
-      items: [
-        'Every dissonance must be right against ALL the other voices: on the strong beat only a suspension prepared by a minim and resolved by a step down on the second half; the resolution may be decorated.',
-        'Elsewhere only passing or neighbour notes, by step, between two consonances (a minim only as a passing note).',
+      heading: 'Errors',
+      items: [],
+        groups: [
+          {
+            heading: 'Dissonances',
+            items: [
+              'On the first beat a dissonance must be a suspension of a second, fourth or seventh (not 2-1 above or 7-8 below), prepared by at least a minim and resolved by falling a step, also after a consonant decorating crotchet.',
+              'The suspension must resolve on the third crotchet, not on the second.',
+              'Off the first beat a minim may be dissonant only as a passing note; crotchets and quavers only as passing or neighbour notes, by step and between consonances. A note tied forward must be consonant.',
+              'A unison must not be ornamented with a neighbour note.',
+            ],
+          },
+          {
+            heading: 'Chords',
+            items: [
+              'The first bar, and a penultimate bar of crotchets, must hold one chord only; elsewhere at most two, of two crotchets each. The note on the first beat and consonances reached or left by leap count.',
+              'Every voice must be consonant with the bass; against the bass the fourth is a dissonance.',
+              'Two upper voices must be consonant or a perfect fourth apart; the tritone is allowed only in the diminished sixth chord.',
+              'The first chord must be the tonic chord, with the tonic in the bass.',
+              'The last chord must be the tonic chord, with the tonic in the bass and only notes of the chord.',
+              'The penultimate bar must be a complete dominant chord (root position or first inversion) or the leading-tone chord in first inversion.',
+            ],
+          },
+          {
+            heading: 'Motion between the voices',
+            items: [
+              'No two voices may move in parallel fifths or octaves.',
+              'There must not be two fifths or two octaves in a row, not even by contrary motion.',
+              'The outer voices must not reach a fifth or an octave by moving in the same direction.',
+              'Two fifths, or two octaves, at a distance must be far enough apart: two minims or four crotchets, unless the second is off the first beat and is saved by contrary motion or by step.',
+              'A dissonant suspension in between must not be used to separate two fifths or two octaves.',
+              'The voices must not go from a unison to an octave, or back.',
+              'In the middle two voices must not be in unison on a first beat (with four voices, between tenor and bass it is only a suggestion).',
+              'The voices must not cross in the first and last bar.',
+              'The bass must not fall from the 5th to the 4th degree if the leading tone in the upper voice does not rise to the tonic. In major it must not fall from the 4th to the 3rd with the leading tone above either.',
+            ],
+          },
+          {
+            heading: 'Melody',
+            items: [
+              'The two quavers of a pair must move by step.',
+              'Two leaps in the same direction must not together cover a seventh or a ninth.',
+              'Leaps must not exceed the perfect fifth; the minor sixth and the octave are exceptions.',
+              'Chromatic notes must not be used, except a short lower neighbour note.',
+              'In minor the leading tone must rise to the tonic, the raised sixth must go to the leading tone and the natural seventh must not rise to the tonic.',
+              'The same minim, crotchet or quaver must not be repeated.',
+            ],
+          },
       ],
     },
     {
-      heading: 'Motion between the voices',
-      items: [...MULTI_MOTION_IT, 'Fifths and octaves at a distance as in the third species; with a dissonant suspension between them they are still parallel.'],
-    },
-    {
-      heading: 'Chords in a bar',
+      heading: 'Suggestions',
       items: [
-        'The first bar sounds one chord only.',
-        'Elsewhere a bar of four crotchets may hold two, only if they take two crotchets each; the penultimate bar holds one.',
-        'What counts is the note on the first beat and the consonances reached or left by leap: passing and neighbour notes do not.',
+        'Take the leading tone to the tonic at the cadence.',
+        'Take the second degree of an outer voice down to the tonic at the cadence.',
+        'Where an inner voice is involved, reach a fifth or octave by similar motion only with one of the two voices moving by step.',
+        'Begin with a minim or crotchet rest.',
+        'Use the 4-5 suspension with the counterpoint below with reserve.',
+        'Do not leave quavers by leap.',
+        'Do not follow two crotchets with an untied minim: the line limps.',
+        'Do not use the same note values for more than two bars in a row.',
+        'Do not repeat the same rhythmic figure for more than two bars.',
+        'Avoid a dissonant minim a semitone from the other voice.',
+        'Do not reach a unison from a minor second.',
+        'Do not make a third over the barline that goes on in the same direction.',
+        'Do not have the same interval (third or sixth) on more than three first beats in a row.',
+        'Do not pass with a voice the note the neighbouring voice has just left.',
+        'Do not let a crossing of the voices last more than a bar.',
+        'Do not triple a note in the middle of the exercise.',
+        'Do not double the fifth of the chord.',
+        'Do not take the outer voices more than two octaves apart.',
+        'Do not take two neighbouring upper voices more than an octave apart.',
+        'Use few fifths and octaves between the outer voices in the middle of the exercise, about one every four bars.',
+        'Avoid a note of one voice being altered at once in the other (false relation).',
+        'Change direction after a leap of a fourth or more.',
+        'Do not make two leaps in a row in the same direction (two thirds are allowed), nor more than two leaps in a row.',
+        'Do not run through an augmented fourth or fifth in one direction.',
+        'Stay within an eleventh between the lowest and the highest note.',
+        'Do not repeat the same figure at once.',
+        'Touch the highest note only once; repeating it as a decoration is allowed.',
       ],
     },
-    { heading: 'Melody', items: [MULTI_LINE_IT, 'Quavers come in pairs by step. More than two bars with the same values or the same figure is a suggestion.'] },
-    MULTI_SCORE_IT,
+    {
+      heading: 'Remarks',
+      items: [
+        'A unison off the first beat is tolerated.',
+        'A dominant in root position at the cadence, the bass leaping to the tonic, is tolerated.',
+        'A brief crossing of the voices in the middle of the exercise is tolerated.',
+      ],
+    },
+    { heading: 'Score', items: ['The shares of thirds and sixths and of contrary motion are counted between the outer voices.'] },
   ],
 };
 
@@ -759,47 +1522,73 @@ export const THEORY_TONAL_IT: Readonly<Record<1 | 2 | 3 | 4 | 5, SpeciesTheory>>
     summary: 'One note against one note, in a major or minor key. The reference is Théodore Dubois, Treatise on Counterpoint and Fugue.',
     sections: [
       {
-        heading: 'Errors',
+        heading: 'Shape of the exercise',
         items: [
-          'Consonances only: thirds, sixths, fifths, octaves and unisons. The fourth is a dissonance.',
-          'Begin on a unison, fifth or octave, above or below the cantus firmus.',
-          'End on the tonic, at the unison or the octave.',
-          'Cadence: the leading tone and the second degree go together to the tonic by step (penultimate major sixth with the cantus below, minor third with the cantus above). Also allowed: a fifth over the second degree of the cantus, with the counterpoint above, and the bass from the dominant to the tonic.',
-          'No parallel or hidden fifths or octaves: do not reach a perfect interval by similar motion.',
-          'No two fifths or octaves in a row by contrary motion either.',
-          'Do not go from a unison to an octave or back.',
-          'A unison only in the first and last bar.',
-          'The voices do not cross in the first and last bar.',
-          'No tritone false relation: the bass from the 5th to the 4th degree while the leading tone above does not rise (in major also from the 4th to the 3rd with the leading tone above).',
-          'Leaps allowed: up to the perfect fifth, the minor sixth and the octave. Every other leap is an error, the major sixth too.',
-          'No chromatic notes (except a short chromatic lower neighbour).',
-          'In minor the leading tone rises to the tonic, the raised sixth goes to the leading tone and the natural seventh does not rise to the tonic.',
-          'A note may be heard twice in a row, not three times.',
+          'The counterpoint has one semibreve for each note of the cantus firmus.',
+        ],
+      },
+      {
+        heading: 'Errors',
+        items: [],
+        groups: [
+          {
+            heading: 'Dissonances',
+            items: [
+              'The two voices must always be consonant: third, sixth, fifth, octave or unison. The fourth is a dissonance.',
+            ],
+          },
+          {
+            heading: 'Beginning, end and cadence',
+            items: [
+              'The first note must form a unison, fifth or octave with the cantus firmus.',
+              'The last bar must have the tonic in both voices, at the unison or the octave.',
+              'At the cadence the two voices must reach the tonic by step, one from the leading tone and the other from the second degree. Alternatively the counterpoint may be a fifth above the second degree, or the bass may leap from the dominant to the tonic.',
+            ],
+          },
+          {
+            heading: 'Motion between the voices',
+            items: [
+              'The voices must not reach a fifth or an octave by moving in the same direction.',
+              'There must not be two fifths or two octaves in a row, not even by contrary motion.',
+              'The voices must not go from a unison to an octave, or back.',
+              'The voices must form a unison only in the first or last bar.',
+              'The voices must not cross in the first and last bar.',
+              'The bass must not fall from the 5th to the 4th degree if the leading tone in the upper voice does not rise to the tonic. In major it must not fall from the 4th to the 3rd with the leading tone above either.',
+            ],
+          },
+          {
+            heading: 'Melody',
+            items: [
+              'Leaps must not exceed the perfect fifth; the minor sixth and the octave are exceptions.',
+              'Chromatic notes must not be used, except a short lower neighbour note.',
+              'In minor the leading tone must rise to the tonic, the raised sixth must go to the leading tone and the natural seventh must not rise to the tonic.',
+              'The same note must not be heard three times in a row.',
+            ],
+          },
         ],
       },
       {
         heading: 'Suggestions',
         items: [
-          'No more than three thirds or sixths in a row.',
-          'Few perfect consonances in the middle (about one in four).',
-          'Avoid overlap: a voice passing the note the other has just left.',
-          'A crossing of the voices should not last more than a bar.',
-          'Voices no further apart than a tenth.',
-          'Avoid a chromatic false relation between the voices.',
-          'After a leap of a fourth or more, change direction.',
-          'Avoid two consecutive leaps in the same direction.',
-          'No more than two leaps in a row.',
-          'One highest point only.',
-          'Better not to outline a seventh or ninth with two leaps in one direction.',
-          'Avoid an augmented fourth or fifth outlined in one direction.',
-          'The line no wider than an eleventh.',
+          'Do not have more than three thirds or sixths in a row.',
+          'Use few fifths and octaves in the middle of the exercise, about one every four bars.',
+          'Do not let a voice pass the note the other has just left.',
+          'Do not let a crossing of the voices last more than a bar.',
+          'Do not take the voices more than a tenth apart.',
+          'Avoid a note of one voice being altered at once in the other (false relation).',
+          'Change direction after a leap of a fourth or more.',
+          'Do not make two leaps in a row in the same direction (two thirds are allowed), nor more than two leaps in a row.',
+          'Touch the highest note only once.',
+          'Do not cover a seventh or a ninth with two leaps in the same direction.',
+          'Do not run through an augmented fourth or fifth in one direction.',
+          'Stay within an eleventh between the lowest and the highest note.',
           'Do not repeat the same figure at once.',
         ],
       },
       {
         heading: 'Remarks',
         items: [
-          'A brief crossing of the voices in the middle is tolerated.',
+          'A brief crossing of the voices in the middle of the exercise is tolerated.',
         ],
       },
     ],
@@ -809,52 +1598,78 @@ export const THEORY_TONAL_IT: Readonly<Record<1 | 2 | 3 | 4 | 5, SpeciesTheory>>
     summary: 'Two minims against every note of the cantus firmus. The first species rules apply, plus those of the weak beat.',
     sections: [
       {
-        heading: 'Errors',
+        heading: 'Shape of the exercise',
         items: [
-          'Begin with a minim rest; two minims to a bar, the last bar is a semibreve.',
-          'The first beat is consonant.',
-          'The second beat is consonant, or a passing note (by step in the same direction).',
-          'Two fifths (or two octaves) need two minims between them; a fifth needs only one when the second, on the weak beat, is a passing note or comes by contrary motion.',
-          'No seventh or ninth outlined by two leaps in one direction in short values (a suggestion between semibreves).',
-          'Begin on a unison, fifth or octave, above or below the cantus firmus.',
-          'End on the tonic, at the unison or the octave.',
-          'Cadence: the leading tone and the second degree go together to the tonic by step (penultimate major sixth with the cantus below, minor third with the cantus above). Also allowed: a fifth over the second degree of the cantus, with the counterpoint above, and the bass from the dominant to the tonic.',
-          'No parallel or hidden fifths or octaves: do not reach a perfect interval by similar motion.',
-          'No two fifths or octaves in a row by contrary motion either.',
-          'Do not go from a unison to an octave or back.',
-          'In the middle, no unison on a first beat.',
-          'The voices do not cross in the first and last bar.',
-          'No tritone false relation: the bass from the 5th to the 4th degree while the leading tone above does not rise (in major also from the 4th to the 3rd with the leading tone above).',
-          'Leaps allowed: up to the perfect fifth, the minor sixth and the octave. Every other leap is an error, the major sixth too.',
-          'No chromatic notes (except a short chromatic lower neighbour).',
-          'In minor the leading tone rises to the tonic, the raised sixth goes to the leading tone and the natural seventh does not rise to the tonic.',
-          'Minims and crotchets are never repeated.',
+          'The counterpoint begins with a minim rest.',
+          'Each bar has two minims; the last has a semibreve.',
+        ],
+      },
+      {
+        heading: 'Errors',
+        items: [],
+        groups: [
+          {
+            heading: 'Dissonances',
+            items: [
+              'On the first beat the two voices must be consonant.',
+              'On the second beat a dissonance is allowed only as a passing note: the voice must reach it and leave it by step, in the same direction.',
+            ],
+          },
+          {
+            heading: 'Beginning, end and cadence',
+            items: [
+              'The first note must form a unison, fifth or octave with the cantus firmus.',
+              'The last bar must have the tonic in both voices, at the unison or the octave.',
+              'At the cadence the two voices must reach the tonic by step, one from the leading tone and the other from the second degree. Alternatively the counterpoint may be a fifth above the second degree, or the bass may leap from the dominant to the tonic.',
+            ],
+          },
+          {
+            heading: 'Motion between the voices',
+            items: [
+              'The voices must not reach a fifth or an octave by moving in the same direction.',
+              'There must not be two fifths or two octaves in a row, not even by contrary motion.',
+              'Two fifths, or two octaves, must have at least two minims between them. For fifths one is enough if the second falls on the second beat and is a passing note or comes by contrary motion.',
+              'The voices must not go from a unison to an octave, or back.',
+              'Except at the beginning and end, there must be no unison on a first beat.',
+              'The voices must not cross in the first and last bar.',
+              'The bass must not fall from the 5th to the 4th degree if the leading tone in the upper voice does not rise to the tonic. In major it must not fall from the 4th to the 3rd with the leading tone above either.',
+            ],
+          },
+          {
+            heading: 'Melody',
+            items: [
+              'Leaps must not exceed the perfect fifth; the minor sixth and the octave are exceptions.',
+              'Two leaps in the same direction must not together cover a seventh or a ninth.',
+              'Chromatic notes must not be used, except a short lower neighbour note.',
+              'In minor the leading tone must rise to the tonic, the raised sixth must go to the leading tone and the natural seventh must not rise to the tonic.',
+              'The same minim must not be repeated.',
+            ],
+          },
         ],
       },
       {
         heading: 'Suggestions',
         items: [
           'Avoid a dissonant minim a semitone from the other voice.',
-          'Not the same interval (third or sixth) on more than three first beats in a row.',
-          'Few perfect consonances in the middle (about one in four).',
-          'Avoid overlap: a voice passing the note the other has just left.',
-          'A crossing of the voices should not last more than a bar.',
-          'Voices no further apart than a tenth.',
-          'Avoid a chromatic false relation between the voices.',
-          'After a leap of a fourth or more, change direction.',
-          'Avoid two consecutive leaps in the same direction.',
-          'No more than two leaps in a row.',
-          'One highest point only.',
-          'Avoid an augmented fourth or fifth outlined in one direction.',
-          'The line no wider than an eleventh.',
+          'Do not have the same interval (third or sixth) on more than three first beats in a row.',
+          'Use few fifths and octaves on first beats, about one every four bars.',
+          'Do not let a voice pass the note the other has just left.',
+          'Do not let a crossing of the voices last more than a bar.',
+          'Do not take the voices more than a tenth apart.',
+          'Avoid a note of one voice being altered at once in the other (false relation).',
+          'Change direction after a leap of a fourth or more.',
+          'Do not make two leaps in a row in the same direction (two thirds are allowed), nor more than two leaps in a row.',
+          'Touch the highest note only once.',
+          'Do not run through an augmented fourth or fifth in one direction.',
+          'Stay within an eleventh between the lowest and the highest note.',
           'Do not repeat the same figure at once.',
         ],
       },
       {
         heading: 'Remarks',
         items: [
-          'A unison off the first beat is tolerated.',
-          'A brief crossing of the voices in the middle is tolerated.',
+          'A unison on the second beat is tolerated.',
+          'A brief crossing of the voices in the middle of the exercise is tolerated.',
         ],
       },
     ],
@@ -864,48 +1679,79 @@ export const THEORY_TONAL_IT: Readonly<Record<1 | 2 | 3 | 4 | 5, SpeciesTheory>>
     summary: 'Four crotchets against every note of the cantus firmus.',
     sections: [
       {
-        heading: 'Errors',
+        heading: 'Shape of the exercise',
         items: [
-          'Begin with a crotchet rest; four crotchets to a bar, the last bar is a semibreve.',
-          'The first beat is consonant.',
-          'Crotchets 2, 3 and 4 may be dissonant only as passing or neighbour notes, by step and between two consonances.',
-          'A unison is not ornamented with a neighbour note.',
-          'One chord only in the first bar and in a penultimate bar of crotchets; elsewhere at most two, of two crotchets each (the first beat and consonances reached or left by leap count).',
-          'The minor sixth only within a bar, not over the barline.',
-          'Two fifths (or octaves) need four crotchets between them, unless the second is not on a first beat and is a passing or neighbour note or comes by contrary motion (not with both in the second half of the bar).',
-          'No seventh or ninth outlined by two leaps in one direction in short values (a suggestion between semibreves).',
-          'Begin on a unison, fifth or octave, above or below the cantus firmus.',
-          'End on the tonic, at the unison or the octave.',
-          'Cadence: the leading tone and the second degree go together to the tonic by step (penultimate major sixth with the cantus below, minor third with the cantus above). Also allowed: a fifth over the second degree of the cantus, with the counterpoint above, and the bass from the dominant to the tonic.',
-          'No parallel or hidden fifths or octaves: do not reach a perfect interval by similar motion.',
-          'No two fifths or octaves in a row by contrary motion either.',
-          'Do not go from a unison to an octave or back.',
-          'In the middle, no unison on a first beat.',
-          'The voices do not cross in the first and last bar.',
-          'No tritone false relation: the bass from the 5th to the 4th degree while the leading tone above does not rise (in major also from the 4th to the 3rd with the leading tone above).',
-          'Leaps allowed: up to the perfect fifth, the minor sixth and the octave. Every other leap is an error, the major sixth too.',
-          'No chromatic notes (except a short chromatic lower neighbour).',
-          'In minor the leading tone rises to the tonic, the raised sixth goes to the leading tone and the natural seventh does not rise to the tonic.',
-          'Minims and crotchets are never repeated.',
+          'The counterpoint begins with a crotchet rest.',
+          'Each bar has four crotchets; the last has a semibreve.',
+        ],
+      },
+      {
+        heading: 'Errors',
+        items: [],
+        groups: [
+          {
+            heading: 'Dissonances',
+            items: [
+              'On the first beat the two voices must be consonant.',
+              'On the second, third and fourth crotchet a dissonance is allowed only as a passing or neighbour note: the voice must reach it and leave it by step, and the notes before and after must be consonant.',
+              'A unison must not be ornamented with a neighbour note.',
+            ],
+          },
+          {
+            heading: 'Beginning, end and cadence',
+            items: [
+              'The first note must form a unison, fifth or octave with the cantus firmus.',
+              'The last bar must have the tonic in both voices, at the unison or the octave.',
+              'At the cadence the two voices must reach the tonic by step, one from the leading tone and the other from the second degree. Alternatively the counterpoint may be a fifth above the second degree, or the bass may leap from the dominant to the tonic.',
+            ],
+          },
+          {
+            heading: 'Chords',
+            items: [
+              'The first bar, and a penultimate bar of crotchets, must hold one chord only; elsewhere at most two, of two crotchets each. The note on the first beat and consonances reached or left by leap count.',
+            ],
+          },
+          {
+            heading: 'Motion between the voices',
+            items: [
+              'The voices must not reach a fifth or an octave by moving in the same direction.',
+              'There must not be two fifths or two octaves in a row, not even by contrary motion.',
+              'Two fifths, or two octaves, must have at least four crotchets between them, unless the second is not on a first beat and is a passing or neighbour note or comes by contrary motion. Two fifths both in the second half of their bars are not allowed.',
+              'The voices must not go from a unison to an octave, or back.',
+              'Except at the beginning and end, there must be no unison on a first beat.',
+              'The voices must not cross in the first and last bar.',
+              'The bass must not fall from the 5th to the 4th degree if the leading tone in the upper voice does not rise to the tonic. In major it must not fall from the 4th to the 3rd with the leading tone above either.',
+            ],
+          },
+          {
+            heading: 'Melody',
+            items: [
+              'The minor sixth must stay within a bar, without crossing the barline.',
+              'Leaps must not exceed the perfect fifth; the minor sixth and the octave are exceptions.',
+              'Two leaps in the same direction must not together cover a seventh or a ninth.',
+              'Chromatic notes must not be used, except a short lower neighbour note.',
+              'In minor the leading tone must rise to the tonic, the raised sixth must go to the leading tone and the natural seventh must not rise to the tonic.',
+              'The same crotchet must not be repeated.',
+            ],
+          },
         ],
       },
       {
         heading: 'Suggestions',
         items: [
-          'Avoid reaching a unison from a minor second.',
-          'Avoid a third over the barline that goes on in the same direction.',
-          'One highest point only (repeating it as a decoration is allowed).',
-          'Not the same interval (third or sixth) on more than three first beats in a row.',
-          'Few perfect consonances in the middle (about one in four).',
-          'Avoid overlap: a voice passing the note the other has just left.',
-          'A crossing of the voices should not last more than a bar.',
-          'Voices no further apart than a tenth.',
-          'Avoid a chromatic false relation between the voices.',
-          'After a leap of a fourth or more, change direction.',
-          'Avoid two consecutive leaps in the same direction.',
-          'No more than two leaps in a row.',
-          'Avoid an augmented fourth or fifth outlined in one direction.',
-          'The line no wider than an eleventh.',
+          'Do not reach a unison from a minor second.',
+          'Do not make a third over the barline that goes on in the same direction.',
+          'Do not have the same interval (third or sixth) on more than three first beats in a row.',
+          'Use few fifths and octaves on first beats, about one every four bars.',
+          'Do not let a voice pass the note the other has just left.',
+          'Do not let a crossing of the voices last more than a bar.',
+          'Do not take the voices more than a tenth apart.',
+          'Avoid a note of one voice being altered at once in the other (false relation).',
+          'Change direction after a leap of a fourth or more.',
+          'Do not make two leaps in a row in the same direction (two thirds are allowed), nor more than two leaps in a row.',
+          'Touch the highest note only once; repeating it as a decoration is allowed.',
+          'Do not run through an augmented fourth or fifth in one direction.',
+          'Stay within an eleventh between the lowest and the highest note.',
           'Do not repeat the same figure at once.',
         ],
       },
@@ -913,7 +1759,7 @@ export const THEORY_TONAL_IT: Readonly<Record<1 | 2 | 3 | 4 | 5, SpeciesTheory>>
         heading: 'Remarks',
         items: [
           'A unison off the first beat is tolerated.',
-          'A brief crossing of the voices in the middle is tolerated.',
+          'A brief crossing of the voices in the middle of the exercise is tolerated.',
         ],
       },
     ],
@@ -923,57 +1769,84 @@ export const THEORY_TONAL_IT: Readonly<Record<1 | 2 | 3 | 4 | 5, SpeciesTheory>>
     summary: 'Syncopation: the second minim of each bar is tied to the first of the next. The held note may be dissonant (a suspension) if it is prepared and resolved.',
     sections: [
       {
-        heading: 'Errors',
+        heading: 'Shape of the exercise',
         items: [
-          'Begin with a minim rest; the second minim is tied into the next bar, never into the last one, which is a semibreve.',
-          'A dissonant first beat must be a suspension: a tied note, prepared by a consonance and resolved by a step down onto a consonance.',
-          'Suspensions allowed: above 4-3, 7-6, 9-8; below 2-3 and 9-10. Not 2-1 above or 7-8 below.',
-          'The second beat is consonant; where the syncopation is interrupted it may be a passing note.',
-          'No fifths or octaves on the second beats of neighbouring bars.',
-          'No seventh or ninth outlined by two leaps in one direction in short values (a suggestion between semibreves).',
-          'Begin on a unison, fifth or octave, above or below the cantus firmus.',
-          'End on the tonic, at the unison or the octave.',
-          'Cadence: the leading tone and the second degree go together to the tonic by step (penultimate major sixth with the cantus below, minor third with the cantus above). Also allowed: a fifth over the second degree of the cantus, with the counterpoint above, and the bass from the dominant to the tonic.',
-          'No parallel or hidden fifths or octaves: do not reach a perfect interval by similar motion.',
-          'No two fifths or octaves in a row by contrary motion either.',
-          'Do not go from a unison to an octave or back.',
-          'In the middle, no unison on a first beat.',
-          'The voices do not cross in the first and last bar.',
-          'Leaps allowed: up to the perfect fifth, the minor sixth and the octave. Every other leap is an error, the major sixth too.',
-          'No chromatic notes (except a short chromatic lower neighbour).',
-          'In minor the leading tone rises to the tonic, the raised sixth goes to the leading tone and the natural seventh does not rise to the tonic.',
-          'Minims and crotchets are never repeated.',
+          'The counterpoint begins with a minim rest.',
+          'Each bar has two minims, and the second is tied into the next bar.',
+          'The last bar has a semibreve, which nothing is tied into.',
+        ],
+      },
+      {
+        heading: 'Errors',
+        items: [],
+        groups: [
+          {
+            heading: 'Dissonances',
+            items: [
+              'On the first beat a dissonance must be a suspension: a tied note, prepared by a consonance and resolved by falling a step onto a consonance.',
+              'Suspensions must be 4-3, 7-6 or 9-8 with the counterpoint above, 2-3, 4-5 or 9-10 with the counterpoint below. 2-1 above and 7-8 below are not used.',
+              'The second beat must be consonant; only where the syncopation is interrupted may it be a passing note.',
+            ],
+          },
+          {
+            heading: 'Beginning, end and cadence',
+            items: [
+              'The first note must form a unison, fifth or octave with the cantus firmus.',
+              'The last bar must have the tonic in both voices, at the unison or the octave.',
+              'At the cadence the two voices must reach the tonic by step, one from the leading tone and the other from the second degree. Alternatively the counterpoint may be a fifth above the second degree, or the bass may leap from the dominant to the tonic.',
+            ],
+          },
+          {
+            heading: 'Motion between the voices',
+            items: [
+              'There must be no fifths or octaves on the second beats of two neighbouring bars.',
+              'The voices must not reach a fifth or an octave by moving in the same direction.',
+              'There must not be two fifths or two octaves in a row, not even by contrary motion.',
+              'The voices must not go from a unison to an octave, or back.',
+              'Except at the beginning and end, there must be no unison on a first beat.',
+              'The voices must not cross in the first and last bar.',
+            ],
+          },
+          {
+            heading: 'Melody',
+            items: [
+              'Leaps must not exceed the perfect fifth; the minor sixth and the octave are exceptions.',
+              'Two leaps in the same direction must not together cover a seventh or a ninth.',
+              'Chromatic notes must not be used, except a short lower neighbour note.',
+              'In minor the leading tone must rise to the tonic, the raised sixth must go to the leading tone and the natural seventh must not rise to the tonic.',
+              'The syncopated note must not be repeated.',
+            ],
+          },
         ],
       },
       {
         heading: 'Suggestions',
         items: [
-          'The 4-5 suspension below is to be used with reserve.',
-          'Where a suspension is possible, do not interrupt the syncopation.',
+          'Use the 4-5 suspension with the counterpoint below with reserve.',
+          'Do not interrupt the syncopation where a suspension is possible.',
           'Interrupt the syncopation once at most.',
-          'Look for a dissonant suspension leading into the cadence.',
-          'Few perfect consonances in the middle (about one in four).',
-          'Avoid overlap: a voice passing the note the other has just left.',
-          'A crossing of the voices should not last more than a bar.',
-          'Voices no further apart than a tenth.',
-          'Avoid a chromatic false relation between the voices.',
-          'After a leap of a fourth or more, change direction.',
-          'Avoid two consecutive leaps in the same direction.',
-          'No more than two leaps in a row.',
-          'One highest point only.',
-          'Avoid an augmented fourth or fifth outlined in one direction.',
-          'The line no wider than an eleventh.',
+          'Use a dissonant suspension leading into the cadence.',
+          'Use few fifths and octaves on second beats, about one every four bars.',
+          'Do not let a voice pass the note the other has just left.',
+          'Do not let a crossing of the voices last more than a bar.',
+          'Do not take the voices more than a tenth apart.',
+          'Avoid a note of one voice being altered at once in the other (false relation).',
+          'Change direction after a leap of a fourth or more.',
+          'Do not make two leaps in a row in the same direction (two thirds are allowed), nor more than two leaps in a row.',
+          'Touch the highest note only once.',
+          'Do not run through an augmented fourth or fifth in one direction.',
+          'Stay within an eleventh between the lowest and the highest note.',
           'Do not repeat the same figure at once.',
         ],
       },
       {
         heading: 'Remarks',
         items: [
-          'A syncopation interrupted once, where no suspension was possible.',
-          'Octaves on the first beats of neighbouring bars: allowed but weak (fifths are free).',
-          'Fifths on the second beats of neighbouring bars by contrary motion: tolerated.',
-          'A unison off the first beat is tolerated.',
-          'A brief crossing of the voices in the middle is tolerated.',
+          'Interrupting the syncopation once, where no suspension was possible, is tolerated.',
+          'An octave on the first beats of two neighbouring bars is tolerated, though weak (fifths are free).',
+          'Fifths on the second beats of two neighbouring bars are tolerated when reached by contrary motion.',
+          'A unison on the second beat is tolerated.',
+          'A brief crossing of the voices in the middle of the exercise is tolerated.',
         ],
       },
     ],
@@ -983,58 +1856,90 @@ export const THEORY_TONAL_IT: Readonly<Record<1 | 2 | 3 | 4 | 5, SpeciesTheory>>
     summary: 'Florid counterpoint: minims, crotchets, quavers and ties. Each value follows the rules of its species.',
     sections: [
       {
-        heading: 'Errors',
+        heading: 'Shape of the exercise',
         items: [
-          'Each bar is: two minims; a minim and two crotchets; two crotchets and a minim; four crotchets; or one of these with a single pair of quavers in place of the second or fourth crotchet. A semibreve only in the last bar.',
-          'A dissonant first beat must be a suspension (second, fourth or seventh; not 2-1 above or 7-8 below), prepared by at least a minim and resolved by a step down, also after a consonant decorating crotchet.',
-          'The resolution falls on the second half of the bar (third crotchet), not on the second crotchet.',
-          'Off the first beat: a dissonant minim only as a passing note; crotchets and quavers only as passing or neighbour notes, by step and between consonances. A note tied forward is consonant.',
-          'The two quavers of a pair move by step.',
-          'One chord only in the first bar and in a penultimate bar of crotchets; elsewhere at most two, of two crotchets each (the first beat and consonances reached or left by leap count).',
-          'A unison is not ornamented with a neighbour note.',
-          'Fifths and octaves at a distance follow the rules of the earlier species: far enough apart, or the second one saved by contrary motion or by step on a weak beat.',
-          'A dissonant suspension in between does not save two fifths or two octaves.',
-          'No seventh or ninth outlined by two leaps in one direction in short values (a suggestion between semibreves).',
-          'Begin on a unison, fifth or octave, above or below the cantus firmus.',
-          'End on the tonic, at the unison or the octave.',
-          'Cadence: the leading tone and the second degree go together to the tonic by step (penultimate major sixth with the cantus below, minor third with the cantus above). Also allowed: a fifth over the second degree of the cantus, with the counterpoint above, and the bass from the dominant to the tonic.',
-          'No parallel or hidden fifths or octaves: do not reach a perfect interval by similar motion.',
-          'No two fifths or octaves in a row by contrary motion either.',
-          'Do not go from a unison to an octave or back.',
-          'In the middle, no unison on a first beat.',
-          'The voices do not cross in the first and last bar.',
-          'No tritone false relation: the bass from the 5th to the 4th degree while the leading tone above does not rise (in major also from the 4th to the 3rd with the leading tone above).',
-          'Leaps allowed: up to the perfect fifth, the minor sixth and the octave. Every other leap is an error, the major sixth too.',
-          'No chromatic notes (except a short chromatic lower neighbour).',
-          'In minor the leading tone rises to the tonic, the raised sixth goes to the leading tone and the natural seventh does not rise to the tonic.',
-          'Minims and crotchets are never repeated.',
+          'Each bar has two minims; a minim and two crotchets; two crotchets and a minim; or four crotchets.',
+          'A single pair of quavers in a bar may take the place of the second or fourth crotchet.',
+          'The semibreve is used only in the last bar.',
+        ],
+      },
+      {
+        heading: 'Errors',
+        items: [],
+        groups: [
+          {
+            heading: 'Dissonances',
+            items: [
+              'On the first beat a dissonance must be a suspension of a second, fourth or seventh (not 2-1 above or 7-8 below), prepared by at least a minim and resolved by falling a step, also after a consonant decorating crotchet.',
+              'The suspension must resolve on the third crotchet, not on the second.',
+              'Off the first beat a minim may be dissonant only as a passing note; crotchets and quavers only as passing or neighbour notes, by step and between consonances. A note tied forward must be consonant.',
+              'A unison must not be ornamented with a neighbour note.',
+            ],
+          },
+          {
+            heading: 'Beginning, end and cadence',
+            items: [
+              'The first note must form a unison, fifth or octave with the cantus firmus.',
+              'The last bar must have the tonic in both voices, at the unison or the octave.',
+              'At the cadence the two voices must reach the tonic by step, one from the leading tone and the other from the second degree. Alternatively the counterpoint may be a fifth above the second degree, or the bass may leap from the dominant to the tonic.',
+            ],
+          },
+          {
+            heading: 'Chords',
+            items: [
+              'The first bar, and a penultimate bar of crotchets, must hold one chord only; elsewhere at most two, of two crotchets each. The note on the first beat and consonances reached or left by leap count.',
+            ],
+          },
+          {
+            heading: 'Motion between the voices',
+            items: [
+              'The voices must not reach a fifth or an octave by moving in the same direction.',
+              'There must not be two fifths or two octaves in a row, not even by contrary motion.',
+              'Two fifths, or two octaves, at a distance must be far enough apart: two minims or four crotchets, unless the second is off the first beat and is saved by contrary motion or by step.',
+              'A dissonant suspension in between must not be used to separate two fifths or two octaves.',
+              'The voices must not go from a unison to an octave, or back.',
+              'Except at the beginning and end, there must be no unison on a first beat.',
+              'The voices must not cross in the first and last bar.',
+              'The bass must not fall from the 5th to the 4th degree if the leading tone in the upper voice does not rise to the tonic. In major it must not fall from the 4th to the 3rd with the leading tone above either.',
+            ],
+          },
+          {
+            heading: 'Melody',
+            items: [
+              'The two quavers of a pair must move by step.',
+              'Leaps must not exceed the perfect fifth; the minor sixth and the octave are exceptions.',
+              'Two leaps in the same direction must not together cover a seventh or a ninth.',
+              'Chromatic notes must not be used, except a short lower neighbour note.',
+              'In minor the leading tone must rise to the tonic, the raised sixth must go to the leading tone and the natural seventh must not rise to the tonic.',
+              'The same minim, crotchet or quaver must not be repeated.',
+            ],
+          },
         ],
       },
       {
         heading: 'Suggestions',
         items: [
-          'Better to begin with a minim or crotchet rest.',
-          'The 4-5 suspension below is to be used with reserve.',
-          'Better not to leave quavers by leap.',
-          'Look for a dissonant suspension leading into the cadence.',
-          'Two crotchets followed by an untied minim make the line limp.',
-          'No more than two bars in a row of the same note values.',
-          'Not the same rhythmic figure for more than two bars.',
+          'Begin with a minim or crotchet rest.',
+          'Use the 4-5 suspension with the counterpoint below with reserve.',
+          'Do not leave quavers by leap.',
+          'Use a dissonant suspension leading into the cadence.',
+          'Do not follow two crotchets with an untied minim: the line limps.',
+          'Do not use the same note values for more than two bars in a row.',
+          'Do not repeat the same rhythmic figure for more than two bars.',
           'Avoid a dissonant minim a semitone from the other voice.',
-          'Avoid reaching a unison from a minor second.',
-          'Avoid a third over the barline that goes on in the same direction.',
-          'One highest point only (repeating it as a decoration is allowed).',
-          'Not the same interval (third or sixth) on more than three first beats in a row.',
-          'Few perfect consonances in the middle (about one in four).',
-          'Avoid overlap: a voice passing the note the other has just left.',
-          'A crossing of the voices should not last more than a bar.',
-          'Voices no further apart than a tenth.',
-          'Avoid a chromatic false relation between the voices.',
-          'After a leap of a fourth or more, change direction.',
-          'Avoid two consecutive leaps in the same direction.',
-          'No more than two leaps in a row.',
-          'Avoid an augmented fourth or fifth outlined in one direction.',
-          'The line no wider than an eleventh.',
+          'Do not reach a unison from a minor second.',
+          'Do not make a third over the barline that goes on in the same direction.',
+          'Do not have the same interval (third or sixth) on more than three first beats in a row.',
+          'Use few fifths and octaves on first beats, about one every four bars.',
+          'Do not let a voice pass the note the other has just left.',
+          'Do not let a crossing of the voices last more than a bar.',
+          'Do not take the voices more than a tenth apart.',
+          'Avoid a note of one voice being altered at once in the other (false relation).',
+          'Change direction after a leap of a fourth or more.',
+          'Do not make two leaps in a row in the same direction (two thirds are allowed), nor more than two leaps in a row.',
+          'Touch the highest note only once; repeating it as a decoration is allowed.',
+          'Do not run through an augmented fourth or fifth in one direction.',
+          'Stay within an eleventh between the lowest and the highest note.',
           'Do not repeat the same figure at once.',
         ],
       },
@@ -1042,7 +1947,7 @@ export const THEORY_TONAL_IT: Readonly<Record<1 | 2 | 3 | 4 | 5, SpeciesTheory>>
         heading: 'Remarks',
         items: [
           'A unison off the first beat is tolerated.',
-          'A brief crossing of the voices in the middle is tolerated.',
+          'A brief crossing of the voices in the middle of the exercise is tolerated.',
         ],
       },
     ],
@@ -1069,7 +1974,7 @@ export const THEORY_CANON_IT: SpeciesTheory = {
       items: [
         'In the menu, under “Three voices”, the “Canon” button opens the three-voice canon: the leader and two followers that imitate it, one after the other. “First answer’s interval” and “First answer enters” are for the first follower, “Second answer’s interval” and “Second answer enters” for the second; entries are always on whole bars, and the second comes after the first.',
         'You write as in the two-voice canon: only the leader (and the free parts); the two followers appear on their own staves. Accidentals are changed on each follower. The voices are ordered by height, from the top down, by the intervals you chose. The free coda can last 1 to 4 bars.',
-        'Besides the exact copy and the rules of every pair of voices, the check looks at the chords the three voices make on every bar once all have entered: chords consonant with the bass, tripled notes and doubled fifths (suggestions), outer voices no more than two octaves apart, cadence and ending on the tonic. With three voices a unison in the middle is an error, and a fourth between two upper voices is allowed when the bass supports them. A hidden fifth or octave that is not between the outer voices is accepted if one of the two voices moves by step, otherwise it is a suggestion.',
+        'The check looks at the faithful copy, the rules of every pair of voices and the chords of the three voices: the rules are in the lists below.',
         'Every setup that makes sense can be chosen, but not every one is comfortable: if one turns out too hard, change the intervals or the entries. There is no solution to show: write, listen and press “Check”.',
       ],
     },
@@ -1167,20 +2072,6 @@ export const THEORY_CANON_IT: SpeciesTheory = {
       ],
     },
     {
-      heading: 'What “Check” looks at: errors, suggestions, remarks',
-      items: [
-        'Error: breaks a rule; each takes away 38 points. Suggestion: a matter of style; each takes away 4 points (the same one repeated within a bar is paid once). Remark: tells you how things stand (for example an accidental of yours, a unison left by step) and does not change the score.',
-        'Structure (error): first of all the program checks that the rhythms are those of florid counterpoint, that no note crosses an end-of-imitation mark, that the leader has no rests. If the structure is wrong it looks at nothing else.',
-        'Start (error): the leader begins on the 1st, 3rd or 5th degree of the scale.',
-        'Dissonances (errors): two notes that begin together must be consonant (the fourth is a dissonance). On the strong beat, though, one voice may hold a dissonant note while the other strikes: it is a suspension, allowed if the note was consonant when it was struck, is a second, fourth or seventh and resolves by a step down onto a consonance; 4-5 below is a suggestion, 2-1 above and 7-8 with the held voice below are errors. Off the strong beat a dissonance struck against a held note is allowed only as a passing or neighbour note (the minim only as a passing note; the quaver by step in and out) and must have consonances on both sides.',
-        'Fifths and octaves (errors): parallel or by contrary motion, hidden (reached by similar motion: an error on the strong beat, a suggestion elsewhere), from a unison to an octave or the reverse. The same fifths or octaves on consecutive strong beats with few notes between them are errors or suggestions depending on how many notes lie between and whether one is reached by a leap; with three or more notes between they are free. The final octave of the cadence is the exception.',
-        'Movement between the voices: the voices do not cross in the first and last bar (error); elsewhere a crossing is a remark, a suggestion if it lasts more than a bar (in canons at the unison and the second it stays a remark). Error: the false tritone between the outer voices (the bass from the 5th to the 4th degree while the leading tone above does not rise; in major from the 4th to the 3rd with the leading tone above). Suggestions: overlap, chromatic false relation, voices too far apart, more than three thirds or sixths of the same kind in a row, too many perfect consonances in the middle. A unison in the middle is an error if both voices strike it together on the strong beat; if one holds it, it is free on the strong beat, and off the strong beat it is a remark if the moving voice leaves it by step, an error otherwise.',
-        'Melodies: they apply to the leader and to the free parts, and also to the follower when it creates a flaw the leader did not have. Errors: forbidden leaps (augmented, diminished, sevenths, beyond an octave; the minor sixth is allowed), notes outside the scale, in minor a raised 7th that does not go to the tonic or a raised 6th that does not go to the raised 7th, repeated short notes or a semibreve heard three times. Suggestions: a leap of a major sixth (imitation is freer), a leap not recovered by a change of direction, consecutive leaps, more than one high point; in the florid level also the rules of quavers and note values of the fifth species.',
-        'A flaw of the leader that the follower repeats is reported once, on the leader, with the two notes coloured together: one penalty only.',
-        'Cadence (error): leading tone and 2nd degree going by step to the tonic; the V-I form is a remark. Ending (error): finish on an octave or a unison on the tonic.',
-      ],
-    },
-    {
       heading: 'How to fix the most common mistakes',
       items: [
         'Dissonance between two notes struck together: in a canon the new note of the leader sounds against an old note of the follower. As you write, look at what the follower is singing at that moment and choose a third, a sixth, a fifth or an octave for the supporting points; join the other notes by step, as passing notes.',
@@ -1193,12 +2084,116 @@ export const THEORY_CANON_IT: SpeciesTheory = {
         'Structure error: check that every bar is a fifth-species figure and that no note or tie crosses the dashed marks.',
       ],
     },
+  ],
+  rules: [
     {
-      heading: 'The score',
+      heading: 'Shape of the exercise',
+      items: [
+        'You write the leader and the free parts; the imitated notes of the follower appear by themselves.',
+        'The note values are the florid ones: minims, crotchets, pairs of quavers and ties.',
+        'The canon lasts 8 to 14 bars; the last bar is a semibreve in every voice.',
+        'The follower does not start before its entry.',
+      ],
+    },
+    {
+      heading: 'Errors',
+      items: [],
+      groups: [
+        {
+          heading: 'Structure',
+          items: [
+            'Every bar of the leader and of the free parts must be a figure of the fifth species.',
+            'The leader must have no rests.',
+            'No note or tie of the leader may cross the end-of-imitation mark or, in a retrograde canon, the end of a stretch.',
+            'In a diminution the imitated part of the leader must have no quavers.',
+            'In the imitated part of the follower only the accidentals may be changed.',
+          ],
+        },
+        {
+          heading: 'Dissonances',
+          items: [
+            'Two notes that begin together must be consonant; a fourth against the bass is a dissonance.',
+            'On the first beat a dissonance with a held note must be a suspension of a second, fourth or seventh (not 2-1 above nor 7-8 below), prepared on a consonance and resolved by a step down.',
+            'Off the first beat a note struck against a held one may be dissonant only as a passing or neighbour note (the minim only as a passing note), by step and between consonances.',
+          ],
+        },
+        {
+          heading: 'Beginning, end and cadence',
+          items: [
+            'The leader must begin on the 1st, 3rd or 5th degree.',
+            'The last note must be the tonic in every voice (with two voices, at the unison or the octave).',
+            'With two voices the cadence reaches the tonic by step, one voice from the leading tone and the other from the second degree. Alternatively the bass may leap from the dominant to the tonic, or one voice may sit a fifth above the second degree.',
+          ],
+        },
+        {
+          heading: 'Chords',
+          items: [
+            'With three or four voices, once all have entered, every voice must be consonant with the bass; two upper voices may be a perfect fourth apart, and the tritone is allowed only in the diminished 6 chord.',
+            'With three or four voices the penultimate bar must be a complete dominant chord (root position or first inversion) or the leading-tone chord in first inversion, and the last chord must be the tonic, with the tonic in the bass.',
+          ],
+        },
+        {
+          heading: 'Motion between the voices',
+          items: [
+            'Two voices must not move in parallel fifths or octaves, not even by contrary motion, nor once a suspension between them is taken away.',
+            'Two fifths, or two octaves, in similar motion with one note between them are errors when one of the two falls on a first beat (two fifths both on first beats and not reached by leap are only a suggestion); with two notes between, they are errors when one falls on a first beat and one is reached by leap.',
+            'On a first beat two voices must not reach a fifth or an octave moving in the same direction (with three or four voices: the outer voices).',
+            'The voices must not go from a unison to an octave or the reverse.',
+            'Two voices must not strike a unison together on a first beat in the middle of the canon (with four voices, between tenor and bass it is only a suggestion); off the first beat a unison must be left by step.',
+            'The voices must not cross in the first and last bar.',
+            'The bass must not fall from the 5th to the 4th degree while the leading tone in the upper voice does not rise to the tonic. In major it must not fall from the 4th to the 3rd with the leading tone above either.',
+          ],
+        },
+        {
+          heading: 'Melody',
+          items: [
+            'Leaps must not exceed a perfect fifth, except the minor sixth and the octave (the major sixth is only a suggestion).',
+            'The two quavers of a pair must move by step.',
+            'No chromatic notes, except a short lower neighbour.',
+            'In minor the leading tone must rise to the tonic, the raised sixth must go to the leading tone and the natural seventh must not rise to the tonic.',
+            'The same minim, crotchet or quaver must not be repeated, and a semibreve must not be heard three times running.',
+          ],
+        },
+      ],
+    },
+    {
+      heading: 'Suggestions',
+      items: [
+        'Change direction after a leap of a fourth or more.',
+        'Do not make two leaps in a row the same way (two thirds are fine), nor more than two leaps in a row.',
+        'Reach the highest note only once; repeating it to decorate it is fine.',
+        'Do not span a seventh or ninth with two leaps the same way, nor an augmented fourth or fifth in one direction.',
+        'Keep within an eleventh between the lowest and highest note.',
+        'Do not follow two crotchets with an untied minim: the line limps.',
+        'Do not leave quavers by leap.',
+        'In the leader, do not use the same note values, or the same rhythmic figure, for more than two bars running.',
+        'Use the 4-5 suspension with the held voice below sparingly.',
+        'Also avoid hidden fifths and octaves off the first beat, two fifths or octaves off the first beat with one note between, and two fifths on first beats with one note between.',
+        'Do not let a crossing of the voices last more than a bar.',
+        'Do not let a voice pass the note that the neighbouring voice has just left.',
+        'Avoid a note of one voice being altered at once in the other (false relation).',
+        'Do not have the same interval (third or sixth) more than three times in a row.',
+        'With two voices, keep them within a tenth and use few fifths and octaves on first beats.',
+        'With three or four voices, do not triple a note or double the fifth, and keep the outer voices within two octaves and neighbouring upper voices within one.',
+        'With three or four voices, reach a fifth or octave by similar motion with an inner voice only if one of the two moves by step.',
+      ],
+    },
+    {
+      heading: 'Remarks',
+      items: [
+        'An accidental you change in the follower is tolerated: no penalty.',
+        'A unison off the first beat, left by step, is tolerated.',
+        'A short crossing of the voices in the middle of the canon is tolerated (in canons at the unison and the second, always).',
+        'With three or four voices a root-position dominant in the cadence, the bass leaping to the tonic, is tolerated.',
+      ],
+    },
+    {
+      heading: 'Score',
       items: [
         'Each error takes away 38 points, each suggestion 4 (the same one repeated within a bar is paid once); remarks do not change the score.',
-        'If thirds and sixths are less than half of the intervals between the voices, or contrary motion is under 40%, up to 15 points each are lost, in proportion. Only the points where both voices sound are counted.',
-        'The exercise is passed with at least 60 points out of 100: one error alone still passes, one error plus one suggestion does not.',
+        'If thirds and sixths are less than half of the intervals between the voices, or contrary motion is below 40%, up to 15 points each are lost, in proportion. Only the points where both voices sound count.',
+        'The exercise is passed with at least 60 points out of 100: one error alone still passes, one error plus a suggestion does not.',
+        'A flaw of the leader that the follower repeats is reported and paid only once.',
       ],
     },
   ],
@@ -1247,16 +2242,35 @@ export const THEORY_MIXED_IT: SpeciesTheory = {
         'For each voice you write, choose its species. Two voices move and one of the two is florid; the others stay in semibreves (first species). If you pick a combination that is not among these, the program changes another voice to keep to them.',
         'Each voice has the rhythm of its own species: in the second, third and fourth species the voice opens with a rest that the program writes for you; in the fifth you choose the note values.',
         'Changing the species of a voice writes the exercise again: the cantus firmus stays, the notes of that voice do not.',
-      ],
-    },
-    {
-      heading: 'How it is checked',
-      items: [
-        'Each moving voice is judged against the voices that do not move (the cantus firmus and the voices in semibreves) by the rules of its own species, and its line by the melodic rules of that species.',
-        'Two moving voices are judged against each other as two florid lines: a dissonance struck by both is an error; on the downbeat a dissonance must be a prepared, resolved suspension; elsewhere only a passing or neighbour note.',
-        'The chords of each bar (with every moving voice reduced to its chord note) are judged as in the first-species exercises in more voices; with the third or fifth species the rule about the chords inside the bar applies too.',
         'These rules are a proposal to be reviewed: Dubois gives few new rules for mixtures, and the program applies those of the single species together.',
       ],
     },
+  ],
+  rules: [
+    {
+      heading: 'Shape of the exercise',
+      items: [
+        'Two written voices move, and at least one is florid; the others are in semibreves.',
+        'Each voice has the rhythm of its own species.',
+        'The chord of each bar is judged with every moving voice reduced to its chord note.',
+      ],
+    },
+    {
+      heading: 'Errors',
+      items: [],
+      groups: [
+        {
+          heading: 'Mixed species',
+          items: [
+            'Each moving voice must follow the rules of its own species, against the still voices and in its own line (see the species pages).',
+            'Between the two moving voices a dissonance struck by both is an error; on the first beat a dissonance must be a prepared, resolved suspension; elsewhere only a passing or neighbour note.',
+          ],
+        },
+        ...THEORY_TONAL_MULTI_SPECIES5_IT.sections.find((section) => section.heading === 'Errors')!.groups!,
+      ],
+    },
+    THEORY_TONAL_MULTI_SPECIES5_IT.sections.find((section) => section.heading === 'Suggestions')!,
+    THEORY_TONAL_MULTI_SPECIES5_IT.sections.find((section) => section.heading === 'Remarks')!,
+    THEORY_TONAL_MULTI_SPECIES5_IT.sections.find((section) => section.heading === 'Score')!,
   ],
 };
