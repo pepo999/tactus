@@ -21,7 +21,7 @@ import {
   refs,
   subdividedRhythm,
   unisonInMiddleSpecies2,
-  weakBeatDissonance,
+  weakBeatDissonanceWith,
 } from './species2';
 import {
   cadence,
@@ -103,9 +103,9 @@ export const syncopation: Rule = (exercise) => {
  * second species (a passing note), as Fux says: "the bar is filled with minims
  * until a ligature is possible" (p. 74).
  */
-export const weakHalfDissonance: Rule = (exercise) => {
+export const weakHalfDissonanceWith = (options: { neighbours: boolean }): Rule => (exercise) => {
   const side = counterpointSide(exercise);
-  const flagged = weakBeatDissonance(exercise);
+  const flagged = weakBeatDissonanceWith(options)(exercise);
   const flaggedEvents = new Set(flagged.flatMap((v) => v.notes.map((n) => `${n.voiceIndex}:${n.eventIndex}`)));
   const extra = points(exercise).flatMap((point): Violation[] => {
     if (isDownbeat(exercise, point) || isConsonance(point.interval)) return [];
@@ -120,6 +120,8 @@ export const weakHalfDissonance: Rule = (exercise) => {
   });
   return [...flagged, ...extra];
 };
+
+export const weakHalfDissonance: Rule = weakHalfDissonanceWith({ neighbours: false });
 
 // ---------------------------------------------------------------- perfect intervals
 

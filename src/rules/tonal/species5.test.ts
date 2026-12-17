@@ -7,9 +7,12 @@ import type { Rule } from '../types';
 import { separatedPerfects } from './dubois';
 import { tonalPerfectMotion } from './species1';
 import {
+  dottedMinim,
   eighthMotion,
+  manyQuavers,
   perfectsAcrossSuspension5,
   tonalSpecies5Rhythm,
+  tonalSpecies5Rules,
   tonalSuspension5,
   tonalUnisonInMiddle5,
   tonalWeakDissonance5,
@@ -73,10 +76,17 @@ describe('tonal species 5: rhythm', () => {
     expect(run(tonalSpecies5Rhythm, 'G4_2 A4_2 B4_4 C5_4 D5_4 E5_4 D5_4 C5_4 D5_4 C5_8', cf)).toEqual([]);
   });
 
-  it('flags a semibreve before the last bar, a minim on the second crotchet and two pairs of quavers', () => {
+  it('flags a semibreve before the last bar, a minim on the second crotchet and quavers off the second or fourth crotchet', () => {
     expect(run(tonalSpecies5Rhythm, 'G4_8 C5_4 B4_4 A4_4 G4_4 E5_4 D5_4 C5_8', cf)).toEqual(['species5Rhythm:error:pattern']);
     expect(run(tonalSpecies5Rhythm, 'G4_2 A4_4 B4_2 C5_4 D5_4 E5_4 D5_4 C5_4 D5_4 C5_8', cf)).toEqual(['species5Rhythm:error:pattern']);
-    expect(run(tonalSpecies5Rhythm, 'G4_2 A4_1 B4_1 C5_2 D5_1 C5_1 C5_4 D5_4 E5_4 D5_4 C5_4 D5_4 C5_8', cf)).toEqual(['species5Rhythm:error:quaver']);
+    expect(run(tonalSpecies5Rhythm, 'G4_1 A4_1 B4_2 C5_4 C5_4 D5_4 E5_4 D5_4 C5_4 D5_4 C5_8', cf)).toEqual(['species5Rhythm:error:quaver']);
+  });
+
+  it('four quavers split two and two are admissible, a suggestion (Dubois rule 2); four in a row are not', () => {
+    const split = 'G4_2 A4_1 B4_1 C5_2 D5_1 C5_1 C5_4 D5_4 E5_4 D5_4 C5_4 D5_4 C5_8';
+    expect(run(tonalSpecies5Rhythm, split, cf)).toEqual([]);
+    expect(run(manyQuavers, split, cf)).toEqual(['manyQuavers:suggestion']);
+    expect(run(tonalSpecies5Rhythm, 'E5_4 D5_1 C5_1 B4_1 C5_1 D5_8', 'C4 G3')).toEqual(['species5Rhythm:error:quaver']);
   });
 
   it('flags a tie into the last bar', () => {
@@ -93,12 +103,17 @@ describe('tonal species 5: the suspension', () => {
   it('may be shortened to a crotchet with a decorating consonant crotchet before the resolution', () => {
     expect(run(tonalSuspension5, 'G4_4 C5_4~ C5_2 D5_2 B4_4 C5_8', cf)).toEqual([]);
     expect(run(tonalSuspension5, 'G4_4 C5_4~ C5_2 F5_2 B4_4 C5_8', cf)).toEqual([]);
-    expect(run(tonalSuspension5, 'G4_4 C5_4~ C5_2 B4_2 B4_4 C5_8', cf)).toEqual(['lateResolution:error']);
+    expect(run(tonalSuspension5, 'G4_4 C5_4~ C5_2 B4_2 B4_4 C5_8', cf)).toEqual(['lateResolution:remark']); // "poco usato"
   });
 
-  it('a decorating crotchet that is dissonant is an error', () => {
-    expect(run(tonalSuspension5, 'G4_4 C5_4~ C5_2 E5_2 B4_4 C5_8', cf)).toEqual(['syncopation:error:resolution']);
-    expect(run(tonalSuspension5, 'G4_4 C5_4~ C5_2 C5_2 B4_4 C5_8', cf)).toEqual(['syncopation:error:resolution']);
+  it('the notes between a shortened suspension and its resolution are free variants (Dubois rule 7)', () => {
+    expect(run(tonalSuspension5, 'G4_4 C5_4~ C5_2 E5_2 B4_4 C5_8', cf)).toEqual([]);
+    expect(run(tonalSuspension5, 'G4_4 C5_4~ C5_2 C5_2 B4_4 C5_8', cf)).toEqual([]);
+    expect(run(tonalSuspension5, 'G4_4 C5_4~ C5_2 D5_1 C5_1 B4_4 C5_8', cf)).toEqual([]);
+  });
+
+  it('touching the resolution on the second crotchet and leaving it is an error ("never diminish a suspension")', () => {
+    expect(run(tonalSuspension5, 'F5_4 D5_4~ D5_2 C5_2 G4_2 A4_2 B4_8', 'D4 E4 D4')).toEqual(['lateResolution:error']);
   });
 
   it('resolved upward, or by a leap, is an error', () => {
@@ -126,9 +141,9 @@ describe('tonal species 5: dissonance off the downbeat', () => {
     expect(run(tonalWeakDissonance5, 'G4_4 F4_4~ F4_4 E4_4 C5_8', 'C4 E4 C4')).toEqual(['weakBeatDissonance:error:ligature']);
   });
 
-  it('a minim on the second half is only a passing note', () => {
+  it('a minim on the second half may be a passing or a neighbour note', () => {
     expect(run(tonalWeakDissonance5, 'C5_4 B4_4 A4_4 F5_4 C5_8', 'C4 F4 C4')).toEqual([]);
-    expect(run(tonalWeakDissonance5, 'C5_4 D5_4 C5_4 A4_4 C5_8', 'C4 F4 C4')).toEqual(['weakBeatDissonance:error:neighbor']);
+    expect(run(tonalWeakDissonance5, 'C5_4 D5_4 C5_4 A4_4 C5_8', 'C4 F4 C4')).toEqual([]);
   });
 
   it('crotchets: passing and neighbour notes are fine, a leap to a dissonance is not', () => {
@@ -199,5 +214,68 @@ describe('tonal species 5: the rule book', () => {
   it('reports a rhythm error and nothing else', () => {
     const found = checkExercise(ex('G4_8 C5_4 B4_4 A4_4 F4_4 C5_8', 'C4 E4 D4 C4'), 'tonal');
     expect(found.map((v) => v.ruleId)).toEqual(['species5Rhythm']);
+  });
+});
+
+describe('Dubois, fifth species rules 4, 7, 7 bis and 12 (PDF 23-24, C major)', () => {
+  const FRAGMENT = new Set(['openingRest', 'tonalOpening', 'closingInterval', 'tonalCadence', 'noFinalSuspension', 'chordsInBar', 'floridOpeningRest']);
+  const findings = (cp: string, cf: string, below = false): string[] => {
+    const e = ex(cp, cf, below);
+    return [tonalSpecies5Rhythm, ...tonalSpecies5Rules]
+      .flatMap((rule) => rule(e))
+      .filter((v) => !FRAGMENT.has(v.ruleId))
+      .map((v) => `${v.ruleId}:${v.severity}`);
+  };
+  const cf = 'D4 E4 D4';
+  const before = 'F5_4 D5_4~';
+
+  it('rule 7: his simple resolution and every variant pass', () => {
+    for (const bar of ['D5_4 C5_4', 'D5_2 E5_2 C5_4', 'D5_2 E5_1 D5_1 C5_4', 'D5_2 B4_2 C5_4', 'D5_2 G4_2 C5_4', 'D5_2 C5_1 B4_1 C5_4']) {
+      expect(findings(`${before} ${bar} B4_8`, cf), bar).toEqual([]);
+    }
+    expect(findings('G4_4 C5_4~ C5_2 B4_1 A4_1 B4_4 C5_8', 'E4 G4 C4')).toEqual([]);
+    expect(findings('G4_4 C5_4~ C5_2 A4_2 B4_4 C5_8', 'E4 G4 C4')).toEqual([]);
+  });
+
+  it('rule 7: the "little used" resolution is a remark, diminishing the suspension an error', () => {
+    expect(findings(`${before} D5_2 C5_2 C5_4 B4_8`, cf)).toEqual(['lateResolution:remark']);
+    expect(findings(`${before} D5_2 C5_2 G4_2 A4_2 B4_8`, cf)).toContain('lateResolution:error');
+  });
+
+  it('rule 7 bis: a minor seventh above the bass decorated above, resolved on the next bar (a remark)', () => {
+    for (const bar of ['C5_4 D5_2 C5_2', 'C5_2 D5_1 E5_1 D5_2 C5_2', 'C5_2 E5_2 D5_2 C5_2']) {
+      expect(findings(`R_2 G4_2 C5_4~ ${bar} B4_8`, 'E4 D4 G3'), bar).toEqual(['delayedSuspension:remark']);
+    }
+    // a major seventh, or a decoration below the held note, is not the exception
+    expect(findings('R_2 G4_2 C5_4~ C5_4 D5_2 C5_2 B4_8', 'E4 Db4 G3')).toContain('syncopation:error');
+    expect(findings('R_2 G4_2 C5_4~ C5_4 A4_2 C5_2 B4_8', 'E4 D4 G3')).toContain('syncopation:error');
+  });
+
+  it('rule 4: the fifths and octaves of two variants do not count', () => {
+    expect(findings('C5_4 G4_4~ G4_2 A4_1 G4_1 F4_4 E4_8', 'C4 D4 C4')).toEqual([]);
+    expect(findings('R_4 C5_4~ C5_2 D5_1 C5_1 B4_4 C5_8', 'C4 D4 C4')).toEqual([]);
+  });
+
+  it('rule 12: after a minim, the first of two crotchets may be a passing or a neighbour note', () => {
+    expect(findings('C5_4 D5_2 E5_2 F5_8', 'E4 D4')).toEqual([]);
+    expect(findings('C5_4 D5_2 C5_2 B4_8', 'E4 D4')).toEqual([]);
+  });
+});
+
+describe('tonal species 5: the dotted minim (rule-check.md, S5-2)', () => {
+  it('is a pattern of the species, not of the canon or the modal setting', () => {
+    expect(floridPatternsFor(0, 4, 'tonal', true)).toEqual(expect.arrayContaining(['6,2', '6,1,1']));
+    expect(floridPatternsFor(0, 4, 'tonal')).not.toContain('6,2');
+    expect(floridPatternsFor(0, 4, 'modal', true)).not.toContain('6,2');
+  });
+
+  it('passes the rhythm and is a suggestion in two voices', () => {
+    const cp = 'R_4 G4_4 A4_6 B4_2 C5_6 B4_1 A4_1 B4_8';
+    expect(run(tonalSpecies5Rhythm, cp, 'C4 D4 E4 G4')).toEqual([]);
+    expect(run(dottedMinim, cp, 'C4 D4 E4 G4')).toEqual(['dottedMinim:suggestion', 'dottedMinim:suggestion']);
+  });
+
+  it('may not start on the second crotchet', () => {
+    expect(run(tonalSpecies5Rhythm, 'R_4 G4_4 A4_2 B4_6 C5_8', 'C4 D4 E4')).toEqual(['species5Rhythm:error:pattern']);
   });
 });

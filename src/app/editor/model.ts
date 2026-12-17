@@ -356,8 +356,8 @@ function minims(cell: Cell | undefined): boolean {
 
 /**
  * A tie (syncopation) joins the second minim of a bar to the first minim of the
- * next bar, and never goes into the last bar: fourth and fifth species only (and, with more
- * than two voices, second species into the penultimate bar).
+ * next bar, and never goes into the last bar: fourth and fifth species only (and second species into the penultimate bar:
+ * with more than two voices in the modal setting, with the counterpoint above in two-voice tonal).
  * In species 5 the next bar may still be empty: the tie then makes the minim.
  */
 export function canTie(state: EditorState, ref: CellRef): boolean {
@@ -369,9 +369,12 @@ export function canTie(state: EditorState, ref: CellRef): boolean {
   const track = trackOf(state, ref);
   const cells = track[ref.bar] ?? [];
   const isLastOfBar = ref.cell === cells.length - 1;
-  // species 2 with more voices: only the tie into the penultimate bar (Fux p. 96), the cadence's syncopation
-  // (the tonal setting has no such tie: its second species is two minims a bar, as in two voices)
-  if (species === 2) return state.voices > 2 && state.style !== 'tonal' && isLastOfBar && minims(cell) && ref.bar === track.length - 3 && minims(track[ref.bar + 1]?.[0]);
+  // species 2: only the tie into the penultimate bar, the cadence's syncopation: with more voices in the modal setting (Fux p. 96),
+  // with two voices in the tonal one when the counterpoint is above the cantus firmus (Dubois, rule-check.md S2-5)
+  if (species === 2) {
+    const allowed = state.style === 'tonal' ? state.voices === 2 && !state.mixed && state.cantusVoice === 1 : state.voices > 2;
+    return allowed && isLastOfBar && minims(cell) && ref.bar === track.length - 3 && minims(track[ref.bar + 1]?.[0]);
+  }
   if (species !== 4 && species !== 5) return false;
   if (species === 5 && state.style === 'tonal') return canTieTonal(state, ref, cell, isLastOfBar, track);
   if (!(isLastOfBar && minims(cell) && ref.bar < track.length - 2)) return false;
@@ -463,7 +466,7 @@ export function valuePolicy(state: EditorState, ref: CellRef): ValuePolicy | und
   const bars = barCount(state);
   if (speciesAt(state, ref) === 5) {
     return {
-      patterns: floridPatternsFor(ref.bar, bars, state.style).map((pattern) => pattern.split(',').map(Number)),
+      patterns: floridPatternsFor(ref.bar, bars, state.style, true).map((pattern) => pattern.split(',').map(Number)),
       slotUnits: 8,
       restAllowed: (start, units) => floridRestAllowed(ref.bar, start, units),
       tieAllowed: (fromBar, fromStart, fromUnits, toUnits) => floridTieAllowed(fromBar, fromStart, fromUnits, toUnits, bars, state.style),

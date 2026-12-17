@@ -4,8 +4,8 @@
  * leader's mistake would be counted twice).
  */
 import { monotonousRhythmFor, limpingCrotchetsFor } from '../species5';
-import { augmentedOutline, compoundOutline, duboisRepeatedNote, lineRange } from '../tonal/dubois';
-import { eighthMotionFor, valueRunFor } from '../tonal/species5';
+import { augmentedOutline, compoundOutline, duboisRepeatedNote, lineRange, thirdAcrossBar } from '../tonal/dubois';
+import { eighthMotionFor, manyQuaversFor, valueRunFor } from '../tonal/species5';
 import { tonalMultipleClimax3 } from '../tonal/species3';
 import {
   tonalConsecutiveLeaps,
@@ -25,7 +25,7 @@ import { canonContext, type CanonContext, type FollowerContext } from './structu
 const canonForbiddenLeap: Rule = (exercise) =>
   tonalForbiddenLeap(exercise).map((v) => (v.params.number === 6 && v.params.quality === 'major' ? { ...v, severity: 'suggestion' as const } : v));
 
-const COMMON: readonly Rule[] = [canonForbiddenLeap, tonalNonDiatonicLine, tonalLeapNotRecovered, tonalConsecutiveLeaps, tonalLeapsInRow, duboisRepeatedNote, compoundOutline];
+const COMMON: readonly Rule[] = [canonForbiddenLeap, tonalNonDiatonicLine, tonalLeapNotRecovered, tonalConsecutiveLeaps, tonalLeapsInRow, duboisRepeatedNote, compoundOutline, thirdAcrossBar];
 /** Judged on the whole line only. */
 const LINE: readonly Rule[] = [augmentedOutline, lineRange];
 
@@ -45,7 +45,8 @@ function lineRules(exercise: Exercise, context: CanonContext): readonly Rule[] {
     ...LINE,
     tonalMultipleClimax3,
     eighthMotionFor(written),
-    limpingCrotchetsFor(written),
+    manyQuaversFor(written),
+    limpingCrotchetsFor(written, true),
     valueRunFor(() => [context.leaderIndex]),
     monotonousRhythmFor(() => [context.leaderIndex]),
   ];

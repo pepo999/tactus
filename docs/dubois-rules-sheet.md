@@ -30,7 +30,7 @@ text is the book page + 4 (in part one).
 | Contrary and oblique motion | preferred | score share |
 | Repeated minims or crotchets | forbidden; only semibreves repeat | E |
 | Note of a passing or neighbour minim a minor second from a real note | avoid | S |
-| The same figure again at once | avoid | S |
+| The same figure again at once (same notes): crotchets, two notes twice in ONE bar (across bars allowed); minims, a third return; three or four notes repeated | avoid | S |
 | Crotchets: a third over the barline that goes on in the same direction | avoid | S |
 | Penultimate bar | dominant harmony when the given melody is not in the bass | E |
 
@@ -53,9 +53,12 @@ text is the book page + 4 (in part one).
   allowed (octaves weaker: R). Interrupting the syncopation: rarely (R once, S more). No repeated syncopated note. Unison: never on
   a strong beat.
 - **Florid (p. 19).** The rules of each value. Quavers in conjunct pairs in the second half of a beat, at most two in a bar (four
-  only as 2 + 2: S; our editor allows one pair). Two crotchets and then a minim that is not tied: with great reserve (S). Opening with
-  one of four rest formulas (S without a rest). A suspension is prepared by a minim (E) and resolves on the second half of the bar (E),
-  possibly decorated. The same values or figures not for more than two bars (S).
+  only as 2 + 2: S, `manyQuavers`). Two struck crotchets and then a minim that is not tied: with great reserve (S). Opening with
+  one of four rest formulas (S without a rest). A suspension is prepared by a minim (E) and resolves by step down on the second half
+  of the bar (E); a suspension shortened to a crotchet may be followed by a free variant (a crotchet or two quavers, by step or leap,
+  consonant or not) whose fifths and octaves do not count; touching the resolution on the second crotchet and leaving it: E; touching
+  it and striking it again: R ("little used"). Exception (R): a syncopated minor seventh above the bass resolving on the next bar,
+  decorated above. The same values or figures not for more than two bars (S). Details and doubts: `docs/rule-check.md`.
 
 ## Three and four voices (p. 22-46)
 - Chords consonant from the bass; first chord unison, third, fifth or octave over the bass; the last one the same; the penultimate

@@ -111,7 +111,7 @@ export const tonalNonDiatonic: Rule = (exercise) => {
       return false;
     })
       ? []
-      : [violation('tonalNonDiatonic', 'error', [placed.ref])];
+      : [violation('tonalNonDiatonic', 'error', [placed.ref], { cantus: 1 })];
   });
 };
 

@@ -21,7 +21,7 @@ import { harmonicPoints, isImperfectConsonance, isConsonance, isStep, perfectKin
 import { intervalParams, pairs, runs, violation } from '../helpers';
 import { species1Rhythm } from '../species1';
 import type { NoteRef, Rule, RuleId, Violation } from '../types';
-import { duboisCrossingOf, duboisLinePrefix, duboisLineRules, duboisRepeatedNote, tritoneRelationOf } from './dubois';
+import { duboisCrossingOf, duboisLinePrefix, duboisLineRules, duboisRepeatedNote, tritoneRelationOf, chordSuccession } from './dubois';
 import {
   MIDDLE_PERFECT_MIN,
   MIDDLE_PERFECT_SHARE,
@@ -245,6 +245,36 @@ export const tonalMultiPerfects: Rule = (exercise) => {
   });
 };
 
+/**
+ * Dubois rule 6: voices that cross must not give the impression of two fifths or octaves. The highest and the lowest sounding
+ * notes of two neighbouring chords make the same perfect interval, in similar motion, but by another pair of voices than before
+ * (so no pair of voices has the parallels itself). A suggestion: Dubois says to avoid it, and tolerates it only with more than
+ * four parts.
+ */
+export const tonalCrossedPerfects: Rule = (exercise) => {
+  const length = Math.max(...exercise.voices.map((voice) => voice.events.length));
+  const outer = (index: number): [Sounding, Sounding] | undefined => {
+    const sounding = chordAt(exercise, index).flatMap((entry) => (entry ? [entry] : []));
+    if (sounding.length < 2) return undefined;
+    const sorted = [...sounding].sort((a, b) => midi(b.pitch) - midi(a.pitch));
+    return [sorted[0] as Sounding, sorted.at(-1) as Sounding];
+  };
+  const found: Violation[] = [];
+  for (let index = 1; index < length; index++) {
+    const before = outer(index - 1);
+    const after = outer(index);
+    if (!before || !after) continue;
+    const [top1, bottom1] = before;
+    const [top2, bottom2] = after;
+    if (top1.ref.voiceIndex === top2.ref.voiceIndex && bottom1.ref.voiceIndex === bottom2.ref.voiceIndex) continue;
+    const kind = perfectKind(intervalBetween(top2.pitch, bottom2.pitch));
+    if (kind === undefined || perfectKind(intervalBetween(top1.pitch, bottom1.pitch)) !== kind) continue;
+    if (motionBetween(top1.pitch, top2.pitch, bottom1.pitch, bottom2.pitch) !== 'similarMotion') continue;
+    found.push(violation('crossedPerfects', 'suggestion', [top1.ref, bottom1.ref, top2.ref, bottom2.ref], { kind: kind === 'fifth' ? 5 : 8 }));
+  }
+  return found;
+};
+
 /** A unison in the middle is an error; with four voices tenor and bass may meet, with reserve. */
 export const tonalMultiUnison: Rule = (exercise) =>
   voicePairs(exercise).flatMap(([upper, lower]) =>
@@ -406,6 +436,7 @@ const ALL_RULES: readonly Rule[] = [
   tonalMultiClosing,
   tonalMultiCadence,
   tonalMultiPerfects,
+  tonalCrossedPerfects,
   tonalMultiTritone,
   tonalMultiUnison,
   tonalMultiCrossing,
@@ -426,6 +457,7 @@ const ALL_RULES: readonly Rule[] = [
   tonalMultiConsecutiveImperfect,
   tonalMultiPerfectInMiddle,
   tonalMultiCrossRelation,
+  chordSuccession,
   ...duboisLineRules,
 ];
 
@@ -441,6 +473,7 @@ const PREFIX_RULES: readonly Rule[] = [
   tonalMultiDissonance,
   tonalMultiOpening,
   tonalMultiPerfects,
+  tonalCrossedPerfects,
   tonalMultiTritone,
   tonalMultiUnison,
   tonalMultiCrossing,
@@ -459,6 +492,7 @@ const PREFIX_RULES: readonly Rule[] = [
   tonalParallelImperfects,
   tonalMultiConsecutiveImperfect,
   tonalMultiCrossRelation,
+  chordSuccession,
   ...duboisLinePrefix,
 ];
 

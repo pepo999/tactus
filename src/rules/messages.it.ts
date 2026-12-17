@@ -83,8 +83,8 @@ const MESSAGES: Record<RuleId, (violation: Violation) => string> = {
       ? 'Quinte su tempi deboli consecutivi, ma per moto contrario: tollerate. Nessuna penalità.'
       : 'Quinte parallele: due quinte consecutive per moto retto.',
   parallelOctaves: () => 'Ottave parallele: due ottave (o unisoni) consecutive per moto retto.',
-  hiddenFifths: () => 'Quinta nascosta: alla quinta non si arriva per moto retto, ma per moto contrario o obliquo.',
-  hiddenOctaves: () => "Ottava nascosta: all'ottava non si arriva per moto retto, ma per moto contrario o obliquo.",
+  hiddenFifths: (v) => v.params.inner === 1 ? 'Quinta nascosta con una voce interna: arrivando alla quinta per moto retto, una delle due voci dovrebbe muoversi per grado.' : 'Quinta nascosta: alla quinta non si arriva per moto retto, ma per moto contrario o obliquo.',
+  hiddenOctaves: (v) => v.params.inner === 1 ? "Ottava nascosta con una voce interna: arrivando all'ottava per moto retto, una delle due voci dovrebbe muoversi per grado." : "Ottava nascosta: all'ottava non si arriva per moto retto, ma per moto contrario o obliquo.",
   leapIntoOctave: () =>
     "All'ottava non si arriva per salto da una consonanza più ampia in moto contrario: le voci vi \"cadono\" dentro.",
   unisonByLeap: (v) =>
@@ -95,7 +95,7 @@ const MESSAGES: Record<RuleId, (violation: Violation) => string> = {
   forbiddenLeap: (v) =>
     v.params.tonal === 1
       ? v.severity === 'error'
-        ? `Salto di ${intervalOf(v)} non ammesso. Si usano seconde, terze, quarte e quinte giuste, sesta minore e ottava.`
+        ? `Salto di ${intervalOf(v)} non ammesso. Si usano solo seconde e terze maggiori e minori, quarta e quinta giuste, sesta minore e ottava; mai intervalli aumentati o diminuiti.`
         : 'Sesta maggiore: nell’imitazione è tollerata, ma è meglio evitarla.'
       : `Salto di ${intervalOf(v)}${v.params.direction === 'descending' ? ' discendente' : ''} non ammesso. Sono vietati i salti aumentati e diminuiti, le settime, i salti oltre l'ottava, la sesta maggiore e la sesta minore discendente.`,
   species2Rhythm: () =>
@@ -125,7 +125,12 @@ const MESSAGES: Record<RuleId, (violation: Violation) => string> = {
       ? 'Dopo una croma si procede per grado: non si salta da una croma.'
       : 'Le due crome di una coppia si raggiungono per grado.',
   eighthLeapIn: () => 'Un salto verso la prima croma della coppia è ammesso solo molto di rado: meglio arrivarci per grado.',
-  lateResolution: () => 'Il ritardo si risolve sul secondo tempo della battuta (decorando se serve), non sulla seconda semiminima.',
+  lateResolution: (v) =>
+    v.params.repeated
+      ? 'Risoluzione poco usata: la nota di risoluzione toccata sulla seconda semiminima e ribattuta sul secondo tempo.'
+      : 'Il ritardo si risolve sul secondo tempo della battuta (decorando se serve): toccare la risoluzione sulla seconda semiminima e poi lasciarla ne diminuisce il valore.',
+  manyQuavers: (v) => `${v.params.count} crome nella battuta: per quanto possibile non più di due; quattro solo divise due e due.`,
+  delayedSuspension: () => 'Eccezione ammessa: la settima minore sincopata sopra il basso si risolve solo sulla battuta seguente, fiorita al di sopra.',
   valueRun: (v) => `Più di due battute con lo stesso valore prevalente (${v.params.count} battute): nella quinta specie deve prevalere un miscuglio di valori; il valore prevalente cambi a metà battuta, non sulla stanghetta.`,
   monotonousRhythm: (v) =>
     v.params.allowed === 2
@@ -155,7 +160,7 @@ const MESSAGES: Record<RuleId, (violation: Violation) => string> = {
     v.params.tonal === 1 && v.params.species === 3
       ? `Dissonanza (${intervalOf(v)}) sul ${v.params.beat}° quarto: è ammessa solo tra due consonanze, come nota di passaggio o di volta, raggiunta e lasciata per grado.`
       : v.params.tonal === 1 && v.params.species === 5 && (v.params.reason === 'leap' || v.params.reason === 'adjacent')
-      ? `Dissonanza (${intervalOf(v)}): semiminime e crome dissonanti sono note di passaggio o di volta tra due consonanze, raggiunte e lasciate per grado; la minima sul tempo debole solo di passaggio.`
+      ? `Dissonanza (${intervalOf(v)}): semiminime e crome dissonanti sono note di passaggio o di volta tra due consonanze, raggiunte e lasciate per grado; lo stesso vale per la minima sul tempo debole.`
       : v.params.species === 5
       ? v.params.reason === 'ligature'
         ? `Dissonanza (${intervalOf(v)}) su una nota legata alla battuta seguente: la nota che prepara una legatura è sempre consonante.`
@@ -176,6 +181,8 @@ const MESSAGES: Record<RuleId, (violation: Violation) => string> = {
       ? v.params.tonal === 1
         ? `Dissonanza (${intervalOf(v)}) sul tempo debole raggiunta e lasciata per grado in direzioni opposte (nota di volta): in seconda specie è ammessa solo la nota di passaggio, la nota di volta arriva con la terza specie.`
         : `Dissonanza (${intervalOf(v)}) sul tempo debole raggiunta e lasciata per grado in direzioni opposte (nota di volta): Fux ammette solo la nota di passaggio.`
+      : v.params.tonal === 1
+      ? `Dissonanza (${intervalOf(v)}) sul tempo debole: è ammessa solo come nota di passaggio o di volta, raggiunta e lasciata per grado. Se si arriva o si parte per salto, la nota deve essere consonante.`
       : `Dissonanza (${intervalOf(v)}) sul tempo debole: è ammessa solo come nota di passaggio, raggiunta e lasciata per grado nella stessa direzione. Se si arriva per salto, la nota deve essere consonante.`,
   penultimateBar: (v) =>
     v.params.diminishedFifth === 1
@@ -196,10 +203,15 @@ const MESSAGES: Record<RuleId, (violation: Violation) => string> = {
     'Nota estranea al modo o alla tonalità: nel canto fermo è ammessa solo la sensibile alzata prima della nota finale.',
   tonalOpening: () => 'Si inizia con una consonanza perfetta: unisono, quinta o ottava.',
   tonalCadence: () => 'Cadenza: la penultima battuta ha l’armonia di dominante: sensibile e secondo grado, una per voce, verso la tonica (o la quinta sul secondo grado, con il contrappunto sopra).',
+  crossedPerfects: (v) =>
+    `Le voci si incrociano e le note estreme danno l'impressione di due ${v.params.kind === 5 ? 'quinte' : 'ottave'} di seguito: la voce più acuta e la più grave che si sentono fanno ${v.params.kind === 5 ? 'quinta' : 'ottava'} due volte per moto retto, anche se non sono le stesse voci.`,
   antiparallelPerfects: () => "Quinte, ottave o unisoni 'antiparalleli': lo stesso intervallo perfetto per moto contrario in un'altra misura (per esempio quinta e poi dodicesima) vale come parallelo.",
   unisonOctaveExchange: () => "Da unisono a ottava (o viceversa) di seguito: è come una ripetizione dello stesso intervallo, da evitare.",
   voiceOverlap: () => "Una voce si muove oltre la nota che l'altra voce ha appena lasciato (sovrapposizione): le voci devono restare distinte.",
-  minorAlterations: () => "In minore la sesta e la settima alzate vanno verso l'alto (la settima alla tonica, la sesta alla settima alzata); la settima naturale non sale alla tonica.",
+  minorAlterations: (v) =>
+    v.params.degree === 6
+      ? 'In minore è meglio che la sesta alzata salga alla settima alzata.'
+      : 'In minore è meglio alzare la settima che sale alla tonica.',
   simultaneousLeaps: () => "Le due voci saltano insieme: meglio che almeno una proceda per grado, soprattutto se il moto è retto.",
   perfectInMiddle: () => "Troppi intervalli perfetti nel mezzo dell'esercizio: terze e seste dovrebbero prevalere.",
   sixthLeaps: () => "Troppi salti di sesta o più: sono salti di registro, da usare con parsimonia.",
@@ -241,7 +253,6 @@ const MESSAGES: Record<RuleId, (violation: Violation) => string> = {
   downbeatPerfects: () => "Quinte o ottave consecutive sul primo tempo per moto retto: da evitare, a meno che la seconda sia raggiunta per moto contrario o per grado congiunto nella stessa direzione.",
   ottavaBattuta: () => "Ottava sul tempo forte raggiunta per moto contrario con un salto della voce superiore dal tempo debole (ottava battuta): da evitare.",
   quintaBattuta: () => "Quinta sul tempo forte raggiunta per moto contrario con un salto della voce superiore (quinta battuta): meno grave dell'ottava battuta. Nessuna penalità.",
-  sameDownbeatInterval: () => "Lo stesso intervallo sul primo tempo per più di tre battute di seguito: meglio variare.",
   neighborOnThirdBeat: () => "Nota di volta sul terzo quarto: è ammessa, ma con parsimonia; di solito sta sul secondo o sul quarto quarto.",
   skippedPassingTone: () => "Nota di passaggio saltata: si arriva alla dissonanza con un salto di terza e si prosegue per grado nella stessa direzione. È una variante ammessa. Nessuna penalità.",
   perfectDownbeatRun: () => "Lo stesso intervallo perfetto (quinta o ottava) sul primo tempo per più di due battute di seguito: meglio variare.",
@@ -258,11 +269,13 @@ const MESSAGES: Record<RuleId, (violation: Violation) => string> = {
       : 'La stessa forma di legatura per più di tre battute di seguito: meglio variare.',
   consonantSyncopations: () => 'Troppe sincopi consonanti: sono ammesse, ma non devono prevalere sulle legature dissonanti, che sono il centro della quarta specie.',
   interruptedSyncopation: () => 'La sincope è interrotta in questa battuta, che segue le regole della seconda specie: una volta è tollerato. Nessuna penalità.',
-  missedSuspension: () => 'Qui la legatura dissonante era possibile (la nota tenuta sarebbe stata un ritardo risolto per grado discendente): meglio non interrompere la sincope.',
   unsyncopatedShare: (v) => `La sincope è interrotta in ${v.params.count} battute su ${v.params.total}: va interrotta solo di rado.`,
   perfectsByLeap: () => 'Intervalli perfetti raggiunti per salto in più di due battute consecutive: meglio evitarlo.',
   cantusPenultimateLeap: () => "La penultima nota del canto fermo non si raggiunge con un salto maggiore di una terza: la chiusura resterebbe staccata dal resto.",
-  tonalNonDiatonic: () => "Nota estranea alla tonalità: in minore la sensibile alzata è ammessa solo prima della nota finale e la sesta alzata solo nel passaggio 6-7-1 (è ammessa anche la nota di volta inferiore cromatica, breve).",
+  tonalNonDiatonic: (v) =>
+    v.params.cantus === 1
+      ? "Nota estranea alla tonalità: in minore la sensibile alzata è ammessa solo prima della nota finale e la sesta alzata solo nel passaggio 6-7-1."
+      : "Nota estranea alla tonalità: il contrappunto rigoroso non usa note cromatiche. In minore si usano anche la sesta e la settima alzate; in semiminime è ammessa una nota di volta inferiore cromatica (Re Do♯ Re).",
   cantusRangeTenth: () => "L'estensione del canto fermo supera la decima.",
   climaxOnLeadingTone: () => "Il punto culminante non può essere la sensibile: l'orecchio si aspetta la tonica.",
   leapsInRow: () => "Più di due salti di seguito, anche cambiando direzione: la linea perde continuità.",
@@ -292,7 +305,7 @@ const MESSAGES: Record<RuleId, (violation: Violation) => string> = {
   consecutiveLeaps: () => 'Due salti consecutivi nella stessa direzione: meglio alternare salti e gradi congiunti.',
   outlinedTritone: () => 'La linea melodica delinea un tritono (mi contra fa): meglio evitarlo.',
   multipleClimax: () => 'La nota più acuta è raggiunta più volte: la linea è più bella con un solo culmine.',
-  voiceSpacing: (v) => `Le voci sono a distanza maggiore della ${v.params.limit === 12 ? 'dodicesima' : 'decima'}.`,
+  voiceSpacing: (v) => `Le voci sono a distanza maggiore della ${v.params.limit === 17 ? 'diciassettesima' : v.params.limit === 12 ? 'dodicesima' : 'decima'}.`,
   voiceCrossing: (v) =>
     v.params.tonal === 1
       ? v.severity === 'error'
@@ -373,17 +386,31 @@ const MESSAGES: Record<RuleId, (violation: Violation) => string> = {
   canonLeaderStart: () => 'La proposta deve cominciare sul primo, sul terzo o sul quinto grado della scala.',
   canonAlteration: (v) => `La risposta è alterata qui (${v.params.from} al posto di ${v.params.to}): è una tua scelta, nessuna penalità.`,
   openingRest: () => 'Il contrappunto comincia con una pausa (di minima o di semiminima, secondo la specie).',
-  separatedFifths: () => 'Quinte troppo vicine: tra due quinte ci devono essere almeno due minime (quattro semiminime), salvo che la seconda sia una nota di passaggio o arrivi per moto contrario su un tempo debole.',
+  separatedFifths: (v) => v.params?.suspension ? 'Quinte nascoste dal ritardo: togliendo la sincope, la quinta sul primo tempo battuto e la risoluzione del ritardo nella battuta seguente sono due quinte di seguito.' : v.params?.diminished ? 'Una quinta diminuita seguita da una quinta giusta è salvata dalle note in mezzo, ma la quinta giusta non deve cadere sul primo tempo della battuta.' : 'Quinte troppo vicine: tra due quinte ci devono essere almeno due minime (quattro semiminime), salvo che la seconda sia una nota di passaggio o arrivi per moto contrario su un tempo debole.',
   separatedOctaves: (v) =>
-    v.severity === 'remark'
+    v.params?.suspension
+      ? 'Ottave nascoste dal ritardo: togliendo la sincope, l’ottava sul primo tempo battuto e la risoluzione del ritardo nella battuta seguente sono due ottave di seguito.'
+      : v.severity === 'remark'
       ? 'Ottave su tempi forti consecutivi: ammesse, ma deboli. Nessuna penalità.'
       : 'Ottave troppo vicine: tra due ottave ci devono essere almeno due minime (quattro semiminime).',
-  tritoneRelation: () => 'Falsa relazione di tritono tra le voci estreme, con la sensibile che non risolve o segue il quarto grado del basso: suona aspra.',
+  tritoneRelation: (v) =>
+    v.params.reason === 'fourthToThird'
+      ? 'Falsa relazione di tritono: mentre il basso scende dal 4° al 3° grado, la voce superiore va sulla sensibile.'
+      : 'Falsa relazione di tritono: da V a IV (il basso scende dal 5° al 4° grado) la sensibile della voce superiore deve salire alla tonica.',
+  sequence: () => 'La stessa formula torna tre volte di seguito, spostata sempre dello stesso intervallo: una progressione, da evitare.',
+  figureReturns: () => 'La stessa figura (stessi movimenti e stesso ritmo) torna tre volte in cinque battute: variare la linea.',
+  impliedSixFour: () => 'Sesta senza terza sul 2° o sul 5° grado, dopo una nota che ne sarebbe la quarta: si sente come un accordo di quarta e sesta.',
+  chordSuccession: (v) =>
+    v.params.reason === 'fourFiveFour' ? 'La successione IV - V - IV non è ammessa.' : 'Dopo l’accordo di V, quello di IV è da evitare.',
+  dottedMinim: () =>
+    'Minima puntata dentro la battuta: in un contrappunto a due parti (o sopra voci in semibrevi) Dubois la evita; va bene quando un’altra voce si muove.',
+  penultimateTie: () =>
+    'Legatura nella penultima battuta: un’eccezione che Dubois concede col canto fermo al basso. Il ritardo deve essere preparato da una consonanza e risolvere scendendo di grado.',
   compoundOutline: (v) => `Due salti nella stessa direzione disegnano una ${v.params.number === 7 ? 'settima' : 'nona'}: da evitare, soprattutto in valori brevi.`,
   augmentedOutline: (v) => `La linea disegna una ${v.params.number === 4 ? 'quarta' : 'quinta'} aumentata in una sola direzione: meglio evitarla, o proseguire oltre per grado.`,
   lineRange: () => 'La linea supera l’undicesima di estensione.',
   repeatedFigure: () => 'La stessa piccola figura ripetuta subito: meglio variare.',
-  minorSecondClash: () => 'Una nota di passaggio di minima a distanza di seconda minore dall’altra voce: urto aspro, meglio evitarlo.',
+  minorSecondClash: () => 'Una minima di passaggio o di volta a distanza di seconda minore da una nota di un’altra voce: urto aspro, meglio evitarlo (alla distanza di nona va bene).',
   chordsInBar: (v) =>
     v.params.reason === 'first'
       ? 'Due accordi nella prima battuta: all’inizio la battuta deve farne sentire uno solo.'

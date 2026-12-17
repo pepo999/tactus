@@ -4,7 +4,9 @@ import { checkExercise } from '../check';
 import { minims, semibreves } from '../fixtures/fux';
 import type { Rule } from '../types';
 import {
+  consonantSyncopations,
   interruptedSyncopation,
+  perfectsBehindSuspension,
   perfectsOnWeakHalves,
   tonalSpecies4Rhythm,
   tonalSyncopation,
@@ -73,11 +75,11 @@ describe('tonal species 4: interrupted syncopation', () => {
     expect(run(interruptedSyncopation, 'G4 E5 G4 F4 C5:1', 'C4 D4 C4')).toEqual(['interruptedSyncopation:remark']);
   });
 
-  it('a suspension that was possible is a suggestion', () => {
-    expect(run(interruptedSyncopation, 'G4 C5 B4 C5 C5:1', 'C4 D4 C4')).toEqual(['missedSuspension:suggestion']);
+  it('a suspension that was possible is not judged: Dubois\' examples interrupt where one was', () => {
+    expect(run(interruptedSyncopation, 'G4 C5 B4 C5 C5:1', 'C4 D4 C4')).toEqual(['interruptedSyncopation:remark']);
   });
 
-  it('interrupting more than once is a suggestion', () => {
+  it('interrupting often is a suggestion', () => {
     const found = run(interruptedSyncopation, 'E5 G5 E5 G5 E5 G5 E5 G5 E5 G5 E5 G5 C5:1', 'C4 E4 G4 E4 C4 E4 C4');
     expect(found).toContain('unsyncopatedShare:suggestion');
     expect(found.filter((f) => f.startsWith('interruptedSyncopation')).length).toBe(5);
@@ -96,5 +98,32 @@ describe('tonal species 4: structure', () => {
 
   it('is in the tonal rule book', () => {
     expect(() => checkExercise(ex('G4 C5~ C5 B4 C5:1', 'C4 D4 C4'), 'tonal')).not.toThrow();
+  });
+});
+
+describe('tonal species 4: Dubois rules 5 and 10', () => {
+  it('weak-half fifths with a sixth syncope between: an error above, Dubois\' licence below (5-6)', () => {
+    expect(run(perfectsOnWeakHalves, 'R D5~ D5 C5 C5:1', 'G4 F4 C4')).toContain('parallelFifths:error');
+    expect(run(perfectsOnWeakHalves, 'R F3~ F3 G3~ G3 A3~ A3 F3 C3:1', 'C4 D4 E4 F4 C4', true)).toEqual([]);
+  });
+
+  it('octaves hidden by a suspension after an interrupted syncopation (rule 10)', () => {
+    // bad: C5 struck over C4, then E5 suspended over D4 resolves to D5: C-C, D-D once the syncope is removed
+    expect(run(perfectsBehindSuspension, 'R B4 C5 E5~ E5 D5~ D5 C5 C5:1', 'E4 C4 D4 E4 C4')).toContain('separatedOctaves:error');
+    // good: the same with the syncopes unbroken
+    expect(run(perfectsBehindSuspension, 'R C5~ C5 E5~ E5 D5~ D5 C5 C5:1', 'E4 C4 D4 E4 C4')).toEqual([]);
+  });
+
+  it('weak-half octaves with a struck downbeat between are separated by a chord (Dubois\' example D, bars 1-2)', () => {
+    // C3 under C4, then Ab2 struck under F4 and F2 under F4: not consecutive octaves
+    expect(run(perfectsOnWeakHalves, 'R C3 Ab2 F2~ F2 G2~ G2 C3 C3:1', 'C4 F4 D4 Eb4 C4', true)).toEqual([]);
+    // the same octaves with the syncope kept (C3 tied over F4) are consecutive once it is removed
+    expect(run(perfectsOnWeakHalves, 'R C3~ C3 F2~ F2 G2~ G2 C3 C3:1', 'C4 F4 D4 Eb4 C4', true)).toContain('parallelOctaves:error');
+  });
+});
+
+describe('tonal species 4: consonant syncopes', () => {
+  it('a suggestion when most ties are consonant', () => {
+    expect(run(consonantSyncopations, 'R E5~ E5 E5~ E5 E5~ E5 B4 C5:1', 'C4 C4 C4 C4 C4')).toEqual(['consonantSyncopations:suggestion']);
   });
 });

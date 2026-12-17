@@ -15,7 +15,7 @@ export const SCORING = {
   suggestionPenalty: 4,
   /** Below this share of imperfect consonances, up to `ratioPenalty` points are lost, in proportion. */
   imperfectTarget: 0.5,
-  /** Below this share of contrary motion, up to `ratioPenalty` points are lost, in proportion. */
+  /** Below this share of contrary or oblique motion, up to `ratioPenalty` points are lost, in proportion. */
   contraryTarget: 0.4,
   ratioPenalty: 15,
   passMark: 60,
@@ -28,7 +28,7 @@ export interface ScoreBreakdown {
   readonly remarks: number;
   /** Share of harmonic intervals that are imperfect consonances (0-1). */
   readonly imperfectShare: number;
-  /** Share of moves (at least one voice moving) in contrary motion (0-1). */
+  /** Share of moves (at least one voice moving) that are not in similar motion: contrary or oblique (0-1). Armonia counts contrary only. */
   readonly contraryShare: number;
   readonly errorPenalty: number;
   readonly suggestionPenalty: number;
@@ -44,12 +44,12 @@ export interface Score {
 }
 
 /** Scores an exercise (the shares of imperfect consonances and contrary motion are those of the outer voices) from the violations `checkExercise` found in it. */
-export function scoreExercise(exercise: Exercise, violations: readonly Violation[]): Score {
+export function scoreExercise(exercise: Exercise, violations: readonly Violation[], { obliqueCounts = true } = {}): Score {
   const errors = violations.filter((v) => v.severity === 'error').length;
   const suggestions = violations.filter((v) => v.severity === 'suggestion').length;
   const remarks = violations.length - errors - suggestions; // remarks never change the score
   const imperfectShare = imperfectConsonanceShare(exercise);
-  const contraryShare = contraryMotionShare(exercise);
+  const contraryShare = contraryMotionShare(exercise, obliqueCounts);
 
   const breakdown: ScoreBreakdown = {
     errors,
@@ -104,7 +104,8 @@ function imperfectConsonanceShare(exercise: Exercise): number {
   return points.filter((point) => isImperfectConsonance(point.interval)).length / points.length;
 }
 
-function contraryMotionShare(exercise: Exercise): number {
+/** Dubois (general rule 17) and Fux recommend contrary and oblique motion alike (rule-check.md, G10). */
+function contraryMotionShare(exercise: Exercise, obliqueCounts: boolean): number {
   const points = harmonicPoints(exercise, 0, exercise.voices.length - 1);
   const motions = points.slice(1).map((current, index) => {
     const previous = points[index];
@@ -119,5 +120,5 @@ function contraryMotionShare(exercise: Exercise): number {
   });
   const moves = motions.filter((motion) => motion !== 'noMotion');
   if (moves.length === 0) return 0;
-  return moves.filter((motion) => motion === 'contraryMotion').length / moves.length;
+  return moves.filter((motion) => motion === 'contraryMotion' || (obliqueCounts && motion === 'obliqueMotion')).length / moves.length;
 }

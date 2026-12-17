@@ -8,18 +8,18 @@ import { cantusFirmusOf, directionBetween, intervalBetween, motionBetween, simpl
 import { counterpointIndices, isConsonance, perfectKind, type HarmonicPoint } from '../analysis';
 import { intervalParams, pairs, violation } from '../helpers';
 import { counterpointSide, isDownbeat, points, refs } from '../species2';
-import { closingInterval, voiceSpacing } from '../species1';
-import { species4Rhythm, weakHalfDissonance } from '../species4';
+import { closingInterval } from '../species1';
+import { species4Rhythm, weakHalfDissonanceWith } from '../species4';
 import type { NoteRef, Rule, Violation } from '../types';
 import {
   duboisCrossing,
   duboisLinePrefix,
   duboisLineRules,
   duboisRepeatedNote,
+  minorSecondClash,
   noFinalSuspension,
   openingRest,
-  tritoneRelation,
-} from './dubois';
+  tritoneRelation, duboisVoiceSpacing, impliedSixFour } from './dubois';
 import {
   antiparallelPerfects,
   crossRelation,
@@ -86,13 +86,16 @@ export const tonalSyncopation: Rule = (exercise) => {
 
 /** The weak half is consonant when it prepares or resolves a syncope; in a bar without a tie it is free as in species 2 (a passing note). */
 export const tonalWeakHalfDissonance: Rule = (exercise) =>
-  weakHalfDissonance(exercise).map((v) => ({ ...v, params: { ...v.params, tonal: 1 } }));
+  weakHalfDissonanceWith({ neighbours: true })(exercise).map((v) => ({ ...v, params: { ...v.params, tonal: 1 } }));
 
 // ---------------------------------------------------------------- perfect intervals
 
 /**
  * Fifths and octaves on consecutive weak halves: forbidden (with the tie removed they are next to each other); fifths by
- * contrary motion are tolerated (a remark). On consecutive strong halves they are allowed, octaves being weaker (a remark).
+ * contrary motion are tolerated (a remark). Dubois' licence: syncopes in the lower voice that make a sixth on the downbeat
+ * (5-6, 5-6) give "the sense of two chords" and the fifths vanish, so no finding. When the downbeat between them is struck (the
+ * syncopation is interrupted) it is a chord of its own and the two are not consecutive (rule 10: "not separated by a foreign
+ * chord"; Dubois' example D, bars 1-2). On consecutive strong halves they are allowed, octaves being weaker (a remark).
  */
 export const perfectsOnWeakHalves: Rule = (exercise) => {
   const all = points(exercise);
@@ -101,9 +104,15 @@ export const perfectsOnWeakHalves: Rule = (exercise) => {
       const kind = perfectKind(b.interval);
       return kind !== undefined && perfectKind(a.interval) === kind && all.indexOf(b) - all.indexOf(a) === 2;
     });
+  const lower = counterpointSide(exercise) === 'lower';
   const weak = consecutive((p) => !isDownbeat(exercise, p)).flatMap(([previous, current]): Violation[] => {
     const kind = perfectKind(current.interval);
     const moved = motionBetween(previous.upper.note.pitch, current.upper.note.pitch, previous.lower.note.pitch, current.lower.note.pitch);
+    const between = all[all.indexOf(current) - 1];
+    // a downbeat struck between them (an interrupted syncopation) is a chord of its own: the two are not consecutive (rule 10)
+    if (between === undefined || !tiedIn(exercise, between)) return [];
+    const fiveSix = lower && kind === 'fifth' && simpleNumber(between.interval) === 6;
+    if (fiveSix) return [];
     const id = kind === 'fifth' ? 'parallelFifths' : 'parallelOctaves';
     return [violation(id, kind === 'fifth' && moved === 'contraryMotion' ? 'remark' : 'error', refs(previous, current), { weak: 1 })];
   });
@@ -111,6 +120,27 @@ export const perfectsOnWeakHalves: Rule = (exercise) => {
     .filter(([, current]) => perfectKind(current.interval) === 'unisonOrOctave')
     .map(([previous, current]) => violation('separatedOctaves', 'remark', refs(previous, current)));
   return [...weak, ...strong];
+};
+
+/**
+ * Dubois' rule 10: remove the syncopes to see whether fifths and octaves are hidden. After an interrupted syncopation (a
+ * downbeat struck, not tied), a suspension in the next bar stands for its resolution: if the struck downbeat and the resolution
+ * make the same perfect interval by similar motion, the two are consecutive fifths or octaves once the syncope is removed.
+ */
+export const perfectsBehindSuspension: Rule = (exercise) => {
+  const all = points(exercise);
+  return all.flatMap((suspension, index): Violation[] => {
+    if (!isDownbeat(exercise, suspension) || !tiedIn(exercise, suspension) || isConsonance(suspension.interval)) return [];
+    const resolution = all[index + 1];
+    const kind = resolution && perfectKind(resolution.interval);
+    if (!resolution || kind === undefined) return [];
+    // the struck downbeat of the previous bar (two points back: the downbeat, then the weak half that prepares the tie)
+    const struck = all[index - 2];
+    if (!struck || !isDownbeat(exercise, struck) || tiedIn(exercise, struck) || perfectKind(struck.interval) !== kind) return [];
+    const moved = motionBetween(struck.upper.note.pitch, resolution.upper.note.pitch, struck.lower.note.pitch, resolution.lower.note.pitch);
+    if (moved !== 'similarMotion') return [];
+    return [violation(kind === 'fifth' ? 'separatedFifths' : 'separatedOctaves', 'error', refs(struck, suspension, resolution), { suspension: 1 })];
+  });
 };
 
 /** A unison in the middle: never on a strong beat; on a weak one it is tolerated (a remark). */
@@ -146,35 +176,37 @@ function interruptions(exercise: Exercise): { found: Interruption[]; chances: nu
   return { found, chances };
 }
 
+/** Dubois' own examples interrupt at most 2 of 12 bars: beyond that share the syncopation is not "rare" (rule-check.md, S4-2). */
+const MAX_INTERRUPTED_SHARE = 1 / 6;
+
 /**
- * An interrupted syncopation (the bar then follows species 2) is tolerated once (a remark); it is a suggestion when a
- * suspension was possible (the held note would be a suspension of an accepted form and the line steps down to a consonance),
- * and interrupting more than once is a suggestion: it should be rare.
+ * An interrupted syncopation (the bar then follows species 2) is tolerated (a remark); interrupting often is a suggestion.
+ * Whether a suspension was "possible" is not judged: Dubois' examples interrupt where one was (rule-check.md, S4-2).
  */
 export const interruptedSyncopation: Rule = (exercise) => {
-  const cantus = cantusFirmusOf(exercise).events;
   const { found, chances } = interruptions(exercise);
-  const allowed = 1;
-  const result = found.flatMap((it): Violation[] => {
-    const events = exercise.voices[it.voiceIndex]?.events ?? [];
-    const held = events[it.weak];
-    const struck = events[it.weak + 1];
-    const cf = cantus[it.bar + 1];
+  const result = found.map((it): Violation => {
     const where: NoteRef[] = [it.weak, it.weak + 1].map((eventIndex) => ({ voiceIndex: it.voiceIndex, eventIndex }));
-    if (held?.kind !== 'note' || struck?.kind !== 'note' || cf?.kind !== 'note') return [];
-    const above = counterpointSide(exercise) === 'upper';
-    const interval = above ? intervalBetween(cf.pitch, held.pitch) : intervalBetween(held.pitch, cf.pitch);
-    const forms = above ? [2, 4, 7] : [2, 4];
-    const stepDown = intervalBetween(held.pitch, struck.pitch).number === 2 && directionBetween(held.pitch, struck.pitch) === 'descending';
-    const resolution = above ? intervalBetween(cf.pitch, struck.pitch) : intervalBetween(struck.pitch, cf.pitch);
-    const possible = !isConsonance(interval) && forms.includes(simpleNumber(interval)) && !(above && interval.number === 2) && stepDown && isConsonance(resolution);
-    return [violation(possible ? 'missedSuspension' : 'interruptedSyncopation', possible ? 'suggestion' : 'remark', where, { bar: it.bar + 1 })];
+    return violation('interruptedSyncopation', 'remark', where, { bar: it.bar + 1 });
   });
-  if (found.length > allowed) {
+  if (found.length > 1 && found.length / chances > MAX_INTERRUPTED_SHARE) {
     const weakRefs: NoteRef[] = found.map((it) => ({ voiceIndex: it.voiceIndex, eventIndex: it.weak }));
     result.push(violation('unsyncopatedShare', 'suggestion', weakRefs, { count: found.length, total: chances }));
   }
   return result;
+};
+
+/** The highest share of consonant ties in Dubois' examples (his D): beyond it the consonant ones prevail (rule-check.md, S4-1). */
+const MAX_CONSONANT_SHARE = 0.6;
+
+/** Dubois prefers dissonant syncopes: a suggestion when more than that share of the ties (from three on) are consonant. */
+export const consonantSyncopations: Rule = (exercise) => {
+  const all = points(exercise);
+  const ties = all.filter((point) => isDownbeat(exercise, point) && tiedIn(exercise, point));
+  const consonant = ties.filter((point) => isConsonance(point.interval));
+  return ties.length >= 3 && consonant.length / ties.length > MAX_CONSONANT_SHARE
+    ? [violation('consonantSyncopations', 'suggestion', refs(...consonant), { count: consonant.length, total: ties.length })]
+    : [];
 };
 
 // ---------------------------------------------------------------- the rule lists
@@ -191,6 +223,7 @@ export const tonalSpecies4Rules: readonly Rule[] = [
   antiparallelPerfects,
   unisonOctaveExchange,
   perfectsOnWeakHalves,
+  perfectsBehindSuspension,
   tonalUnisonInMiddle4,
   duboisCrossing,
   tonalForbiddenLeap,
@@ -198,6 +231,7 @@ export const tonalSpecies4Rules: readonly Rule[] = [
   duboisRepeatedNote,
   voiceOverlap,
   interruptedSyncopation,
+  consonantSyncopations,
   noFinalSuspension,
   tonalMultipleClimax,
   perfectInMiddleOn((exercise, point) => !isDownbeat(exercise, point)),
@@ -205,7 +239,9 @@ export const tonalSpecies4Rules: readonly Rule[] = [
   tonalConsecutiveLeaps,
   tonalLeapsInRow,
   crossRelation,
-  voiceSpacing,
+  minorSecondClash,
+  duboisVoiceSpacing,
+  impliedSixFour,
   ...duboisLineRules,
 ];
 
@@ -219,6 +255,7 @@ export const tonalSpecies4Prefix: readonly Rule[] = [
   antiparallelPerfects,
   unisonOctaveExchange,
   perfectsOnWeakHalves,
+  perfectsBehindSuspension,
   tonalUnisonInMiddle4,
   duboisCrossing,
   tonalForbiddenLeap,
@@ -229,6 +266,6 @@ export const tonalSpecies4Prefix: readonly Rule[] = [
   tonalConsecutiveLeaps,
   tonalLeapsInRow,
   crossRelation,
-  voiceSpacing,
+  duboisVoiceSpacing,
   ...duboisLinePrefix,
 ];

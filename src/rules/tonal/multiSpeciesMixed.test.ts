@@ -10,7 +10,7 @@ const BASS = 'C3 A2 G2 E3 D3 F3 E3 D3 C3';
 const MIDDLE = 'R:1/2 G3:1/2 A3:1/2 C4:1/2 B3:1/2 A3:1/2 G3:1/2 A3:1/2 B3:1/2 D4:1/2 A3:1/2 B3:1/2 C4:1/2 G3:1/2 A3:1/2 B3:1/2 C4:1';
 const TOP_MINIMS = 'R:1/2 E4:1/2 F4:1/2 E4:1/2 G4:1/2 F4:1/2 D4:1/2 E4:1/2 F4:1/2 G4:1/2 A4:1/2 F4:1/2 G4:1/2 E4:1/2 F4:1/2 D4:1/2 E4:1';
 
-const mixed = (top: string, topSpecies: 2 | 3 | 1 = 2): Exercise =>
+const mixed = (top: string, topSpecies: 2 | 3 | 1 | 5 = 2): Exercise =>
   exercise({
     tonality: C_MAJOR,
     voices: [counterpoint(topSpecies, parseEvents(top)), counterpoint(2, parseEvents(MIDDLE)), cantusFirmus(parseEvents(semibreves(BASS)))],
@@ -41,5 +41,21 @@ describe('tonal mixed species, three voices', () => {
   it('reports a wrong rhythm in a moving voice', () => {
     const bad = TOP_MINIMS.replace('E4:1/2', 'E4:1/4 E4:1/4');
     expect(checkExercise(mixed(bad), 'tonal').length).toBeGreaterThan(0);
+  });
+});
+
+describe('tonal mixed species: the dotted minim (rule-check.md, S5-2)', () => {
+  it('is allowed against a voice that moves, a suggestion over semibreves', () => {
+    // a florid top voice with a dotted minim and a crotchet in bars 2 and 3, over the second-species middle voice
+    const florid = 'R:1/2 E4:1/2 F4:3/4 G4:1/4 G4:3/4 F4:1/4 D4:1/2 E4:1/2 F4:1/2 G4:1/2 A4:1/2 F4:1/2 G4:1/2 E4:1/2 F4:1/2 D4:1/2 E4:1';
+    const ids = checkExercise(mixed(florid, 5), 'tonal').map((v) => v.ruleId);
+    expect(ids).not.toContain('species5Rhythm');
+    expect(ids).not.toContain('dottedMinim');
+    const alone = exercise({
+      tonality: C_MAJOR,
+      voices: [counterpoint(5, parseEvents(florid)), counterpoint(1, parseEvents(semibreves('G3 A3 B3 G3 B3 A3 G3 B3 C4'))), cantusFirmus(parseEvents(semibreves(BASS)))],
+      source: { kind: 'generated', seed: 0 },
+    });
+    expect(checkExercise(alone, 'tonal').filter((v) => v.ruleId === 'dottedMinim')).toHaveLength(2);
   });
 });

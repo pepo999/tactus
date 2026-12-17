@@ -161,7 +161,7 @@ export function bannerText(kind: BadgeKind, skill: string): string {
   if (kind === 'perfect' || kind === 'clean') {
     const [family, species, voices] = skill.split(':');
     if (family === 'canon') return it.badges.canonNames[species as keyof typeof it.badges.canonNames];
-    return family === 'counterpoint' ? `M ${species}s-${voices}v` : family === 'tonal' ? `T ${species}s-${voices}v` : family === 'harmony' ? (skill === HARMONY_ORNAMENTS_SKILL ? it.badges.short.harmonyOrnaments : it.badges.short.harmony) : it.badges.short.dictation;
+    return family === 'counterpoint' ? `M ${voices}v-${species}s` : family === 'tonal' ? `T ${voices}v-${species}s` : family === 'harmony' ? (skill === HARMONY_ORNAMENTS_SKILL ? it.badges.short.harmonyOrnaments : it.badges.short.harmony) : it.badges.short.dictation;
   }
   if (kind === 'intervals') return skill.endsWith('melodic') ? it.badges.short.melodic : it.badges.short.harmonic;
   if (kind === 'days') return it.badges.short.days;

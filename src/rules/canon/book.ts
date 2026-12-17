@@ -8,7 +8,7 @@ import { directionBetween, intervalBetween, tonicOf, type Exercise, type Pitch }
 import { harmonicPoints, type HarmonicPoint } from '../analysis';
 import { violation } from '../helpers';
 import type { Rule, RuleBook } from '../ruleBook';
-import { closingInterval, consecutiveImperfect, voiceSpacing } from '../species1';
+import { closingInterval, consecutiveImperfect } from '../species1';
 import {
   antiparallelPerfects,
   crossRelation,
@@ -17,11 +17,11 @@ import {
   unisonOctaveExchange,
   voiceOverlapWith,
 } from '../tonal/species1';
-import { duboisCrossing, tritoneRelation } from '../tonal/dubois';
+import { duboisCrossing, tritoneRelation, duboisVoiceSpacing } from '../tonal/dubois';
 import { perfectsAcrossSuspension5With, tonalSpecies5PerfectsWith } from '../tonal/species5';
 import type { Violation } from '../types';
 import { CANON_CLOCK, lowerStruck, upperStruck } from './clock';
-import { canonDissonance, canonUnisonInMiddle, canonWeakDissonance } from './dissonance';
+import { canonDissonance, canonMinorSecondClash, canonUnisonInMiddle, canonWeakDissonance } from './dissonance';
 import { canonChordRules } from './chords';
 import { canonLines } from './lines';
 import { canonMultiCrossing, canonMultiOverlap, canonPairs } from './pairs';
@@ -77,9 +77,10 @@ export const canonRules: readonly Rule[] = [
   canonCrossing,
   voiceOverlapWith('suggestion'),
   crossRelation,
+  canonMinorSecondClash,
   perfectInMiddleOn(CANON_CLOCK.downbeat),
   consecutiveImperfect,
-  voiceSpacing,
+  duboisVoiceSpacing,
   canonAlteration,
 ];
 

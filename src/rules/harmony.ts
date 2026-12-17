@@ -414,7 +414,7 @@ export function checkHarmony(exercise: Exercise, options: HarmonyOptions = {}): 
 export function scoreHarmony(exercise: Exercise, violations: readonly Violation[], options: HarmonyOptions = {}): Score {
   // with decorations the contrary motion is that of the skeleton (one note per beat), so they neither help nor hurt it
   const basis = options.ornaments ? skeletonExercise(exercise) ?? exercise : exercise;
-  const { breakdown } = scoreExercise(basis, violations);
+  const { breakdown } = scoreExercise(basis, violations, { obliqueCounts: false });
   const charged = new Set(violations.filter((found) => found.severity === 'suggestion').map((found) => `${found.ruleId}@${found.params.bar}`));
   const suggestionPenalty = charged.size * SCORING.suggestionPenalty;
   const total = breakdown.errorPenalty + suggestionPenalty + breakdown.contraryPenalty;

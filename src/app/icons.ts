@@ -34,6 +34,7 @@ export type IconName =
   | 'stop'
   | 'noteMinim'
   | 'noteCrotchet'
+  | 'noteDottedMinim'
   | 'noteQuaver'
   | 'arrowDown'
   | 'chevronDown'
@@ -118,6 +119,7 @@ const DRAWINGS: Readonly<Record<IconName, () => string>> = {
   // arrows to move a note up or down by a step, and the arrow that turns back (undo)
   // note values: the head is a tilted oval (open for the minim, filled for the others), the stem rises on its right, the quaver has a flag
   noteMinim: () => `<ellipse cx="9" cy="18" rx="4.6" ry="3.1" transform="rotate(-22 9 18)"/><path d="M13.2 16.6V3"/>`,
+  noteDottedMinim: () => `<ellipse cx="8" cy="18" rx="4.6" ry="3.1" transform="rotate(-22 8 18)"/><path d="M12.2 16.6V3"/><circle cx="17.5" cy="18" r="1.5" fill="currentColor" stroke="none"/>`,
   noteCrotchet: () => `<ellipse cx="9" cy="18" rx="4.6" ry="3.1" transform="rotate(-22 9 18)" fill="currentColor"/><path d="M13.2 16.6V3"/>`,
   noteQuaver: () =>
     `<ellipse cx="9" cy="18" rx="4.6" ry="3.1" transform="rotate(-22 9 18)" fill="currentColor"/><path d="M13.2 16.6V3c0 4.5 6 5.5 6 11"/>`,

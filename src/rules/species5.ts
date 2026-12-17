@@ -57,8 +57,9 @@ export const FLORID_PATTERNS: ReadonlySet<string> = new Set(
 );
 
 /**
- * The tonal patterns (Dubois, p. 19): no semibreve before the last bar and at most one pair of quavers in a bar (on the
- * second or fourth crotchet). Two crotchets followed by a minim that is not tied are only discouraged (`limpingCrotchets`).
+ * The tonal patterns (Dubois, p. 19): no semibreve before the last bar; quavers in pairs on the second or fourth crotchet.
+ * Both pairs in one bar (four quavers split two and two) are "admissible" but to be avoided as far as possible
+ * (`manyQuavers`, a suggestion). Two crotchets followed by a minim that is not tied are only discouraged (`limpingCrotchets`).
  */
 export const TONAL_FLORID_PATTERNS: ReadonlySet<string> = new Set(
   [[4, 4], [4, 2, 2], [2, 2, 4], [2, 2, 2, 2]].flatMap((pattern) => {
@@ -68,14 +69,23 @@ export const TONAL_FLORID_PATTERNS: ReadonlySet<string> = new Set(
       if (size === 2 && (offset === 2 || offset === 6)) variants.push([...pattern.slice(0, index), 1, 1, ...pattern.slice(index + 1)]);
       offset += size;
     });
+    if (pattern.join(',') === '2,2,2,2') variants.push([2, 1, 1, 2, 1, 1]);
     return variants.map((variant) => variant.join(','));
   }),
 );
 
+/**
+ * A dotted minim from the first beat, followed by a crotchet or two quavers (Knapik; Forty Lessons, lesson X): tonal species
+ * exercises only, a suggestion where every other voice is in semibreves (`dottedMinim`; rule-check.md, S5-2). Not in the canon,
+ * whose follower is written in plain values.
+ */
+export const DOTTED_PATTERNS: readonly string[] = ['6,2', '6,1,1'];
+
 /** The patterns a bar may have: the florid ones, or one semibreve in the last bar. */
-export function floridPatternsFor(bar: number, bars: number, style: CounterpointStyle = 'modal'): readonly string[] {
+export function floridPatternsFor(bar: number, bars: number, style: CounterpointStyle = 'modal', dotted = false): readonly string[] {
   if (bar === bars - 1) return ['8'];
-  return [...(style === 'tonal' ? TONAL_FLORID_PATTERNS : FLORID_PATTERNS)];
+  if (style !== 'tonal') return [...FLORID_PATTERNS];
+  return [...TONAL_FLORID_PATTERNS, ...(dotted ? DOTTED_PATTERNS : [])];
 }
 
 /** Only the first note of the exercise may be a rest, of a minim or a crotchet. */
@@ -151,7 +161,7 @@ function floridRhythm(style: CounterpointStyle): Rule {
       if (total !== bars * 8) {
         return [violation('species5Rhythm', 'error', [{ voiceIndex, eventIndex: voice.events.length - 1 }], { reason: 'pattern', ...(style === 'tonal' ? { tonal: 1 } : {}) })];
       }
-      return floridBarProblems(voice, voiceIndex, timed, bars, style);
+      return floridBarProblems(voice, voiceIndex, timed, bars, style, 0, bars, style === 'tonal');
     });
 }
 
@@ -167,6 +177,7 @@ export function floridBarProblems(
   style: CounterpointStyle,
   fromBar = 0,
   toBar = bars,
+  dotted = false,
 ): Violation[] {
   const tonal = style === 'tonal' ? { tonal: 1 } : {};
   const fail = (eventIndex: number, reason: string): Violation[] => [
@@ -187,7 +198,7 @@ export function floridBarProblems(
   for (let bar = fromBar; bar < toBar; bar++) {
     const pattern = patterns[bar]?.[0];
     const firstEvent = timed.findIndex((t) => t.bar === bar);
-    if (pattern === undefined || !floridPatternsFor(bar, bars, style).includes(pattern)) {
+    if (pattern === undefined || !floridPatternsFor(bar, bars, style, dotted).includes(pattern)) {
       const quaver = pattern?.includes('1');
       return fail(firstEvent, quaver ? 'quaver' : 'pattern');
     }
@@ -281,9 +292,13 @@ export const perfectsAcrossLigatures: Rule = (exercise) => {
 
 // ---------------------------------------------------------------- suggestions
 
-/** Two crotchets at the start of a bar with no ligature after them: "the singing seems to limp" (p. 80, advice). */
+/**
+ * Two crotchets at the start of a bar with no ligature after them: "the singing seems to limp" (p. 80, advice). With
+ * `struckOnly` (tonal, Dubois rule 6) a first crotchet held over the barline does not count: it is a suspension shortened
+ * to a crotchet, whose decorated resolutions Dubois writes in this rhythm (rule 7).
+ */
 export const limpingCrotchetsFor =
-  (select: (voiceIndex: number, eventIndex: number) => boolean = () => true): Rule =>
+  (select: (voiceIndex: number, eventIndex: number) => boolean = () => true, struckOnly = false): Rule =>
   (exercise) =>
   counterpointIndices(exercise).flatMap((voiceIndex) => {
     const voice = exercise.voices[voiceIndex];
@@ -294,7 +309,9 @@ export const limpingCrotchetsFor =
       const last = voice?.events[index + 2];
       const startsWithCrotchets = here.offset === 0 && here.units === 2 && timed[index + 1]?.units === 2 && third?.units === 4;
       const tiedOut = last?.kind === 'note' && last.tiedToNext;
-      return event?.kind === 'note' && select(voiceIndex, index) && startsWithCrotchets && !tiedOut ? [violation('limpingCrotchets', 'suggestion', [{ voiceIndex, eventIndex: index }])] : [];
+      const before = voice?.events[index - 1];
+      const heldIn = struckOnly && before?.kind === 'note' && before.tiedToNext;
+      return event?.kind === 'note' && select(voiceIndex, index) && startsWithCrotchets && !tiedOut && !heldIn ? [violation('limpingCrotchets', 'suggestion', [{ voiceIndex, eventIndex: index }])] : [];
     });
   });
 

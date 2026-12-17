@@ -204,11 +204,11 @@ describe('canonDissonance and the rules of two moving voices', () => {
     expect(found(ex, 'syncopation').map((v) => v.params.reason)).toContain('resolution');
   });
 
-  it('a weak minim is a passing note but not a neighbour note', () => {
+  it('a weak minim may be a passing or a neighbour note', () => {
     const passing = pair('E4 D4 C4', [4, 4, 8], 'C3 C3', [8, 8]);
     expect(found(passing, 'weakBeatDissonance')).toEqual([]);
     const neighbour = pair('E4 D4 E4 C4', [4, 4, 8, 8], 'C3 C3 C3', [8, 8, 8]);
-    expect(found(neighbour, 'weakBeatDissonance').map((v) => v.params.reason)).toContain('neighbor');
+    expect(found(neighbour, 'weakBeatDissonance')).toEqual([]);
   });
 
   it('hidden octaves by similar motion are reported, contrary motion is not', () => {

@@ -469,8 +469,10 @@ export function exerciseScreen(initialSpecies: Species = 1, initialVoices: 2 | 3
 
   /** Species 5: the user chooses the value of the notes, here, instead of a rhythm for the bar. */
   /** The note values as notes (a semibreve, a minim, a crotchet, a quaver), not as words; the word is the tooltip. */
-  const VALUE_ICONS: Readonly<Record<8 | 4 | 2 | 1, IconName>> = { 8: 'semibreve', 4: 'noteMinim', 2: 'noteCrotchet', 1: 'noteQuaver' };
-  const valueButtons = ([8, 4, 2, 1] as const).map((units) =>
+  // the dotted minim (6) only in the tonal setting, where a bar may begin with it (rule-check.md, S5-2)
+  const VALUES = [8, 6, 4, 2, 1] as const;
+  const VALUE_ICONS: Readonly<Record<(typeof VALUES)[number], IconName>> = { 8: 'semibreve', 6: 'noteDottedMinim', 4: 'noteMinim', 2: 'noteCrotchet', 1: 'noteQuaver' };
+  const valueButtons = VALUES.map((units) =>
     h('button', {
       class: 'tool value',
       'aria-label': it.exercise.values[units],
@@ -488,7 +490,7 @@ export function exerciseScreen(initialSpecies: Species = 1, initialVoices: 2 | 3
   function updateControls(): void {
     const note = selectedNote();
     for (const button of [up, down, sharp, natural, flat]) button.disabled = !note;
-    restButton.disabled = !selected || !canRest(state, selected) || (speciesOfVoice(state, selected.voice) === 5 && (noteValue === 8 || noteValue === 1));
+    restButton.disabled = !selected || !canRest(state, selected) || (speciesOfVoice(state, selected.voice) === 5 && (noteValue === 8 || noteValue === 6 || noteValue === 1));
     tieButton.disabled = !selected || !canTie(state, selected);
     clearButton.disabled = !selected || cellAt(state, selected)?.content.kind === 'empty';
     undoButton.disabled = !canUndo(hist);
@@ -507,8 +509,12 @@ export function exerciseScreen(initialSpecies: Species = 1, initialVoices: 2 | 3
     veil.hidden = !solutionOn();
     solutionButton.textContent = solutionOn() ? it.exercise.hideSolution : it.exercise.solution;
     valueRow.hidden = !counterpointVoices(state).some((voice) => speciesOfVoice(state, voice) === 5);
-    ([8, 4, 2, 1] as const).forEach((units, index) => {
+    const tonal = state.style === 'tonal';
+    valueRow.classList.toggle('five', tonal);
+    if (!tonal && noteValue === 6) noteValue = 4;
+    VALUES.forEach((units, index) => {
       const button = valueButtons[index] as HTMLButtonElement;
+      button.hidden = units === 6 && !tonal;
       button.classList.toggle('active', noteValue === units);
       button.disabled = selected ? !canSetValue(state, selected, units) : false;
     });
@@ -598,7 +604,7 @@ export function exerciseScreen(initialSpecies: Species = 1, initialVoices: 2 | 3
       const percent = (share: number) => `${Math.round(share * 100)}%`;
       const lost: string[] = [];
       if (imperfectPenalty >= 0.5) lost.push(`${it.exercise.lostImperfect} ${percent(imperfectShare)} (${it.exercise.lostOf} ${percent(SCORING.imperfectTarget)}): −${Math.round(imperfectPenalty)}`);
-      if (contraryPenalty >= 0.5) lost.push(`${it.exercise.lostContrary} ${percent(contraryShare)} (${it.exercise.lostOf} ${percent(SCORING.contraryTarget)}): −${Math.round(contraryPenalty)}`);
+      if (contraryPenalty >= 0.5) lost.push(`${it.exercise.lostContraryOblique} ${percent(contraryShare)} (${it.exercise.lostOf} ${percent(SCORING.contraryTarget)}): −${Math.round(contraryPenalty)}`);
       if (!isMixed) recordFirstCheck({ skill: `${style === 'tonal' ? 'tonal' : 'counterpoint'}:${state.species}:${state.voices}`, score: score.score, passed: score.passed, errors: errorRules(violations), suggestions: suggestionCount(violations) }, fingerprintOf(state));
       findings = { violations, score: score.score, passed: score.passed, lost };
     } catch (error) {

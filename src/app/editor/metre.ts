@@ -15,6 +15,9 @@ export interface Piece<T> {
 /** The lengths a single written note can have (a semibreve down to a quaver, in eighths). */
 export const PLAIN_UNITS: readonly number[] = [8, 4, 2, 1];
 
+/** The values a note may be given: the plain ones and the dotted minim (whether a bar allows it is up to its patterns). */
+export const NOTE_UNITS: readonly number[] = [8, 6, 4, 2, 1];
+
 /**
  * Splits the empty time from `start` to `end` into plain values placed on the beat
  * grid: each is the longest value that starts on a multiple of its own length.
@@ -69,7 +72,7 @@ export function normalize<T>(pieces: readonly Piece<T>[]): Piece<T>[] {
 export function overwrite<T>(pieces: readonly Piece<T>[], index: number, units: number, value: T, barUnits: number): Piece<T>[] | undefined {
   const starts = offsetsOf(pieces);
   const start = starts[index];
-  if (start === undefined || !PLAIN_UNITS.includes(units) || start + units > barUnits) return undefined;
+  if (start === undefined || !NOTE_UNITS.includes(units) || start + units > barUnits) return undefined;
   const end = start + units;
   const result: Piece<T>[] = pieces.slice(0, index);
   result.push({ units, value });

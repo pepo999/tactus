@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { cantusFirmus, counterpoint, exercise, key, parseEvents, parsePitch, parsePitchClass, type Exercise, type Tonality } from '../../core';
 import { checkExercise } from '../check';
 import { semibreves } from '../fixtures/fux';
-import { isDiminishedSix, tonalMultiPerfects } from './multivoice';
+import { isDiminishedSix, tonalCrossedPerfects, tonalMultiPerfects } from './multivoice';
 
 const C_MAJOR = key(parsePitchClass('C'), 'major');
 const A_MINOR = key(parsePitchClass('A'), 'minor');
@@ -29,9 +29,15 @@ function withChord(rows: readonly string[], index: number, chord: readonly strin
 
 describe('tonal first species, three voices', () => {
   it('a well-formed exercise has no findings, whichever voice is the cantus firmus', () => {
-    expect(found(GOOD3)).toEqual([]);
+    expect(found(GOOD3)).toEqual(['chordSuccession:suggestion']); // its bars 3-4 are V then IV
     expect(found(GOOD3, 0).filter((s) => s.endsWith(':error'))).toEqual([]);
     expect(found(GOOD3, 1).filter((s) => s.endsWith(':error'))).toEqual([]);
+  });
+
+  it('only the chords of Dubois rule 1: no 6/4, no root-position diminished triad, no augmented triad', () => {
+    expect(found(withChord(GOOD3, 4, ['C4', 'E3', 'G2']))).toContain('dissonance:error'); // C over G: a 6/4 chord
+    expect(found(withChord(GOOD3, 4, ['F3', 'D3', 'B2']))).toContain('dissonance:error'); // B D F with B in the bass
+    expect(found(withChord(GOOD3, 4, ['G#3', 'E3', 'C3']), 2, A_MINOR)).toContain('dissonance:error'); // C E G# (III+ in minor)
   });
 
   it('every voice is consonant with the bass; upper voices may form a perfect fourth, not a second', () => {
@@ -151,5 +157,16 @@ describe('tonal first species, four voices', () => {
   it('parallel fifths are an error between any two voices, inner ones included', () => {
     const rows = withChord(withChord(GOOD4, 3, ['B4', 'G4', 'C4', 'C3']), 4, ['C5', 'A4', 'D4', 'D3']);
     expect(found(rows, 2)).toContain('parallelFifths:error');
+  });
+});
+
+describe('crossing that gives the impression of fifths or octaves (Dubois rule 6)', () => {
+  const crossed = (rows: readonly string[]) => tonalCrossedPerfects(build(rows)).map((v) => `${v.ruleId}:${v.severity}:${v.params.kind}`);
+  it('the alto above the soprano makes an octave with the bass, then the soprano does: a suggestion', () => {
+    expect(crossed(['F4 C5', 'D5 E4', 'D3 C3'])).toEqual(['crossedPerfects:suggestion:8']);
+  });
+  it('without crossing the parallels are those of one pair of voices (another rule)', () => {
+    expect(crossed(['D5 C5', 'F4 E4', 'D3 C3'])).toEqual([]);
+    expect(crossed(['F4 E4', 'D5 G4', 'D3 C3'])).toEqual([]); // the heard lines are not perfect twice
   });
 });

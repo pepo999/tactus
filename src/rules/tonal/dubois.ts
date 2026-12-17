@@ -9,6 +9,7 @@ import {
   midi,
   motionBetween,
   scalePitchClasses,
+  diatonicIndex,
   simpleNumber,
   STEP_SEMITONES,
   tonicOf,
@@ -94,7 +95,8 @@ export const floridOpeningRest: Rule = (exercise) => openingRest(exercise).map((
  * Two fifths (or two octaves) with other notes between them: "separated by two minims" / "by four crotchets", so an error when
  * the second starts no more than a bar after the first. A fifth is saved when the second is not on a first beat and is a
  * passing or neighbour note or comes by contrary motion (in crotchets only when the two are not both in the second half of
- * their bars); an octave only by contrary motion, in crotchets. Neighbouring points are judged by the parallel rules.
+ * their bars); an octave only by contrary motion, in crotchets. A diminished fifth followed by a perfect one is saved by
+ * the notes between, but the perfect one must not fall on a first beat. Neighbouring points are judged by the parallel rules.
  */
 export const separatedPerfects: Rule = (exercise) => {
   const all = points(exercise);
@@ -109,7 +111,17 @@ export const separatedPerfects: Rule = (exercise) => {
       const earlier = all[i] as HarmonicPoint;
       const then = timeOf(exercise, earlier);
       if (now - then > 1 + 1e-9) break;
+      // a diminished fifth and then a perfect one with notes between: saved, unless the perfect one is on a first beat
+      if (kind === 'fifth' && earlier.interval.quality === 'diminished' && simpleNumber(earlier.interval) === 5) {
+        if (onDownbeat(now)) {
+          found.push(violation('separatedFifths', 'error', refs(earlier, current), { diminished: 1 }));
+          break;
+        }
+        continue;
+      }
       if (perfectKind(earlier.interval) !== kind) continue;
+      // a unison and an octave are different intervals here (rule-check.md, S2-2)
+      if ((earlier.interval.number === 1) !== (current.interval.number === 1)) continue;
       // the same two notes heard again are not a second fifth
       if (comparePitch(earlier.upper.note.pitch, current.upper.note.pitch) === 0 && comparePitch(earlier.lower.note.pitch, current.lower.note.pitch) === 0) continue;
       const short = length(exercise, current[cp].ref) <= 0.25;
@@ -117,7 +129,8 @@ export const separatedPerfects: Rule = (exercise) => {
       let saved = false;
       if (!onDownbeat(now)) {
         if (kind === 'fifth') {
-          const bothLate = short && now - barOf(now) >= 0.5 && then - barOf(then) >= 0.5;
+          // Dubois' "both in the second half": both on the third crotchet, corresponding accented places (rule-check.md, S3-2)
+          const bothLate = short && Math.abs(now - barOf(now) - 0.5) < 1e-9 && Math.abs(then - barOf(then) - 0.5) < 1e-9;
           saved = !bothLate && (contrary || steppedThrough(exercise, current));
         } else saved = short && contrary;
       }
@@ -152,8 +165,9 @@ export const duboisCrossingOf = (upper: number, lower: number): Rule => (exercis
 export const duboisCrossing: Rule = duboisCrossingOf(0, 1);
 
 /**
- * The harsh tritone between the two outer voices: the bass falling from the fifth to the fourth degree while the leading tone above
- * does not rise to the tonic; or (major) the bass falling from the fourth to the third degree with the leading tone following above.
+ * The harsh tritone between the two outer voices: V to IV, the bass falling from the fifth to the fourth degree while the leading tone
+ * above goes to the IV chord but not to the tonic; or (major) the bass falling from the fourth to the third degree with the leading
+ * tone following above.
  */
 export const tritoneRelationOf = (upper: number, lower: number): Rule => (exercise) => {
   return pairs(harmonicPoints(exercise, upper, lower)).flatMap(([previous, current]): Violation[] => {
@@ -163,9 +177,13 @@ export const tritoneRelationOf = (upper: number, lower: number): Rule => (exerci
     const isMajor = major !== undefined && degree(exercise, { ...major, octave: 4 }, local) === 4;
     const from = degree(exercise, previous.lower.note.pitch, local);
     const to = degree(exercise, current.lower.note.pitch, local);
-    const fifthToFourth = from === 7 && to === 5 && degree(exercise, previous.upper.note.pitch, local) === 11 && degree(exercise, current.upper.note.pitch, local) !== 0;
+    // V to IV (rule 4): the bass falls from the fifth to the fourth degree under the leading tone, and the top voice takes a note of the
+    // IV chord other than the tonic (Dubois' forbidden B-A over G-F); the tonic is the allowed way out, and a top voice that goes to
+    // another chord (B-D over G-F, ii 6, in his own first-species example) makes no V-IV succession.
+    const toFourChord = [5, 8, 9].includes(degree(exercise, current.upper.note.pitch, local));
+    const fifthToFourth = from === 7 && to === 5 && degree(exercise, previous.upper.note.pitch, local) === 11 && toFourChord;
     const fourthToThird = isMajor && from === 5 && to === 4 && degree(exercise, current.upper.note.pitch, local) === 11;
-    return fifthToFourth || fourthToThird ? [violation('tritoneRelation', 'error', refs(previous, current))] : [];
+    return fifthToFourth || fourthToThird ? [violation('tritoneRelation', 'error', refs(previous, current), { reason: fifthToFourth ? 'fifthToFourth' : 'fourthToThird' })] : [];
   });
 };
 
@@ -203,7 +221,7 @@ export const unisonNeighbour: Rule = (exercise) => {
 
 // ---------------------------------------------------------------- the line
 
-/** A seventh or ninth outlined by two leaps in the same direction: an error in short values, a suggestion in semibreves. */
+/** A seventh or ninth outlined by two leaps in the same direction: an error, a suggestion for a minor seventh in semibreves. */
 export const compoundOutline: Rule = (exercise) =>
   lines(exercise).flatMap((line) =>
     line.slice(0, -2).flatMap((first, i): Violation[] => {
@@ -214,8 +232,9 @@ export const compoundOutline: Rule = (exercise) =>
       const whole = intervalBetween(first.note.pitch, third.note.pitch).number;
       if (!isLeap(a) || !isLeap(b) || (whole !== 7 && whole !== 9)) return [];
       if (directionBetween(first.note.pitch, second.note.pitch) !== directionBetween(second.note.pitch, third.note.pitch)) return [];
-      const short = length(exercise, second.ref) < 1;
-      return [violation('compoundOutline', short ? 'error' : 'suggestion', [first.ref, second.ref, third.ref], { number: whole })];
+      // in semibreves only the minor (or diminished) seventh is tolerated; a major seventh or a ninth is not (rule-check.md, G8)
+      const tolerated = length(exercise, second.ref) >= 1 && whole === 7 && intervalBetween(first.note.pitch, third.note.pitch).quality !== 'major';
+      return [violation('compoundOutline', tolerated ? 'suggestion' : 'error', [first.ref, second.ref, third.ref], { number: whole })];
     }),
   );
 
@@ -228,19 +247,24 @@ export const augmentedOutline: Rule = (exercise) =>
     monotonicSegments(line)
       .filter((segment) => segment.length >= 3)
       .flatMap((segment): Violation[] => {
+        // The first note at which the outline from the start of the run becomes an augmented fourth or fifth (Dubois rule 12:
+        // G sharp E D C is good, the fourth G sharp-D going on by step; what follows that point is not judged again).
         const start = segment[0] as PlacedNote;
-        const end = segment.at(-1) as PlacedNote;
-        const span = intervalBetween(start.note.pitch, end.note.pitch);
-        const simple = simpleNumber(span);
-        if (span.quality !== 'augmented' || (simple !== 4 && simple !== 5)) return [];
-        const next = line[line.indexOf(end) + 1];
-        const rising = comparePitch(start.note.pitch, end.note.pitch) < 0;
-        const goesOn =
-          next !== undefined &&
-          (rising
-            ? midi(next.note.pitch) - midi(end.note.pitch) === 1
-            : isStep(intervalBetween(end.note.pitch, next.note.pitch)) && comparePitch(next.note.pitch, end.note.pitch) < 0);
-        return goesOn ? [] : [violation('augmentedOutline', 'suggestion', segment.map((n) => n.ref), { number: simple })];
+        const rising = comparePitch(start.note.pitch, (segment[1] as PlacedNote).note.pitch) < 0;
+        for (let k = 2; k < segment.length; k++) {
+          const end = segment[k] as PlacedNote;
+          const span = intervalBetween(start.note.pitch, end.note.pitch);
+          const simple = simpleNumber(span);
+          if (span.quality !== 'augmented' || (simple !== 4 && simple !== 5)) continue;
+          const next = line[line.indexOf(end) + 1];
+          const goesOn =
+            next !== undefined &&
+            (rising
+              ? midi(next.note.pitch) - midi(end.note.pitch) === 1
+              : isStep(intervalBetween(end.note.pitch, next.note.pitch)) && comparePitch(next.note.pitch, end.note.pitch) < 0);
+          return goesOn ? [] : [violation('augmentedOutline', 'suggestion', segment.slice(0, k + 1).map((n) => n.ref), { number: simple })];
+        }
+        return [];
       }),
   );
 
@@ -256,8 +280,8 @@ export const lineRange: Rule = (exercise) =>
   });
 
 /**
- * The same small figure again at once: two notes heard twice over (three times returning in minims and semibreves), or three
- * or four notes repeated.
+ * The same small figure again at once (rule 22, the same notes in the same order): in crotchets two notes heard twice over in
+ * one bar (from one bar to the next Dubois allows it), in minims a third return; three or four notes repeated.
  */
 export const repeatedFigure: Rule = (exercise) =>
   lines(exercise).flatMap((line) => {
@@ -268,8 +292,11 @@ export const repeatedFigure: Rule = (exercise) =>
       for (let period = 2; period <= 4; period++) {
         if (start < skipUntil) break;
         const short = length(exercise, (line[start] as PlacedNote).ref) <= 0.25;
+        // general rule 22 shows minims and crotchets only (rule-check.md, S1-4)
+        if (length(exercise, (line[start] as PlacedNote).ref) > 0.5) break;
         const size = period === 2 && !short ? 5 : period * 2;
         if (start + size > line.length || same(start, start + 1)) continue;
+        if (period === 2 && short && barOf(startOf(exercise, (line[start] as PlacedNote).ref)) !== barOf(startOf(exercise, (line[start + size - 1] as PlacedNote).ref))) continue;
         if (Array.from({ length: size - period }, (_v, k) => same(start + k, start + k + period)).every(Boolean)) {
           found.push(violation('repeatedFigure', 'suggestion', line.slice(start, start + size).map((n) => n.ref)));
           skipUntil = start + size;
@@ -279,13 +306,16 @@ export const repeatedFigure: Rule = (exercise) =>
     return found;
   });
 
-/** Crotchets: a third over the barline that goes on in the direction of the move before it. */
+/**
+ * Crotchets (rule 23): a third over the barline that goes on in the direction of the move before it. What counts is the crotchet
+ * before the barline; the note it reaches may be longer (Dubois' examples end on the next bar's first note).
+ */
 export const thirdAcrossBar: Rule = (exercise) =>
   lines(exercise).flatMap((line) =>
     line.slice(0, -2).flatMap((first, i): Violation[] => {
       const second = line[i + 1] as PlacedNote;
       const third = line[i + 2] as PlacedNote;
-      const short = length(exercise, second.ref) <= 0.25 && length(exercise, third.ref) <= 0.25;
+      const short = length(exercise, second.ref) <= 0.25;
       if (!short || !onDownbeat(startOf(exercise, third.ref)) || intervalBetween(second.note.pitch, third.note.pitch).number !== 3) return [];
       return directionBetween(first.note.pitch, second.note.pitch) === directionBetween(second.note.pitch, third.note.pitch)
         ? [violation('thirdLeapAcrossBar', 'suggestion', [first.ref, second.ref, third.ref])]
@@ -390,6 +420,162 @@ export const chordsInBar: Rule = (exercise) => {
   });
 };
 
+// ---------------------------------------------------------------- formulas, sequences and chord successions
+
+const diatonic = diatonicIndex;
+/** The note name as a number, C = 0. */
+const stepOf = (pitch: Pitch): number => ((diatonicIndex(pitch) % 7) + 7) % 7;
+
+/** How many bars of five a figure may return in before it is a formula, and how long a figure has to be to count. */
+const FIGURE_RETURNS = 3;
+const FIGURE_WINDOW = 5;
+const FIGURE_NOTES = 3;
+
+/** The same figure (moves and rhythm, at any height) in a third bar out of five (rule-check.md, G6). */
+export const figureReturns: Rule = (exercise) =>
+  lines(exercise).flatMap((line) => {
+    const bars = new Map<number, PlacedNote[]>();
+    for (const note of line) {
+      const bar = barOf(startOf(exercise, note.ref));
+      bars.set(bar, [...(bars.get(bar) ?? []), note]);
+    }
+    const figures = new Map<string, number[]>();
+    for (const [bar, notes] of bars) {
+      if (notes.length < FIGURE_NOTES) continue;
+      const first = diatonic(notes[0]!.note.pitch);
+      const figure = notes
+        .map((n) => `${startOf(exercise, n.ref) - bar}:${length(exercise, n.ref)}:${diatonic(n.note.pitch) - first}`)
+        .join(' ');
+      figures.set(figure, [...(figures.get(figure) ?? []), bar]);
+    }
+    return [...figures.values()].flatMap((found): Violation[] => {
+      const end = found.findIndex((bar, i) => i >= FIGURE_RETURNS - 1 && bar - found[i - FIGURE_RETURNS + 1]! < FIGURE_WINDOW);
+      if (end < 0) return [];
+      const notes = found.slice(end - FIGURE_RETURNS + 1, end + 1).flatMap((bar) => bars.get(bar)!.map((n) => n.ref));
+      return [violation('figureReturns', 'suggestion', notes)];
+    });
+  });
+
+/** A note or rest of a voice, with its place in the bar and its height on the staff. */
+interface Placed {
+  readonly ref: NoteRef;
+  readonly start: number;
+  readonly length: number;
+  readonly height: number | undefined;
+  readonly tied: boolean;
+}
+
+/**
+ * A sequence (rule 9): a stretch of one or more bars heard three times running, every voice moved by the same number of
+ * steps (rule-check.md, G1). A chain of suspensions is not one: that is the fourth species itself, and Dubois writes it.
+ */
+export const sequence: Rule = (exercise) => {
+  const voices: Placed[][] = exercise.voices.map((voice, voiceIndex) => {
+    let start = 0;
+    return voice.events.map((event, eventIndex) => {
+      const placed = {
+        ref: { voiceIndex, eventIndex },
+        start,
+        length: event.duration.numerator / event.duration.denominator,
+        height: event.kind === 'note' ? diatonic(event.pitch) : undefined,
+        tied: event.kind === 'note' && event.tiedToNext === true,
+      };
+      start += placed.length;
+      return placed;
+    });
+  });
+  const barCount = Math.round(Math.max(0, ...voices.map((v) => (v.at(-1)?.start ?? 0) + (v.at(-1)?.length ?? 0))));
+  const stretch = (from: number, size: number): Placed[][] => voices.map((v) => v.filter((e) => barOf(e.start) >= from && barOf(e.start) < from + size));
+
+  /** The number of steps by which every voice of `b` lies above `a`, or `undefined` when it is not the same music. */
+  const shift = (a: Placed[][], b: Placed[][], from: number, to: number): number | undefined => {
+    let steps: number | undefined;
+    for (const [v, first] of a.entries()) {
+      const second = b[v]!;
+      if (first.length !== second.length) return undefined;
+      for (const [i, x] of first.entries()) {
+        const y = second[i]!;
+        if (x.start - from !== y.start - to || x.length !== y.length || (x.height === undefined) !== (y.height === undefined)) return undefined;
+        if (x.height === undefined) continue;
+        const move = y.height! - x.height;
+        if (steps !== undefined && move !== steps) return undefined;
+        steps = move;
+      }
+    }
+    return steps;
+  };
+
+  const found: Violation[] = [];
+  let from = 0;
+  while (from < barCount) {
+    let next = from + 1;
+    for (let size = 1; from + 3 * size <= barCount; size++) {
+      const [a, b, c] = [stretch(from, size), stretch(from + size, size), stretch(from + 2 * size, size)];
+      // one note per voice is only a chord: a unit needs a voice that moves inside it
+      if (!a.some((v) => v.length >= 2) || a.some((v) => v.length === 0)) continue;
+      if (a.some((v) => v.some((e) => e.tied))) continue;
+      const steps = shift(a, b, from, from + size);
+      if (steps === undefined || steps === 0 || shift(b, c, from + size, from + 2 * size) !== steps) continue;
+      found.push(violation('sequence', 'suggestion', [a, b, c].flat(2).map((e) => e.ref)));
+      next = from + 3 * size;
+      break;
+    }
+    from = next;
+  }
+  return found;
+};
+
+/**
+ * Two parts: a sixth without its third over the second or fifth degree, after a chord with the note that would be its
+ * fourth, is heard as a 6/4 (rule-check.md, G11).
+ */
+export const impliedSixFour: Rule = (exercise) =>
+  pairs(points(exercise)).flatMap(([previous, current]): Violation[] => {
+    if (!onDownbeat(timeOf(exercise, current)) || simpleNumber(current.interval) !== 6) return [];
+    const low = comparePitch(current.lower.note.pitch, current.upper.note.pitch) <= 0 ? current.lower : current.upper;
+    const tonic = tonicOf(keyOfNote(exercise, low.ref));
+    const root = stepOf(low.note.pitch);
+    const rank = (root - stepOf({ ...tonic, octave: 4 }) + 7) % 7;
+    if (rank !== 1 && rank !== 4) return [];
+    const fourth = (root + 3) % 7;
+    const heard = [previous.upper, previous.lower].some((n) => stepOf(n.note.pitch) === fourth);
+    return heard ? [violation('impliedSixFour', 'suggestion', refs(previous, current))] : [];
+  });
+
+/**
+ * Three and four voices, one chord to the bar (rule 4): IV after V is to be avoided, IV V IV is forbidden. Only chords
+ * that the notes make certain are judged.
+ */
+export const chordSuccession: Rule = (exercise) => {
+  const count = Math.min(...exercise.voices.map((v) => v.events.length));
+  const chords = Array.from({ length: count }, (_v, bar) => {
+    const notes = exercise.voices.flatMap((voice, voiceIndex) => {
+      const event = voice.events[bar];
+      return event?.kind === 'note' ? [{ pitch: event.pitch, ref: { voiceIndex, eventIndex: bar } }] : [];
+    });
+    const bass = [...notes].sort((a, b) => comparePitch(a.pitch, b.pitch))[0];
+    if (!bass || notes.length < exercise.voices.length) return { notes, name: undefined };
+    const local = keyOfNote(exercise, bass.ref);
+    const degrees = new Set(notes.map((n) => degree(exercise, n.pitch, local)));
+    const within = (chord: readonly number[]) => [...degrees].every((d) => chord.includes(d));
+    // V holds the fifth degree and the leading tone; IV (or iv) its root with the tonic, or its third over its root
+    if (within([7, 11, 2]) && degrees.has(7) && degrees.has(11)) return { notes, name: 'five' as const };
+    const sixth = degrees.has(9) || degrees.has(8);
+    if (within([5, 8, 9, 0]) && degrees.has(5) && (degrees.has(0) || (sixth && degree(exercise, bass.pitch, local) === 5))) {
+      return { notes, name: 'four' as const };
+    }
+    return { notes, name: undefined };
+  });
+  const found: Violation[] = [];
+  for (let i = 1; i < chords.length; i++) {
+    if (chords[i - 1]!.name !== 'five' || chords[i]!.name !== 'four') continue;
+    const whole = i >= 2 && chords[i - 2]!.name === 'four';
+    const bars = chords.slice(whole ? i - 2 : i - 1, i + 1);
+    found.push(violation('chordSuccession', whole ? 'error' : 'suggestion', bars.flatMap((c) => c.notes.map((n) => n.ref)), { reason: whole ? 'fourFiveFour' : 'fiveFour' }));
+  }
+  return found;
+};
+
 // ---------------------------------------------------------------- the end
 
 /** Fourth species and florid: the penultimate bar should hold a dissonant suspension when the given melody allows one. */
@@ -407,3 +593,12 @@ export const noFinalSuspension: Rule = (exercise) => {
 export const duboisLineRules: readonly Rule[] = [compoundOutline, augmentedOutline, lineRange, repeatedFigure];
 /** The part of them that can be judged on a beginning. */
 export const duboisLinePrefix: readonly Rule[] = [compoundOutline];
+
+/** Dubois' examples go to a seventeenth and, for a moment, a twentieth; the parts should not be farther apart (rule-check.md, S1-2). */
+const WIDEST_INTERVAL = 17;
+
+/** One suggestion per exercise, naming every moment where the two voices are more than a seventeenth apart. */
+export const duboisVoiceSpacing: Rule = (exercise) => {
+  const wide = points(exercise).filter((point) => point.interval.number > WIDEST_INTERVAL);
+  return wide.length === 0 ? [] : [violation('voiceSpacing', 'suggestion', refs(...wide), { limit: WIDEST_INTERVAL })];
+};

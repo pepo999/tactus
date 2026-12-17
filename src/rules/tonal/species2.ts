@@ -6,9 +6,10 @@
 import { simpleNumber, type Exercise } from '../../core';
 import type { HarmonicPoint } from '../analysis';
 import { runs, violation } from '../helpers';
-import { downbeatDissonance, isDownbeat, points, refs, species2Rhythm, weakBeatDissonance } from '../species2';
-import { closingInterval, voiceSpacing } from '../species1';
-import type { Rule } from '../types';
+import { counterpointSide, downbeatDissonance, isDownbeat, points, refs, species2Rhythm, subdividedRhythm, weakBeatDissonanceWith } from '../species2';
+import { tonalSyncopation } from './species4';
+import { closingInterval } from '../species1';
+import type { Rule, Violation } from '../types';
 import {
   duboisCrossing,
   duboisLinePrefix,
@@ -17,8 +18,7 @@ import {
   minorSecondClash,
   openingRest,
   separatedPerfects,
-  tritoneRelation,
-} from './dubois';
+  tritoneRelation, duboisVoiceSpacing, impliedSixFour } from './dubois';
 import {
   antiparallelPerfects,
   crossRelation,
@@ -50,20 +50,51 @@ export const tonalUnisonInMiddle: Rule = (exercise) =>
     .filter((p) => p.interval.number === 1)
     .map((p) => (isDownbeat(exercise, p) ? violation('unisonInMiddle', 'error', refs(p)) : violation('weakBeatUnison', 'remark', refs(p), { tonal: 1 })));
 
-/** Thirds or sixths on more than three consecutive downbeats. */
-export const sameDownbeatInterval: Rule = (exercise) =>
-  runs(downbeats(exercise), (a, b) => simpleNumber(a.interval) === simpleNumber(b.interval))
-    .filter((run) => run.length > MAX_SAME_DOWNBEAT && [3, 6].includes(simpleNumber((run[0] as HarmonicPoint).interval)))
-    .map((run) => violation('sameDownbeatInterval', 'suggestion', refs(...run), { count: run.length, number: simpleNumber((run[0] as HarmonicPoint).interval) }));
-
-/** The weak-beat dissonance of species 2, worded for the tonal setting (neighbour notes come with species 3). */
+/** The weak-beat dissonance of species 2: in the tonal setting a neighbour note is allowed too (rule-check.md, S2-1). */
 export const tonalWeakBeatDissonance: Rule = (exercise) =>
-  weakBeatDissonance(exercise).map((v) => ({ ...v, params: { ...v.params, tonal: 1 } }));
+  weakBeatDissonanceWith({ neighbours: true })(exercise).map((v) => ({ ...v, params: { ...v.params, tonal: 1 } }));
+
+// ---------------------------------------------------------------- the tie into the penultimate bar
+
+/**
+ * Dubois allows, exceptionally, the weak half of the third-last bar tied into the penultimate bar, with the cantus firmus in the
+ * bass (the counterpoint above; rule-check.md, S2-5). Any other tie is a rhythm error.
+ */
+export const tonalSpecies2Rhythm: Rule = (exercise) =>
+  counterpointSide(exercise) === 'upper'
+    ? subdividedRhythm('species2Rhythm', 2, (index, bars) => index === (bars - 3) * 2 + 1)(exercise)
+    : species2Rhythm(exercise);
+
+/** Whether a finding's counterpoint note is the second half of a tie. */
+function onTiedNote(exercise: Exercise, v: Violation): boolean {
+  const index = exercise.voices.findIndex((voice) => voice.role === 'counterpoint');
+  const note = v.notes.find((n) => n.voiceIndex === index);
+  const before = note && exercise.voices[index]?.events[note.eventIndex - 1];
+  return before?.kind === 'note' && before.tiedToNext;
+}
+
+/** The downbeat: consonant, except the tied note of the penultimate bar, which is judged as a fourth-species suspension. */
+export const tonalDownbeat2: Rule = (exercise) => [
+  ...downbeatDissonance(exercise).filter((v) => !onTiedNote(exercise, v)),
+  ...tonalSyncopation(exercise).filter((v) => onTiedNote(exercise, v)),
+];
+
+/** The tie into the penultimate bar is an exception: a remark. */
+export const penultimateTie: Rule = (exercise) =>
+  exercise.voices.flatMap((voice, voiceIndex) =>
+    voice.role !== 'counterpoint'
+      ? []
+      : voice.events.flatMap((event, eventIndex) =>
+          event.kind === 'note' && event.tiedToNext
+            ? [violation('penultimateTie', 'remark', [{ voiceIndex, eventIndex }, { voiceIndex, eventIndex: eventIndex + 1 }])]
+            : [],
+        ),
+  );
 
 /** All tonal species 2 rules (two voices), errors first. */
 export const tonalSpecies2Rules: readonly Rule[] = [
   openingRest,
-  downbeatDissonance,
+  tonalDownbeat2,
   tonalWeakBeatDissonance,
   tonalOpening,
   closingInterval,
@@ -81,17 +112,16 @@ export const tonalSpecies2Rules: readonly Rule[] = [
   voiceOverlap,
   minorSecondClash,
   tonalMultipleClimax,
-  sameDownbeatInterval,
   perfectInMiddleOn(isDownbeat),
   tonalLeapNotRecovered,
   tonalConsecutiveLeaps,
   tonalLeapsInRow,
   crossRelation,
-  voiceSpacing,
+  duboisVoiceSpacing,
+  impliedSixFour,
+  penultimateTie,
   ...duboisLineRules,
 ];
-
-export { species2Rhythm as tonalSpecies2Rhythm };
 
 /**
  * Rules whose findings on a beginning never disappear by adding notes (the weak-beat rule and the
@@ -115,11 +145,10 @@ export const tonalSpecies2Prefix: readonly Rule[] = [
   duboisRepeatedNote,
   voiceOverlap,
   minorSecondClash,
-  sameDownbeatInterval,
   tonalLeapNotRecovered,
   tonalConsecutiveLeaps,
   tonalLeapsInRow,
   crossRelation,
-  voiceSpacing,
+  duboisVoiceSpacing,
   ...duboisLinePrefix,
 ];

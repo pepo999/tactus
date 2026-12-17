@@ -28,11 +28,11 @@ import {
 } from '../analysis';
 import { intervalParams, pairs, runs, violation } from '../helpers';
 import { consecutiveLeapsLine, forbiddenLeapLine } from '../melodic';
-import { closingInterval, dissonance, species1Rhythm, unisonInMiddle, consecutiveImperfect, voiceSpacing } from '../species1';
+import { closingInterval, dissonance, species1Rhythm, unisonInMiddle, consecutiveImperfect } from '../species1';
 import type { NoteRef, Rule, RuleId, Severity, Violation } from '../types';
 import { leapsInRowLine, raisedSixth } from './cantusFirmus';
 import { raisedLeadingTone } from '../cantusFirmus';
-import { duboisCrossing, duboisLinePrefix, duboisLineRules, duboisRepeatedNote, tritoneRelation } from './dubois';
+import { duboisCrossing, duboisLinePrefix, duboisLineRules, duboisRepeatedNote, tritoneRelation, duboisVoiceSpacing, impliedSixFour } from './dubois';
 import { keyOfNote, keysOfNote } from './keys';
 
 const UPPER = 0;
@@ -86,8 +86,7 @@ export const tonalOpening: Rule = (exercise) => {
 
 /**
  * Penultimate sonority: the leading tone (raised in minor) and the second degree, one in each voice, both moving to the
- * final tonic by step; or the fifth on the second degree of the given melody (counterpoint below on the dominant leaping to
- * the tonic, or above on the sixth degree).
+ * final tonic by step; or (counterpoint below) the dominant leaping to the tonic against 2-1 above.
  */
 export const tonalCadenceWith = (options: { bass: 'role' | 'pitch' }): Rule => (exercise) => {
   const all = points(exercise);
@@ -109,16 +108,6 @@ export const tonalCadenceWith = (options: { bass: 'role' | 'pitch' }): Rule => (
     const dominantLeap =
       degree(lower) === 7 && (leap.number === 4 || leap.number === 5) && samePc(last.lower.note.pitch, tonic);
     if (dominantLeap && degree(upper) === 2 && toTonicByStep(upper, last.upper.note.pitch)) return [];
-  }
-  // or, with the counterpoint above, a perfect fifth over the second degree of the given melody
-  if (
-    counterpointIsUpper(exercise) &&
-    degree(lower) === 2 &&
-    perfectKind(penultimate.interval) === 'fifth' &&
-    toTonicByStep(lower, last.lower.note.pitch) &&
-    samePc(last.upper.note.pitch, tonic)
-  ) {
-    return [];
   }
   return [violation('tonalCadence', 'error', refs(penultimate, last))];
 };
@@ -238,8 +227,8 @@ function isChromaticLowerNeighbour(exercise: Exercise, line: readonly PlacedNote
 }
 
 /**
- * Notes outside the key; in minor, the raised sixth and seventh go up (the seventh to the tonic, the sixth to the raised seventh),
- * and the natural seventh does not go up to the tonic.
+ * Notes outside the key (errors); in minor, suggestions when the raised sixth does not go on to the raised seventh and when the
+ * natural seventh goes up to the tonic.
  */
 export const tonalNonDiatonicLine: Rule = (exercise) => {
   return counterpointLines(exercise).flatMap((line) =>
@@ -260,17 +249,15 @@ export const tonalNonDiatonicLine: Rule = (exercise) => {
         return [violation('tonalNonDiatonic', 'error', [placed.ref])];
       }
       if (!minor) return [];
-      if (seventh && samePc(seventh, pc)) {
-        const goesToTonic = next && samePc(next.note.pitch, tonic) && directionBetween(pc, next.note.pitch) === 'ascending';
-        return goesToTonic || (!next && true) ? [] : [violation('minorAlterations', 'error', [placed.ref], { degree: 7 })];
-      }
+      // the raised seventh may leave by leap or fall; only the augmented second is forbidden, a leap rule (rule-check.md, G4)
+      if (seventh && samePc(seventh, pc)) return [];
       if (sixth && samePc(sixth, pc)) {
         const goesToSeventh = next && seventh && samePc(next.note.pitch, seventh);
-        return goesToSeventh ? [] : [violation('minorAlterations', 'error', [placed.ref], { degree: 6 })];
+        return goesToSeventh ? [] : [violation('minorAlterations', 'suggestion', [placed.ref], { degree: 6 })];
       }
       const natural7 = scale[6];
       if (natural7 && samePc(natural7, pc) && next && samePc(next.note.pitch, tonic) && directionBetween(pc, next.note.pitch) === 'ascending') {
-        return [violation('minorAlterations', 'error', [placed.ref], { degree: 7, natural: 1 })];
+        return [violation('minorAlterations', 'suggestion', [placed.ref], { degree: 7, natural: 1 })];
       }
       return [];
     }),
@@ -318,7 +305,8 @@ export const tonalSpecies1Rules: readonly Rule[] = [
   tonalConsecutiveLeaps,
   tonalLeapsInRow,
   crossRelation,
-  voiceSpacing,
+  duboisVoiceSpacing,
+  impliedSixFour,
   ...duboisLineRules,
 ];
 
@@ -347,6 +335,6 @@ export const tonalSpecies1Prefix: readonly Rule[] = [
   tonalConsecutiveLeaps,
   tonalLeapsInRow,
   crossRelation,
-  voiceSpacing,
+  duboisVoiceSpacing,
   ...duboisLinePrefix,
 ];

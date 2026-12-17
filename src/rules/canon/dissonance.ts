@@ -12,7 +12,7 @@ import { harmonicPoints, isConsonance, type HarmonicPoint } from '../analysis';
 import { intervalParams, violation } from '../helpers';
 import { weakDissonanceFor } from '../tonal/species5';
 import type { NoteRef, Rule, Violation } from '../types';
-import { CANON_CLOCK, lowerStruck, upperStruck } from './clock';
+import { CANON_CLOCK, lengthOf, lowerStruck, upperStruck } from './clock';
 
 const points = (exercise: Exercise): HarmonicPoint[] => harmonicPoints(exercise, 0, 1);
 
@@ -76,6 +76,21 @@ const weakLower = weakDissonanceOf(1);
 
 /** The off-the-downbeat dissonance of both voices. */
 export const canonWeakDissonance: Rule = (exercise) => [...weakUpper(exercise), ...weakLower(exercise)];
+
+/**
+ * Dubois general rule 21: a passing or neighbour minim struck off the downbeat a minor second (not a ninth) from the other voice's
+ * note is to be avoided; in crotchets it is acceptable.
+ */
+export const canonMinorSecondClash: Rule = (exercise) =>
+  points(exercise).flatMap((point): Violation[] => {
+    if (point.interval.number !== 2 || point.interval.quality !== 'minor' || CANON_CLOCK.downbeat(exercise, point)) return [];
+    const upper = upperStruck(exercise, point);
+    const lower = lowerStruck(exercise, point);
+    if (upper === lower) return [];
+    const struck = upper ? point.upper : point.lower;
+    const event = exercise.voices[struck.ref.voiceIndex]?.events[struck.ref.eventIndex];
+    return event && lengthOf(event) === 4 ? [violation('minorSecondClash', 'suggestion', [point.upper.ref, point.lower.ref])] : [];
+  });
 
 /** A unison in the middle: an error where both strike it on a downbeat; free when held; off the downbeat only a remark when left by step. */
 export const canonUnisonInMiddle: Rule = (exercise) =>

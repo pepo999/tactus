@@ -9,6 +9,7 @@ import { species5Rhythm, species5Rules } from './species5';
 import type { CounterpointStyle } from './style';
 import { cantusFirmusRules } from './cantusFirmus';
 import { tonalCantusRules } from './tonal/cantusFirmus';
+import { figureReturns, sequence } from './tonal/dubois';
 import { tonalMultiRhythm, tonalMultiRules } from './tonal/multivoice';
 import { tonalMixedRhythm, tonalMixedRules, tonalMixedShape, tonalMultiSpeciesRhythm, tonalMultiSpeciesRules, tonalMultiSpeciesShape } from './tonal/multiSpecies';
 import { tonalSpecies1Rhythm, tonalSpecies1Rules } from './tonal/species1';
@@ -33,7 +34,10 @@ export interface RuleBook {
 export function ruleBookFor(style: CounterpointStyle, exercise: Exercise): RuleBook | undefined {
   // A canon has its own rule book (tonal only): never judge it as a species exercise.
   if (exercise.canon) return style === 'tonal' ? (exercise.voices.length > 2 ? canonMultiRuleBook : canonRuleBook) : undefined;
-  return style === 'tonal' ? tonalRuleBook(exercise) : modalRuleBook(exercise);
+  if (style !== 'tonal') return modalRuleBook(exercise);
+  const book = tonalRuleBook(exercise);
+  // Formulas and sequences are judged on the finished lines, whatever the species and the number of voices (not in a canon).
+  return book && { structure: book.structure, rules: [...book.rules, sequence, figureReturns] };
 }
 
 /** The tonal rule book: two voices in species 1-5, three and four voices in first species, or with one voice in species 2, 3 or 4; anything else has none yet. */

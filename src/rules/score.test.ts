@@ -10,7 +10,7 @@ function violations(errors: number, suggestions: number): Violation[] {
   return [...Array.from({ length: errors }, () => make('error')), ...Array.from({ length: suggestions }, () => make('suggestion'))];
 }
 
-// Fux's Dorian solution reaches both targets (64% imperfect consonances, 40% contrary motion),
+// Fux's Dorian solution reaches both targets (64% imperfect consonances, contrary or oblique motion above 40%),
 // so only the violations count.
 const clean = dorianSpecies1Above;
 
@@ -42,10 +42,10 @@ describe('scoreExercise: pass / fail rules (owner decisions)', () => {
 });
 
 describe('scoreExercise: how it sounds', () => {
-  it('reports the shares of imperfect consonances and contrary motion', () => {
+  it('reports the shares of imperfect consonances and of contrary or oblique motion', () => {
     const { breakdown } = scoreExercise(clean, []);
     expect(breakdown.imperfectShare).toBeCloseTo(7 / 11);
-    expect(breakdown.contraryShare).toBeCloseTo(4 / 10);
+    expect(breakdown.contraryShare).toBeCloseTo(6 / 10);
   });
 
   it('takes the full ratio penalties with only perfect consonances and no contrary motion', () => {
@@ -53,7 +53,8 @@ describe('scoreExercise: how it sounds', () => {
       tonality: modal('dorian'),
       voices: [
         counterpoint(1, parseEvents(semibreves('D5 A4 D5 A4'))),
-        cantusFirmus(parseEvents(semibreves('D4 D4 D4 D4'))),
+        // parallel fifths: every move is similar motion
+        cantusFirmus(parseEvents(semibreves('G4 D4 G4 D4'))),
       ],
       source: { kind: 'generated', seed: 0 },
     });

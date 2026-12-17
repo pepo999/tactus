@@ -8,7 +8,7 @@ import { counterpointIndices, isConsonance, melodicLine, type HarmonicPoint, typ
 import { intervalParams, runs, violation } from '../helpers';
 import { counterpointSide, downbeatDissonance, isDownbeat, points, refs } from '../species2';
 import { species3Rhythm } from '../species3';
-import { closingInterval, voiceSpacing } from '../species1';
+import { closingInterval } from '../species1';
 import type { NoteRef, Rule, Violation } from '../types';
 import {
   duboisCrossing,
@@ -21,8 +21,7 @@ import {
   tritoneRelation,
   unisonByClash,
   unisonNeighbour,
-  chordsInBar,
-} from './dubois';
+  chordsInBar, duboisVoiceSpacing, impliedSixFour } from './dubois';
 import {
   antiparallelPerfects,
   crossRelation,
@@ -38,7 +37,6 @@ import {
   unisonOctaveExchange,
   voiceOverlap,
 } from './species1';
-import { sameDownbeatInterval } from './species2';
 
 /** A neighbour or passing note is a step: a note this close to the high point is part of its decoration. */
 const DECORATION_SEMITONES = 4;
@@ -84,7 +82,8 @@ export const tonalWeakBeatDissonance3: Rule = (exercise) => {
     if (!before || !after || !isStepBetween(before, note.pitch) || !isStepBetween(note.pitch, after)) return fail('leap');
     const previous = all[k - 1];
     const next = all[k + 1];
-    return previous && next && isConsonance(previous.interval) && isConsonance(next.interval) ? [] : fail('adjacent');
+    if (previous && next && isConsonance(previous.interval) && isConsonance(next.interval)) return [];
+    return fillsFourth(all, k, at) ? [] : fail('adjacent');
   });
 };
 
@@ -92,6 +91,28 @@ export const tonalWeakBeatDissonance3: Rule = (exercise) => {
 
 export function motionOf(a: HarmonicPoint, b: HarmonicPoint) {
   return motionBetween(a.upper.note.pitch, b.upper.note.pitch, a.lower.note.pitch, b.lower.note.pitch);
+}
+
+/**
+ * Two dissonant crotchets in a row are allowed when they fill a fourth by step in one direction between two consonances
+ * (Dubois writes it five times; rule-check.md, S3-1). `at` gives the pitch `offset` notes from the point `k`.
+ */
+export function fillsFourth(all: readonly HarmonicPoint[], k: number, at: (offset: number) => Pitch | undefined): boolean {
+  const consonant = (i: number) => {
+    const point = all[i];
+    return point !== undefined && isConsonance(point.interval);
+  };
+  return [k, k - 1].some((first) => {
+    const second = first + 1;
+    if (consonant(first) || consonant(second) || !consonant(first - 1) || !consonant(second + 1)) return false;
+    const line = [-1, 0, 1, 2].map((step) => at(first - k + step));
+    if (line.some((pitch) => pitch === undefined)) return false;
+    const moves = line.slice(1).map((pitch, i) => [line[i] as Pitch, pitch as Pitch] as const);
+    return (
+      moves.every(([from, to]) => isStepBetween(from, to)) &&
+      new Set(moves.map(([from, to]) => directionBetween(from, to))).size === 1
+    );
+  });
 }
 
 /** The counterpoint note of the point is reached by a leap (a third or more) from the note before it. */
@@ -171,13 +192,13 @@ export const tonalSpecies3Rules: readonly Rule[] = [
   unisonByClash,
   thirdAcrossBar,
   tonalMultipleClimax3,
-  sameDownbeatInterval,
   perfectInMiddleOn(isDownbeat),
   tonalLeapNotRecovered,
   tonalConsecutiveLeaps,
   tonalLeapsInRow,
   crossRelation,
-  voiceSpacing,
+  duboisVoiceSpacing,
+  impliedSixFour,
   ...duboisLineRules,
 ];
 
@@ -208,11 +229,10 @@ export const tonalSpecies3Prefix: readonly Rule[] = [
   voiceOverlap,
   unisonByClash,
   thirdAcrossBar,
-  sameDownbeatInterval,
   tonalLeapNotRecovered,
   tonalConsecutiveLeaps,
   tonalLeapsInRow,
   crossRelation,
-  voiceSpacing,
+  duboisVoiceSpacing,
   ...duboisLinePrefix,
 ];

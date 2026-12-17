@@ -2,6 +2,8 @@ import { describe, expect, it } from 'vitest';
 import { cantusFirmus, counterpoint, exercise, key, parseEvents, parsePitchClass, type Exercise, type Tonality } from '../../core';
 import { checkExercise } from '../check';
 import { semibreves } from '../fixtures/fux';
+import { lineRange, tritoneRelation } from './dubois';
+import { tonalForbiddenLeap } from './species1';
 
 const C_MAJOR = key(parsePitchClass('C'), 'major');
 const A_MINOR = key(parsePitchClass('A'), 'minor');
@@ -56,14 +58,24 @@ describe('tonal species 1, two voices', () => {
     expect(found('G3 B3 A3 B2 B3 A3 G3 B3 C4')).toContain('forbiddenLeap:error');
   });
 
+  it('melody: exactly the intervals of Dubois rule 2 (m2, M2, m3, M3, P4, P5, m6 both ways, P8)', () => {
+    const leaps = (cp: string) => tonalForbiddenLeap(build(cp, CF)).map((v) => `${v.params.quality}${v.params.number}`);
+    // allowed: up and down
+    expect(leaps('C4 D4 C4 Eb4 C4 E4 C4 F4 C4')).toEqual([]);
+    expect(leaps('C4 G4 C4 Ab4 C4 C5 Ab4 C4 C4')).toEqual([]);
+    // forbidden: major sixth, minor and major seventh, ninth, augmented fourth, diminished fifth, augmented second, diminished fourth
+    expect(leaps('C4 A4 C4 Bb4 C4 B4 C4 D5 C4')).toEqual(['major6', 'major6', 'minor7', 'minor7', 'major7', 'major7', 'major9', 'major9']);
+    expect(leaps('F4 B4 F4 B3 Ab3 B3 G#3 C4 C4')).toEqual(['augmented4', 'augmented4', 'diminished5', 'augmented2', 'augmented2', 'diminished4']);
+  });
+
   it('a repeated high point is a suggestion; the line may end on it', () => {
     expect(found('G3 B3 A3 C4 B3 A3 C4 B3 C4')).toContain('multipleClimax:suggestion');
   });
 
   it('minor: the raised seventh goes to the tonic, the natural one does not go up to it', () => {
     const cf = 'A2 B2 D3 C3 E3 D3 C3 B2 A2';
-    expect(found('E3 G3 F3 A3 G3 F3 E3 G#3 A3', cf, A_MINOR)).toEqual(expect.not.arrayContaining(['minorAlterations:error']));
-    expect(found('E3 G3 F3 A3 G3 F3 E3 G3 A3', cf, A_MINOR)).toContain('minorAlterations:error');
+    expect(found('E3 G3 F3 A3 G3 F3 E3 G#3 A3', cf, A_MINOR)).toEqual(expect.not.arrayContaining(['minorAlterations:suggestion']));
+    expect(found('E3 G3 F3 A3 G3 F3 E3 G3 A3', cf, A_MINOR)).toContain('minorAlterations:suggestion');
   });
 
   it('a semibreve may be heard twice, not three times', () => {
@@ -73,5 +85,31 @@ describe('tonal species 1, two voices', () => {
 
   it('leaps of a fourth or more should change direction', () => {
     expect(found('G3 B3 A3 C4 E4 A3 G3 B3 C4')).toContain('leapNotRecovered:suggestion');
+  });
+});
+
+describe('the tritone false relation (Dubois rule 4)', () => {
+  const reasons = (cp: string, cf: string, tonality: Tonality = C_MAJOR, below = false) => tritoneRelation(build(cp, cf, tonality, below)).map((v) => v.params.reason);
+  it('V to IV between the outer voices: the leading tone must rise to the tonic, not go to another note of IV', () => {
+    expect(reasons('B3 A3', 'G3 F3')).toEqual(['fifthToFourth']);
+    expect(reasons('B3 C4', 'G3 F3')).toEqual([]);
+    expect(reasons('G3 F3', 'B3 A3', C_MAJOR, true)).toEqual(['fifthToFourth']); // the counterpoint is the bass
+    expect(reasons('G#4 F4', 'E3 D3', A_MINOR)).toEqual(['fifthToFourth']); // both modes
+    expect(reasons('G#4 A4', 'E3 D3', A_MINOR)).toEqual([]);
+    // Dubois' own first-species example: B-D over G-F is V to ii 6, not V to IV
+    expect(reasons('B4 D5', 'G3 F3')).toEqual([]);
+  });
+  it('IV to iii in major: the upper voice must not go to the leading tone; in minor it may', () => {
+    expect(reasons('A3 B3', 'F3 E3')).toEqual(['fourthToThird']);
+    expect(reasons('A3 G3', 'F3 E3')).toEqual([]);
+    expect(reasons('F4 G#4', 'D3 C3', A_MINOR)).toEqual([]);
+  });
+});
+
+describe('the range of a line (Dubois rule 11)', () => {
+  const range = (cp: string) => lineRange(build(cp, CF)).map((v) => `${v.ruleId}:${v.severity}`);
+  it('an eleventh is fine, a twelfth is a suggestion', () => {
+    expect(range('C4 E4 G4 C5 F5 D5 B4 G4 C4')).toEqual([]);
+    expect(range('C4 E4 G4 C5 G5 D5 B4 G4 C4')).toEqual(['lineRange:suggestion']);
   });
 });

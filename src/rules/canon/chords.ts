@@ -11,6 +11,7 @@ import {
   tonalChordDoubling,
   tonalFifthDoubled,
   tonalDoubleRepetition,
+  tonalCrossedPerfects,
   tonalMultiCadence,
   tonalMultiClosing,
   tonalMultiPerfectInMiddle,
@@ -80,4 +81,4 @@ function onChords(rules: readonly Rule[]): Rule {
 
 /** The chord rules that apply to any number of chords. */
 export const canonChordRules: Rule = (exercise) =>
-  onChords([tonalChordDoubling, tonalFifthDoubled, tonalDoubleRepetition, tonalOuterSpacing, tonalUpperSpacing, tonalMultiPerfectInMiddle, tonalMultiClosing, tonalMultiCadence])(exercise);
+  onChords([tonalCrossedPerfects, tonalChordDoubling, tonalFifthDoubled, tonalDoubleRepetition, tonalOuterSpacing, tonalUpperSpacing, tonalMultiPerfectInMiddle, tonalMultiClosing, tonalMultiCadence])(exercise);

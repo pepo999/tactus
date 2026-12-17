@@ -155,6 +155,17 @@ describe('ties', () => {
     }
   });
 
+  it('in tonal second species only into the penultimate bar, with the counterpoint above (Dubois)', () => {
+    const above = createEditor(cantus, 2, { voices: 2, cantusVoice: 1, style: 'tonal' });
+    const below = createEditor(cantus, 2, { voices: 2, cantusVoice: 0, style: 'tonal' });
+    // 11 bars: the third-last is bar 8
+    const ready = placeNote(above, at(8, 1), d('A4'));
+    expect(canTie(ready, at(8, 1))).toBe(true);
+    expect(pitchAt(toggleTie(ready, at(8, 1)), at(9, 0))).toBe('A4');
+    expect(canTie(placeNote(above, at(7, 1), d('A4')), at(7, 1))).toBe(false);
+    expect(canTie(placeNote(below, at(8, 1), d('A3')), at(8, 1))).toBe(false);
+  });
+
   it('are not allowed into the last bar', () => {
     // 11 bars: a tie from bar 8 goes into bar 9, but one from bar 9 would go into the last bar
     expect(canTie(placeNote(state, at(8, 1), d('A4')), at(8, 1))).toBe(true);
@@ -315,6 +326,20 @@ describe('tonal fifth species: the editor follows the tonal patterns and ties', 
   const modalState = createEditor(cantus, 5, 'above');
   const quarters = (editor: EditorState, bar: number): EditorState =>
     [0, 1, 2, 3].reduce((current, cell) => placeNoteWithValue(current, at(bar, cell), d('A4'), 2), editor);
+
+  it('offers the dotted minim from the first beat, followed by a crotchet or two quavers (rule-check.md, S5-2)', () => {
+    expect(canSetValue(modalState, at(1), 6)).toBe(false);
+    expect(canSetValue(tonal, at(1), 6)).toBe(true);
+    const dotted = placeNoteWithValue(tonal, at(1), d('A4'), 6);
+    const sizes = (editor: EditorState, bar: number) => (editor.tracks[0]?.[bar] ?? []).map((cell) => unitsOfCell(cell));
+    expect(sizes(dotted, 1)).toEqual([6, 2]);
+    const crotchet = placeNoteWithValue(dotted, at(1, 1), d('G4'), 2);
+    expect(sizes(crotchet, 1)).toEqual([6, 2]);
+    expect(canSetValue(crotchet, at(1, 1), 1)).toBe(true);
+    // not from the second crotchet
+    const first = placeNoteWithValue(tonal, at(1), d('A4'), 2);
+    expect(canSetValue(first, at(1, 1), 6)).toBe(false);
+  });
 
   it('has no semibreve before the last bar', () => {
     expect(canSetValue(tonal, at(1), 8)).toBe(false);

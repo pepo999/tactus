@@ -153,7 +153,7 @@ export const downbeatDissonance: Rule = (exercise) =>
  * left by leap it must be consonant; a neighbour note (up and back) is not
  * allowed, since Fux only mentions the passing note.
  */
-export const weakBeatDissonance: Rule = (exercise) => {
+export const weakBeatDissonanceWith = (options: { neighbours: boolean }): Rule => (exercise) => {
   const side = counterpointSide(exercise);
   return points(exercise)
     .filter((point) => !isDownbeat(exercise, point) && !isConsonance(point.interval))
@@ -172,9 +172,11 @@ export const weakBeatDissonance: Rule = (exercise) => {
         return [violation('weakBeatDissonance', 'error', refs(point), { reason: 'leap', ...params })];
       }
       const passing = directionBetween(previous.pitch, note.pitch) === directionBetween(note.pitch, next.pitch);
-      return passing ? [] : [violation('weakBeatDissonance', 'error', refs(point), { reason: 'neighbor', ...params })];
+      return passing || options.neighbours ? [] : [violation('weakBeatDissonance', 'error', refs(point), { reason: 'neighbor', ...params })];
     });
 };
+
+export const weakBeatDissonance: Rule = weakBeatDissonanceWith({ neighbours: false });
 
 // ---------------------------------------------------------------- cadence
 

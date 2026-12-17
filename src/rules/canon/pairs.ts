@@ -17,7 +17,7 @@ import { perfectsAcrossSuspension5With, tonalSpecies5PerfectsWith } from '../ton
 import { consecutiveImperfect } from '../species1';
 import type { Rule, Violation } from '../types';
 import { CANON_CLOCK, eventStarts, lengthOf } from './clock';
-import { canonDissonance, canonUnisonInMiddle, canonWeakDissonance } from './dissonance';
+import { canonDissonance, canonMinorSecondClash, canonUnisonInMiddle, canonWeakDissonance } from './dissonance';
 
 /** A valid two-voice spec, carried by a view only so that the rules know the exercise is a canon (it has no cantus firmus). */
 const STUB: CanonSpec = { interval: 0, transposition: 'tonal', scale: 1, delay: 8, bars: 10, coda: 1 };
@@ -44,7 +44,7 @@ const perfects = tonalSpecies5PerfectsWith(CANON_CLOCK);
 const acrossSuspension = perfectsAcrossSuspension5With(CANON_CLOCK.downbeat);
 
 /** Rules run on every pair of voices. */
-const PAIR_RULES: readonly Rule[] = [canonDissonance, canonWeakDissonance, perfects, acrossSuspension, antiparallelPerfects, unisonOctaveExchange, canonUnisonInMiddle, crossRelation, consecutiveImperfect];
+const PAIR_RULES: readonly Rule[] = [canonDissonance, canonWeakDissonance, perfects, acrossSuspension, antiparallelPerfects, unisonOctaveExchange, canonUnisonInMiddle, crossRelation, canonMinorSecondClash, consecutiveImperfect];
 /** The false tritone relation, between the outer voices only. */
 const outerTritone = (exercise: Exercise): Violation[] => tritoneRelationOf(0, exercise.voices.length - 1)(exercise);
 
