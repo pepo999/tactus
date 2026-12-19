@@ -1099,6 +1099,7 @@ export const THEORY_TONAL_MULTI_IT: SpeciesTheory = {
       heading: 'Remarks',
       items: [
         'A dominant in root position at the cadence, the bass leaping to the tonic, is tolerated.',
+        'With four voices, leaps not recovered or in a row are tolerated in the inner voices and the bass (only the soprano should avoid them).',
         'A brief crossing of the voices in the middle of the exercise is tolerated.',
       ],
     },
@@ -1204,6 +1205,7 @@ export const THEORY_TONAL_MULTI_SPECIES2_IT: SpeciesTheory = {
       items: [
         'A unison on the second beat is tolerated.',
         'A dominant in root position at the cadence, the bass leaping to the tonic, is tolerated.',
+        'With four voices, leaps not recovered or in a row are tolerated in the inner voices and the bass (only the soprano should avoid them).',
         'A brief crossing of the voices in the middle of the exercise is tolerated.',
         'The tie from the third-last into the penultimate bar is tolerated: the tied first beat is a suspension, prepared by a consonance and, if dissonant, resolved by a step down.',
       ],
@@ -1312,6 +1314,7 @@ export const THEORY_TONAL_MULTI_SPECIES3_IT: SpeciesTheory = {
       items: [
         'A unison off the first beat is tolerated.',
         'A dominant in root position at the cadence, the bass leaping to the tonic, is tolerated.',
+        'With four voices, leaps not recovered or in a row are tolerated in the inner voices and the bass (only the soprano should avoid them).',
         'A brief crossing of the voices in the middle of the exercise is tolerated.',
       ],
     },
@@ -1422,6 +1425,7 @@ export const THEORY_TONAL_MULTI_SPECIES4_IT: SpeciesTheory = {
         'Fifths on the second beats of two neighbouring bars are tolerated when reached by contrary motion.',
         'A unison on the second beat is tolerated.',
         'A dominant in root position at the cadence, the bass leaping to the tonic, is tolerated.',
+        'With four voices, leaps not recovered or in a row are tolerated in the inner voices and the bass (only the soprano should avoid them).',
         'A brief crossing of the voices in the middle of the exercise is tolerated.',
       ],
     },
@@ -1545,6 +1549,7 @@ export const THEORY_TONAL_MULTI_SPECIES5_IT: SpeciesTheory = {
       items: [
         'A unison off the first beat is tolerated.',
         'A dominant in root position at the cadence, the bass leaping to the tonic, is tolerated.',
+        'With four voices, leaps not recovered or in a row are tolerated in the inner voices and the bass (only the soprano should avoid them).',
         'A brief crossing of the voices in the middle of the exercise is tolerated.',
         'The little-used resolution, touched on the second crotchet and struck again on the second half of the bar, is tolerated.',
         'Exceptionally, a syncopated minor seventh above the lowest voice may resolve only on the next bar, if the rest of its bar is decorated above it.',

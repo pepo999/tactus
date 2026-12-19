@@ -31,6 +31,7 @@ import {
 import { playNotes, stopPlayback } from '../audio';
 import { errorRules, fingerprintOf, recordFirstCheck, suggestionCount } from '../progressStore';
 import { createPlayer, transportButton } from '../player';
+import { createFocusMemory, previousUsable } from '../editor/focus';
 import { canRedo, canUndo, emptyHistory, record, redo, undo, type History } from '../editor/history';
 import { createVeil, solutionColor } from '../solutionVeil';
 import type { Screen } from '../context';
@@ -177,6 +178,7 @@ export function exerciseScreen(initialSpecies: Species = 1, initialVoices: 2 | 3
     let state: EditorState = resumed?.editor ?? createEditor(generateCantus(tonalityOf(setup.mode, setup.tonic), length, seed, style), species, arrangement());
     let hist: History<EditorState> = emptyHistory();
     let selected: CellRef | undefined;
+    const focus = createFocusMemory<EditorState, CellRef>();
     let findings: { violations: Violation[]; score: number; passed: boolean; lost: string[] } | { unsupported: true } | undefined;
     let playing = false; // true while the player plays (kept for the guards below)
     /** Species 5: the value (in eighths: 8, 4, 2, 1) of the next note to write. */
@@ -200,8 +202,9 @@ export function exerciseScreen(initialSpecies: Species = 1, initialVoices: 2 | 3
     };
 
     // ---- changing the state
-    function commit(next: EditorState): void {
+    function commit(next: EditorState, before: CellRef | undefined = selected): void {
       if (next === state) return;
+      focus.remember(state, before);
       hist = record(hist, state);
       state = next;
       findings = undefined;
@@ -449,7 +452,15 @@ export function exerciseScreen(initialSpecies: Species = 1, initialVoices: 2 | 3
   const flat = iconTool('flat', it.exercise.tools.flat, edit((ref) => setAccidental(state, ref, 'flat')));
   const restButton = iconTool('restMinim', it.exercise.tools.rest, () => selected && commit(setRest(state, selected, noteValue)));
   const tieButton = iconTool('tie', it.exercise.tools.tie, () => selected && commit(toggleTie(state, selected)));
-  const clearButton = iconTool('clear', it.exercise.tools.clear, () => selected && commit(clearCell(state, selected)));
+  const clearButton = iconTool('clear', it.exercise.tools.clear, () => selected && erase(selected));
+  /** Deletes the cell and moves the focus to the note before it, so that the exercise can be deleted going backwards. */
+  function erase(ref: CellRef): void {
+    const next = clearCell(state, ref);
+    if (next === state) return;
+    const voice = ref.voice ?? counterpointVoiceIndex(state);
+    selected = previousUsable(eventIndexOf(state, ref), (i) => refOfEventIndex(state, i, voice), (r) => cellAt(state, r)?.content.kind !== 'empty' && !isFixedRest(state, r)) ?? ref;
+    commit(next, ref);
+  }
   /** The rest drawn on the button is the one the species writes: a semibreve in species 1, minim in 2 and 4, crotchet in 3; in species 5 the rest of the chosen value (only a minim or a crotchet rest can be written, so the button is disabled for the other two). */
   const REST_ICONS: Readonly<Record<Species, IconName>> = { 1: 'restSemibreve', 2: 'restMinim', 3: 'restCrotchet', 4: 'restMinim', 5: 'restMinim' };
   function restIcon(): IconName {
@@ -458,8 +469,11 @@ export function exerciseScreen(initialSpecies: Species = 1, initialVoices: 2 | 3
   }
   const goTo = (step: { history: History<EditorState>; state: EditorState } | undefined): void => {
     if (!step) return;
+    focus.remember(state, selected);
+    selected = focus.recall(step.state) ?? selected;
     hist = step.history;
     state = keepClefs(step.state, state); // the clefs are the user's way of looking at the sheet, not an edit
+    if (selected && !cellAt(state, selected)) selected = undefined;
     // undoing back past the solution ends it (and the solution cannot be redone: it would count as the user's work); otherwise the next edit would bring the history back to its length and the solution would be "on" again
     if (solutionDepth !== undefined && hist.past.length < solutionDepth) {
       solutionDepth = undefined;
@@ -586,8 +600,9 @@ export function exerciseScreen(initialSpecies: Species = 1, initialVoices: 2 | 3
         }
         let next = createEditor(cantus, wanted.species, wanted.arrangement);
         for (const voice of counterpointVoices(next)) next = writeVoice(next, solved.exercise.voices[voice] as Voice, voice);
+        const before = selected;
         selected = undefined;
-        commit(next);
+        commit(next, before);
         solutionDepth = hist.past.length;
         redraw();
       },
@@ -703,6 +718,7 @@ export function exerciseScreen(initialSpecies: Species = 1, initialVoices: 2 | 3
     const content = cellAt(state, ref)?.content;
     const samePitch =
       content?.kind === 'note' && content.pitch.octave * 7 + content.pitch.step === hit.diatonic;
+    const before = selected;
     selected = ref;
     // species 5: a tap on a note (or rest) only selects it; to change it use the buttons, or clear it and write another
     if (samePitch || (speciesOfVoice(state, voice) === 5 && content !== undefined && content.kind !== 'empty')) {
@@ -714,14 +730,14 @@ export function exerciseScreen(initialSpecies: Species = 1, initialVoices: 2 | 3
     if (speciesOfVoice(state, voice) === 5 && content?.kind === 'empty') {
       // a note of the chosen value; the written note stays selected
       const next = placeNoteWithValue(state, ref, hit.diatonic, noteValue);
-      commit(next);
+      commit(next, before);
       const placed = cellAt(next, ref)?.content;
       updateOverlay();
       updateControls();
       if (placed?.kind === 'note' && !playing) soundOf(placed.pitch);
       return;
     }
-    commit(placeNote(state, ref, hit.diatonic));
+    commit(placeNote(state, ref, hit.diatonic), before);
     previewSelected();
   });
 

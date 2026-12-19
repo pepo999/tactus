@@ -9,6 +9,7 @@ import { FAMOUS_MELODIES, UNITS_PER_SEMIBREVE, checkDictation, famousMelody, gen
 import type { Screen } from '../context';
 import { h } from '../dom';
 import { icon, type IconName } from '../icons';
+import { createFocusMemory, previousUsable } from '../editor/focus';
 import { canRedo, canUndo, emptyHistory, record, redo, undo, type History } from '../editor/history';
 import { hitTest, locateCell } from '../editor/hit';
 import {
@@ -17,6 +18,7 @@ import {
   createEditor,
   placeNote,
   refOfEventIndex,
+  eventIndexOf,
   setAccidental,
   shiftNote,
   type Cell,
@@ -83,6 +85,7 @@ export const dictationScreen: Screen = (context) => {
   let state: EditorState;
   let hist: History<EditorState> = emptyHistory();
   let selected: CellRef | undefined;
+  const focus = createFocusMemory<EditorState, CellRef>();
   let result: ReturnType<typeof checkDictation> | undefined;
   let plays = 0;
   let playing = false;
@@ -132,8 +135,9 @@ export const dictationScreen: Screen = (context) => {
     redraw();
   }
 
-  function commit(next: EditorState): void {
+  function commit(next: EditorState, before: CellRef | undefined = selected): void {
     if (next === state) return;
+    focus.remember(state, before);
     hist = record(hist, state);
     state = next;
     result = undefined;
@@ -250,11 +254,21 @@ export const dictationScreen: Screen = (context) => {
   const sharp = iconTool('sharp', '♯', edit((ref) => setAccidental(state, ref, 'sharp')));
   const natural = iconTool('natural', '♮', edit((ref) => setAccidental(state, ref, 'natural')));
   const flat = iconTool('flat', '♭', edit((ref) => setAccidental(state, ref, 'flat')));
-  const clearButton = iconTool('clear', it.dictation.tools.clear, () => selected && !locked(selected) && commit(clearCell(state, selected)));
+  const clearButton = iconTool('clear', it.dictation.tools.clear, () => selected && !locked(selected) && erase(selected));
+  /** Deletes the cell and moves the focus to the note before it, so that the answer can be deleted going backwards. */
+  function erase(ref: CellRef): void {
+    const next = clearCell(state, ref);
+    if (next === state) return;
+    selected = previousUsable(eventIndexOf(state, ref), (i) => refOfEventIndex(state, i, 0), (r) => !locked(r) && cellAt(state, r)?.content.kind !== 'empty') ?? ref;
+    commit(next, ref);
+  }
   const goTo = (step: { history: History<EditorState>; state: EditorState } | undefined): void => {
     if (!step) return;
+    focus.remember(state, selected);
+    selected = focus.recall(step.state) ?? selected;
     hist = step.history;
     state = step.state;
+    if (selected && !cellAt(state, selected)) selected = undefined;
     // undoing back past the solution ends it (and it cannot be redone: it would count as the user's work); otherwise the next edit would bring the history back to its length and the solution would be "on" again
     if (revealedDepth !== undefined && hist.past.length < revealedDepth) {
       revealedDepth = undefined;
@@ -313,8 +327,9 @@ export const dictationScreen: Screen = (context) => {
         next = setAccidental(next, ref, pitch.alter === 1 ? 'sharp' : pitch.alter === -1 ? 'flat' : 'natural');
       }
     });
+    const before = selected;
     selected = undefined;
-    commit(next);
+    commit(next, before);
     revealedDepth = hist.past.length;
     redraw();
   }
@@ -351,6 +366,7 @@ export const dictationScreen: Screen = (context) => {
     }
     const ref = refOfEventIndex(state, hit.eventIndex, 0);
     if (!ref) return;
+    const before = selected;
     selected = ref;
     if (locked(ref)) {
       updateOverlay();
@@ -367,7 +383,7 @@ export const dictationScreen: Screen = (context) => {
       return;
     }
     const next = placeNote(state, ref, hit.diatonic);
-    commit(next);
+    commit(next, before);
     const placed = cellAt(next, ref)?.content;
     if (placed?.kind === 'note') sound(placed.pitch);
   });

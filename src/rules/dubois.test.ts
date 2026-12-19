@@ -5,7 +5,7 @@
 import { describe, expect, it } from 'vitest';
 import { checkExercise } from './check';
 import { scoreExercise } from './score';
-import { duboisChorale, duboisExercise, SPECIES1, SPECIES2, SPECIES3, SPECIES4, SPECIES5, THREE_SPECIES1, THREE_SPECIES2, THREE_SPECIES3, THREE_SPECIES4, THREE_MIXED23, THREE_MIXED24, THREE_MIXED34, THREE_SPECIES5, type DuboisChorale, type DuboisExample } from './fixtures/dubois';
+import { duboisChorale, duboisExercise, SPECIES1, SPECIES2, SPECIES3, SPECIES4, SPECIES5, THREE_SPECIES1, THREE_SPECIES2, THREE_SPECIES3, THREE_SPECIES4, THREE_MIXED23, THREE_MIXED24, THREE_MIXED34, THREE_SPECIES5, FOUR_SPECIES1, FOUR_SPECIES2, type DuboisChorale, type DuboisExample } from './fixtures/dubois';
 
 const errors = (example: DuboisExample) =>
   checkExercise(duboisExercise(example), 'tonal')
@@ -365,5 +365,22 @@ describe('Dubois, mixtures of the fifth species, three voices (PDF 47)', () => {
   const variety = new Set(['valueRun', 'monotonousRhythm']);
   it.each(cases.map((e) => [e.name, e] as const))('%s has no errors', (_, example) => {
     expect(checkExercise(duboisChorale(example), 'tonal').filter((v) => v.severity === 'error' && !variety.has(v.ruleId)).map((v) => v.ruleId)).toEqual([]);
+  });
+});
+
+const OPEN_FOUR: Record<string, string[]> = {
+  'C major, cantus firmus in the bass': ['tonalNonDiatonic'], // F sharp in the alto (towards G)
+};
+
+describe('Dubois, first and second species, four voices (PDF 48-51)', () => {
+  const findings = (example: DuboisChorale) => checkExercise(duboisChorale(example), 'tonal');
+  const all = [...FOUR_SPECIES1, ...FOUR_SPECIES2];
+  it.each(all.map((e) => [e.name, e] as const))('%s: only the errors of the open doubts', (name, example) => {
+    const found = findings(example).filter((v) => v.severity === 'error').map((v) => v.ruleId).sort();
+    expect(found).toEqual([...(OPEN_FOUR[name] ?? [])].sort());
+  });
+  it.each(all.map((e) => [e.name, e] as const))('%s passes, the notes of the modulation set aside', (_, example) => {
+    const kept = findings(example).filter((v) => v.ruleId !== 'tonalNonDiatonic');
+    expect(scoreExercise(duboisChorale(example), kept).passed).toBe(true);
   });
 });

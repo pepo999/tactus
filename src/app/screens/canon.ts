@@ -50,6 +50,7 @@ import {
 } from '../editor/canon';
 import { applyChoice, DEFAULT_CANON_SPEC, DEFAULT_CANON3_SPEC, DEFAULT_CANON4_SPEC, offeredValues, typeOf, valueOf, type CanonType, type ChoiceField, type ChoiceValue } from '../editor/canonChoices';
 import { locateCell } from '../editor/hit';
+import { createFocusMemory, previousUsable } from '../editor/focus';
 import { canRedo, canUndo, emptyHistory, record, redo, undo, type History } from '../editor/history';
 import { unitsOfCell } from '../editor/model';
 import { buildNotation, type NotationSource } from '../notation/model';
@@ -111,6 +112,7 @@ export const canonScreenWith = (voices: number): Screen => (context) => {
   let state: CanonEditorState = kept ? resumed : (newCanonState(firstSpec, freshTonality(), randomSeed()) as CanonEditorState);
   let history: History<CanonEditorState> = emptyHistory();
   let selected: CanonCellRef | undefined;
+  const focus = createFocusMemory<CanonEditorState, CanonCellRef>();
   let findings: { violations: Violation[]; score: number; passed: boolean; lost: string[] } | undefined;
   let playing = false;
   /** The value (in eighths: 8, 4, 2, 1) of the next note written in the florid level. */
@@ -133,8 +135,9 @@ export const canonScreenWith = (voices: number): Screen => (context) => {
   };
 
   // ---- changing the state
-  function commit(next: CanonEditorState): void {
+  function commit(next: CanonEditorState, before: CanonCellRef | undefined = selected): void {
     if (next === state) return;
+    focus.remember(state, before);
     history = record(history, state);
     state = next;
     findings = undefined;
@@ -240,7 +243,14 @@ export const canonScreenWith = (voices: number): Screen => (context) => {
   const natural = iconTool('natural', it.exercise.tools.natural, edit((ref) => setAccidental(state, ref, 'natural')));
   const flat = iconTool('flat', it.exercise.tools.flat, edit((ref) => setAccidental(state, ref, 'flat')));
   const tieButton = iconTool('tie', it.exercise.tools.tie, () => selected && commit(toggleTie(state, selected)));
-  const clearButton = iconTool('clear', it.exercise.tools.clear, () => selected && commit(clearCell(state, selected)));
+  const clearButton = iconTool('clear', it.exercise.tools.clear, () => selected && erase(selected));
+  /** Deletes the cell and moves the focus to the note before it, so that the canon can be deleted going backwards. */
+  function erase(ref: CanonCellRef): void {
+    const next = clearCell(state, ref);
+    if (next === state) return;
+    selected = previousUsable(eventIndexOf(state, ref), (i) => refOfEventIndex(state, ref.voice, i), (r) => isWritable(state, r) && cellAt(state, r)?.content.kind !== 'empty') ?? ref;
+    commit(next, ref);
+  }
   /** Empties the whole sheet (both voices), keeping the options; undo brings it back. */
   const clearAllButton = iconTool('trash', it.canon.clearAll, () => {
     const empty = newCanonState(state.spec, state.tonality, state.seed);
@@ -252,6 +262,8 @@ export const canonScreenWith = (voices: number): Screen => (context) => {
   });
   const goTo = (step: { history: History<CanonEditorState>; state: CanonEditorState } | undefined): void => {
     if (!step) return;
+    focus.remember(state, selected);
+    selected = focus.recall(step.state) ?? selected;
     history = step.history;
     state = step.state;
     findings = undefined;
@@ -411,6 +423,7 @@ export const canonScreenWith = (voices: number): Screen => (context) => {
       if (!hit) continue;
       const { ref } = hit;
       const content = cellAt(state, ref)?.content;
+      const before = selected;
       selected = ref;
       const samePitch = content?.kind === 'note' && content.pitch.octave * 7 + content.pitch.step === hit.diatonic;
       // a tap on a note or a rest only selects it (change it with the buttons); the follower's canonic notes are not written by tapping
@@ -421,7 +434,7 @@ export const canonScreenWith = (voices: number): Screen => (context) => {
         return;
       }
       const next = placeNote(state, ref, hit.diatonic, noteValue);
-      commit(next);
+      commit(next, before);
       const placed = cellAt(next, ref)?.content;
       updateOverlay();
       updateControls();

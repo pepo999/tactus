@@ -34,6 +34,7 @@ import {
 import { playNotes, resetAudio, stopPlayback } from '../audio';
 import type { Screen } from '../context';
 import { h } from '../dom';
+import { createFocusMemory } from '../editor/focus';
 import { canRedo, canUndo, emptyHistory, record, redo, undo, type History } from '../editor/history';
 import { hitTest, locateCell } from '../editor/hit';
 import { spellIn } from '../editor/model';
@@ -95,6 +96,7 @@ export const transcribeScreen: Screen = (context) => {
   let history: History<Melody | undefined> = emptyHistory();
   /** The start (in steps) of the selected note or rest. */
   let selectedStart: number | undefined;
+  const focus = createFocusMemory<Melody, number>();
   let guessed: { bpm: boolean; beats: boolean; key: boolean; keyUnclear: boolean } | undefined;
   let notepad: NoteEntry[] = loadNotepad(localStorage);
   let armedDelete: string | undefined;
@@ -120,8 +122,9 @@ export const transcribeScreen: Screen = (context) => {
   const stepsOf = (index: number, perBeat: PerBeat, dot: boolean): number => (4 * perBeat * (dot ? 1.5 : 1)) / 2 ** index;
   const itemIndex = (): number => (melody && selectedStart !== undefined ? melody.items.findIndex((item) => item.start === selectedStart) : -1);
 
-  function commit(next: Melody | undefined): void {
+  function commit(next: Melody | undefined, before: number | undefined = selectedStart): void {
     if (next === melody) return;
+    focus.remember(melody, before);
     history = record(history, melody);
     melody = next;
     say();
@@ -503,17 +506,22 @@ export const transcribeScreen: Screen = (context) => {
     const index = itemIndex();
     if (melody && index >= 0) commit(withItems(toRest(melody.items, index)));
   });
+  // the eraser leaves the focus on the note before, so that the melody can be deleted going backwards (the rest button does not)
   const eraseButton = iconTool('clear', it.exercise.tools.clear, () => {
     const index = itemIndex();
-    if (melody && index >= 0) commit(withItems(toRest(melody.items, index)));
+    if (!melody || index < 0) return;
+    const before = selectedStart;
+    selectedStart = melody.items.slice(0, index).filter((item) => item.midi !== undefined).at(-1)?.start ?? before;
+    commit(withItems(toRest(melody.items, index)), before);
   });
   const undoButton = iconTool('undo', it.exercise.tools.undo, () => goTo(undo(history, melody)));
   const redoButton = iconTool('redo', it.exercise.tools.redo, () => goTo(redo(history, melody)));
   function goTo(step: { history: History<Melody | undefined>; state: Melody | undefined } | undefined): void {
     if (!step) return;
+    focus.remember(melody, selectedStart);
+    selectedStart = focus.recall(step.state) ?? selectedStart;
     history = step.history;
     melody = step.state;
-    selectedStart = undefined;
     say();
     redraw();
   }
@@ -592,6 +600,7 @@ export const transcribeScreen: Screen = (context) => {
       updateControls();
       return;
     }
+    const before = selectedStart;
     selectedStart = item.start;
     const tapped = midi(spellIn(tonalityOf(melody.key), hit.diatonic));
     if (item.midi === tapped) {
@@ -602,8 +611,8 @@ export const transcribeScreen: Screen = (context) => {
     }
     if (item.midi === undefined) {
       const steps = stepsOf(noteIndex, melody.perBeat, dotted);
-      commit(withItems(writeNote(melody.items, index, tapped, Number.isInteger(steps) && steps >= 1 ? steps : melody.perBeat)));
-    } else commit(withItems(setPitch(melody.items, index, tapped)));
+      commit(withItems(writeNote(melody.items, index, tapped, Number.isInteger(steps) && steps >= 1 ? steps : melody.perBeat)), before);
+    } else commit(withItems(setPitch(melody.items, index, tapped)), before);
     preview(tapped);
   });
 

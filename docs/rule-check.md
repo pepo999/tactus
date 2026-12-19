@@ -356,7 +356,13 @@ thirds in a row on every note, so in the fifth species it is a suggestion.
 |---|---|---|---|
 | 1 | Semibreves, crotchets and a florid part; semibreves, syncopes and a florid part, "no greater difficulty than the preceding ones" (no example) | `tonalMixedRules`, `mixtureLicence`; offered in the app (`isDuboisMixture`: two moving voices, one florid) | verified on his mixtures read with a florid part (below); the licences of the earlier mixtures now reach them |
 
-Then: four voices (PDF 48-), the canon; Fux.
+### Dubois, four voices, first and second species (p. 44-47, PDF 48-51)
+| # | Topic | In our code | Status |
+|---|---|---|---|
+| 1 | The three-voice principles stay in force; the tenor-bass unison "with reserve" | `tonalMultiRules`, `tonalMultiUnison` (S between tenor and bass) | verified on his 2 examples |
+| 2 | Second species: the three-voice rules; more than three thirds "can sometimes be softened" | `tonalMultiSpeciesRules`; four-voice thirds a remark | verified on his 12 examples (see "Corrections") |
+
+Then: four voices species 3 (PDF 52-53), 4 (54-56), mixtures (57-58), 5 (59-62), the canon; Fux.
 ## Verified
 - **Rule 1, triads (2026-12-17).** Source p. 3 (PDF 7). Code: `tonalMultiDissonance` (`src/rules/tonal/multivoice.ts`): every
   voice consonant with the bass (fourth dissonant), upper voices consonant, a perfect fourth, or a tritone only in the diminished
@@ -717,14 +723,19 @@ to verify there, with his examples.
   value are more than half of the bars (all but the last). `valueRun` per bar stays a suggestion, with the advice to change value in the
   middle of a bar. Both apply to two voices, more voices and the canon's leader (`canon/lines.ts`; one fixed "?" canon example was
   rewritten). Dubois' examples: no errors; the synthetic PDF 47 tests (lines of one value read as florid) leave the two variety rules out.
-- **Four voices, second species (2026-12-19, in progress).** (1) A dissonance "with the bass" is judged against the lowest sounding note:
+- **Four voices, first and second species (2026-12-19).** (1) A dissonance "with the bass" is judged against the lowest sounding note:
   in PDF 51 (A minor, cantus firmus on top, bar 9) the tenor F lies under the bass A, and the soprano's D is a sixth over it, not a fourth
   (`againstBass` in `multivoice.ts`, `crossedBelow` in `multiSpecies.ts` for the pair rules). (2) The tolerated final octave between the
   outer voices (`finalOctaveTolerated`) holds in any species but the third and any number of voices, when the cantus firmus is on top and
   moves by step and the bass's other octave would make a unison with another voice's last note (PDF 51, the same example: B-A over E-A,
   the tenor on A). Also in this chapter so far: inner crossing a remark with four voices, the bass leap rules remarks with four voices,
   perfect intervals up to half of the middle chords with four voices, an overlap out of a unison not reported, III+ in minor accepted with
-  stepwise notes (PDF 51 note 2). Fixtures and tests for four voices not written yet.
+  stepwise notes (PDF 51 note 2). (3) With four voices the leap-pattern suggestions (`leapNotRecovered`, `consecutiveLeaps`,
+  `leapsInRow`) are remarks for every voice but the soprano (`bassLeapsLoosened` in `multivoice.ts`; it was the bass only): Dubois'
+  inner voices leap five or six times in a row and his last A minor example scored 59 with them; Fux p. 139 (more voices, rules less
+  rigorous) and Kennan (the inner voice is less prominent) agree. Theory pages: a remark on the five tonal three/four-voice pages
+  (both languages). Fixtures `FOUR_SPECIES1` (2) and `FOUR_SPECIES2` (12) in `fixtures/dubois.ts`, tests in `dubois.test.ts`: no
+  errors but the F sharp of a passing modulation towards G (C major, alto), all pass (scores 60-80; 46 for that one with the note).
 - **Three voices, mixtures with syncopes (2026-12-18).** (1) A late entry: the second moving part may rest through the first bar (his
   minims-and-syncopes examples), `lateEntry` in `tonalMixedRhythm`; not both moving parts. (2) A fifth or octave made with the held note
   of a syncope does not make separated fifths or octaves with another one (the struck note counts). (3) The chords at the semibreve paired

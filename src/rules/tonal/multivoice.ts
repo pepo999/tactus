@@ -543,13 +543,15 @@ export const tonalMultiClimax: Rule = (exercise) => tonalMultipleClimax(exercise
  * With four voices the bass leaps as the foundation of the chords: its leap-pattern suggestions (a leap not recovered, two leaps
  * the same way, three leaps in a row) are only remarks. Dubois' own four-voice basses leap like this (PDF 48 second example, PDF 50
  * with the cantus firmus in the tenor), and Fux (Mann, pp. 41 and 112) says that the basses can hardly avoid such skips with many
- * voices and that the rules are less rigorous as the voices increase.
+ * voices and that the rules are less rigorous as the voices increase (p. 139: "as the number of voices increases, the rules are to be
+ * less rigorously observed"). The same holds for the inner voices, which fill the chords (Kennan: the middle voice is less prominent):
+ * Dubois' four-voice inner voices leap five and six times in a row (PDF 51, second species with the cantus firmus in the soprano). Only
+ * the top voice keeps these suggestions. None of them is Dubois' own rule (they are general melodic craft, kept as suggestions).
  */
 const bassLeapsLoosened = (rule: Rule): Rule => (exercise) => {
   const found = rule(exercise);
   if (exercise.voices.length < 4) return found;
-  const bass = bassOf(exercise);
-  return found.map((v) => (v.severity === 'suggestion' && v.notes.every((n) => n.voiceIndex === bass) ? { ...v, severity: 'remark' as const } : v));
+  return found.map((v) => (v.severity === 'suggestion' && v.notes.every((n) => n.voiceIndex !== 0) ? { ...v, severity: 'remark' as const } : v));
 };
 
 const multiLeapNotRecovered = bassLeapsLoosened(tonalLeapNotRecovered);

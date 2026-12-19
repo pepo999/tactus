@@ -4,6 +4,7 @@
  * (four voices, first species, `keepRegister` so the melody stays where the generator put it); the melodies and the solution
  * come from the worker (`generator/jobs.ts`).
  */
+import { createFocusMemory, previousUsable } from '../editor/focus';
 import { canRedo, canUndo, emptyHistory, record, redo, undo, type History } from '../editor/history';
 import { HARMONY_ORNAMENTS_SKILL, cantusFirmusOf, key, metre as makeMetre, midi, playbackEvents, toSeconds, type Metre, type Pitch, type PitchClass, type Voice } from '../../core';
 import { generateHarmonyMelody, generateMeasuredMelody, melodyExercise, type HarmonyMelody } from '../../generator';
@@ -31,6 +32,7 @@ import {
   placeNoteWithValue,
   playbackVoices,
   refOfEventIndex,
+  eventIndexOf,
   setAccidental,
   setValue,
   shiftNote,
@@ -117,6 +119,7 @@ export const harmonyScreen: Screen = (context) => {
   const kept = resumed !== undefined && filledCount(resumed) > 0;
   let hist: History<EditorState> = emptyHistory();
   let selected: CellRef | undefined;
+  const focus = createFocusMemory<EditorState, CellRef>();
   let findings: { violations: Violation[]; score: number; passed: boolean; lost: string[]; chords: string } | undefined;
   let playing = false;
   let solutionDepth: number | undefined;
@@ -138,8 +141,9 @@ export const harmonyScreen: Screen = (context) => {
   };
 
   // ---- changing the state
-  function commit(next: EditorState): void {
+  function commit(next: EditorState, before: CellRef | undefined = selected): void {
     if (next === state) return;
+    focus.remember(state, before);
     hist = record(hist, state);
     state = next;
     findings = undefined;
@@ -325,11 +329,21 @@ export const harmonyScreen: Screen = (context) => {
   const natural = iconTool('natural', it.exercise.tools.natural, edit((ref) => setAccidental(state, ref, 'natural')));
   const flat = iconTool('flat', it.exercise.tools.flat, edit((ref) => setAccidental(state, ref, 'flat')));
   const tieButton = iconTool('tie', it.exercise.tools.tie, () => selected && commit(toggleTie(state, selected)));
-  const clearButton = iconTool('clear', it.exercise.tools.clear, () => selected && commit(clearCell(state, selected)));
+  const clearButton = iconTool('clear', it.exercise.tools.clear, () => selected && erase(selected));
+  /** Deletes the cell and moves the focus to the note before it, so that the exercise can be deleted going backwards. */
+  function erase(ref: CellRef): void {
+    const next = clearCell(state, ref);
+    if (next === state) return;
+    selected = previousUsable(eventIndexOf(state, ref), (i) => refOfEventIndex(state, i, ref.voice), (r) => cellAt(state, r)?.content.kind !== 'empty') ?? ref;
+    commit(next, ref);
+  }
   const goTo = (step: { history: History<EditorState>; state: EditorState } | undefined): void => {
     if (!step) return;
+    focus.remember(state, selected);
+    selected = focus.recall(step.state) ?? selected;
     hist = step.history;
     state = step.state;
+    if (selected && !cellAt(state, selected)) selected = undefined;
     // undoing back past the solution ends it (and it cannot be redone: it would count as the user's work); otherwise the next edit would bring the history back to its length and the solution would be "on" again
     if (solutionDepth !== undefined && hist.past.length < solutionDepth) {
       solutionDepth = undefined;
@@ -426,8 +440,9 @@ export const harmonyScreen: Screen = (context) => {
         }
         let next = editorFor(melody, state.ornaments === true);
         for (const written of counterpointVoices(next)) next = writeVoice(next, solved.exercise.voices[written] as Voice, written);
+        const before = selected;
         selected = undefined;
-        commit(next);
+        commit(next, before);
         solutionDepth = hist.past.length;
         redraw();
       },
@@ -488,6 +503,7 @@ export const harmonyScreen: Screen = (context) => {
       const ref = refOfEventIndex(state, hit.eventIndex, written);
       if (!ref) return;
       const content = cellAt(state, ref)?.content;
+      const before = selected;
       selected = ref;
       if (content?.kind === 'note' && content.pitch.octave * 7 + content.pitch.step === hit.diatonic) {
         updateOverlay();
@@ -497,11 +513,11 @@ export const harmonyScreen: Screen = (context) => {
       }
       if (state.ornaments && content?.kind === 'empty') {
         // decorations: an empty cell takes a note of the chosen value (a crotchet or a quaver), as in the fifth species
-        commit(placeNoteWithValue(state, ref, hit.diatonic, noteValue));
+        commit(placeNoteWithValue(state, ref, hit.diatonic, noteValue), before);
         previewSelected();
         return;
       }
-      commit(placeNote(state, ref, hit.diatonic));
+      commit(placeNote(state, ref, hit.diatonic), before);
       previewSelected();
       return;
     }

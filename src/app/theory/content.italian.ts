@@ -1125,6 +1125,7 @@ export const THEORY_TONAL_MULTI_IT: SpeciesTheory = {
       heading: 'Osservazioni',
       items: [
         'È tollerata la dominante in stato fondamentale nella cadenza, con il basso che salta alla tonica.',
+        'A quattro voci sono tollerati i salti non compensati o di seguito nelle voci interne e nel basso (solo il soprano li deve evitare).',
         'È tollerato un breve incrocio delle voci a metà esercizio.',
       ],
     },
@@ -1230,6 +1231,7 @@ export const THEORY_TONAL_MULTI_SPECIES2_IT: SpeciesTheory = {
       items: [
         'È tollerato un unisono sul secondo tempo.',
         'È tollerata la dominante in stato fondamentale nella cadenza, con il basso che salta alla tonica.',
+        'A quattro voci sono tollerati i salti non compensati o di seguito nelle voci interne e nel basso (solo il soprano li deve evitare).',
         'È tollerato un breve incrocio delle voci a metà esercizio.',
         'È tollerata la legatura dalla terzultima alla penultima battuta: il primo tempo legato è un ritardo, preparato da una consonanza e, se dissonante, risolto scendendo di grado.',
       ],
@@ -1338,6 +1340,7 @@ export const THEORY_TONAL_MULTI_SPECIES3_IT: SpeciesTheory = {
       items: [
         'È tollerato un unisono fuori dal primo tempo.',
         'È tollerata la dominante in stato fondamentale nella cadenza, con il basso che salta alla tonica.',
+        'A quattro voci sono tollerati i salti non compensati o di seguito nelle voci interne e nel basso (solo il soprano li deve evitare).',
         'È tollerato un breve incrocio delle voci a metà esercizio.',
       ],
     },
@@ -1448,6 +1451,7 @@ export const THEORY_TONAL_MULTI_SPECIES4_IT: SpeciesTheory = {
         'Sono tollerate le quinte sul secondo tempo di due battute vicine, se raggiunte per moto contrario.',
         'È tollerato un unisono sul secondo tempo.',
         'È tollerata la dominante in stato fondamentale nella cadenza, con il basso che salta alla tonica.',
+        'A quattro voci sono tollerati i salti non compensati o di seguito nelle voci interne e nel basso (solo il soprano li deve evitare).',
         'È tollerato un breve incrocio delle voci a metà esercizio.',
       ],
     },
@@ -1571,6 +1575,7 @@ export const THEORY_TONAL_MULTI_SPECIES5_IT: SpeciesTheory = {
       items: [
         'È tollerato un unisono fuori dal primo tempo.',
         'È tollerata la dominante in stato fondamentale nella cadenza, con il basso che salta alla tonica.',
+        'A quattro voci sono tollerati i salti non compensati o di seguito nelle voci interne e nel basso (solo il soprano li deve evitare).',
         'È tollerato un breve incrocio delle voci a metà esercizio.',
         'È tollerata, ma poco usata, la risoluzione toccata sulla seconda semiminima e ribattuta sul secondo tempo.',
         'È ammessa in via eccezionale una settima minore sincopata sopra la voce più bassa che si risolve solo sulla battuta seguente, se il resto della battuta è fiorito al di sopra di essa.',

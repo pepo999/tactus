@@ -539,3 +539,84 @@ export const THREE_SPECIES5: readonly DuboisChorale[] = [  { name: 'First manner
     'A3 B3 C4 F4 D4 E4 D4 C4 B3 A3',
     'R_2 A2_2 A3_4~ | A3_4 G#3_4 | A3_2 G3_2 F3_2 E3_2 | D3_2 E3_2 D3_2 C3_2 | B2_4 B3_4 | C4_2 B3_2 A3_2 G3_2 | F3_4 D3_4 | E3_6 C3_1 D3_1 | E3_8 | A2_8'] },
 ];
+
+/** First species, four voices (p. 44, PDF 48): the complete example (cantus firmus in the bass) and a second one in B flat. */
+export const FOUR_SPECIES1: readonly DuboisChorale[] = [
+  { name: 'C major, cantus firmus in the bass', tonic: 'C', mode: 'major', cantus: 3, voices: [
+    'G4 B4 C5 A4 C5 C5 B4 D5 G4 A4 C5 B4 C5',
+    'E4 F4 E4 C4 G4 F#4 G4 D4 E4 C4 C4 F4 E4',
+    'G3 F3 G3 A3 G3 C4 D4 A3 C4 A3 G3 D4 G3',
+    'C3 D3 C3 F3 E3 A3 G3 F3 E3 F3 E3 D3 C3'] },
+  { name: 'B flat major, cantus firmus in the tenor', tonic: 'Bb', mode: 'major', cantus: 2, voices: [
+    'Bb4 A4 Bb4 C5 D5 Eb5 F5 C5 Bb4 C5 D5 F5 F4',
+    'D4 F4 Eb4 G4 A4 Bb4 D4 G4 G4 A4 G4 F4 D4',
+    'Bb3 C4 Bb3 Eb4 D4 G4 F4 Eb4 D4 Eb4 D4 C4 Bb3',
+    'Bb3 F3 G3 Eb3 F3 Eb3 Bb2 Eb3 G3 C3 Bb2 A2 Bb2'] },
+];
+
+/**
+ * Second species, four voices (pp. 45-47, PDF 49-51): twelve combinations, the cantus firmus three times in each voice and the
+ * minims in each of the other three ("R" an opening minim rest, "~" a tie, "!" the last semibreve).
+ */
+export const FOUR_SPECIES2: readonly DuboisChorale[] = [
+  { name: 'A minor, minims in the soprano, cantus firmus in the bass', tonic: 'A', mode: 'minor', cantus: 3, species: [2, 1, 1, 1], voices: [
+    'R C5 B4 A4 G#4 E4 A4 B4 C5 E5 G5 F5 E5 C5 D5 E5 F5 D5 C5 G4 A4 B4 C5 E4 F#4 G#4 A4!',
+    'A4 F4 E4 E4 A4 G4 G4 F4 A3 C4 F4 E4 D4 C4',
+    'E4 D4 B3 A3 E4 D4 C4 A3 F3 G3 D4 G3 D3 E3',
+    'A2 D3 E3 C3 A2 B2 C3 F3 D3 E3 D3 C3 B2 A2'] },
+  { name: 'B minor, minims in the alto, cantus firmus in the bass', tonic: 'B', mode: 'minor', cantus: 3, species: [1, 2, 1, 1], voices: [
+    'B4 C#5 F#4 B4 D5 E5 F#5 D5 E5 D5 G5 F#5 A#4 B4',
+    'R F#4 G4 E4 C#4 A#3 F#4 E4 D4 D5 C#5 B4 A4 F#4 G4 A4 G4 B4 A4 F#4 G4 A4 B4 B3 C#4 E4 D4!',
+    'D4 C#4 A#3 B3 F#4 E4 A3 B3 B3 D4 B3 B3 E3 F#3',
+    'B2 E3 F#3 D3 B2 C#3 D3 G3 E3 F#3 E3 D3 C#3 B2'] },
+  { name: 'A minor, minims in the tenor, cantus firmus in the bass', tonic: 'A', mode: 'minor', cantus: 3, species: [1, 1, 2, 1], voices: [
+    'A4 A4 G#4 A4 C5 D5 E5 C5 D5 B4 D5 A4 B4 C5',
+    'E4 F4 E4 A3 A4 G4 G4 F4 F4 E4 F4 E4 G#4 A4',
+    'R E4 D4 C4 B3 E3 E4 D4 C4 E3 G3 F3 E3 C4 A3 C4 B3 A3 G#3 E3 A3 B3 C4 E4 D4 B3 E4!',
+    'A2 D3 E3 C3 A2 B2 C3 F3 D3 E3 D3 C3 B2 A2'] },
+  { name: 'B minor, minims in the bass, cantus firmus in the tenor', tonic: 'B', mode: 'minor', cantus: 2, species: [1, 1, 1, 2], voices: [
+    'B4 A#4 C#5 D5 E5 F#5 F#4 D5 E5 A4 E5 B4 C#5 F#4',
+    'D4 C#4 C#4 B3 B4 A#4 B4 B4 C#5 D5 B4 G4 F#4 D4',
+    'B3 E4 F#4 D4 B3 C#4 D4 G4 E4 F#4 E4 D4 C#4 B3',
+    'R B2 C#3 B2 A#2 F#2 B2 A2 G2 G3 F#3 E3 D3 C#3 B2 B3 A3 G3 F#3 D3 G3 F#3 G3 B3~ B3 A#3 B3!'] },
+  { name: 'A minor, minims in the soprano, cantus firmus in the tenor', tonic: 'A', mode: 'minor', cantus: 2, species: [2, 1, 1, 1], voices: [
+    'R E4 F4 G4 A4 B4 C5 D5 E5 F5 G5 A5 G5 E5 D5 C5 B4 A4 G4 E4 A4 B4 C5 D5 E5 D5 C5!',
+    'C4 A3 C4 G3 C4 D4 E4 A3 B3 C4 A3 A4 G#4 A4',
+    'A3 D4 E4 C4 A3 B3 C4 F4 D4 E4 D4 C4 B3 A3',
+    'A3 F3 C3 E3 C3 G2 C3 D3 G3 E3 F3 A3 E3 A2'] },
+  { name: 'A minor, minims in the alto, cantus firmus in the tenor', tonic: 'A', mode: 'minor', cantus: 2, species: [1, 2, 1, 1], voices: [
+    'C5 G5 B4 A4 D5 G4 C5 A4 D5 C5 G5 F5 E5 C5',
+    'R A4 G4 F4 G4 E4 F4 G4 A4 D4 E4 F4 E4 D4 C4 C5 B4 A4 G4 A4 B4 G4 C5 A4~ A4 G#4 A4!',
+    'A3 D4 E4 C4 A3 B3 C4 F4 D4 E4 D4 C4 B3 A3',
+    'A3 B3 G3 A3 F3 E3 A2 A2 G2 C3 B2 A2 E3 A3'] },
+  { name: 'A minor, minims in the tenor, cantus firmus in the alto', tonic: 'A', mode: 'minor', cantus: 1, species: [1, 1, 2, 1], voices: [
+    'C5 D5 C5 A4 D5 E5 C5 A4 D5 G4 A4 A4 B4 C5',
+    'A3 D4 E4 C4 A3 B3 C4 F4 D4 E4 D4 C4 B3 A3',
+    'R A3 B3 A3 G3 G4 F4 E4 F4 A4 G4 F4 E4 D4 C4 B3 A3 B3 C4 B3 A3 G#3 A3 E4 E3 F3 E3!',
+    'A2 G2 C3 F2 F3 E3 A2 A3 F3 E3 F3 A2 G#2 A2'] },
+  { name: 'B minor, minims in the bass, cantus firmus in the alto', tonic: 'B', mode: 'minor', cantus: 1, species: [1, 1, 1, 2], voices: [
+    'D5 C#5 A4 A5 G5 F#5 D5 B4 A4 A4 B4 F#4 F#4 D5',
+    'B3 E4 F#4 D4 B3 C#4 D4 G4 E4 F#4 E4 D4 C#4 B3',
+    'B3 C#4 D4 A3 E4 F#4 F#3 E3 A3 C#4 B3 B3 A#3 B3',
+    'R B3 A3 G3 F#3 E3 F#3 D3 E3 G3 A3 A2 B2 D3 E3 D3 C#3 B2 A2 F#2 G2 A2 B2 D3 F#3 F#2 B2!'] },
+  { name: 'B minor, minims in the soprano, cantus firmus in the alto', tonic: 'B', mode: 'minor', cantus: 1, species: [2, 1, 1, 1], voices: [
+    'R F#5 G5 E5 D5 C#5 B4 A4 G4 F#4 E4 F#4 G4 A4 B4 D5 C#5 B4 A4 F#4 G4 A4 G4 G5 F#5 E5 D5!',
+    'B3 E4 F#4 D4 B3 C#4 D4 G4 E4 F#4 E4 D4 C#4 B3',
+    'B3 B3 A#3 B3 E4 A3 G3 D3 A3 F#3 C#4 B3 F#4 F#3',
+    'B3 G3 F#3 G3 G2 A2 B2 G2 A2 D3 E3 B2 A#2 B2'] },
+  { name: 'A minor, minims in the alto, cantus firmus in the soprano', tonic: 'A', mode: 'minor', cantus: 0, species: [1, 2, 1, 1], voices: [
+    'A4 D5 E5 C5 A4 B4 C5 F5 D5 E5 D5 C5 B4 A4',
+    'R E4 A3 A4 G4 F4 E4 D4 E4 F4 G4 F4 E4 G4 F4 G4 A4 D5 C5 E4 F#4 G#4 A4 A3 B3 E4 C4!',
+    'C4 D4 B3 C4 C4 D4 C4 A3 F3 G3 D4 E4 G#3 A3',
+    'A2 F2 G2 A2 A3 G3 C3 D3 A3 E3 B2 C3 E3 A2'] },
+  { name: 'B minor, minims in the tenor, cantus firmus in the soprano', tonic: 'B', mode: 'minor', cantus: 0, species: [1, 1, 2, 1], voices: [
+    'B4 E5 F#5 D5 B4 C#5 D5 G5 E5 F#5 E5 D5 C#5 B4',
+    'B4 A4 F#4 A4 D4 F#4 F#4 E4 B4 A4 B4 B3 C#4 F#4',
+    'R F#4 E4 D4 C#4 B3 A3 G3 F#3 G#3 A#3 C#4 B3 A3 G3 A3 B3 C#4 D4 C#4 B3 E4 F#4 F#3 F#4 E4 D4!',
+    'B2 C#3 A2 F#2 B2 F#2 B2 E3 G3 D3 G2 B2 A#2 B2'] },
+  { name: 'A minor, minims in the bass, cantus firmus in the soprano', tonic: 'A', mode: 'minor', cantus: 0, species: [1, 1, 1, 2], voices: [
+    'A4 D5 E5 C5 A4 B4 C5 F5 D5 E5 D5 C5 B4 A4',
+    'E4 G4 E4 G4 C4 G4 F4 A4 F4 E4 F4 C4 E4 C4',
+    'C4 B3 G3 E3 E4 D4 C4 D4 A3 C4 A3 E4 B3 E3',
+    'R A2 B2 G2 C3 B2 C3 D3 C3 C4 B3 G3 A3 G3 F3 E3 F3 D3 C3 A2 F3 G3 A3 A2~ A2 G#2 A2!'] },
+];
