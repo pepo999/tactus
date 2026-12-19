@@ -238,7 +238,7 @@ const MESSAGES: Record<RuleId, (violation: Violation) => string> = {
       : v.params.reason === 'leadingTone'
       ? 'The leading tone should rise to the tonic by step.'
       : v.params.reason === 'secondDegree'
-      ? 'In the outer voices the second degree should fall to the tonic by step.'
+      ? 'In the bass the second degree should fall to the tonic by step.'
       : v.params.reason === 'incomplete' && v.params.syncope
       ? 'Cadence on a syncope with an incomplete next-to-last chord: the syncope excuses it, but a complete chord (dominant or leading-tone chord) is better.'
       : v.params.reason === 'incomplete'
@@ -275,8 +275,8 @@ const MESSAGES: Record<RuleId, (violation: Violation) => string> = {
       ? 'The 4-5 suspension with the counterpoint below is not repeated in a series: it is allowed only occasionally.'
       : 'The same suspension form for more than three bars in a row: better to vary it.',
   consonantSyncopations: () => 'Too many consonant syncopations: they are allowed, but they should not prevail over the dissonant suspensions, which are the heart of fourth species.',
-  interruptedSyncopation: () => 'The syncopation is interrupted in this bar, which follows the rules of second species: once is tolerated. No penalty.',
-  unsyncopatedShare: (v) => `The syncopation is interrupted in ${v.params.count} bars out of ${v.params.total}: it should be interrupted only rarely.`,
+  interruptedSyncopation: () => 'The syncopation is interrupted in this bar, which follows the rules of second species: do it only rarely, when there is no other way.',
+  unsyncopatedShare: (v) => `The syncopation is interrupted in ${v.params.count} bars out of ${v.params.total}: more than half, so this is no longer a fourth-species counterpoint.`,
   perfectsByLeap: () => 'Perfect intervals reached by a leap in more than two consecutive bars: better avoided.',
   cantusPenultimateLeap: () => "The next-to-last note of the cantus firmus is not reached by a leap larger than a third: the ending would be cut off from the rest.",
   tonalNonDiatonic: (v) =>

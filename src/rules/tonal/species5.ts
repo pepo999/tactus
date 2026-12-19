@@ -384,14 +384,20 @@ function barValues(exercise: Exercise, voiceIndex: number): { kind: 'minim' | 'c
   return result;
 }
 
-/** More than two and a half bars of one prevailing note value upsets the balance: a mixture of values should prevail. */
+/**
+ * More than two and a half bars of one prevailing note value upsets the balance: a mixture of values should prevail. Every bar
+ * past the limit is its own suggestion (owner's decision, 2026-12-19: a whole line of crotchets is a third-species counterpoint
+ * and must cost more than one suggestion; the score charges a rule once per bar).
+ */
 export const valueRunFor =
   (voices: (exercise: Exercise) => number[] = counterpointIndices): Rule =>
   (exercise) =>
   voices(exercise).flatMap((voiceIndex) =>
     runs(barValues(exercise, voiceIndex), (a, b) => a.kind === b.kind && a.kind !== 'mixed')
       .filter((run) => run.length > MAX_SAME_VALUE_BARS && run[0]?.kind !== 'mixed')
-      .map((run) => violation('valueRun', 'suggestion', [{ voiceIndex, eventIndex: (run[MAX_SAME_VALUE_BARS] as { first: number }).first }], { count: run.length })),
+      .flatMap((run) =>
+        run.slice(MAX_SAME_VALUE_BARS).map((bar) => violation('valueRun', 'suggestion', [{ voiceIndex, eventIndex: bar.first }], { count: run.length })),
+      ),
   );
 
 export const valueRun: Rule = valueRunFor();

@@ -1069,7 +1069,7 @@ export const THEORY_TONAL_MULTI_IT: SpeciesTheory = {
       heading: 'Suggestions',
       items: [
         'Take the leading tone to the tonic at the cadence.',
-        'Take the second degree of an outer voice down to the tonic at the cadence.',
+        'Take the second degree of the bass down to the tonic at the cadence (the top voice may rise to the third).',
         'Where an inner voice is involved, reach a fifth or octave by similar motion only with one of the two voices moving by step.',
         'Do not pass with a voice the note the neighbouring voice has just left.',
         'Do not let a crossing of the voices last more than a bar.',
@@ -1175,7 +1175,7 @@ export const THEORY_TONAL_MULTI_SPECIES2_IT: SpeciesTheory = {
       heading: 'Suggestions',
       items: [
         'Take the leading tone to the tonic at the cadence.',
-        'Take the second degree of an outer voice down to the tonic at the cadence.',
+        'Take the second degree of the bass down to the tonic at the cadence (the top voice may rise to the third).',
         'Where an inner voice is involved, reach a fifth or octave by similar motion only with one of the two voices moving by step.',
         'Avoid a passing or neighbour minim a minor second from a note of another voice (a ninth apart is fine; in crotchets it is acceptable).',
         'Do not reach a unison from a minor second.',
@@ -1281,7 +1281,7 @@ export const THEORY_TONAL_MULTI_SPECIES3_IT: SpeciesTheory = {
       heading: 'Suggestions',
       items: [
         'Take the leading tone to the tonic at the cadence.',
-        'Take the second degree of an outer voice down to the tonic at the cadence.',
+        'Take the second degree of the bass down to the tonic at the cadence (the top voice may rise to the third).',
         'Where an inner voice is involved, reach a fifth or octave by similar motion only with one of the two voices moving by step.',
         'Do not reach a unison from a minor second.',
         'After a crotchet, avoid moving into the next bar by a leap of a third that goes on in the same direction (for example A B C D | F).',
@@ -1377,6 +1377,7 @@ export const THEORY_TONAL_MULTI_SPECIES4_IT: SpeciesTheory = {
               'Only these melodic intervals may be used: major and minor seconds and thirds, perfect fourth and fifth, minor sixth (up or down) and octave. Augmented or diminished intervals, the major sixth, the seventh and leaps over an octave must not be used.',
               'Chromatic notes must not be used.',
               'The syncopated note must not be repeated.',
+              'The syncopation must not be missing in more than half of the bars that allow it: that would be a second-species counterpoint.',
             ],
           },
       ],
@@ -1386,13 +1387,13 @@ export const THEORY_TONAL_MULTI_SPECIES4_IT: SpeciesTheory = {
       items: [
         'Avoid a passing minim a minor second from a note of another voice, in bars without a tie (a ninth apart is fine).',
         'Take the leading tone to the tonic at the cadence.',
-        'Take the second degree of an outer voice down to the tonic at the cadence.',
+        'Take the second degree of the bass down to the tonic at the cadence (the top voice may rise to the third).',
         'Where an inner voice is involved, reach a fifth or octave by similar motion only with one of the two voices moving by step.',
         'Use the 4-5 suspension with the counterpoint below with reserve.',
         'Make the penultimate chord complete, even where the syncope excuses an incomplete one.',
         'With three voices, do not write more than three thirds in a row between the two voices in semibreves.',
         'Use with reserve, in a major key, the syncope that delays the doubled bass of the 6 chord on the third or the seventh degree: it is weak.',
-        'Interrupt the syncopation only rarely: more than one bar in six is too much.',
+        'Interrupt the syncopation only rarely, when there is no other way: every interruption costs.',
         'Do not pass with a voice the note the neighbouring voice has just left.',
         'Do not let a crossing of the voices last more than a bar.',
         'Avoid a crossing of the voices that gives the impression of consecutive fifths or octaves between the highest and the lowest notes heard.',
@@ -1416,7 +1417,6 @@ export const THEORY_TONAL_MULTI_SPECIES4_IT: SpeciesTheory = {
     {
       heading: 'Remarks',
       items: [
-        'A rare interruption of the syncopation is tolerated.',
         'An octave on the first beats of two neighbouring bars is tolerated, though weak (fifths are free).',
         'Fifths on the second beats of two neighbouring bars are tolerated when reached by contrary motion.',
         'A unison on the second beat is tolerated.',
@@ -1503,7 +1503,7 @@ export const THEORY_TONAL_MULTI_SPECIES5_IT: SpeciesTheory = {
       items: [
         DOTTED_MINIM_IT,
         'Take the leading tone to the tonic at the cadence.',
-        'Take the second degree of an outer voice down to the tonic at the cadence.',
+        'Take the second degree of the bass down to the tonic at the cadence (the top voice may rise to the third).',
         'Where an inner voice is involved, reach a fifth or octave by similar motion only with one of the two voices moving by step.',
         'Begin with a minim or crotchet rest.',
         'Use the 4-5 suspension with the counterpoint below with reserve.',
@@ -1862,6 +1862,7 @@ export const THEORY_TONAL_IT: Readonly<Record<1 | 2 | 3 | 4 | 5, SpeciesTheory>>
               'Two leaps in the same direction must not together cover a seventh or a ninth.',
               'Chromatic notes must not be used.',
               'The syncopated note must not be repeated.',
+              'The syncopation must not be missing in more than half of the bars that allow it: that would be a second-species counterpoint.',
             ],
           },
         ],
@@ -1872,7 +1873,7 @@ export const THEORY_TONAL_IT: Readonly<Record<1 | 2 | 3 | 4 | 5, SpeciesTheory>>
           'Avoid a passing minim a minor second from a note of the other voice, in bars without a tie (a ninth apart is fine).',
           'Use the 4-5 suspension with the counterpoint below with reserve.',
           'Prefer dissonant syncopes: consonant ones should not be more than three fifths of the ties.',
-          'Interrupt the syncopation only rarely: more than one bar in six is too much.',
+          'Interrupt the syncopation only rarely, when there is no other way: every interruption costs.',
           'Use a dissonant suspension leading into the cadence.',
           'Use few fifths and octaves on second beats, about one every four bars.',
           'Do not let a voice pass the note the other has just left.',
@@ -1893,7 +1894,6 @@ export const THEORY_TONAL_IT: Readonly<Record<1 | 2 | 3 | 4 | 5, SpeciesTheory>>
       {
         heading: 'Remarks',
         items: [
-          'A rare interruption of the syncopation is tolerated.',
           'An octave on the first beats of two neighbouring bars is tolerated, though weak (fifths are free).',
           'Fifths on the second beats of two neighbouring bars are tolerated when reached by contrary motion.',
           'A unison on the second beat is tolerated.',

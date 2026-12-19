@@ -235,7 +235,7 @@ const MESSAGES: Record<RuleId, (violation: Violation) => string> = {
       : v.params.reason === 'leadingTone'
       ? 'Meglio che la sensibile salga alla tonica per grado congiunto.'
       : v.params.reason === 'secondDegree'
-      ? 'Nelle voci estreme è meglio che il secondo grado scenda alla tonica per grado congiunto.'
+      ? 'Nel basso è meglio che il secondo grado scenda alla tonica per grado congiunto.'
       : v.params.reason === 'incomplete' && v.params.syncope
       ? "Cadenza su una sincope con l'accordo penultimo incompleto: la sincope lo scusa, ma è meglio che l'accordo sia completo (dominante o sensibile)."
       : v.params.reason === 'incomplete'
@@ -272,8 +272,8 @@ const MESSAGES: Record<RuleId, (violation: Violation) => string> = {
       ? 'La legatura 4-5 con il contrappunto sotto non si ripete in serie: è ammessa solo occasionalmente.'
       : 'La stessa forma di legatura per più di tre battute di seguito: meglio variare.',
   consonantSyncopations: () => 'Troppe sincopi consonanti: sono ammesse, ma non devono prevalere sulle legature dissonanti, che sono il centro della quarta specie.',
-  interruptedSyncopation: () => 'La sincope è interrotta in questa battuta, che segue le regole della seconda specie: una volta è tollerato. Nessuna penalità.',
-  unsyncopatedShare: (v) => `La sincope è interrotta in ${v.params.count} battute su ${v.params.total}: va interrotta solo di rado.`,
+  interruptedSyncopation: () => 'La sincope è interrotta in questa battuta, che segue le regole della seconda specie: va fatto solo di rado, quando non c\'è altro modo.',
+  unsyncopatedShare: (v) => `La sincope è interrotta in ${v.params.count} battute su ${v.params.total}: più della metà, non è più un contrappunto di quarta specie.`,
   perfectsByLeap: () => 'Intervalli perfetti raggiunti per salto in più di due battute consecutive: meglio evitarlo.',
   cantusPenultimateLeap: () => "La penultima nota del canto fermo non si raggiunge con un salto maggiore di una terza: la chiusura resterebbe staccata dal resto.",
   tonalNonDiatonic: (v) =>

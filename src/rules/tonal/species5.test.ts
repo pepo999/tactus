@@ -207,10 +207,11 @@ describe('tonal species 5: perfect intervals and unisons', () => {
 });
 
 describe('tonal species 5: rhythm of the line', () => {
-  it('more than two bars of one prevailing value is a suggestion', () => {
+  it('more than two bars of one prevailing value is a suggestion in every bar past the second', () => {
     const cf = 'C4 D4 E4 D4 E4 D4 C4';
     expect(run(valueRun, 'C5_4 B4_4 A4_4 G4_4 E5_2 D5_2 C5_2 D5_2 C5_4 B4_4 A4_4 G4_4 B4_4 A4_2 G4_2 C5_8', cf)).toEqual([]);
-    expect(run(valueRun, 'C5_4 B4_4 A4_4 G4_4 E5_4 D5_4 C5_4 B4_4 A4_4 G4_4 B4_2 C5_2 B4_4 C5_8', cf)).toEqual(['valueRun:suggestion']);
+    // five bars of minims: the third, fourth and fifth are charged
+    expect(run(valueRun, 'C5_4 B4_4 A4_4 G4_4 E5_4 D5_4 C5_4 B4_4 A4_4 G4_4 B4_2 C5_2 B4_4 C5_8', cf)).toEqual(['valueRun:suggestion', 'valueRun:suggestion', 'valueRun:suggestion']);
   });
 });
 

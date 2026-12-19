@@ -28,9 +28,18 @@ export function tempoUnitAccess(context: AppContext, keyOf: () => string): UnitA
   };
 }
 
-/** The tempo to play at, in quarter notes per minute: the tempo number counted on the unit of this kind of exercise. */
+/** The tempo number saved for a kind of exercise (owner's request: each exercise keeps its own); a new one starts from the general tempo. */
+export function tempoAccess(context: AppContext, keyOf: () => string): TempoAccess {
+  return {
+    get: () => context.settings().tempos[keyOf()] ?? context.settings().tempo,
+    set: (tempo) => context.update({ tempos: { ...context.settings().tempos, [keyOf()]: tempo } }),
+  };
+}
+
+/** The tempo to play at, in quarter notes per minute: the tempo number of this kind of exercise counted on its unit. */
 export function playbackTempo(context: AppContext, key: string): number {
-  return quarterTempo(context.settings().tempo, context.settings().tempoUnits[key] ?? DEFAULT_TEMPO_UNIT);
+  const settings = context.settings();
+  return quarterTempo(settings.tempos[key] ?? settings.tempo, settings.tempoUnits[key] ?? DEFAULT_TEMPO_UNIT);
 }
 
 /** Fire this on the control's element when the unit it shows may have changed (e.g. another species was chosen). */
@@ -95,8 +104,10 @@ export function tempoControl(context: AppContext, field: 'tempo' | 'intervalTemp
     h('button', { class: 'tool', 'aria-label': it.tempo.faster, onclick: () => set(access.get() + STEP) }, '+'),
     ...(unitSelect ? [unitSelect] : []),
   );
-  if (unit && unitSelect) element.addEventListener(TEMPO_UNIT_REFRESH, () => {
-    unitSelect.value = unit.get();
+  // the kind of exercise changed: its own unit and tempo number
+  element.addEventListener(TEMPO_UNIT_REFRESH, () => {
+    if (unit && unitSelect) unitSelect.value = unit.get();
+    input.value = String(access.get());
     fitUnit();
   });
   return element;

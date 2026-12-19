@@ -182,9 +182,16 @@ export const tonalVoiceCrossingWith = (severity: Severity, options: { perStretch
 };
 
 
-/** A voice moves beyond the note the other voice has just left. */
+/**
+ * A voice moves beyond the note the other voice has just left. Going into a crossing and out of it always overlaps; the
+ * crossing has its own finding, so those moves are not counted twice (Dubois, four voices, second species, PDF 49). Leaving a
+ * unison is no overlap: both voices left the same note (Dubois, four voices, second species, PDF 50).
+ */
 export const voiceOverlapWith = (severity: Severity): Rule => (exercise) =>
   pairs(points(exercise)).flatMap(([previous, current]) => {
+    const crossed = (point: HarmonicPoint) => comparePitch(point.upper.note.pitch, point.lower.note.pitch) < 0;
+    if (crossed(previous) || crossed(current)) return [];
+    if (comparePitch(previous.upper.note.pitch, previous.lower.note.pitch) === 0) return [];
     const upperBelow = comparePitch(current.upper.note.pitch, previous.lower.note.pitch) < 0;
     const lowerAbove = comparePitch(current.lower.note.pitch, previous.upper.note.pitch) > 0;
     return upperBelow || lowerAbove ? [violation('voiceOverlap', severity, refs(previous, current))] : [];

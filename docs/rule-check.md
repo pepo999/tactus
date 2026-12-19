@@ -630,6 +630,20 @@ to verify there, with his examples.
   notes. Test in `src/rules/dubois.test.ts` ("mixtures of the fifth species"): all 22 have no errors. They are not required to pass (one is
   at 56): a florid line of one value all along draws the florid suggestions, which is right.
 ## Corrections
+- **Owner's decisions after phone tests (2026-12-19).** (1) Fourth species (tonal, two and more voices): every interrupted syncopation is a
+  suggestion (it was a remark), and missing more than half of the possible ties is the error `unsyncopatedShare` (it was a suggestion above a
+  sixth): an exercise of untied minims scored 96 as a fourth species. Dubois (PDF 21, rule 6): interrupt "raramente", after "aver esauriti
+  tutti i mezzi"; his examples miss at most 2 ties in 12, so they get at most two suggestions. (2) Fifth species: `valueRun` is charged in
+  every bar past the second of a run of one value (it was one suggestion per run), so a florid line of crotchets only costs as it should.
+  Dubois' examples are unchanged (no errors, all pass).
+- **Four voices, second species (2026-12-19, in progress).** (1) A dissonance "with the bass" is judged against the lowest sounding note:
+  in PDF 51 (A minor, cantus firmus on top, bar 9) the tenor F lies under the bass A, and the soprano's D is a sixth over it, not a fourth
+  (`againstBass` in `multivoice.ts`, `crossedBelow` in `multiSpecies.ts` for the pair rules). (2) The tolerated final octave between the
+  outer voices (`finalOctaveTolerated`) holds in any species but the third and any number of voices, when the cantus firmus is on top and
+  moves by step and the bass's other octave would make a unison with another voice's last note (PDF 51, the same example: B-A over E-A,
+  the tenor on A). Also in this chapter so far: inner crossing a remark with four voices, the bass leap rules remarks with four voices,
+  perfect intervals up to half of the middle chords with four voices, an overlap out of a unison not reported, III+ in minor accepted with
+  stepwise notes (PDF 51 note 2). Fixtures and tests for four voices not written yet.
 - **Three voices, mixtures with syncopes (2026-12-18).** (1) A late entry: the second moving part may rest through the first bar (his
   minims-and-syncopes examples), `lateEntry` in `tonalMixedRhythm`; not both moving parts. (2) A fifth or octave made with the held note
   of a syncope does not make separated fifths or octaves with another one (the struck note counts). (3) The chords at the semibreve paired

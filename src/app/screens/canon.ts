@@ -60,7 +60,7 @@ import { tempered } from '../temper';
 import { violationMessage } from '../violationText';
 import { groupFindings } from '../findingGroups';
 import { randomChoice, samePitchClass, tonicsFor } from '../tonalityChoice';
-import { playbackTempo, tempoControl, tempoUnitAccess } from '../tempoControl';
+import { playbackTempo, tempoAccess, tempoControl, tempoUnitAccess } from '../tempoControl';
 import { THEORY_LABELS } from '../theory/content.it';
 import { loadCanonWork, saveCanonWork } from '../work';
 import { settingsScreen } from './settings';
@@ -593,7 +593,7 @@ export const canonScreenWith = (voices: number): Screen => (context) => {
     h('section', { class: 'card' }, h('div', { class: 'sheet' }, view.mount(overlay, player.playhead))),
     h('section', { class: 'card' }, h('div', { class: 'tools' }, up, down, sharp, natural, flat, tieButton, clearButton, clearAllButton, undoButton, redoButton), valueRow),
     issueLine,
-    h('div', { class: 'play-row' }, h('div', { class: 'chips play' }, playAll, playLeader, pauseButton, stopButton), tempoControl(context, 'tempo', false, tempoUnitAccess(context, () => 'canon'))),
+    h('div', { class: 'play-row' }, h('div', { class: 'chips play' }, playAll, playLeader, pauseButton, stopButton), tempoControl(context, tempoAccess(context, () => 'canon'), false, tempoUnitAccess(context, () => 'canon'))),
     h('div', { class: 'actions' }, newCantusButton),
     h('div', { class: 'actions' }, checkButton),
     message,

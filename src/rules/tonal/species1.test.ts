@@ -50,7 +50,8 @@ describe('tonal species 1, two voices', () => {
   it('crossing: an error in the first and last bar, tolerated briefly inside; overlap a suggestion', () => {
     expect(found(GOOD, 'C3 D3 F3 E3 G3 F3 G4 D3 C3')).toContain('voiceCrossing:remark');
     expect(found('G2 G2 A2 B2 C3 A2 G2 B2 C3')).toContain('voiceCrossing:error');
-    expect(found(GOOD, 'C3 D3 F3 E3 G3 D4 E3 D3 C3')).toContain('voiceOverlap:suggestion');
+    // the lower voice rises above the upper voice's last note without crossing it (into a crossing the overlap is not reported)
+    expect(found(GOOD, 'C3 D3 F3 E3 G3 C4 E3 D3 C3')).toContain('voiceOverlap:suggestion');
   });
 
   it('melody: sevenths, augmented intervals and major sixths are errors', () => {

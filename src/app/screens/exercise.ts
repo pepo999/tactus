@@ -77,7 +77,7 @@ import {
 import { clefTapped, hitTest, locateCell } from '../editor/hit';
 import { normaliseMixed } from '../editor/mixedChoice';
 import { cancelJobs, runInWorker } from '../solverClient';
-import { playbackTempo, TEMPO_UNIT_REFRESH, tempoControl, tempoUnitAccess } from '../tempoControl';
+import { playbackTempo, TEMPO_UNIT_REFRESH, tempoAccess, tempoControl, tempoUnitAccess } from '../tempoControl';
 import { THEORY_LABELS } from '../theory/content.it';
 import { settingsScreen } from './settings';
 import { mixedTheoryScreen, theoryScreen } from './theory';
@@ -726,7 +726,7 @@ export function exerciseScreen(initialSpecies: Species = 1, initialVoices: 2 | 3
   });
 
   // ---- the page
-  tempoBox = tempoControl(context, 'tempo', false, tempoUnitAccess(context, tempoKey));
+  tempoBox = tempoControl(context, tempoAccess(context, tempoKey), false, tempoUnitAccess(context, tempoKey));
   const titleHeading = h('h1', {}, it.exercise.title);
   const positionSelect = h(
     'select',

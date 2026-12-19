@@ -176,22 +176,26 @@ function interruptions(exercise: Exercise): { found: Interruption[]; chances: nu
   return { found, chances };
 }
 
-/** Dubois' own examples interrupt at most 2 of 12 bars: beyond that share the syncopation is not "rare" (rule-check.md, S4-2). */
-const MAX_INTERRUPTED_SHARE = 1 / 6;
+/**
+ * Dubois interrupts the syncopation "only rarely" and "after exhausting every other means" (at most 2 of 12 bars in his examples):
+ * missing more than half of the ties is no longer the fourth species but the second (owner's decision, 2026-12-19: an error).
+ */
+const MAX_INTERRUPTED_SHARE = 1 / 2;
 
 /**
- * An interrupted syncopation (the bar then follows species 2) is tolerated (a remark); interrupting often is a suggestion.
- * Whether a suspension was "possible" is not judged: Dubois' examples interrupt where one was (rule-check.md, S4-2).
+ * Every interrupted syncopation (the bar then follows species 2) is a suggestion, so each one costs (owner's decision,
+ * 2026-12-19; it was a remark); interrupting more than half of the ties is an error. Whether a suspension was "possible" is not
+ * judged: Dubois' examples interrupt where one was (rule-check.md, S4-2).
  */
 export const interruptedSyncopation: Rule = (exercise) => {
   const { found, chances } = interruptions(exercise);
   const result = found.map((it): Violation => {
     const where: NoteRef[] = [it.weak, it.weak + 1].map((eventIndex) => ({ voiceIndex: it.voiceIndex, eventIndex }));
-    return violation('interruptedSyncopation', 'remark', where, { bar: it.bar + 1 });
+    return violation('interruptedSyncopation', 'suggestion', where, { bar: it.bar + 1 });
   });
   if (found.length > 1 && found.length / chances > MAX_INTERRUPTED_SHARE) {
     const weakRefs: NoteRef[] = found.map((it) => ({ voiceIndex: it.voiceIndex, eventIndex: it.weak }));
-    result.push(violation('unsyncopatedShare', 'suggestion', weakRefs, { count: found.length, total: chances }));
+    result.push(violation('unsyncopatedShare', 'error', weakRefs, { count: found.length, total: chances }));
   }
   return result;
 };

@@ -16,6 +16,8 @@ export interface AppSettings {
   readonly tempo: number;
   /** The note each kind of exercise counts the tempo on ("species1".."species5", "harmony"); a missing one counts crotchets. */
   readonly tempoUnits: Readonly<Record<string, TempoUnit>>;
+  /** The tempo number last chosen for each kind of exercise (same keys as `tempoUnits`); a missing one starts from `tempo`. */
+  readonly tempos: Readonly<Record<string, number>>;
   /** Quarter notes per minute of the two notes of the interval exercises. */
   readonly intervalTempo: number;
   /** Milliseconds to take off the time of a tap (the delay of the phone's touch and sound), for the solfeggio. */
@@ -60,7 +62,7 @@ export type SheetView = 'scroll' | 'full';
 export const SHEET_VIEWS: readonly SheetView[] = ['scroll', 'full'];
 export const DEFAULT_SHEET_VIEW: SheetView = 'scroll';
 
-export const DEFAULT_APP_SETTINGS: AppSettings = { theme: DEFAULT_THEME, sound: DEFAULT_SOUND_SETTINGS, tempo: DEFAULT_TEMPO, tempoUnits: {}, intervalTempo: DEFAULT_INTERVAL_TEMPO, tapOffset: 0, tuning: DEFAULT_TUNING, sheetView: DEFAULT_SHEET_VIEW, metronome: DEFAULT_METRONOME, counterpointStyle: DEFAULT_STYLE, language: DEFAULT_LANGUAGE, tuner: DEFAULT_TUNER_SETTINGS, playhead: true, audioBuffer: 'large', userPresets: [], masterVolume: DEFAULT_MASTER_VOLUME, temperament: DEFAULT_TEMPERAMENT_SETTINGS, keyboard: DEFAULT_KEYBOARD_SETTINGS };
+export const DEFAULT_APP_SETTINGS: AppSettings = { theme: DEFAULT_THEME, sound: DEFAULT_SOUND_SETTINGS, tempo: DEFAULT_TEMPO, tempoUnits: {}, tempos: {},intervalTempo: DEFAULT_INTERVAL_TEMPO, tapOffset: 0, tuning: DEFAULT_TUNING, sheetView: DEFAULT_SHEET_VIEW, metronome: DEFAULT_METRONOME, counterpointStyle: DEFAULT_STYLE, language: DEFAULT_LANGUAGE, tuner: DEFAULT_TUNER_SETTINGS, playhead: true, audioBuffer: 'large', userPresets: [], masterVolume: DEFAULT_MASTER_VOLUME, temperament: DEFAULT_TEMPERAMENT_SETTINGS, keyboard: DEFAULT_KEYBOARD_SETTINGS };
 
 export const STORAGE_KEY = 'counterpoint-trainer.settings';
 
@@ -78,6 +80,7 @@ export function parseAppSettings(data: unknown): AppSettings {
     sound: parseSoundSettings(source.sound),
     tempo: source.tempo === undefined ? DEFAULT_TEMPO : clampTempo(source.tempo),
     tempoUnits: parseTempoUnits(source.tempoUnits),
+    tempos: parseTempos(source.tempos),
     intervalTempo: typeof source.intervalTempo === 'number' ? clampTempo(source.intervalTempo) : DEFAULT_INTERVAL_TEMPO,
     tapOffset: typeof source.tapOffset === 'number' && Number.isFinite(source.tapOffset) ? Math.min(300, Math.max(-300, Math.round(source.tapOffset))) : 0,
     tuning: clampTuning(source.tuning),
@@ -102,6 +105,14 @@ function parseTempoUnits(data: unknown): Record<string, TempoUnit> {
     for (const [key, unit] of Object.entries(data)) if (isTempoUnit(unit)) units[key] = unit;
   }
   return units;
+}
+
+function parseTempos(data: unknown): Record<string, number> {
+  const tempos: Record<string, number> = {};
+  if (typeof data === 'object' && data !== null) {
+    for (const [key, tempo] of Object.entries(data)) if (typeof tempo === 'number' && Number.isFinite(tempo)) tempos[key] = clampTempo(tempo);
+  }
+  return tempos;
 }
 
 export function loadSettings(storage: KeyValueStorage): AppSettings {

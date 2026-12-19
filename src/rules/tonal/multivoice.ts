@@ -110,6 +110,33 @@ export function isDiminishedSix(pitches: readonly Pitch[]): boolean {
   return above.every((value) => [0, 3, 9].includes(value)) && above.includes(3) && above.includes(9);
 }
 
+/**
+ * The augmented chord of the third degree in minor (III+: the third, the fifth and the raised seventh). Dubois, four voices,
+ * second species (PDF 51, his note 2): "realised by conjunct degrees" it may be used, "frequently used by J. S. Bach".
+ */
+export function isAugmentedMediant(exercise: Exercise, pitches: readonly Pitch[]): boolean {
+  const third = scalePitchClasses(exercise.tonality)[2];
+  if (!third || degreeOf(exercise, third) !== 3) return false;
+  const degrees = new Set(pitches.map((pitch) => degreeOf(exercise, pitch)));
+  return degrees.has(3) && degrees.has(11) && [...degrees].every((degree) => degree === 3 || degree === 7 || degree === 11);
+}
+
+/** The note is reached and left by step (the notes before and after it in its voice). */
+export function steppedAround(exercise: Exercise, ref: NoteRef): boolean {
+  const events = exercise.voices[ref.voiceIndex]?.events ?? [];
+  const at = events[ref.eventIndex];
+  const before = events[ref.eventIndex - 1];
+  const after = events[ref.eventIndex + 1];
+  if (at?.kind !== 'note' || before?.kind !== 'note' || after?.kind !== 'note') return false;
+  return isStep(intervalBetween(before.pitch, at.pitch)) && isStep(intervalBetween(at.pitch, after.pitch));
+}
+
+/** The third degree against the raised seventh in III+, both voices moving by step (see `isAugmentedMediant`). */
+export function augmentedMediantClash(exercise: Exercise, chord: readonly Pitch[], a: Pitch, b: Pitch): boolean {
+  const pair = new Set([degreeOf(exercise, a), degreeOf(exercise, b)]);
+  return pair.has(3) && pair.has(11) && isAugmentedMediant(exercise, chord);
+}
+
 function isTritone(upper: Pitch, lower: Pitch): boolean {
   const interval = intervalBetween(upper, lower);
   const simple = simpleNumber(interval);
@@ -127,18 +154,30 @@ export const tonalMultiDissonance: Rule = (exercise) =>
     harmonicPoints(exercise, upper, lower)
       .filter((point) => {
         if (isConsonance(point.interval)) return false;
-        if (lower === bassOf(exercise)) return true;
+        if (againstBass(exercise, point)) return true;
         if (simpleNumber(point.interval) === 4 && point.interval.quality === 'perfect') return false;
         if (isTritone(point.upper.note.pitch, point.lower.note.pitch)) {
           const chord = chordAt(exercise, point.upper.ref.eventIndex).flatMap((entry) => (entry ? [entry.pitch] : []));
           return !isDiminishedSix(chord);
         }
+        const chord = chordAt(exercise, point.upper.ref.eventIndex).flatMap((entry) => (entry ? [entry.pitch] : []));
+        if (augmentedMediantClash(exercise, chord, point.upper.note.pitch, point.lower.note.pitch) && steppedAround(exercise, point.upper.ref) && steppedAround(exercise, point.lower.ref)) return false;
         return true;
       })
       .map((point) =>
-        violation('dissonance', 'error', refs(point), { reason: lower === bassOf(exercise) ? 'bass' : 'upper', tonal: 1, ...intervalParams(point.interval) }),
+        violation('dissonance', 'error', refs(point), { reason: againstBass(exercise, point) ? 'bass' : 'upper', tonal: 1, ...intervalParams(point.interval) }),
       ),
   );
+
+/**
+ * Whether the lower note of a pair is the lowest sounding note of its chord: the real bass, also when a voice crosses below the
+ * bass part (Dubois PDF 51: the tenor under the bass, the soprano's fourth over the bass part is a sixth over the real bass).
+ */
+function againstBass(exercise: Exercise, point: { upper: { note: { pitch: Pitch }; ref: { eventIndex: number } }; lower: { note: { pitch: Pitch } } }): boolean {
+  const lowNote = Math.min(midi(point.upper.note.pitch), midi(point.lower.note.pitch));
+  const chord = chordAt(exercise, point.upper.ref.eventIndex).flatMap((entry) => (entry ? [midi(entry.pitch)] : []));
+  return chord.length === 0 || lowNote <= Math.min(...chord);
+}
 
 /** The first chord is the tonic triad with the tonic in the bass (the other voices: unison, third, fifth or octave over it). */
 export const tonalMultiOpening: Rule = (exercise) => {
@@ -188,8 +227,8 @@ export function degreeAboveTonic(exercise: Exercise, pitch: Pitch): number {
 /**
  * The cadence: the next-to-last chord is a complete dominant (V or V6) or the leading-tone triad in first inversion (vii 6),
  * so it holds the leading tone and the second degree. V with the dominant in the bass (the bass leaps to the tonic) is
- * acceptable, not preferred: a remark. A leading tone that does not rise to the tonic, or a second degree of an outer voice
- * that does not fall to it, is a suggestion.
+ * acceptable, not preferred: a remark. A leading tone that does not rise to the tonic, or a second degree in the bass that
+ * does not fall to it, is a suggestion.
  */
 export const tonalMultiCadence: Rule = (exercise) => {
   const count = chordCount(exercise);
@@ -212,7 +251,9 @@ export const tonalMultiCadence: Rule = (exercise) => {
   penultimate.forEach((entry, voice) => {
     if (!entry) return;
     const next = last[voice]?.pitch;
-    const outer = voice === 0 || voice === bassIndex;
+    // the top part need not end on the tonic (Dubois, three voices, rule 7), so it may rise from the second degree to the third
+    // (his four-voice second species, PDF 49, third example: B4 C5 over B2 A2); only the bass must fall
+    const outer = voice === bassIndex;
     const degree = degrees[voice];
     if (degree === 11 && !toTonic(entry.pitch, next, 'ascending')) {
       found.push(violation('multiCadence', 'suggestion', [entry.ref, ...(last[voice] ? [last[voice].ref] : [])], { reason: 'leadingTone' }));
@@ -322,13 +363,30 @@ export const tonalMultiUnison: Rule = (exercise) =>
       .map((point) => violation('unisonInMiddle', exercise.voices.length === 4 && upper === 2 ? 'suggestion' : 'error', refs(point))),
   );
 
-/** Neighbouring voices may cross inside the exercise, briefly (see `duboisCrossingOf`). */
-export const tonalMultiCrossing: Rule = (exercise) => exercise.voices.slice(1).flatMap((_voice, index) => duboisCrossingOf(index, index + 1)(exercise));
+/**
+ * Neighbouring voices may cross inside the exercise, briefly (see `duboisCrossingOf`). With four voices the two inner voices may
+ * stay crossed longer (a remark, never a suggestion): Dubois' own four-voice second species (PDF 50, cantus firmus in the tenor)
+ * keeps the alto under the tenor for three and four bars, and his five-voice rules tolerate crossing everywhere but the first bar.
+ */
+export const tonalMultiCrossing: Rule = (exercise) =>
+  exercise.voices.slice(1).flatMap((_voice, index) => {
+    const found = duboisCrossingOf(index, index + 1)(exercise);
+    const inner = exercise.voices.length >= 4 && index === 1;
+    return inner ? found.map((v) => (v.severity === 'suggestion' ? { ...v, severity: 'remark' as const } : v)) : found;
+  });
 
-/** A voice moves beyond the note its neighbour has just left (a suggestion). */
+/**
+ * A voice moves beyond the note its neighbour has just left (a suggestion). Going into a crossing and out of it always
+ * overlaps; the crossing has its own finding, so those moves are not counted twice (Dubois' four-voice example B, bars 6-8).
+ * Leaving a unison is no overlap either: both voices left the same note (Dubois, four-voice second species, PDF 50: tenor
+ * and bass open on A, then go up to D and B).
+ */
 export const tonalMultiOverlap: Rule = (exercise) =>
   exercise.voices.slice(1).flatMap((_voice, index) =>
     pairs(harmonicPoints(exercise, index, index + 1)).flatMap(([previous, current]) => {
+      const crossed = (point: HarmonicPoint) => comparePitch(point.upper.note.pitch, point.lower.note.pitch) < 0;
+      if (crossed(previous) || crossed(current)) return [];
+      if (comparePitch(previous.upper.note.pitch, previous.lower.note.pitch) === 0) return [];
       const upperBelow = comparePitch(current.upper.note.pitch, previous.lower.note.pitch) < 0;
       const lowerAbove = comparePitch(current.lower.note.pitch, previous.upper.note.pitch) > 0;
       return upperBelow || lowerAbove ? [violation('voiceOverlap', 'suggestion', refs(previous, current))] : [];
@@ -395,27 +453,23 @@ export const tonalDoubleRepetition: Rule = (exercise) =>
     return held.length > 1 ? [violation('doubleRepetition', 'suggestion', held.flat())] : [];
   });
 
-/** Two upper voices moving in thirds or sixths with the bass at the same time, more than twice in a row. */
+/**
+ * Every upper voice in thirds or sixths with the bass at the same time (the whole texture in parallel 6/3 chords), more than
+ * twice in a row: Dubois' three-voice rule 10, "both upper parts". With four voices two inner parts may do it while the top
+ * part moves on its own (his four-voice example B, bars 10-12), so all three upper parts would have to, which cannot happen
+ * without parallel octaves.
+ */
 export const tonalParallelImperfects: Rule = (exercise) => {
   const bass = bassOf(exercise);
-  const found: Violation[] = [];
-  for (let a = 0; a < bass; a++) {
-    for (let b = a + 1; b < bass; b++) {
-      const first = harmonicPoints(exercise, a, bass);
-      const second = harmonicPoints(exercise, b, bass);
-      const both = first.flatMap((x, i) => {
-        const y = second[i];
-        return y ? [{ x, y }] : [];
-      });
-      const imperfect = (p: HarmonicPoint) => isImperfectConsonance(p.interval);
-      for (const run of runs(both, (p, q) => simpleNumber(p.x.interval) === simpleNumber(q.x.interval) && simpleNumber(p.y.interval) === simpleNumber(q.y.interval))) {
-        const head = run[0];
-        if (!head || run.length <= MAX_PARALLEL_IMPERFECT || !imperfect(head.x) || !imperfect(head.y)) continue;
-        found.push(violation('parallelImperfects', 'suggestion', run.flatMap((p) => refs(p.x, p.y)), { count: run.length }));
-      }
-    }
-  }
-  return found;
+  const upper = Array.from({ length: bass }, (_v, voice) => harmonicPoints(exercise, voice, bass));
+  const together = (upper[0] ?? []).flatMap((_point, i) => {
+    const row = upper.map((points) => points[i]);
+    return row.every((point): point is HarmonicPoint => point !== undefined) ? [row as HarmonicPoint[]] : [];
+  });
+  const same = (p: HarmonicPoint[], q: HarmonicPoint[]) => p.every((point, voice) => simpleNumber(point.interval) === simpleNumber((q[voice] as HarmonicPoint).interval));
+  return runs(together, same)
+    .filter((run) => run.length > MAX_PARALLEL_IMPERFECT && (run[0] ?? []).every((point) => isImperfectConsonance(point.interval)))
+    .map((run) => violation('parallelImperfects', 'suggestion', run.flatMap((row) => refs(...row)), { count: run.length }));
 };
 
 /**
@@ -438,18 +492,27 @@ export const tonalUpperSpacing: Rule = (exercise) => {
 export const tonalMultiConsecutiveImperfect: Rule = (exercise) =>
   runs(harmonicPoints(exercise, 0, bassOf(exercise)), (a, b) => simpleNumber(a.interval) === simpleNumber(b.interval))
     .filter((run) => run.length > 3 && run[0] !== undefined && isImperfectConsonance(run[0].interval))
-    .map((run) => violation('consecutiveImperfect', 'suggestion', refs(...run), { number: simpleNumber((run[0] as HarmonicPoint).interval), count: run.length }));
+    .map((run) =>
+      // From four parts on the rule "may sometimes be relaxed" for the melodic line (Dubois, footnote to PDF 49): a remark.
+      violation('consecutiveImperfect', exercise.voices.length >= 4 ? 'remark' : 'suggestion', refs(...run), {
+        number: simpleNumber((run[0] as HarmonicPoint).interval),
+        count: run.length,
+      }),
+    );
 
 /**
  * Too many perfect intervals between the outer voices in the middle: more than a third of the chords (the third of a triad
  * often lies in the middle voice). Dubois' three-voice examples have three in ten chords and four in thirteen; in two voices
- * the limit is a quarter.
+ * the limit is a quarter. With four voices two inner voices hold the third and the fifth, so the soprano doubles the bass more
+ * often: half the chords (Dubois' four-voice second species: five and six in fourteen chords, PDF 49-50).
  */
 export const MULTI_MIDDLE_PERFECT_SHARE = 1 / 3;
+export const FOUR_MIDDLE_PERFECT_SHARE = 1 / 2;
 export const tonalMultiPerfectInMiddle: Rule = (exercise) => {
   const all = harmonicPoints(exercise, 0, bassOf(exercise));
   const middle = all.slice(1, -1).filter((point) => perfectKind(point.interval) !== undefined && point.interval.number !== 1);
-  const limit = Math.max(MIDDLE_PERFECT_MIN, Math.floor(all.length * MULTI_MIDDLE_PERFECT_SHARE));
+  const share = exercise.voices.length >= 4 ? FOUR_MIDDLE_PERFECT_SHARE : MULTI_MIDDLE_PERFECT_SHARE;
+  const limit = Math.max(MIDDLE_PERFECT_MIN, Math.floor(all.length * share));
   return middle.length > limit ? [violation('perfectInMiddle', 'suggestion', refs(...middle), { count: middle.length, limit })] : [];
 };
 
@@ -476,6 +539,23 @@ export const tonalMultiCrossRelation: Rule = (exercise) => {
 /** The high point of an inner voice or the bass is not as important as the soprano's: repeated, it is only a suggestion here. */
 export const tonalMultiClimax: Rule = (exercise) => tonalMultipleClimax(exercise).map((v) => ({ ...v, severity: 'suggestion' as const }));
 
+/**
+ * With four voices the bass leaps as the foundation of the chords: its leap-pattern suggestions (a leap not recovered, two leaps
+ * the same way, three leaps in a row) are only remarks. Dubois' own four-voice basses leap like this (PDF 48 second example, PDF 50
+ * with the cantus firmus in the tenor), and Fux (Mann, pp. 41 and 112) says that the basses can hardly avoid such skips with many
+ * voices and that the rules are less rigorous as the voices increase.
+ */
+const bassLeapsLoosened = (rule: Rule): Rule => (exercise) => {
+  const found = rule(exercise);
+  if (exercise.voices.length < 4) return found;
+  const bass = bassOf(exercise);
+  return found.map((v) => (v.severity === 'suggestion' && v.notes.every((n) => n.voiceIndex === bass) ? { ...v, severity: 'remark' as const } : v));
+};
+
+const multiLeapNotRecovered = bassLeapsLoosened(tonalLeapNotRecovered);
+const multiConsecutiveLeaps = bassLeapsLoosened(tonalConsecutiveLeaps);
+const multiLeapsInRow = bassLeapsLoosened(tonalLeapsInRow);
+
 /** All rules for three or four voices in first species, tonal setting, errors first. */
 export function tonalMultiRules(_voices: 3 | 4): readonly Rule[] {
   return ALL_RULES;
@@ -498,9 +578,9 @@ const ALL_RULES: readonly Rule[] = [
   tonalNonDiatonicLine,
   tonalMultiClimax,
   duboisRepeatedNote,
-  tonalLeapNotRecovered,
-  tonalConsecutiveLeaps,
-  tonalLeapsInRow,
+  multiLeapNotRecovered,
+  multiConsecutiveLeaps,
+  multiLeapsInRow,
   tonalFifthDoubled,
   tonalUpperSpacing,
   tonalDoubleRepetition,
@@ -534,9 +614,9 @@ const PREFIX_RULES: readonly Rule[] = [
   tonalForbiddenLeap,
   tonalNonDiatonicLine,
   duboisRepeatedNote,
-  tonalLeapNotRecovered,
-  tonalConsecutiveLeaps,
-  tonalLeapsInRow,
+  multiLeapNotRecovered,
+  multiConsecutiveLeaps,
+  multiLeapsInRow,
   tonalFifthDoubled,
   tonalUpperSpacing,
   tonalDoubleRepetition,

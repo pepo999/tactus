@@ -1095,7 +1095,7 @@ export const THEORY_TONAL_MULTI_IT: SpeciesTheory = {
       heading: 'Suggerimenti',
       items: [
         'Portare la sensibile alla tonica nella cadenza.',
-        'Far scendere sulla tonica il secondo grado di una voce estrema nella cadenza.',
+        'Far scendere sulla tonica il secondo grado del basso nella cadenza (la voce superiore può salire alla terza).',
         'Dove c’è di mezzo una voce interna, arrivare a una quinta o a un’ottava per moto retto solo muovendo una delle due voci per grado.',
         'Non oltrepassare con una voce la nota che la voce vicina ha appena lasciato.',
         'Non far durare un incrocio delle voci più di una battuta.',
@@ -1201,7 +1201,7 @@ export const THEORY_TONAL_MULTI_SPECIES2_IT: SpeciesTheory = {
       heading: 'Suggerimenti',
       items: [
         'Portare la sensibile alla tonica nella cadenza.',
-        'Far scendere sulla tonica il secondo grado di una voce estrema nella cadenza.',
+        'Far scendere sulla tonica il secondo grado del basso nella cadenza (la voce superiore può salire alla terza).',
         'Dove c’è di mezzo una voce interna, arrivare a una quinta o a un’ottava per moto retto solo muovendo una delle due voci per grado.',
         'Evitare una minima di passaggio o di volta a distanza di seconda minore da una nota di un’altra voce (alla distanza di nona va bene; in semiminime è ammessa).',
         'Non arrivare all’unisono da una seconda minore.',
@@ -1307,7 +1307,7 @@ export const THEORY_TONAL_MULTI_SPECIES3_IT: SpeciesTheory = {
       heading: 'Suggerimenti',
       items: [
         'Portare la sensibile alla tonica nella cadenza.',
-        'Far scendere sulla tonica il secondo grado di una voce estrema nella cadenza.',
+        'Far scendere sulla tonica il secondo grado del basso nella cadenza (la voce superiore può salire alla terza).',
         'Dove c’è di mezzo una voce interna, arrivare a una quinta o a un’ottava per moto retto solo muovendo una delle due voci per grado.',
         'Non arrivare all’unisono da una seconda minore.',
         'Evitare, dopo una semiminima, di passare alla battuta seguente con un salto di terza che continua il moto nella stessa direzione (per esempio La Si Do Re | Fa).',
@@ -1403,6 +1403,7 @@ export const THEORY_TONAL_MULTI_SPECIES4_IT: SpeciesTheory = {
               'Sono ammessi solo questi intervalli melodici: seconde e terze maggiori e minori, quarta e quinta giuste, sesta minore (ascendente o discendente) e ottava. Non si devono usare intervalli aumentati o diminuiti, la sesta maggiore, la settima o salti oltre l’ottava.',
               'Non si devono usare note cromatiche.',
               'La nota sincopata non deve essere ripetuta.',
+              'La sincope non deve mancare in più della metà delle battute che la permettono: sarebbe un contrappunto di seconda specie.',
             ],
           },
       ],
@@ -1412,13 +1413,13 @@ export const THEORY_TONAL_MULTI_SPECIES4_IT: SpeciesTheory = {
       items: [
         'Evitare una minima di passaggio a distanza di seconda minore da una nota di un’altra voce, nelle battute senza legatura (alla distanza di nona va bene).',
         'Portare la sensibile alla tonica nella cadenza.',
-        'Far scendere sulla tonica il secondo grado di una voce estrema nella cadenza.',
+        'Far scendere sulla tonica il secondo grado del basso nella cadenza (la voce superiore può salire alla terza).',
         'Dove c’è di mezzo una voce interna, arrivare a una quinta o a un’ottava per moto retto solo muovendo una delle due voci per grado.',
         'Usare con riserva il ritardo 4-5 con il contrappunto sotto.',
         'Completare la penultima battuta anche dove la sincope scusa un accordo incompleto.',
         'A tre voci, non scrivere più di tre terze di seguito tra le due voci in semibrevi.',
         'Usare con riserva, nel modo maggiore, la sincope che ritarda il raddoppio del basso nell’accordo di sesta del terzo o del settimo grado: è debole.',
-        'Interrompere la sincope solo di rado: oltre una battuta su sei è troppo.',
+        'Interrompere la sincope solo di rado, quando non c’è altro modo: ogni interruzione costa.',
         'Non oltrepassare con una voce la nota che la voce vicina ha appena lasciato.',
         'Non far durare un incrocio delle voci più di una battuta.',
         'Evitare che un incrocio delle voci dia l’impressione di due quinte o due ottave di seguito tra la nota più acuta e la più grave che si sentono.',
@@ -1442,7 +1443,6 @@ export const THEORY_TONAL_MULTI_SPECIES4_IT: SpeciesTheory = {
     {
       heading: 'Osservazioni',
       items: [
-        'È tollerata un’interruzione della sincope, se rara.',
         'È tollerata, anche se debole, un’ottava sul primo tempo di due battute vicine (le quinte sono libere).',
         'Sono tollerate le quinte sul secondo tempo di due battute vicine, se raggiunte per moto contrario.',
         'È tollerato un unisono sul secondo tempo.',
@@ -1529,7 +1529,7 @@ export const THEORY_TONAL_MULTI_SPECIES5_IT: SpeciesTheory = {
       items: [
         DOTTED_MINIM_IT,
         'Portare la sensibile alla tonica nella cadenza.',
-        'Far scendere sulla tonica il secondo grado di una voce estrema nella cadenza.',
+        'Far scendere sulla tonica il secondo grado del basso nella cadenza (la voce superiore può salire alla terza).',
         'Dove c’è di mezzo una voce interna, arrivare a una quinta o a un’ottava per moto retto solo muovendo una delle due voci per grado.',
         'Cominciare con una pausa di minima o di semiminima.',
         'Usare con riserva il ritardo 4-5 con il contrappunto sotto.',
@@ -1888,6 +1888,7 @@ export const THEORY_TONAL_IT: Readonly<Record<1 | 2 | 3 | 4 | 5, SpeciesTheory>>
               'Due salti nella stessa direzione non devono coprire insieme una settima o una nona.',
               'Non si devono usare note cromatiche.',
               'La nota sincopata non deve essere ripetuta.',
+              'La sincope non deve mancare in più della metà delle battute che la permettono: sarebbe un contrappunto di seconda specie.',
             ],
           },
         ],
@@ -1898,7 +1899,7 @@ export const THEORY_TONAL_IT: Readonly<Record<1 | 2 | 3 | 4 | 5, SpeciesTheory>>
           'Evitare una minima di passaggio a distanza di seconda minore da una nota dell’altra voce, nelle battute senza legatura (alla distanza di nona va bene).',
           'Usare con riserva il ritardo 4-5 con il contrappunto sotto.',
           'Preferire le sincopi dissonanti: quelle consonanti non devono superare i tre quinti delle legature.',
-          'Interrompere la sincope solo di rado: oltre una battuta su sei è troppo.',
+          'Interrompere la sincope solo di rado, quando non c’è altro modo: ogni interruzione costa.',
           'Usare un ritardo dissonante verso la cadenza.',
           'Usare poche quinte e ottave sul secondo tempo, circa una ogni quattro battute.',
           'Non oltrepassare con una voce la nota che l’altra ha appena lasciato.',
@@ -1919,7 +1920,6 @@ export const THEORY_TONAL_IT: Readonly<Record<1 | 2 | 3 | 4 | 5, SpeciesTheory>>
       {
         heading: 'Osservazioni',
         items: [
-          'È tollerata un’interruzione della sincope, se rara.',
           'È tollerata, anche se debole, un’ottava sul primo tempo di due battute vicine (le quinte sono libere).',
           'Sono tollerate le quinte sul secondo tempo di due battute vicine, se raggiunte per moto contrario.',
           'È tollerato un unisono sul secondo tempo.',

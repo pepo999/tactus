@@ -70,7 +70,8 @@ describe('tonal first species, three voices', () => {
     expect(found(withChord(GOOD3, 7, ['C4', 'G3', 'E3']))).toContain('multiCadence:error'); // not a dominant chord
     expect(found(withChord(GOOD3, 7, ['D4', 'D3', 'B2']))).toContain('multiCadence:error'); // incomplete: no fifth
     expect(found(withChord(GOOD3, 8, ['C4', 'E3', 'C2']))).toContain('multiCadence:suggestion'); // the leading tone in the bass does not rise by step
-    expect(found(withChord(GOOD3, 8, ['E4', 'G3', 'C3']))).toContain('multiCadence:suggestion'); // the second degree of the top voice goes up
+    // the second degree of the top voice may rise to the third (Dubois): only the bass's must fall
+    expect(found(withChord(GOOD3, 8, ['E4', 'G3', 'C3']))).not.toContain('multiCadence:suggestion');
     // the dominant in root position: a remark
     const rootPosition = withChord(withChord(GOOD3, 7, ['D4', 'B3', 'G2']), 8, ['C4', 'G3', 'C3']);
     expect(found(rootPosition)).toContain('multiCadence:remark');

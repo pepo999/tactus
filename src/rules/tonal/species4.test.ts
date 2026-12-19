@@ -71,18 +71,23 @@ describe('tonal species 4: perfect intervals and unisons', () => {
 });
 
 describe('tonal species 4: interrupted syncopation', () => {
-  it('a bar that cannot be tied is a remark', () => {
-    expect(run(interruptedSyncopation, 'G4 E5 G4 F4 C5:1', 'C4 D4 C4')).toEqual(['interruptedSyncopation:remark']);
+  it('every interruption is a suggestion', () => {
+    expect(run(interruptedSyncopation, 'G4 E5 G4 F4 C5:1', 'C4 D4 C4')).toEqual(['interruptedSyncopation:suggestion']);
   });
 
   it('a suspension that was possible is not judged: Dubois\' examples interrupt where one was', () => {
-    expect(run(interruptedSyncopation, 'G4 C5 B4 C5 C5:1', 'C4 D4 C4')).toEqual(['interruptedSyncopation:remark']);
+    expect(run(interruptedSyncopation, 'G4 C5 B4 C5 C5:1', 'C4 D4 C4')).toEqual(['interruptedSyncopation:suggestion']);
   });
 
-  it('interrupting often is a suggestion', () => {
+  it('interrupting more than half of the ties is an error (a second-species counterpoint)', () => {
     const found = run(interruptedSyncopation, 'E5 G5 E5 G5 E5 G5 E5 G5 E5 G5 E5 G5 C5:1', 'C4 E4 G4 E4 C4 E4 C4');
-    expect(found).toContain('unsyncopatedShare:suggestion');
+    expect(found).toContain('unsyncopatedShare:error');
     expect(found.filter((f) => f.startsWith('interruptedSyncopation')).length).toBe(5);
+  });
+
+  it('interrupting half of the ties or fewer is no error', () => {
+    const found = run(interruptedSyncopation, 'E5 G5~ G5 E5~ E5 G5 E5 G5~ G5 G5 E5 G5 C5:1', 'C4 E4 G4 E4 C4 E4 C4');
+    expect(found.some((f) => f.startsWith('unsyncopatedShare'))).toBe(false);
   });
 
   it('a tied bar is not an interruption', () => {
