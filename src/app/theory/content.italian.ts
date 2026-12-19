@@ -2346,6 +2346,7 @@ export const THEORY_MIXED_IT: SpeciesTheory = {
         'Una voce che entra dopo una battuta intera di pausa non deve cominciare su un grado particolare.',
         'Nel mezzo di una battuta, tra due note, una voce fiorita può avere una pausa di semiminima sul primo o sul terzo tempo (Dubois la usa).',
         'Due quinte o due ottave lontane una battuta intera, la seconda fuori dal primo tempo, sono tollerate.',
+        'Con una voce in sincope: una quinta o un’ottava fatta con la sua nota tenuta non conta con la successiva; una quinta diretta tra le due voci inferiori è tollerata; nella penultima battuta l’accordo può cambiare a metà, dove la sincope risolve.',
         'L’accordo di ogni battuta si giudica con ogni voce in movimento ridotta alla sua nota d’accordo.',
       ],
     },
@@ -2357,7 +2358,7 @@ export const THEORY_MIXED_IT: SpeciesTheory = {
           heading: 'Specie miste',
           items: [
             'Ogni voce in movimento deve rispettare, contro le voci ferme e nella sua melodia, le regole della propria specie (vedi le pagine delle specie).',
-            'Tra le due voci in movimento una dissonanza battuta da tutte e due è un errore; sul primo tempo una dissonanza deve essere un ritardo preparato e risolto; altrove solo una nota di passaggio o di volta.',
+            'Tra le due voci in movimento una dissonanza battuta da tutte e due insieme non deve essere una seconda, ed è ammessa solo per moto contrario con la voce più veloce per grado congiunto, o tra due note di passaggio; sul primo tempo una dissonanza deve essere un ritardo preparato e risolto; altrove solo una nota di passaggio o di volta.',
           ],
         },
         ...THEORY_TONAL_MULTI_SPECIES5_IT.sections.find((section) => section.heading === 'Errori')!.groups!,

@@ -2320,6 +2320,7 @@ export const THEORY_MIXED_IT: SpeciesTheory = {
         'A voice that enters after a whole bar of rest need not begin on any particular degree.',
         'Inside a bar, between two notes, a florid voice may have a crotchet rest on the first or third beat (Dubois uses it).',
         'Two fifths or two octaves a whole bar apart, the second off the first beat, are tolerated.',
+        'With a voice in syncopes: a fifth or an octave made with its held note does not count against the next one; a direct fifth between the two lower voices is tolerated; in the penultimate bar the chord may change at the half, where the syncope resolves.',
         'The chord of each bar is judged with every moving voice reduced to its chord note.',
       ],
     },
@@ -2331,7 +2332,7 @@ export const THEORY_MIXED_IT: SpeciesTheory = {
           heading: 'Mixed species',
           items: [
             'Each moving voice must follow the rules of its own species, against the still voices and in its own line (see the species pages).',
-            'Between the two moving voices a dissonance struck by both is an error; on the first beat a dissonance must be a prepared, resolved suspension; elsewhere only a passing or neighbour note.',
+            'Between the two moving voices a dissonance struck by both at once must not be a second, and is allowed only by contrary motion with the faster voice moving by step, or between two passing notes; on the first beat a dissonance must be a prepared, resolved suspension; elsewhere only a passing or neighbour note.',
           ],
         },
         ...THEORY_TONAL_MULTI_SPECIES5_IT.sections.find((section) => section.heading === 'Errors')!.groups!,

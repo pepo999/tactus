@@ -344,3 +344,24 @@ describe('Dubois, fifth species, three voices (PDF 45-47)', () => {
     expect(runs(sixths).length).toBeGreaterThan(0);
   });
 });
+
+/**
+ * The mixtures of the fifth species (PDF 47) have no example: semibreves, crotchets and a florid part, or semibreves, syncopes and a florid
+ * part, "no harder than the preceding ones". A florid line may be written in minims (or crotchets), so Dubois' own mixtures, the minim
+ * part (or the crotchet part) read as a florid part, are such mixtures with his notes: they must have no errors either. They need not
+ * pass: a florid line of one value all along draws the florid suggestions (the same value bar after bar).
+ */
+describe('Dubois, mixtures of the fifth species, three voices (PDF 47)', () => {
+  const toEighths = (row: string, unit: number) =>
+    row.trim().split(/\s+/).map((t) => (t === 'R' ? `R_${unit}` : t.endsWith('!') ? `${t.slice(0, -1)}_8` : t.endsWith('~') ? `${t.slice(0, -1)}_${unit}~` : `${t}_${unit}`)).join(' ');
+  const asFlorid = (e: DuboisChorale, from: 2 | 3): DuboisChorale => ({
+    ...e,
+    name: `${e.name}, the ${from === 2 ? 'minims' : 'crotchets'} as a florid part`,
+    species: (e.species ?? []).map((s) => (s === from ? 5 : s)),
+    voices: e.voices.map((row, i) => ((e.species ?? [])[i] === from ? toEighths(row, from === 2 ? 4 : 2) : row)),
+  });
+  const cases = [...THREE_MIXED23.map((e) => asFlorid(e, 2)), ...THREE_MIXED24.map((e) => asFlorid(e, 2)), ...THREE_MIXED34.map((e) => asFlorid(e, 3))];
+  it.each(cases.map((e) => [e.name, e] as const))('%s has no errors', (_, example) => {
+    expect(checkExercise(duboisChorale(example), 'tonal').filter((v) => v.severity === 'error').map((v) => v.ruleId)).toEqual([]);
+  });
+});

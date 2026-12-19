@@ -279,8 +279,12 @@ Only what the books cannot settle goes here (owner, 2026-12-17).
 | 8 | Two crotchets and an untied minim are fine if another part strikes the fourth crotchet | `fourthCrotchetStruck` | added |
 | 9 | The earlier rules stay, by species | the kits and the mixture licences | verified |
 | Ex. | His nineteen examples (PDF 45: four combinations; PDF 46: the first manner complete and five combinations, the second manner; PDF 47: two of the second manner, six of the third) | whole rule book | no errors but the notes of two passing modulations; all pass (scores 60-96) |
+### Dubois, three voices, mixtures of the fifth species (p. 43, PDF 47)
+| # | Topic | In our code | Status |
+|---|---|---|---|
+| 1 | Semibreves, crotchets and a florid part; semibreves, syncopes and a florid part, "no greater difficulty than the preceding ones" (no example) | `tonalMixedRules`, `mixtureLicence`; offered in the app (`isDuboisMixture`: two moving voices, one florid) | verified on his mixtures read with a florid part (below); the licences of the earlier mixtures now reach them |
 
-Then: the mescolanze of the fifth species (PDF 47-48), four voices (PDF 48-), the canon; Fux.
+Then: four voices (PDF 48-), the canon; Fux.
 ## Verified
 - **Rule 1, triads (2026-12-17).** Source p. 3 (PDF 7). Code: `tonalMultiDissonance` (`src/rules/tonal/multivoice.ts`): every
   voice consonant with the bass (fourth dissonant), upper voices consonant, a perfect fourth, or a tritone only in the diminished
@@ -619,6 +623,12 @@ to verify there, with his examples.
   first manner) has a D sharp and a tritone relation of its passing modulation to E minor; F major (second manner) a B natural and a C
   sharp of its passages. Set aside, every example passes (scores 60-96). Tests: each example; rules 6 and 8 and rule 6 of the mixtures on
   changed examples; the late entry; four sixths between the semibreve parts.
+
+### Mixtures of the fifth species, three voices (PDF 47)
+- **The paragraph (2026-12-19).** Text read: two combinations, no example, no new rule. Check: a florid line may be written in minims or
+  crotchets, so his 22 mixtures of PDF 34-43 with the minim part (or the crotchet part) read as a florid part are such mixtures with his
+  notes. Test in `src/rules/dubois.test.ts` ("mixtures of the fifth species"): all 22 have no errors. They are not required to pass (one is
+  at 56): a florid line of one value all along draws the florid suggestions, which is right.
 ## Corrections
 - **Three voices, mixtures with syncopes (2026-12-18).** (1) A late entry: the second moving part may rest through the first bar (his
   minims-and-syncopes examples), `lateEntry` in `tonalMixedRhythm`; not both moving parts. (2) A fifth or octave made with the held note
@@ -842,6 +852,14 @@ to verify there, with his examples.
   a separated fifth onto a free minim (`foreignThenOffBeat`); a late "resolution" of a fourth between upper voices is no suspension;
   fifths between the two moving parts whose second is a passing note against a held one (`passingIntoHeld`); octaves a whole bar apart
   off the first beat tolerated in the mixtures (rule 6 of the minims and crotchets, PDF 35, `wholeBarApart`); and rules 5, 6 and 8 above.
+- **Mixtures of the fifth species (2026-12-19).** (1) The florid branch of `mixtureLicence` returned early, so the licences of the syncope
+  mixtures (the held syncope's fifths and octaves, its minor sixth, the direct fifth of the lower parts, two chords in the penultimate bar) and
+  rule 2's contrary fifths never reached a mixture with a florid part; now only what is about the florid part itself is decided there and the
+  rest falls through (three of his syncope mixtures read with a florid part had parallel fifths or octaves, one the penultimate chords).
+  (2) A passing minim of a florid line between two upper voices: its neighbours a fourth from the other upper voice count as consonant, as for
+  crotchets (`upperDissonanceAccepted`, reason `thirdBeat`; his F major mixture of PDF 35, B flat between A and C over the cantus firmus G).
+  (3) The mixed-species page said that a dissonance struck by both moving voices is an error; it now gives rule 4 (not a second; contrary
+  motion with the faster voice by step, or two passing notes), and lists the syncope licences.
 ## Doubts settled by the sources (2026-12-17)
 
 The owner intervenes only in extreme cases (owner, 2026-12-17); doubts are settled by the method in "Sources and method".

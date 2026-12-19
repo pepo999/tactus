@@ -1105,6 +1105,10 @@ generating cantus firmus.** Never duplicate rules between checker and generator.
   only with the notes of a passing modulation set aside) after Dubois' rules 2, 5, 6 and 8 of that chapter (`semibreveThirds` for species 5,
   `openingOf`, `floridSemibreve`, `fourthCrotchetStruck`), rule 6 of the minims and crotchets (`wholeBarApart`) and smaller fixes listed in
   `docs/rule-check.md`. A mid-line crotchet rest (first or third crotchet, between notes) is accepted with more voices, and the editor writes it (owner, 2026-12-19: `midRest` in `editor/model.ts`, tonal florid voice with three or four voices, crotchet value only, never next to another rest).
+  Mixtures of the fifth species (PDF 47, no example, no new rule): checked with his 22 mixtures of PDF 34-43 read with the minim or
+  crotchet part as a florid part (`dubois.test.ts`): no errors, after the florid branch of `mixtureLicence` lets the syncope mixtures'
+  licences through and a passing florid minim between upper voices counts a fourth as consonant (`upperDissonanceAccepted`). Three voices
+  are done; next: four voices (PDF 48-).
 ### Next steps to implement Dubois fully (owner's decisions, 2026-12-14; not built yet)
 - Order: (1) the small rules (DONE 2026-12-14: `chordsInBar` in `rules/tonal/dubois.ts`, species 3 and florid: one chord in the first
   bar, two chords split two and two, one chord in a penultimate bar of crotchets; see the rule sheet); (2) a new canon

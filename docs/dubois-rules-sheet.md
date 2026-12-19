@@ -99,6 +99,9 @@ text is the book page + 4 (in part one).
   untied minim are not "limping" when another part strikes the fourth crotchet; a crotchet rest between two notes on the first or third
   crotchet (three or four voices; the editor writes it); a florid crotchet striking a unison against a held note is a remark; in the
   mixtures fifths or octaves a whole bar apart, off the first beat, are tolerated. Checked on his nineteen examples (PDF 45-47).
+- Mixtures of the fifth species (PDF 47: semibreves, crotchets and a florid part; semibreves, syncopes and a florid part): no new rule; the
+  licences of the earlier mixtures apply (held syncope's fifths, the direct fifth of the lower parts, two chords in the penultimate bar under a
+  tied syncope, rule 4 for dissonances struck by both moving parts). Checked on his 22 mixtures read with a florid part: no errors.
 - Four voices: as three; tenor and bass may meet in unison, with reserve (S).
 
 ## Imitation and canon (p. 73-84)

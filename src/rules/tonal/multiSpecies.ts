@@ -602,7 +602,9 @@ function upperDissonanceAccepted(exercise: Exercise, active: number, other: numb
     return isDiminishedSix(chord);
   };
   if (accepted(own.eventIndex)) return true;
-  return v.params.reason === 'adjacent' && accepted(own.eventIndex - 1) && accepted(own.eventIndex + 1);
+  // a passing crotchet or quaver ('adjacent'), or a passing minim of a florid line ('thirdBeat'; the mixture of the fifth species, PDF 47:
+  // the minims of the F major mixture of PDF 35 written as a florid line, B flat between A and C, the C a fourth over the cantus firmus G)
+  return (v.params.reason === 'adjacent' || v.params.reason === 'thirdBeat') && accepted(own.eventIndex - 1) && accepted(own.eventIndex + 1);
 }
 
 /** The pitches sounding at a time in every voice, the active voice's own note given (a rest: left out). */
@@ -1128,14 +1130,15 @@ function mixtureLicence(exercise: Exercise, mixed: MixedShape, v: Violation): bo
   // with a florid part (fifth species in three voices, second and third manner; rule 9 keeps the earlier rules): a relation that is not
   // struck at once is not restricted, each part answering to the cantus firmus (PDF 46, the second manner in B minor: C sharp passing under
   // the held D, then B against the held C sharp), and the seventh chord of the syncopes may be used (E, G sharp under the held D)
-  if (!noFlorid) {
-    // rule 2 of the mixtures (PDF 47, the second manner in B minor with the florid bass: F sharp, then G, octaves with the cantus firmus while
-    // the minim part moves from C sharp to D)
-    if (v.ruleId === 'separatedFifths' || v.ruleId === 'separatedOctaves') return changeOfChord(exercise, mixed, v) || wholeBarApart(exercise, v);
-    if (voices.length !== 2 || !voices.every((index) => speciesOf.has(index))) return false;
+  // the mixtures of the fifth species (PDF 47: semibreves, crotchets and a florid part; semibreves, syncopes and a florid part) "present no
+  // greater difficulty than the preceding ones": what is not about the florid part itself falls through to the licences of those mixtures
+  // (the syncopes' held fifths, their minor sixth, the direct fifth of the lower parts, two chords in the penultimate bar; rule 2's fifths)
+  const between = voices.length === 2 && voices.every((index) => speciesOf.has(index));
+  if (!noFlorid && between) {
     if (v.ruleId === 'weakBeatDissonance' || v.ruleId === 'syncopation' || v.ruleId === 'unusualSuspension') return true;
     if (v.ruleId === 'parallelFifths' && Number(v.params.distance ?? 0) >= 1 && passingIntoHeld(exercise, v)) return true;
-    if (v.ruleId !== 'dissonance' || v.params.reason !== 'together') return false;
+  }
+  if (!noFlorid && between && v.ruleId === 'dissonance' && v.params.reason === 'together') {
     if (seventhChordAt(exercise, Math.max(...v.notes.map(start)))) return true;
     // a note taken again an octave away is the same note, held (PDF 47, the second manner in B minor with the florid bass: E5-E4 over F sharp)
     const retaken = v.notes.some((n) => {
