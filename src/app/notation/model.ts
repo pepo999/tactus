@@ -122,6 +122,23 @@ export function clefFor(events: readonly NotationEvent[]): Clef {
   return mean >= 58 ? 'treble' : 'bass';
 }
 
+/** How far (in semitones) from the cantus firmus a counterpoint usually sits on average: a bit more than a fifth. */
+const COUNTERPOINT_OFFSET = 6;
+/** Middle C: a line centred above it reads better in treble, one centred on or below it in bass. */
+const CLEF_SPLIT = 60;
+
+/**
+ * The clef to start a counterpoint in, from where it will probably lie: around the cantus firmus (between its mean and its highest
+ * note when the counterpoint is above it, its lowest when below) moved by `COUNTERPOINT_OFFSET`.
+ */
+export function counterpointClefFor(events: readonly NotationEvent[], side: 'above' | 'below'): Clef {
+  const pitches = events.flatMap((event) => (event.kind === 'note' ? [midi(event.pitch)] : []));
+  if (pitches.length === 0) return side === 'above' ? 'treble' : 'bass';
+  const mean = pitches.reduce((sum, value) => sum + value, 0) / pitches.length;
+  const reference = (mean + (side === 'above' ? Math.max(...pitches) : Math.min(...pitches))) / 2;
+  return reference + (side === 'above' ? COUNTERPOINT_OFFSET : -COUNTERPOINT_OFFSET) > CLEF_SPLIT ? 'treble' : 'bass';
+}
+
 const SHARP_KEYS = ['C', 'G', 'D', 'A', 'E', 'B', 'F#', 'C#'] as const;
 const FLAT_KEYS = ['C', 'F', 'Bb', 'Eb', 'Ab', 'Db', 'Gb', 'Cb'] as const;
 

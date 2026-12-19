@@ -19,6 +19,23 @@ const NOTEHEAD_CENTRE = 7;
 /** Ledger lines the editor offers above and below the staff. */
 const LEDGER_SPACES = 3;
 
+/** The clef is drawn this far from the left edge of the first bar of a system, and about this wide (a little more room for a thumb). */
+const CLEF_FROM = 0;
+const CLEF_TO = 34;
+
+/**
+ * The voice whose clef was tapped (the clef at the start of a system; the key signature after it is not part of it), or undefined.
+ * The tap may be a little above or below the five lines.
+ */
+export function clefTapped(geometry: NotationGeometry, x: number, y: number): number | undefined {
+  for (const bar of geometry.bars) {
+    const first = !geometry.bars.some((other) => other.systemIndex === bar.systemIndex && other.voiceIndex === bar.voiceIndex && other.measureIndex < bar.measureIndex);
+    if (!first || x < bar.left + CLEF_FROM || x >= bar.left + CLEF_TO) continue;
+    if (Math.abs(y - staffCentre(bar)) <= 3 * bar.lineSpacing) return bar.voiceIndex;
+  }
+  return undefined;
+}
+
 function staffCentre(bar: BarGeometry): number {
   return bar.topLineY + 2 * bar.lineSpacing;
 }

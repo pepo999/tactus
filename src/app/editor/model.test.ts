@@ -568,6 +568,28 @@ describe('three and four voices', () => {
       expect(split.tracks[1]?.[1]).toHaveLength(2);
     });
 
+    it('tonal fifth species: a crotchet rest on the first or third crotchet inside the line, not next to another rest', () => {
+      const modal = createEditor(cantus, 5, arrangement);
+      const tonal = createEditor(cantus, 5, { ...arrangement, style: 'tonal' });
+      // bar 1: a crotchet note, then the rest on the second crotchet is refused, on the third accepted
+      let state = placeNoteWithValue(tonal, { voice: 2, bar: 1, cell: 0 }, d('A3'), 2);
+      expect(canRest(state, { voice: 2, bar: 1, cell: 1 })).toBe(false);
+      state = placeNoteWithValue(state, { voice: 2, bar: 1, cell: 1 }, d('B3'), 2);
+      const third = { voice: 2, bar: 1, cell: 2 };
+      expect(canRest(state, third)).toBe(true);
+      const rested = setRest(state, third);
+      expect(cellAt(rested, third)?.content.kind).toBe('rest');
+      expect(cellAt(rested, third)?.duration).toEqual({ numerator: 1, denominator: 4 });
+      // the first crotchet of a bar too; not right after another rest
+      const downbeat = { voice: 2, bar: 2, cell: 0 };
+      expect(canRest(rested, downbeat)).toBe(true);
+      expect(canRest(rested, { voice: 2, bar: 1, cell: 3 })).toBe(false);
+      // not in the modal setting, nor with two voices
+      expect(canRest(placeNoteWithValue(modal, { voice: 2, bar: 1, cell: 0 }, d('A3'), 4), { voice: 2, bar: 1, cell: 1 })).toBe(false);
+      const two = createEditor(cantus, 5, { voices: 2, cantusVoice: 1, style: 'tonal' });
+      expect(canRest(two, { voice: 0, bar: 1, cell: 0 })).toBe(false);
+    });
+
     it('is not allowed to tie with two voices in second species', () => {
       const two = placeNote(createEditor(cantus, 2, 'above'), { bar: bars - 3, cell: 1 }, d('A4'));
       expect(canTie(two, { bar: bars - 3, cell: 1 })).toBe(false);

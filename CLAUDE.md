@@ -1101,7 +1101,10 @@ generating cantus firmus.** Never duplicate rules between checker and generator.
   note's attack (`canonDissonance`, also the canon), the seventh chord (`seventhChordAt`, `seventhCadence`), the minor sixth over a held
   chord, a crotchet unison off the downbeat a remark (`crotchetUnison`), two chords in the penultimate bar under a tied syncope, rule 2
   of crotchets and syncopes and the direct fifth of the lower parts (`mixtureLicence`). Details in `docs/rule-check.md`, "Corrections".
-
+  Fifth species in three voices (`THREE_SPECIES5`, nineteen examples, PDF 45-47, all three manners): all pass (scores 60-96; two of them
+  only with the notes of a passing modulation set aside) after Dubois' rules 2, 5, 6 and 8 of that chapter (`semibreveThirds` for species 5,
+  `openingOf`, `floridSemibreve`, `fourthCrotchetStruck`), rule 6 of the minims and crotchets (`wholeBarApart`) and smaller fixes listed in
+  `docs/rule-check.md`. A mid-line crotchet rest (first or third crotchet, between notes) is accepted with more voices, and the editor writes it (owner, 2026-12-19: `midRest` in `editor/model.ts`, tonal florid voice with three or four voices, crotchet value only, never next to another rest).
 ### Next steps to implement Dubois fully (owner's decisions, 2026-12-14; not built yet)
 - Order: (1) the small rules (DONE 2026-12-14: `chordsInBar` in `rules/tonal/dubois.ts`, species 3 and florid: one chord in the first
   bar, two chords split two and two, one chord in a penultimate bar of crotchets; see the rule sheet); (2) a new canon
@@ -1211,3 +1214,6 @@ generating cantus firmus.** Never duplicate rules between checker and generator.
 the exercise and `SpeciesTheory.rules` holds the lists, drawn after them under the "Regole" heading (`ruleCards` in `screens/theory.ts`).
 The mixed-species lists reuse the florid three/four-voice page. On every counterpoint page the Errori card is split
   under small headings (`TheorySection.groups`): Dissonanze, Inizio, fine e cadenza (two voices only), Accordi, Moto tra le voci, Melodia.
+## Clefs and tempo unit per exercise (owner's requests, 2026-12-19)
+- Clefs: with two voices the counterpoint starts in the clef where it will probably lie (`counterpointClefFor` in `notation/model.ts`: a reference between the mean and the highest note of the cantus firmus when the counterpoint is above it, the lowest when below, moved 6 semitones; treble above middle C, else bass); with three or four voices the clef follows the voice as before. Tapping a clef (the first bar of a system, `clefTapped` in `editor/hit.ts`) swaps treble and bass for that voice, in any exercise of `screens/exercise.ts`: only the drawing changes, every pitch stays (`flipClef`, `EditorState.clefs`, saved as `clefs`; strict on load). It is not an edit (no undo entry; `keepClefs` carries the clefs through undo/redo) and a new exercise starts again with the default clefs. In "Scorri" the clef scrolls away with the first bar (owner: do not give up part of the sheet to keep it in view). Not done: the same tap in Armonia, the dictation and the canon; the offset (6) and the split (middle C) in `notation/model.ts` are the numbers to tune.
+- The tempo unit (minim, crotchet...) is saved per exercise: modal two voices keep the keys `species1`..`species5`, the rest use `style:voices:species` (`tempoKey` in `screens/exercise.ts`). "I miei progressi": the counterpoint dropdowns are style, voices, species.

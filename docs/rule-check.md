@@ -36,6 +36,9 @@ Only what the books cannot settle goes here (owner, 2026-12-17).
   minims with syncopes (PDF 40-41) and crotchets with syncopes (PDF 42-43), and the rules now accept his examples of all three. Offering
   them needs the solver to complete them (with Correggi only, as for the canon, they could be offered without a solution). For the owner.
 
+- **Crotchet rests inside a florid line (2026-12-19).** Dubois writes a crotchet rest between two notes on the first or third crotchet
+  in his three-voice fifth species (PDF 45 and 47); the rules accept it with three or four voices, but the editor lets a rest stand only
+  as the very first event, so the user cannot write one. Settled by the owner (2026-12-19): allowed; the editor writes it (`midRest`).
 ## Implementation of the settled doubts (2026-12-17)
 
 - **Step 1, done:** score counts oblique as contrary motion (G10; Armonia unchanged); spacing suggestion only above a seventeenth,
@@ -263,8 +266,21 @@ Only what the books cannot settle goes here (owner, 2026-12-17).
 | Fn. 2 | Exceptionally a resolution onto a note other than the octave, by contrary conjunct motion | pair rules (the held note may wait while the other voice moves) | verified (his examples) |
 | Ex. | His eight examples (PDF 42, A flat and C major; PDF 43, one cantus firmus in D minor and C minor, six combinations) | whole rule book | no errors; all pass (scores 64-91) |
 
-Then: Dubois three voices fifth species (PDF 44-47), four voices (PDF 48-), the canon; Fux.
+### Dubois, three voices, fifth species (p. 41-43, PDF 44-47)
+| # | Topic | In our code | Status |
+|---|---|---|---|
+| 1 | Three manners: one florid part over two semibreves; semibreves, minims and a florid part; one semibreve part and two florid | `SPECIES5_KIT` (one moving voice), `tonalMixedRules` (two) | verified (his examples of all three) |
+| 2 | No more than three thirds or three sixths in a row between the two semibreve parts (first manner), or between the two florid parts | `semibreveThirds` (now species 5, thirds and sixths) | added for the semibreve parts; between two florid parts not built (no clear unit to count on) |
+| 3 | A dot after a minim (second and third manner) | `DOTTED_PATTERNS` | verified |
+| 4 | Few quavers, at most two in a bar in one part, on the second half of the beat | tonal florid patterns | verified |
+| 5 | Two florid parts may both enter in the first bar or one after the other; the later one is free in its opening degree | `lateEntry`, `openingOf` | added: a part entering after a whole bar of rest is not held to the opening rule (his F major example of PDF 45) |
+| 6 | With two florid parts one may hold a semibreve, not in two successive bars | `floridSemibreve` | added (his A minor example of PDF 45, penultimate bar) |
+| 7 | Direct fifths and octaves tolerated in difficult passages between parts that are not both outer, if one moves by step | `loosen` | verified |
+| 8 | Two crotchets and an untied minim are fine if another part strikes the fourth crotchet | `fourthCrotchetStruck` | added |
+| 9 | The earlier rules stay, by species | the kits and the mixture licences | verified |
+| Ex. | His nineteen examples (PDF 45: four combinations; PDF 46: the first manner complete and five combinations, the second manner; PDF 47: two of the second manner, six of the third) | whole rule book | no errors but the notes of two passing modulations; all pass (scores 60-96) |
 
+Then: the mescolanze of the fifth species (PDF 47-48), four voices (PDF 48-), the canon; Fux.
 ## Verified
 - **Rule 1, triads (2026-12-17).** Source p. 3 (PDF 7). Code: `tonalMultiDissonance` (`src/rules/tonal/multivoice.ts`): every
   voice consonant with the bass (fourth dissonant), upper voices consonant, a perfect fourth, or a tritone only in the diminished
@@ -596,6 +612,13 @@ to verify there, with his examples.
   After them: no errors; scores 64-91. Tests: each passes; a unison struck by the crotchets off the downbeat is a remark; rule 2 on a
   changed example (see the test).
 
+### Fifth species, three voices (PDF 44-47)
+- **Rules 1-9 (2026-12-19).** Text read (OCR and page).
+- **His nineteen examples, fixtures `THREE_SPECIES5`, test in `src/rules/dubois.test.ts`.** Read from the scans with the harmony as the
+  check (slanted minim heads often read a step high: G5 for A5 in the F major example, bar 2; F5 for G5 in bar 5). Open: G major (PDF 45,
+  first manner) has a D sharp and a tritone relation of its passing modulation to E minor; F major (second manner) a B natural and a C
+  sharp of its passages. Set aside, every example passes (scores 60-96). Tests: each example; rules 6 and 8 and rule 6 of the mixtures on
+  changed examples; the late entry; four sixths between the semibreve parts.
 ## Corrections
 - **Three voices, mixtures with syncopes (2026-12-18).** (1) A late entry: the second moving part may rest through the first bar (his
   minims-and-syncopes examples), `lateEntry` in `tonalMixedRhythm`; not both moving parts. (2) A fifth or octave made with the held note
@@ -812,6 +835,13 @@ to verify there, with his examples.
   accepted when its neighbours are consonant with the other upper voice counting the perfect fourth and that tritone
   (`upperDissonanceAccepted`).
 
+- **Fifth species in three voices (2026-12-19).** What his examples needed, each tested: the penultimate "bar of crotchets" means four
+  real crotchets (`chordsInBar`); a crotchet rest between two notes on the first or third crotchet, only with more voices
+  (`tonalMultiSpecies5Rhythm`; the editor writes it too, owner's decision 2026-12-19); a 4-5 or fifths around it when another voice makes the
+  2-3 with the bass (`bassSecondSuspension`); a unison struck by a florid crotchet against a held note is a remark (`crotchetUnison`);
+  a separated fifth onto a free minim (`foreignThenOffBeat`); a late "resolution" of a fourth between upper voices is no suspension;
+  fifths between the two moving parts whose second is a passing note against a held one (`passingIntoHeld`); octaves a whole bar apart
+  off the first beat tolerated in the mixtures (rule 6 of the minims and crotchets, PDF 35, `wholeBarApart`); and rules 5, 6 and 8 above.
 ## Doubts settled by the sources (2026-12-17)
 
 The owner intervenes only in extreme cases (owner, 2026-12-17); doubts are settled by the method in "Sources and method".

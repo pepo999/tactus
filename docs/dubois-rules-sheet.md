@@ -93,6 +93,12 @@ text is the book page + 4 (in part one).
   a suggestion; with the cantus firmus on top and the syncopes in the second voice, a direct octave of the outer voices into the end
   when the bass's other way would meet the middle voice in unison; thirds in the two semibreve voices at most three in a row (S); the
   syncope that delays the doubled bass of the 6 chord on the 3rd or 7th degree of a major key (S, "debole").
+- Fifth species (three manners: one florid part over two semibreves; semibreves, minims and a florid part; two florid parts): the two
+  semibreve parts at most three thirds or three sixths in a row (S); the florid rules by species, plus: with two florid parts one may hold
+  a semibreve, not in two successive bars; the part entering after a whole bar of rest is free in its opening; two crotchets and an
+  untied minim are not "limping" when another part strikes the fourth crotchet; a crotchet rest between two notes on the first or third
+  crotchet (three or four voices; the editor writes it); a florid crotchet striking a unison against a held note is a remark; in the
+  mixtures fifths or octaves a whole bar apart, off the first beat, are tolerated. Checked on his nineteen examples (PDF 45-47).
 - Four voices: as three; tenor and bass may meet in unison, with reserve (S).
 
 ## Imitation and canon (p. 73-84)

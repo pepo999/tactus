@@ -22,6 +22,7 @@ import {
   type Tonality,
   type VoiceEvent,
 } from '../../core';
+import type { Clef } from '../notation/model';
 import { counterpointVoices, createEditor, notationEvents, playbackVoices, toExercise, withFixedRest, type Cell, type CellContent, type EditorState } from './model';
 
 export const FORMAT_VERSION = 1;
@@ -42,6 +43,8 @@ export interface SavedEditor {
   readonly ornaments?: true;
   /** Mixed species: the species of every voice (the cantus firmus voice has 1); absent = not mixed. */
   readonly mixed?: readonly number[];
+  /** The clef of every voice when the user changed one (display only); absent = the default clefs. */
+  readonly clefs?: readonly ('treble' | 'bass')[];
   /** Modulation: the key from each bar on (`Exercise.sections`); absent = one key. */
   readonly sections?: readonly { readonly bar: number; readonly tonality: Tonality }[];
   readonly tonality: Tonality;
@@ -63,6 +66,7 @@ export function serializeEditor(state: EditorState): SavedEditor {
     ...(state.style === 'tonal' ? { style: 'tonal' as const } : {}),
     ...(state.ornaments ? { ornaments: true as const } : {}),
     ...(state.mixed ? { mixed: state.mixed } : {}),
+    ...(state.clefs ? { clefs: state.clefs } : {}),
     ...(state.cantus.sections ? { sections: state.cantus.sections } : {}),
     tonality: state.cantus.tonality,
     source: state.cantus.source,
@@ -220,7 +224,12 @@ export function parseEditorState(data: unknown): EditorState | undefined {
         );
       }
     }
-    const state = withFixedRest({ ...template, tracks });
+    let clefs: Clef[] | undefined;
+    if (data.clefs !== undefined) {
+      if (!Array.isArray(data.clefs) || data.clefs.length !== voices || !data.clefs.every((clef) => clef === 'treble' || clef === 'bass')) return undefined;
+      clefs = data.clefs as Clef[];
+    }
+    const state = withFixedRest({ ...template, tracks, ...(clefs ? { clefs } : {}) });
     // the pure functions the screen uses must all work on it
     for (let voice = 0; voice < voices; voice++) if (voice !== cantusVoice) notationEvents(state, voice);
     playbackVoices(state, true);

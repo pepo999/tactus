@@ -65,6 +65,8 @@ import {
   shiftNote,
   toExercise,
   toggleTie,
+  flipClef,
+  keepClefs,
   voiceClefs,
   writeVoice,
   type Arrangement,
@@ -72,7 +74,7 @@ import {
   type CellRef,
   type EditorState,
 } from '../editor/model';
-import { hitTest, locateCell } from '../editor/hit';
+import { clefTapped, hitTest, locateCell } from '../editor/hit';
 import { normaliseMixed } from '../editor/mixedChoice';
 import { cancelJobs, runInWorker } from '../solverClient';
 import { playbackTempo, TEMPO_UNIT_REFRESH, tempoControl, tempoUnitAccess } from '../tempoControl';
@@ -122,6 +124,8 @@ export function exerciseScreen(initialSpecies: Species = 1, initialVoices: 2 | 3
     let tempoBox: HTMLElement | undefined;
     let position: 'above' | 'below' = 'above';
     const voices: 2 | 3 | 4 = initialVoices;
+    /** The tempo unit is kept for each exercise: style, voices and species (the modal two-voice keys are the old ones, so saved choices stay). */
+    const tempoKey = (): string => (isMixed ? 'mixed' : style === 'modal' && voices === 2 ? `species${species}` : `${style}:${voices}:${species}`);
     /** With three or four voices: which one sings the cantus firmus (0 = highest). */
     let cantusVoice = voices - 1;
     /** With more voices and a species after the first: the voice that moves in the species (never the cantus firmus). */
@@ -455,7 +459,7 @@ export function exerciseScreen(initialSpecies: Species = 1, initialVoices: 2 | 3
   const goTo = (step: { history: History<EditorState>; state: EditorState } | undefined): void => {
     if (!step) return;
     hist = step.history;
-    state = step.state;
+    state = keepClefs(step.state, state); // the clefs are the user's way of looking at the sheet, not an edit
     // undoing back past the solution ends it (and the solution cannot be redone: it would count as the user's work); otherwise the next edit would bring the history back to its length and the solution would be "on" again
     if (solutionDepth !== undefined && hist.past.length < solutionDepth) {
       solutionDepth = undefined;
@@ -490,7 +494,9 @@ export function exerciseScreen(initialSpecies: Species = 1, initialVoices: 2 | 3
   function updateControls(): void {
     const note = selectedNote();
     for (const button of [up, down, sharp, natural, flat]) button.disabled = !note;
-    restButton.disabled = !selected || !canRest(state, selected) || (speciesOfVoice(state, selected.voice) === 5 && (noteValue === 8 || noteValue === 6 || noteValue === 1));
+    // inside a florid line (tonal, three or four voices) only a crotchet rest: the button shows the rest of the chosen value
+    const inside = selected !== undefined && (selected.bar !== 0 || selected.cell !== 0);
+    restButton.disabled = !selected || !canRest(state, selected) || (speciesOfVoice(state, selected.voice) === 5 && (noteValue === 8 || noteValue === 6 || noteValue === 1 || (inside && noteValue !== 2)));
     tieButton.disabled = !selected || !canTie(state, selected);
     clearButton.disabled = !selected || cellAt(state, selected)?.content.kind === 'empty';
     undoButton.disabled = !canUndo(hist);
@@ -538,7 +544,7 @@ export function exerciseScreen(initialSpecies: Species = 1, initialVoices: 2 | 3
 
   function play(withCantus: boolean): void {
     const { voices, indexes } = playbackVoices(state, withCantus);
-    const tempo = playbackTempo(context, isMixed ? 'mixed' : `species${species}`);
+    const tempo = playbackTempo(context, tempoKey());
     player.play(
       { mode: withCantus ? 'all' : 'counterpoint', notes: tempered(context, toSeconds(playbackEvents(voices, indexes), tempo), state.cantus.tonality), sequences: voices, tempo },
       context.settings().sound,
@@ -668,6 +674,13 @@ export function exerciseScreen(initialSpecies: Species = 1, initialVoices: 2 | 3
     const box = svg.getBoundingClientRect();
     const x = ((event.clientX - box.left) * geometry.width) / box.width;
     const y = ((event.clientY - box.top) * geometry.height) / box.height;
+    // a tap on a clef swaps it (treble <-> bass): the notes keep their pitch and are drawn in the new place; not an edit, so not in the undo history
+    const flipped = clefTapped(geometry, x, y);
+    if (flipped !== undefined) {
+      state = flipClef(state, flipped);
+      redraw();
+      return;
+    }
     let voice = counterpointVoiceIndex(state);
     let hit: ReturnType<typeof hitTest>;
     for (const candidate of counterpointVoices(state)) {
@@ -713,7 +726,7 @@ export function exerciseScreen(initialSpecies: Species = 1, initialVoices: 2 | 3
   });
 
   // ---- the page
-  tempoBox = tempoControl(context, 'tempo', false, tempoUnitAccess(context, () => (isMixed ? 'mixed' : `species${species}`)));
+  tempoBox = tempoControl(context, 'tempo', false, tempoUnitAccess(context, tempoKey));
   const titleHeading = h('h1', {}, it.exercise.title);
   const positionSelect = h(
     'select',

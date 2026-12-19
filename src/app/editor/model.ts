@@ -30,7 +30,7 @@ import {
 import type { CounterpointPosition } from '../../generator';
 import { floridPatternsFor, floridRestAllowed, floridTieAllowed, type CounterpointStyle } from '../../rules';
 import { fitsSomePattern, offsetsOf, overwrite, normalize, type Piece } from './metre';
-import { clefFor, keyAlterations, type Clef, type NotationEvent } from '../notation/model';
+import { clefFor, counterpointClefFor, keyAlterations, type Clef, type NotationEvent } from '../notation/model';
 
 export type CellContent =
   | { readonly kind: 'empty' }
@@ -87,6 +87,8 @@ export interface EditorState {
   readonly ornaments?: true;
   /** See `Arrangement.mixed`; only set for mixed species. */
   readonly mixed?: readonly Species[];
+  /** The clef of every voice of the exercise (0 = highest) when the user has changed one; left out, `defaultClefs` decides. Display only. */
+  readonly clefs?: readonly Clef[];
 }
 
 /**
@@ -310,12 +312,24 @@ export function setAccidental(state: EditorState, ref: CellRef, choice: Accident
 
 // ---------------------------------------------------------------- rests, ties, clearing
 
-/** Only the very first cell may be a rest (a minim or crotchet rest), and not in first species. */
+/**
+ * Only the very first cell may be a rest (a minim or crotchet rest), and not in first species. Tonal florid voice with three or four voices:
+ * also a crotchet rest on the first or third crotchet of a bar, between two notes (Dubois, fifth species in three voices; `midRest`).
+ */
 export function canRest(state: EditorState, ref: CellRef): boolean {
   const cell = cellAt(state, ref);
-  if (!cell || isFixedRest(state, ref) || speciesAt(state, ref) === 1 || ref.bar !== 0 || ref.cell !== 0) return false;
+  if (!cell || isFixedRest(state, ref) || speciesAt(state, ref) === 1) return false;
+  if (speciesAt(state, ref) === 5 && midRest(state, ref)) return rewrite(state, ref, 2, { kind: 'rest' }) !== undefined;
+  if (ref.bar !== 0 || ref.cell !== 0) return false;
   if (speciesAt(state, ref) === 5) return REST_UNITS.some((units) => rewrite(state, ref, units, { kind: 'rest' }) !== undefined);
   return cell.duration.numerator * 8 / cell.duration.denominator <= 4;
+}
+
+/** Tonal, three or four voices, a florid cell that is not the very first one and has no rest next to it. */
+function midRest(state: EditorState, ref: CellRef): boolean {
+  if (state.style !== 'tonal' || state.tracks.length < 2 || (ref.bar === 0 && ref.cell === 0)) return false;
+  const isRest = (other: CellRef | undefined) => other !== undefined && cellAt(state, other)?.content.kind === 'rest';
+  return !isRest(neighbour(state, ref, -1)) && !isRest(neighbour(state, ref, 1));
 }
 
 /** The rest values of species 5, longest first. */
@@ -327,6 +341,7 @@ const REST_UNITS = [4, 2] as const;
  */
 export function setRest(state: EditorState, ref: CellRef, units?: number): EditorState {
   if (speciesAt(state, ref) === 5) {
+    if (midRest(state, ref)) return rewrite(state, ref, 2, { kind: 'rest' }) ?? state;
     if (ref.bar !== 0 || ref.cell !== 0) return state;
     const wanted = units === 2 ? [2, 4] : [4, 2];
     for (const value of wanted) {
@@ -468,7 +483,8 @@ export function valuePolicy(state: EditorState, ref: CellRef): ValuePolicy | und
     return {
       patterns: floridPatternsFor(ref.bar, bars, state.style, true).map((pattern) => pattern.split(',').map(Number)),
       slotUnits: 8,
-      restAllowed: (start, units) => floridRestAllowed(ref.bar, start, units),
+      restAllowed: (start, units) =>
+        floridRestAllowed(ref.bar, start, units) || (state.style === 'tonal' && state.tracks.length >= 2 && units === 2 && (start === 0 || start === 4)),
       tieAllowed: (fromBar, fromStart, fromUnits, toUnits) => floridTieAllowed(fromBar, fromStart, fromUnits, toUnits, bars, state.style),
     };
   }
@@ -706,13 +722,33 @@ export function clefsFor(state: EditorState): EditorClefs {
   };
 }
 
-/** The clef of every voice of the exercise: the upper half in treble, the lower half in bass (with two voices the cantus firmus by its range). */
+/**
+ * The clef every voice starts with: with two voices the cantus firmus by its range and the counterpoint by where it will probably lie
+ * (see `counterpointClefFor`); with more voices the upper half in treble, the lower half in bass.
+ */
+export function defaultClefs(state: EditorState): Clef[] {
+  return Array.from({ length: state.voices }, (_, voice) => {
+    if (state.voices === 2) {
+      return voice === state.cantusVoice
+        ? clefFor(cantusFirmusOf(state.cantus).events)
+        : counterpointClefFor(cantusFirmusOf(state.cantus).events, state.cantusVoice === 1 ? 'above' : 'below');
+    }
+    return voice < state.voices / 2 || (state.voices === 3 && voice === 1) ? 'treble' : 'bass';
+  });
+}
+
+/** The clef of every voice of the exercise: the user's choice, else the default. */
 export function voiceClefs(state: EditorState): Clef[] {
-  return Array.from({ length: state.voices }, (_, voice) =>
-    voice === state.cantusVoice && state.voices === 2
-      ? clefFor(cantusFirmusOf(state.cantus).events)
-      : voice < state.voices / 2 || (state.voices === 3 && voice === 1)
-        ? 'treble'
-        : 'bass',
-  );
+  return state.clefs && state.clefs.length === state.voices ? [...state.clefs] : defaultClefs(state);
+}
+
+/** The exercise with the clef of one voice swapped (treble <-> bass). Only the drawing changes: every pitch stays. */
+export function flipClef(state: EditorState, voice: number): EditorState {
+  if (voice < 0 || voice >= state.voices) return state;
+  return { ...state, clefs: voiceClefs(state).map((clef, index) => (index === voice ? (clef === 'treble' ? 'bass' : 'treble') : clef)) };
+}
+
+/** `next` with the clefs the user has chosen in `from` (undo and redo do not touch the clefs). */
+export function keepClefs(next: EditorState, from: EditorState): EditorState {
+  return from.clefs ? { ...next, clefs: from.clefs } : next;
 }
