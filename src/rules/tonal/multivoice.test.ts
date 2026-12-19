@@ -163,8 +163,8 @@ describe('tonal first species, four voices', () => {
 
 describe('crossing that gives the impression of fifths or octaves (Dubois rule 6)', () => {
   const crossed = (rows: readonly string[]) => tonalCrossedPerfects(build(rows)).map((v) => `${v.ruleId}:${v.severity}:${v.params.kind}`);
-  it('the alto above the soprano makes an octave with the bass, then the soprano does: a suggestion', () => {
-    expect(crossed(['F4 C5', 'D5 E4', 'D3 C3'])).toEqual(['crossedPerfects:suggestion:8']);
+  it('the alto above the soprano makes an octave with the bass, then the soprano does: an error', () => {
+    expect(crossed(['F4 C5', 'D5 E4', 'D3 C3'])).toEqual(['crossedPerfects:error:8']);
   });
   it('without crossing the parallels are those of one pair of voices (another rule)', () => {
     expect(crossed(['D5 C5', 'F4 E4', 'D3 C3'])).toEqual([]);

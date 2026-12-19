@@ -327,10 +327,13 @@ describe('tonal fifth species: the editor follows the tonal patterns and ties', 
   const quarters = (editor: EditorState, bar: number): EditorState =>
     [0, 1, 2, 3].reduce((current, cell) => placeNoteWithValue(current, at(bar, cell), d('A4'), 2), editor);
 
-  it('offers the dotted minim from the first beat, followed by a crotchet or two quavers (rule-check.md, S5-2)', () => {
+  it('offers the dotted minim with more voices, from the first beat, followed by a crotchet or two quavers (rule-check.md, S5-2)', () => {
     expect(canSetValue(modalState, at(1), 6)).toBe(false);
-    expect(canSetValue(tonal, at(1), 6)).toBe(true);
-    const dotted = placeNoteWithValue(tonal, at(1), d('A4'), 6);
+    // two voices: an error (severity audit), so not offered
+    expect(canSetValue(tonal, at(1), 6)).toBe(false);
+    const three = createEditor(cantus, 5, { voices: 3, cantusVoice: 2, active: 0, style: 'tonal' });
+    expect(canSetValue(three, at(1), 6)).toBe(true);
+    const dotted = placeNoteWithValue(three, at(1), d('A4'), 6);
     const sizes = (editor: EditorState, bar: number) => (editor.tracks[0]?.[bar] ?? []).map((cell) => unitsOfCell(cell));
     expect(sizes(dotted, 1)).toEqual([6, 2]);
     const crotchet = placeNoteWithValue(dotted, at(1, 1), d('G4'), 2);

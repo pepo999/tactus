@@ -481,7 +481,8 @@ export function valuePolicy(state: EditorState, ref: CellRef): ValuePolicy | und
   const bars = barCount(state);
   if (speciesAt(state, ref) === 5) {
     return {
-      patterns: floridPatternsFor(ref.bar, bars, state.style, true).map((pattern) => pattern.split(',').map(Number)),
+      // the dotted minim only with more voices: in two voices Dubois forbids it (rule-check.md, severity audit)
+      patterns: floridPatternsFor(ref.bar, bars, state.style, state.tracks.length >= 2).map((pattern) => pattern.split(',').map(Number)),
       slotUnits: 8,
       restAllowed: (start, units) =>
         floridRestAllowed(ref.bar, start, units) || (state.style === 'tonal' && state.tracks.length >= 2 && units === 2 && (start === 0 || start === 4)),

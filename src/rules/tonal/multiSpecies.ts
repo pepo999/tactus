@@ -314,6 +314,11 @@ function speciesStartOf(exercise: Exercise, shape: MultiSpeciesShape): Violation
     const above = exercise.voices[bass - 1]?.events[0];
     const tonic = tonicOf(exercise.tonality);
     if (above?.kind !== 'note' || (above.pitch.step === tonic.step && above.pitch.alter === tonic.alter)) return [];
+    // with four voices the third is tolerated "because of the difficulty of doing otherwise" (Dubois, four voices, second species,
+    // PDF 51, note 1, the A minor example with the minims in the bass: the tenor starts on C)
+    const degree = degreeAboveTonic(exercise, above.pitch);
+    const third = exercise.voices.length >= 4 && (degree === 3 || degree === 4);
+    if (third) return [violation('speciesStart', 'remark', [{ voiceIndex: bass - 1, eventIndex: 0 }], { reason: 'third' })];
     return [violation('speciesStart', 'error', [{ voiceIndex: bass - 1, eventIndex: 0 }], { reason: 'tonic' })];
   }
   const events = exercise.voices[shape.active]?.events ?? [];
@@ -805,7 +810,8 @@ function semibreveThirds(exercise: Exercise, shape: MultiSpeciesShape): Violatio
       if (index < length && numberAt(index) === number) continue;
       if (index - start > 3) {
         const notes = Array.from({ length: index - start }, (_v, k) => [{ voiceIndex: upper, eventIndex: start + k }, { voiceIndex: lower, eventIndex: start + k }]).flat();
-        found.push(violation('consecutiveImperfect', 'suggestion', notes, { number, count: index - start }));
+        // species 5 is a firm ban (severity audit, rule-check.md); species 4 stays a suggestion
+        found.push(violation('consecutiveImperfect', shape.species === 5 ? 'error' : 'suggestion', notes, { number, count: index - start }));
       }
       start = index + 1;
     }

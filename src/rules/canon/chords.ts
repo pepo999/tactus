@@ -79,6 +79,12 @@ function onChords(rules: readonly Rule[]): Rule {
   };
 }
 
+/**
+ * The species made these two errors (severity audit, rule-check.md, 2026-12-19); the canon keeps them as suggestions until its own
+ * chapter is checked (Dubois writes imitations in the freer style "a due cori").
+ */
+const asSuggestion = (rule: Rule): Rule => (exercise) => rule(exercise).map((v) => (v.severity === 'error' ? { ...v, severity: 'suggestion' as const } : v));
+
 /** The chord rules that apply to any number of chords. */
 export const canonChordRules: Rule = (exercise) =>
-  onChords([tonalCrossedPerfects, tonalChordDoubling, tonalFifthDoubled, tonalDoubleRepetition, tonalOuterSpacing, tonalUpperSpacing, tonalMultiPerfectInMiddle, tonalMultiClosing, tonalMultiCadence])(exercise);
+  onChords([asSuggestion(tonalCrossedPerfects), tonalChordDoubling, tonalFifthDoubled, asSuggestion(tonalDoubleRepetition), tonalOuterSpacing, tonalUpperSpacing, tonalMultiPerfectInMiddle, tonalMultiClosing, tonalMultiCadence])(exercise);

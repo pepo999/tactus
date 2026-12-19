@@ -39,6 +39,78 @@ Only what the books cannot settle goes here (owner, 2026-12-17).
 - **Crotchet rests inside a florid line (2026-12-19).** Dubois writes a crotchet rest between two notes on the first or third crotchet
   in his three-voice fifth species (PDF 45 and 47); the rules accept it with three or four voices, but the editor lets a rest stand only
   as the very first event, so the user cannot write one. Settled by the owner (2026-12-19): allowed; the editor writes it (`midRest`).
+
+## Severity audit (2026-12-19)
+
+Why: rule 14 of the fifth species ("Non impiegare gli stessi valori e gli stessi disegni durante più di due battute") was marked
+"verified" as a suggestion: the check had looked at whether each rule exists, not whether its class matches Dubois' wording. The
+owner found it by testing. So every rule of the chapters already checked (general rules, two voices species 1-5, three voices
+species 1-5 and the mixtures) was read again for the strength of its wording, set beside the class in the code, and set beside
+Dubois' own examples (`scratchpad` probe: every finding of the rule book on all the fixtures).
+
+Reading of the wording (from Dubois' own use: he labels absolute bans "da evitarsi" too, e.g. species 3 rule 8 "Non si deve mai"):
+- **ban -> error:** "proibito", "vietato", "non ... mai", "non si deve / devono", "si asterrà", "assolutamente", "deve sempre",
+  "sono i soli", "non è usata ... che", "si deve evitare" / "si eviterà" with no softening word;
+- **advice -> suggestion:** "per quanto possibile", "si procurerà", "si deve procurare", "in generale", "con riserbo", "preferibile",
+  "raramente", "meno buono", "sgraziato";
+- **tolerance -> remark:** "tollerato", "si può", "permesso".
+A ban stays a suggestion only when Dubois' own examples break it (then the rule is narrowed if a reading fits both, as rule 14).
+
+### Results (rules whose class does not match; the others match)
+| Rule | Dubois' wording | Code now | His examples | Proposed |
+|---|---|---|---|---|
+| General 6, crossing that gives the impression of 5ths/8ves | "Si eviterà"; tolerated only above four parts | `crossedPerfects` S | never | **E** |
+| Species 1 rule 4 (and every species but the 4th, two voices; three voices rule 10, outer voices): more than three 3rds/6ths in a row | "Si asterrà dal fare" | `consecutiveImperfect` S | never | **E** (species 4 stays free: "si è costretti sovente") |
+| Species 3 rule 7: unison reached from a minor second | "Si deve evitare", example "da evitarsi" (leaving it so: "Buono") | `unisonByClash` S | never | **E** |
+| Species 4 rule 2, species 5 rule 11: the penultimate bar a dissonant syncope, onto the leading tone | "deve sempre ... se il Canto dato lo consente" | `noFinalSuspension` S, without testing whether the cantus allows it | always followed | **E where a suspension is possible**, else nothing |
+| Species 5 rule 3: dotted minim inside the bar, two voices | "non è usata a due parti che da una battuta all'altra", "da evitarsi a 2 parti" | `dottedMinim` S (S5-2, settled with the other books) | never | **E in two voices** (Dubois decides when clear) |
+| Three voices species 1 rule 2: the penultimate chord complete | "deve avere la sua armonia completa" | `multiCadence` incomplete **already E**; S only in species 4-5 over a suspension (`syncopeCadence`, from his two examples) | broken in two examples (4th species, 5th species), both covered by the licence | **already matches** (first reading of the code was wrong) |
+| Three voices species 1 rule 6: a note repeated in two voices at once | "Si deve evitare" | `doubleRepetition` S | never | **E** |
+| Three voices species 1 rule 10: both upper voices in 3rds/6ths, more than two in a row | "non si deve farne più di due" | `parallelImperfects` S | never | **E** |
+| Three voices species 5 rule 2: more than three 3rds/6ths in the semibreve voices (and between two florid voices) | "non devono fare" | `consecutiveImperfect` S (`semibreveThirds`, species 5) | never | **E** (species 4 rule 7 stays S: "si deve procurare") |
+| General 13: an arpeggio on one chord | "devonsi evitare, specialmente sullo stesso accordo" (other chords: "non lo stesso rigore") | no rule of its own (only `leapsInRow`, `consecutiveLeaps` S); G9: three notes allowed | to be measured | **new rule: E for four or more notes of one chord in a row** (S on different chords contradicting the key: not built) |
+| General 9: harmonic sequences | "Si devono evitare ... fino al Contrappunto a doppio coro" | `sequence` S (G1, the owner had decided the same) | never | **E** (owner, 2026-12-19: "it sounds clear it has to be an error") |
+
+**Lost rule found by the audit:** tonal species 2, 3 and 5 in two voices had no rule for more than three thirds or sixths in a row
+(species 1 rule 4 and three voices rule 10 send there). Counted on the downbeats only, Dubois' own examples break it (seven downbeat
+thirds in a row in his second-species example A, four in the third species), so he counts the intervals really heard one after the
+other: every point where a note starts (none of his species 2 and 3 examples breaks that). One of his florid examples has four
+thirds in a row on every note, so in the fifth species it is a suggestion.
+
+### Implementation (2026-12-19, owner approved: "for the other points yes you can implement them")
+- `crossedPerfects` E (three and four voices; the canon keeps S until its chapter, `rules/canon/chords.ts`).
+- `consecutiveImperfect` E: two voices species 1 (`tonalConsecutiveImperfect`), species 2 and 3 on every point
+  (`tonalConsecutiveImperfectPoints`), species 5 S on every point; species 4 free; three voices outer voices E, four voices R.
+- `unisonByClash` E. `doubleRepetition` E, `parallelImperfects` E (three and four voices; canon `doubleRepetition` S as above).
+- `noFinalSuspension` E only where the cantus firmus allows it: its penultimate note is the 2nd degree AND the tonic, on the
+  counterpoint's side, is consonant with the cantus note before it (it can be prepared). With the cantus ending 7-2-1 and the
+  counterpoint above, the tonic over the leading tone is a ninth: nothing is asked. The species 4 and 5 solvers now write the
+  suspension when it is asked (`finalSuspensionNeeded` in `rules/tonal/dubois.ts`, used by `solver2.ts` and `solver5.ts`).
+- `dottedMinim` E in two voices (`dottedMinimTwoVoices`); the editor no longer offers the dotted minim in two voices; with more voices S.
+- `semibreveThirds`: E in the fifth species, S in the fourth.
+- New `arpeggio` (E): four or more notes in a row, each reached by a leap, inside one bar (over one cantus firmus note, so on one
+  chord), outlining a major, minor or diminished triad with at least three different notes. Across bars (different chords, "non lo
+  stesso rigore") it is not judged: the first reading, over any notes, flagged 21 of Dubois' examples, all across bars; inside a bar
+  none of his examples has one. Also a prefix rule (the solvers avoid it at once).
+- `sequence` E.
+- Dubois' examples: no new error (the tally probe; the only errors are the known key-change notes and one tritone relation in a
+  passing modulation). Theory pages (both languages) list each of these under the errors.
+
+### Checked and kept (wording milder, or Dubois breaks the ban himself)
+- General 4: V-IV "si deve astenersi ... in qualsiasi caso" stays S: five of his three-voice examples have it; IV-V-IV ("assolutamente
+  evitare") E and the outer-voice false relation ("vietato") E match. Rule 4's examples (PDF 7-8) confirm which progression is which.
+- General 12: augmented 4th/5th outlined "devono essere evitati" stays S: three of his examples have it. 7th/9th outlined: G8 matches.
+- General 18: a 6/4 sense "si deve evitare qualunque combinazione" stays S for the implied 6/4: his two-voice species 2 example C has it.
+- General 22 and the monotony rules: S, his examples have them (5 and 2). General 11, 21, 23 ("per quanto possibile", "in generale"): S.
+- General 2, major sixth: E in the species. The canon: Dubois writes the imitations "nello stile del Contrappunto a due cori" (PDF 77),
+  where the major sixth (rule 2) and sequences (rule 9) are allowed: checked with the canon chapter.
+- Species 4 rule 5: fifths on weak halves "vietate" E; octaves on strong halves "meno buone" R; contrary fifths "tollerate" R; the 6-5
+  chain above "bisogna evitare" is caught as weak-half fifths (E); unison on a strong beat "vietato" E. Rule 6: S (owner, "raramente").
+- Species 5 rules 2, 6, 7: match (quavers by step E, at most two "per quanto possibile" S, limping crotchets "grande riserbo" S,
+  resolution, preparation, "in nessun caso diminuire" E).
+- Three voices: species 4 rule 7 ("si deve procurare") S, rule 8 ("con riserbo", "debole") S, species 2 rules 2-6 and the mixtures'
+  rules match.
+
 ## Implementation of the settled doubts (2026-12-17)
 
 - **Step 1, done:** score counts oblique as contrary motion (G10; Armonia unchanged); spacing suggestion only above a seventeenth,
@@ -180,7 +252,7 @@ Only what the books cannot settle goes here (owner, 2026-12-17).
 | 11 | Final syncope as a suspension onto the leading tone, if the cantus allows | `noFinalSuspension` (S) | verified (his four examples end so) |
 | 12 | After a minim, the first of two crotchets may be passing or neighbour | `tonalWeakDissonance5` | verified (his two examples pass) |
 | 13 | Melodic, elegant, sober | no rule (taste) | n/a |
-| 14 | Not the same values or figures for more than two bars | `valueRun`, `floridMonotony` (S) | verified |
+| 14 | Not the same values or figures for more than two bars | `floridMonotony` (E, identical figure), `valueRun` (S per bar, E over half: rule 1) | verified |
 | Ex. | Dubois' four complete examples (PDF 25) | whole rule book | errors only where older doubts stand; low scores: doubt |
 
 ### Dubois, three voices, first species (p. 22, PDF 26; examples PDF 27-28)
@@ -636,6 +708,15 @@ to verify there, with his examples.
   tutti i mezzi"; his examples miss at most 2 ties in 12, so they get at most two suggestions. (2) Fifth species: `valueRun` is charged in
   every bar past the second of a run of one value (it was one suggestion per run), so a florid line of crotchets only costs as it should.
   Dubois' examples are unchanged (no errors, all pass).
+- **Owner's decision, fifth species variety (2026-12-19).** A random line of crotchets still passed. Rule 14 ("non impiegare gli stessi
+  valori e gli stessi disegni durante più di due battute") is now an error, `floridMonotony` (`monotonousRhythm`, error): the identical bar
+  figure a third time in a row, ties and rests part of the figure, the first and last bars left out. Making the prevailing value
+  (`valueRun`) an error instead broke two of Dubois' three-voice florid examples (E flat major first manner and G major third manner, bars
+  6-8: three bars of minims), but in both a tie changes the figure, so the identical-figure reading keeps them clean. Rule 1 ("una
+  mescolanza delle specie precedenti") adds a second error, `valueRun` with reason `mixture`: the bars past the second of runs of one
+  value are more than half of the bars (all but the last). `valueRun` per bar stays a suggestion, with the advice to change value in the
+  middle of a bar. Both apply to two voices, more voices and the canon's leader (`canon/lines.ts`; one fixed "?" canon example was
+  rewritten). Dubois' examples: no errors; the synthetic PDF 47 tests (lines of one value read as florid) leave the two variety rules out.
 - **Four voices, second species (2026-12-19, in progress).** (1) A dissonance "with the bass" is judged against the lowest sounding note:
   in PDF 51 (A minor, cantus firmus on top, bar 9) the tenor F lies under the bass A, and the soprano's D is a sixth over it, not a fourth
   (`againstBass` in `multivoice.ts`, `crossedBelow` in `multiSpecies.ts` for the pair rules). (2) The tolerated final octave between the

@@ -28,7 +28,7 @@ const chords = (top: string, middle: string, bass: string): Exercise =>
 describe('sequences', () => {
   it('finds a bar heard three times running a step higher', () => {
     const e = written('C4 D4 E4 C4', 'E5 F5 G5 E5', 'F5 G5 A5 F5', 'G5 A5 B5 G5', 'C5');
-    expect(sequence(e).map((v) => v.severity)).toEqual(['suggestion']);
+    expect(sequence(e).map((v) => v.severity)).toEqual(['error']);
   });
 
   it('leaves two statements and a plain repetition of the cantus alone', () => {

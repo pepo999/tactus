@@ -15,7 +15,8 @@ describe('mixed species solver (tonal)', () => {
       let found;
       for (let seed = 3 + index; seed < 9 + index && !found; seed++) {
         const cantus = generateCantusFirmus({ tonality: modal('ionian', parsePitchClass('C')), length: 9, seed, style: 'tonal' });
-        found = fastMixed({ ...c, cantus, deadline: Date.now() + 15_000 });
+        // the full suite runs many files at once: a generous limit per cantus firmus (alone a solution takes about 8-13 s)
+        found = fastMixed({ ...c, cantus, deadline: Date.now() + 25_000 });
       }
       expect(found).toBeDefined();
       expect(checkExercise(found!.exercise, 'tonal').filter((v) => v.severity === 'error')).toEqual([]);
@@ -25,4 +26,4 @@ describe('mixed species solver (tonal)', () => {
     const cantus = generateCantusFirmus({ tonality: modal('ionian', parsePitchClass('C')), length: 9, seed: 1, style: 'tonal' });
     expect(() => fastMixed({ cantus, voices: 3, cantusVoice: 2, moving: [{ voice: 0, species: 2 }] })).toThrow(RangeError);
   });
-}, 120_000);
+}, 200_000);

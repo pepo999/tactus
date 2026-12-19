@@ -303,6 +303,12 @@ export const tonalLeapNotRecovered: Rule = (exercise) =>
 export const tonalConsecutiveLeaps: Rule = (exercise) => counterpointLines(exercise).flatMap((line) => consecutiveLeapsLine(line));
 export const tonalLeapsInRow: Rule = (exercise) => counterpointLines(exercise).flatMap((line) => leapsInRowLine(line));
 
+/**
+ * More than three thirds or sixths in a row: "Si asterrà dal fare più di tre terze o tre seste di seguito" (Dubois, first species,
+ * rule 4), an error (severity audit, rule-check.md). The modal rule it reuses stays a suggestion (Fux).
+ */
+export const tonalConsecutiveImperfect: Rule = (exercise) => consecutiveImperfect(exercise).map((v) => ({ ...v, severity: 'error' }));
+
 /** All tonal species 1 rules (two voices), errors first. */
 export const tonalSpecies1Rules: readonly Rule[] = [
   dissonance,
@@ -320,7 +326,7 @@ export const tonalSpecies1Rules: readonly Rule[] = [
   duboisRepeatedNote,
   voiceOverlap,
   tonalMultipleClimax,
-  consecutiveImperfect,
+  tonalConsecutiveImperfect,
   perfectInMiddle,
   tonalLeapNotRecovered,
   tonalConsecutiveLeaps,
@@ -351,7 +357,7 @@ export const tonalSpecies1Prefix: readonly Rule[] = [
   tonalNonDiatonicLine,
   duboisRepeatedNote,
   voiceOverlap,
-  consecutiveImperfect,
+  tonalConsecutiveImperfect,
   tonalLeapNotRecovered,
   tonalConsecutiveLeaps,
   tonalLeapsInRow,

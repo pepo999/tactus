@@ -3,9 +3,9 @@
  * the image of a finding of the leader is reported once, with both places marked (the follower repeats the leader, so a
  * leader's mistake would be counted twice).
  */
-import { monotonousRhythmFor, limpingCrotchetsFor } from '../species5';
+import { limpingCrotchetsFor } from '../species5';
 import { augmentedOutline, compoundOutline, duboisRepeatedNote, lineRange, thirdAcrossBar } from '../tonal/dubois';
-import { eighthMotionFor, manyQuaversFor, valueRunFor } from '../tonal/species5';
+import { eighthMotionFor, floridMonotonyFor, manyQuaversFor, valueRunFor } from '../tonal/species5';
 import { tonalMultipleClimax3 } from '../tonal/species3';
 import {
   tonalConsecutiveLeaps,
@@ -48,7 +48,7 @@ function lineRules(exercise: Exercise, context: CanonContext): readonly Rule[] {
     manyQuaversFor(written),
     limpingCrotchetsFor(written, true),
     valueRunFor(() => [context.leaderIndex]),
-    monotonousRhythmFor(() => [context.leaderIndex]),
+    floridMonotonyFor(() => [context.leaderIndex]),
   ];
 }
 

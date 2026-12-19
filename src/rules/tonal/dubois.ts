@@ -13,11 +13,12 @@ import {
   simpleNumber,
   STEP_SEMITONES,
   tonicOf,
+  tonalityAt,
   type Exercise,
   type Pitch,
   type Tonality,
 } from '../../core';
-import { keyOfNote } from './keys';
+import { barOfNote, keyOfNote } from './keys';
 import {
   counterpointIndices,
   harmonicPoints,
@@ -214,11 +215,11 @@ export const minorSecondClash: Rule = (exercise) =>
     .filter((p) => p.interval.number === 2 && p.interval.quality === 'minor')
     .map((p) => violation('minorSecondClash', 'suggestion', refs(p)));
 
-/** A unison reached through a minor second. */
+/** A unison reached through a minor second: "Si deve evitare" (third species, rule 7), an error (severity audit, rule-check.md). */
 export const unisonByClash: Rule = (exercise) =>
   pairs(points(exercise)).flatMap(([previous, current]) =>
     current.interval.number === 1 && previous.interval.number === 2 && previous.interval.quality === 'minor'
-      ? [violation('unisonByClash', 'suggestion', refs(previous, current))]
+      ? [violation('unisonByClash', 'error', refs(previous, current))]
       : [],
   );
 
@@ -295,6 +296,49 @@ export const lineRange: Rule = (exercise) =>
     return low && high && intervalBetween(low.note.pitch, high.note.pitch).number > 11
       ? [violation('lineRange', 'suggestion', [low.ref, high.ref])]
       : [];
+  });
+
+/** The triads an arpeggio can outline: major, minor, diminished, as semitones above the root. */
+const TRIADS: readonly (readonly number[])[] = [
+  [0, 4, 7],
+  [0, 3, 7],
+  [0, 3, 6],
+];
+
+const inOneTriad = (classes: ReadonlySet<number>): boolean =>
+  Array.from({ length: 12 }, (_v, root) => root).some((root) => TRIADS.some((triad) => [...classes].every((pc) => triad.includes((pc - root + 12) % 12))));
+
+/**
+ * General rule 13: "Le forme arpeggiate devonsi evitare, specialmente sullo stesso accordo": four or more notes in a row inside one
+ * bar (over one cantus firmus note, so on one chord), each reached by a leap, outlining one triad (three different notes at least),
+ * are an error (severity audit, rule-check.md). Three notes are allowed (G9: Dubois' example has four, and his third species writes a
+ * leap away and back to the same note). Arpeggios over different chords ("non lo stesso rigore") are not judged: across bars 21 of
+ * his own examples have one.
+ */
+export const arpeggio: Rule = (exercise) =>
+  lines(exercise).flatMap((line) => {
+    const found: Violation[] = [];
+    let start = 0;
+    while (start < line.length - 3) {
+      const classes = new Set([midi((line[start] as PlacedNote).note.pitch) % 12]);
+      let end = start;
+      const bar = barOfNote(exercise, (line[start] as PlacedNote).ref);
+      while (
+        end + 1 < line.length &&
+        barOfNote(exercise, (line[end + 1] as PlacedNote).ref) === bar &&
+        isLeap(intervalBetween((line[end] as PlacedNote).note.pitch, (line[end + 1] as PlacedNote).note.pitch))
+      ) {
+        const next = new Set([...classes, midi((line[end + 1] as PlacedNote).note.pitch) % 12]);
+        if (!inOneTriad(next)) break;
+        next.forEach((pc) => classes.add(pc));
+        end++;
+      }
+      if (end - start >= 3 && classes.size >= 3) {
+        found.push(violation('arpeggio', 'error', line.slice(start, end + 1).map((n) => n.ref)));
+        start = end;
+      } else start++;
+    }
+    return found;
   });
 
 /**
@@ -485,8 +529,9 @@ interface Placed {
 }
 
 /**
- * A sequence (rule 9): a stretch of one or more bars heard three times running, every voice moved by the same number of
- * steps (rule-check.md, G1). A chain of suspensions is not one: that is the fourth species itself, and Dubois writes it.
+ * A sequence (rule 9, "Si devono evitare le progressioni armoniche"): a stretch of one or more bars heard three times running,
+ * every voice moved by the same number of steps (rule-check.md, G1); an error (severity audit, owner 2026-12-19). A chain of
+ * suspensions is not one: that is the fourth species itself, and Dubois writes it.
  */
 export const sequence: Rule = (exercise) => {
   const voices: Placed[][] = exercise.voices.map((voice, voiceIndex) => {
@@ -535,7 +580,7 @@ export const sequence: Rule = (exercise) => {
       if (a.some((v) => v.some((e) => e.tied))) continue;
       const steps = shift(a, b, from, from + size);
       if (steps === undefined || steps === 0 || shift(b, c, from + size, from + 2 * size) !== steps) continue;
-      found.push(violation('sequence', 'suggestion', [a, b, c].flat(2).map((e) => e.ref)));
+      found.push(violation('sequence', 'error', [a, b, c].flat(2).map((e) => e.ref)));
       next = from + 3 * size;
       break;
     }
@@ -597,21 +642,45 @@ export const chordSuccession: Rule = (exercise) => {
 
 // ---------------------------------------------------------------- the end
 
-/** Fourth species and florid: the penultimate bar should hold a dissonant suspension when the given melody allows one. */
+/**
+ * Fourth species and florid, two voices: "if the given melody allows it, the penultimate bar must always contain a dissonant
+ * syncope" (fourth species, rule 2), "resolving onto the leading tone" (fifth species, rule 11): an error (severity audit,
+ * rule-check.md). The given melody allows it when its penultimate note is the second degree (7-6 above it, 2-3 below it, both
+ * onto the leading tone); when it holds the leading tone itself, the counterpoint cannot resolve onto it, and nothing is asked.
+ * The suspended note (the tonic) must also be preparable: consonant with the given note before it (with the melody ending 7-2-1
+ * and the counterpoint above, the tonic over the leading tone is a ninth, so the suspension cannot be made and nothing is asked).
+ */
 export const noFinalSuspension: Rule = (exercise) => {
   const all = points(exercise);
   const last = all.at(-1);
   if (!last) return [];
   const bar = barOf(timeOf(exercise, last)) - 1;
   const downbeat = all.find((p) => timeOf(exercise, p) === bar);
-  if (!downbeat || isConsonance(downbeat.interval)) return downbeat ? [violation('noFinalSuspension', 'suggestion', refs(downbeat))] : [];
-  return [];
+  if (!downbeat || !isConsonance(downbeat.interval)) return [];
+  const above = side(exercise) === 'upper';
+  const given = above ? downbeat.lower : downbeat.upper;
+  const before = exercise.voices[given.ref.voiceIndex]?.events[given.ref.eventIndex - 1];
+  const beforePitch = before?.kind === 'note' ? before.pitch : undefined;
+  if (!finalSuspensionNeeded(exercise, given.note.pitch, barOfNote(exercise, given.ref), beforePitch, above)) return [];
+  return [violation('noFinalSuspension', 'error', refs(downbeat))];
 };
 
+/**
+ * Whether the given melody allows (and so asks for) the final suspension: its note in the penultimate bar is the second degree of
+ * the bar's key and the tonic, on the counterpoint's side, is consonant with the given note before it (`before`), so it can be prepared.
+ */
+export function finalSuspensionNeeded(exercise: Exercise, cantusPitch: Pitch, bar: number, before: Pitch | undefined, above: boolean): boolean {
+  const key = tonalityAt(exercise, bar);
+  if (degree(exercise, cantusPitch, key) !== 2 || before === undefined) return false;
+  const fromTonic = degree(exercise, before, key);
+  const preparation = above ? (12 - fromTonic) % 12 : fromTonic;
+  return [0, 3, 4, 7, 8, 9].includes(preparation);
+}
+
 /** Lines judged in every species. */
-export const duboisLineRules: readonly Rule[] = [compoundOutline, augmentedOutline, lineRange, repeatedFigure];
+export const duboisLineRules: readonly Rule[] = [compoundOutline, augmentedOutline, arpeggio, lineRange, repeatedFigure];
 /** The part of them that can be judged on a beginning. */
-export const duboisLinePrefix: readonly Rule[] = [compoundOutline];
+export const duboisLinePrefix: readonly Rule[] = [compoundOutline, arpeggio];
 
 /** Dubois' examples go to a seventeenth and, for a moment, a twentieth; the parts should not be farther apart (rule-check.md, S1-2). */
 const WIDEST_INTERVAL = 17;

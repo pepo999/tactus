@@ -137,10 +137,13 @@ const MESSAGES: Record<RuleId, (violation: Violation) => string> = {
       : 'A suspension resolves on the second half of the bar (decorated if need be): touching the resolution on the second crotchet and then leaving it shortens the suspension.',
   manyQuavers: (v) => `${v.params.count} quavers in the bar: as far as possible no more than two; four only split two and two.`,
   delayedSuspension: () => 'Accepted exception: the syncopated minor seventh above the bass resolves only on the next bar, decorated above it.',
-  valueRun: (v) => `More than two bars with the same prevailing note value (${v.params.count} bars): in fifth species a mixture of values should prevail; the prevailing value should change in the middle of a bar, not at the barline.`,
+  valueRun: (v) =>
+    v.params.reason === 'mixture'
+      ? `Too many bars in a single value (${v.params.count} of ${v.params.total}): fifth species is a mixture of the earlier species, not just one of them.`
+      : `The same prevailing note value for more than two bars in a row (${v.params.count} bars): in fifth species a mixture of values should prevail. It is better to change value in the middle of a bar (for example a minim and two crotchets), not from one bar to the next.`,
   monotonousRhythm: (v) =>
     v.params.allowed === 2
-      ? 'The same rhythmic figure for more than two bars in a row: better to vary the figures.'
+      ? 'The same rhythmic figure for more than two bars in a row: fifth species does not use the same figures for more than two bars.'
       : 'The same rhythmic figure for more than three bars in a row: fifth species lives on the variety of its figures (Fux, p. 76).',
   incompleteTriad: (v) =>
     `A chord with no third or no fifth over the bass${v.params.sixth === 1 ? ' (there is a sixth)' : ''}: with more voices the full triad is used wherever nothing prevents it (Fux, p. 82). A sixth in place of the fifth is allowed to avoid parallel fifths or octaves.`,
@@ -410,11 +413,12 @@ const MESSAGES: Record<RuleId, (violation: Violation) => string> = {
   chordSuccession: (v) =>
     v.params.reason === 'fourFiveFour' ? 'The succession IV - V - IV is not allowed.' : 'Avoid the IV chord after the V chord.',
   dottedMinim: () =>
-    'A dotted minim inside the bar: in two parts (or over voices in semibreves) Dubois avoids it; it is good when another voice moves.',
+    'A dotted minim inside the bar: not used in two parts, to be avoided over voices in semibreves; it is good when another voice moves.',
   penultimateTie: () =>
     'A tie into the penultimate bar: an exception Dubois allows with the cantus firmus in the bass. The suspension must be prepared by a consonance and resolve by a step down.',
   compoundOutline: (v) => `Two leaps in the same direction outline a ${v.params.number === 7 ? 'seventh' : 'ninth'}: to be avoided, above all in short values.`,
   augmentedOutline: (v) => `The line outlines an augmented ${v.params.number === 4 ? 'fourth' : 'fifth'} in one direction: better to avoid it, or to go on by step.`,
+  arpeggio: () => 'Four or more notes by successive leaps arpeggiate the same chord: arpeggiated figures must be avoided.',
   lineRange: () => 'The line has a range of more than an eleventh.',
   repeatedFigure: () => 'The same small figure repeated at once: better to vary it.',
   minorSecondClash: () => 'A passing or neighbour minim a minor second from a note of another voice: a harsh clash, better avoided (a ninth apart is fine).',
@@ -424,15 +428,17 @@ const MESSAGES: Record<RuleId, (violation: Violation) => string> = {
       : v.params.reason === 'penultimate'
         ? 'Two chords in the penultimate bar: it must hold only one, the one that leads to the end.'
         : 'Two chords in the bar: they must take two crotchets each.',
-  unisonByClash: () => 'A unison reached from a minor second: better avoided.',
+  unisonByClash: () => 'A unison reached from a minor second: not allowed.',
   unisonNeighbour: () => 'A unison is not ornamented with a neighbour note.',
   sixthAcrossBar: () => 'The minor sixth is used only inside a bar, not across the barline.',
   shortPreparation: () => 'A suspension is prepared by a note of at least a minim.',
-  noFinalSuspension: () => 'A dissonant suspension leading into the cadence was possible in the next-to-last bar.',
-  doubleRepetition: () => 'Two voices repeat their note at the same moment: better that only one does.',
+  noFinalSuspension: () => 'When the cantus firmus is on the 2nd degree, the next-to-last bar must have the dissonant suspension that leads into the cadence.',
+  doubleRepetition: () => 'Two voices repeat their note at the same moment: not allowed, only one may repeat it.',
   parallelImperfects: (v) => `The two upper voices move together in thirds or sixths for ${v.params.count} chords: no more than two in a row.`,
   speciesStart: (v) =>
-    v.params.reason === 'tonic'
+    v.params.reason === 'third'
+      ? 'When the voice in species is the bass, the voice just above it should begin on the tonic; with four voices the third is tolerated when it is hard to do otherwise.'
+      : v.params.reason === 'tonic'
       ? 'When the voice in species is the bass, the voice just above it begins on the tonic.'
       : 'The voice in species begins on a unison, fifth or octave with the bass.',
   finalInversion: () => 'The final chord is inverted: the final tonic is usually in root position.',

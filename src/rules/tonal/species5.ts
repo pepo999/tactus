@@ -8,7 +8,7 @@ import { counterpointIndices, isConsonance, isStep, perfectKind, type HarmonicPo
 import { intervalParams, runs, violation } from '../helpers';
 import { counterpointSide, isDownbeat, points, refs } from '../species2';
 import { closingInterval } from '../species1';
-import { limpingCrotchetsFor, monotonousRhythmFor, timing, tonalSpecies5Rhythm } from '../species5';
+import { limpingCrotchetsFor, timing, tonalSpecies5Rhythm } from '../species5';
 import type { NoteRef, Rule, RuleId, Violation } from '../types';
 import {
   compoundOutline,
@@ -41,6 +41,10 @@ import {
   voiceOverlap,
 } from './species1';
 import { motionOf, reachedByLeap, tonalMultipleClimax3, fillsFourth } from './species3';
+import { tonalConsecutiveImperfectWith } from './species2';
+
+/** More than three thirds or sixths in a row: a suggestion here (one of Dubois' florid examples has four). */
+const tonalConsecutiveImperfect5: Rule = (exercise) => tonalConsecutiveImperfectWith('suggestion')(exercise);
 
 /** More than this many bars in a row of the same prevailing note value or the same figure is a suggestion. */
 export const MAX_SAME_VALUE_BARS = 2;
@@ -385,20 +389,28 @@ function barValues(exercise: Exercise, voiceIndex: number): { kind: 'minim' | 'c
 }
 
 /**
- * More than two and a half bars of one prevailing note value upsets the balance: a mixture of values should prevail. Every bar
- * past the limit is its own suggestion (owner's decision, 2026-12-19: a whole line of crotchets is a third-species counterpoint
- * and must cost more than one suggestion; the score charges a rule once per bar).
+ * More than two bars of one prevailing note value (quavers do not count as a change): a suggestion in every bar past the second (Dubois
+ * himself writes three such bars twice in his three-voice examples, with quavers that change the figure; the error of his rule 14 is the
+ * identical figure, `floridMonotony`). Rule 1 defines the florid counterpoint as "a mixture of the preceding species": when the bars past
+ * the second of such runs are more than half of the bars (all but the last), the line is no longer florid, an error (owner's decision,
+ * 2026-12-19, as for the fourth species).
  */
 export const valueRunFor =
   (voices: (exercise: Exercise) => number[] = counterpointIndices): Rule =>
   (exercise) =>
-  voices(exercise).flatMap((voiceIndex) =>
-    runs(barValues(exercise, voiceIndex), (a, b) => a.kind === b.kind && a.kind !== 'mixed')
-      .filter((run) => run.length > MAX_SAME_VALUE_BARS && run[0]?.kind !== 'mixed')
-      .flatMap((run) =>
-        run.slice(MAX_SAME_VALUE_BARS).map((bar) => violation('valueRun', 'suggestion', [{ voiceIndex, eventIndex: bar.first }], { count: run.length })),
-      ),
-  );
+  voices(exercise).flatMap((voiceIndex) => {
+    const bars = barValues(exercise, voiceIndex);
+    const long = runs(bars, (a, b) => a.kind === b.kind && a.kind !== 'mixed').filter((run) => run.length > MAX_SAME_VALUE_BARS && run[0]?.kind !== 'mixed');
+    const repeated = long.flatMap((run) => run.slice(MAX_SAME_VALUE_BARS));
+    const found = long.flatMap((run) => run.slice(MAX_SAME_VALUE_BARS).map((bar) => violation('valueRun', 'suggestion', [{ voiceIndex, eventIndex: bar.first }], { count: run.length })));
+    if (bars.length > 0 && repeated.length / bars.length > MAX_REPEATED_SHARE) {
+      found.push(violation('valueRun', 'error', repeated.map((bar) => ({ voiceIndex, eventIndex: bar.first })), { reason: 'mixture', count: repeated.length, total: bars.length }));
+    }
+    return found;
+  });
+
+/** Beyond this share of repeated bars the line is not a mixture of species (owner's decision, 2026-12-19, as for the fourth species). */
+const MAX_REPEATED_SHARE = 1 / 2;
 
 export const valueRun: Rule = valueRunFor();
 
@@ -407,21 +419,63 @@ export const valueRun: Rule = valueRunFor();
 /** Two struck crotchets and an untied minim in a bar: "graceless", to be used with great reserve (Dubois rule 6). */
 export const tonalLimpingCrotchets: Rule = limpingCrotchetsFor(undefined, true);
 
-/** The same bar figure for more than two bars. */
-export const floridMonotony: Rule = monotonousRhythmFor(counterpointIndices, MAX_SAME_VALUE_BARS);
+/** The figure of every bar: the note values with rests and ties ("4~|^4,2,2"): a tied bar is the fourth species, an untied one another. */
+function barFigures(exercise: Exercise, voiceIndex: number): { figure: string; first: number }[] {
+  const events = exercise.voices[voiceIndex]?.events ?? [];
+  const bars: { figure: string[]; first: number }[] = [];
+  timing(exercise, voiceIndex).forEach((t, index) => {
+    const event = events[index];
+    const before = events[index - 1];
+    const tiedIn = before?.kind === 'note' && before.tiedToNext ? '^' : '';
+    const mark = event?.kind === 'rest' ? 'r' : event?.kind === 'note' && event.tiedToNext ? '~' : '';
+    (bars[t.bar] ??= { figure: [], first: index }).figure.push(`${tiedIn}${t.units}${mark}`);
+  });
+  return bars.map((bar) => ({ figure: bar.figure.join(','), first: bar.first }));
+}
 
-/** All tonal species 5 rules (two voices), errors first. */
+/**
+ * Dubois, fifth species, rule 14 (PDF 25): "do not use the same values and the same figures for more than two bars": the identical bar
+ * figure a third time in a row is an error (owner's decision, 2026-12-19), whether the bars are all crotchets, all minims or a mixed
+ * figure. Ties are part of the figure: Dubois writes three bars of minims where a tie changes the species (fifth species in three voices,
+ * first manner, E flat major, bars 6-8; third manner, G major, bars 6-8). The first bar (often an opening formula) and the last are left out.
+ */
+export const floridMonotonyFor =
+  (voices: (exercise: Exercise) => number[] = counterpointIndices): Rule =>
+  (exercise) =>
+    voices(exercise).flatMap((voiceIndex) => {
+      const bars = barFigures(exercise, voiceIndex);
+      const found: Violation[] = [];
+      let run = 1;
+      for (let bar = 2; bar < bars.length - 1; bar++) {
+        run = bars[bar]?.figure === bars[bar - 1]?.figure ? run + 1 : 1;
+        if (run === MAX_SAME_VALUE_BARS + 1) found.push(violation('monotonousRhythm', 'error', [{ voiceIndex, eventIndex: (bars[bar] as { first: number }).first }], { allowed: MAX_SAME_VALUE_BARS }));
+      }
+      return found;
+    });
+
+export const floridMonotony: Rule = floridMonotonyFor();
+
 /**
  * A dotted minim inside the bar: Dubois avoids it in two parts, the other books find it good against a voice that moves
- * (rule-check.md, S5-2). A suggestion wherever the other voices are in semibreves; mixed species leave it out.
+ * (rule-check.md, S5-2). With more voices a suggestion wherever the other voices are in semibreves; mixed species leave
+ * it out. In two voices an error (severity audit, 2026-12-19: "non si deve" with no softener in the two-part chapter).
  */
-export const dottedMinim: Rule = (exercise) =>
-  counterpointIndices(exercise).flatMap((voiceIndex) =>
-    timing(exercise, voiceIndex).flatMap((t, eventIndex): Violation[] =>
-      t.units === 6 && exercise.voices[voiceIndex]?.events[eventIndex]?.kind === 'note' ? [violation('dottedMinim', 'suggestion', [{ voiceIndex, eventIndex }])] : [],
-    ),
-  );
+export const dottedMinimWith =
+  (severity: Violation['severity']): Rule =>
+  (exercise) =>
+    counterpointIndices(exercise).flatMap((voiceIndex) =>
+      timing(exercise, voiceIndex).flatMap((t, eventIndex): Violation[] =>
+        t.units === 6 && exercise.voices[voiceIndex]?.events[eventIndex]?.kind === 'note' ? [violation('dottedMinim', severity, [{ voiceIndex, eventIndex }])] : [],
+      ),
+    );
 
+/** The dotted minim with more voices (a suggestion). */
+export const dottedMinim: Rule = dottedMinimWith('suggestion');
+
+/** The dotted minim in two voices (an error). */
+export const dottedMinimTwoVoices: Rule = dottedMinimWith('error');
+
+/** All tonal species 5 rules (two voices), errors first. */
 export const tonalSpecies5Rules: readonly Rule[] = [
   tonalSuspension5,
   exemptDecorations(tonalWeakDissonance5),
@@ -447,6 +501,7 @@ export const tonalSpecies5Rules: readonly Rule[] = [
   floridOpeningRest,
   minorSecondClash,
   unisonByClash,
+  tonalConsecutiveImperfect5,
   thirdAcrossBar,
   noFinalSuspension,
   tonalLimpingCrotchets,
@@ -461,7 +516,7 @@ export const tonalSpecies5Rules: readonly Rule[] = [
   duboisVoiceSpacing,
   impliedSixFour,
   ...duboisLineRules.map((rule) => (rule === compoundOutline ? exemptDecorations(rule) : rule)),
-  dottedMinim,
+  dottedMinimTwoVoices,
 ];
 
 /**
@@ -490,6 +545,7 @@ export const tonalSpecies5Prefix: readonly Rule[] = [
   voiceOverlap,
   minorSecondClash,
   unisonByClash,
+  tonalConsecutiveImperfect5,
   thirdAcrossBar,
   exemptDecorations(tonalLeapNotRecovered),
   exemptDecorations(tonalConsecutiveLeaps),

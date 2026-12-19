@@ -4,11 +4,14 @@ import { checkExercise } from '../check';
 import { semibreves } from '../fixtures/fux';
 import { floridPatternsFor, floridTieAllowed, TONAL_FLORID_PATTERNS, tonalMultiSpecies5Rhythm } from '../species5';
 import type { Rule } from '../types';
-import { separatedPerfects } from './dubois';
+import { arpeggio, noFinalSuspension, separatedPerfects } from './dubois';
+import { tonalConsecutiveImperfectPoints, tonalConsecutiveImperfectWith } from './species2';
 import { tonalPerfectMotion } from './species1';
 import {
   dottedMinim,
+  dottedMinimTwoVoices,
   eighthMotion,
+  floridMonotony,
   manyQuavers,
   perfectsAcrossSuspension5,
   tonalSpecies5Rhythm,
@@ -213,6 +216,22 @@ describe('tonal species 5: rhythm of the line', () => {
     // five bars of minims: the third, fourth and fifth are charged
     expect(run(valueRun, 'C5_4 B4_4 A4_4 G4_4 E5_4 D5_4 C5_4 B4_4 A4_4 G4_4 B4_2 C5_2 B4_4 C5_8', cf)).toEqual(['valueRun:suggestion', 'valueRun:suggestion', 'valueRun:suggestion']);
   });
+
+  it('a line where repeated bars are more than half is not a mixture of species: an error', () => {
+    const cf = 'C4 D4 E4 F4 E4 D4 C4 C4';
+    const crotchets = 'E5_2 D5_2 C5_2 B4_2 '.repeat(7) + 'C5_8';
+    const found = run(valueRun, crotchets, cf);
+    expect(found.filter((f) => f === 'valueRun:suggestion')).toHaveLength(5);
+    expect(found).toContain('valueRun:error:mixture');
+    // the five-bar run above: three repeated bars of six, not more than half
+    expect(run(valueRun, 'C5_4 B4_4 A4_4 G4_4 E5_4 D5_4 C5_4 B4_4 A4_4 G4_4 B4_2 C5_2 B4_4 C5_8', 'C4 D4 E4 D4 E4 D4 C4')).not.toContain('valueRun:error:mixture');
+  });
+
+  it('the same bar figure a third time in a row is an error (Dubois rule 14); a tie changes the figure', () => {
+    const cf = 'C4 D4 E4 F4 E4 C4';
+    expect(run(floridMonotony, 'E5_2 D5_2 C5_4 C5_4 B4_4 A4_4 G4_4 B4_4 C5_4 D5_2 C5_2 B4_2 A4_2 C5_8', cf)).toEqual(['monotonousRhythm:error']);
+    expect(run(floridMonotony, 'E5_2 D5_2 C5_4 C5_4 B4_4~ B4_4 G4_4 B4_4 C5_4 D5_2 C5_2 B4_2 A4_2 C5_8', cf)).toEqual([]);
+  });
 });
 
 describe('tonal species 5: the rule book', () => {
@@ -278,13 +297,39 @@ describe('tonal species 5: the dotted minim (rule-check.md, S5-2)', () => {
     expect(floridPatternsFor(0, 4, 'modal', true)).not.toContain('6,2');
   });
 
-  it('passes the rhythm and is a suggestion in two voices', () => {
+  it('passes the rhythm; an error in two voices, a suggestion over voices in semibreves', () => {
     const cp = 'R_4 G4_4 A4_6 B4_2 C5_6 B4_1 A4_1 B4_8';
     expect(run(tonalSpecies5Rhythm, cp, 'C4 D4 E4 G4')).toEqual([]);
     expect(run(dottedMinim, cp, 'C4 D4 E4 G4')).toEqual(['dottedMinim:suggestion', 'dottedMinim:suggestion']);
+    expect(run(dottedMinimTwoVoices, cp, 'C4 D4 E4 G4')).toEqual(['dottedMinim:error', 'dottedMinim:error']);
+    expect(tonalSpecies5Rules).toContain(dottedMinimTwoVoices);
   });
 
   it('may not start on the second crotchet', () => {
     expect(run(tonalSpecies5Rhythm, 'R_4 G4_4 A4_2 B4_6 C5_8', 'C4 D4 E4')).toEqual(['species5Rhythm:error:pattern']);
+  });
+});
+
+describe('severity audit (rule-check.md, 2026-12-19)', () => {
+  it('arpeggio: four notes by leap on one chord inside a bar is an error; across bars it is not judged', () => {
+    expect(run(arpeggio, 'R_4 G4_4 C5_2 G4_2 E4_2 G4_2 C5_8', 'C3 C3 C3')).toEqual(['arpeggio:error']);
+    expect(run(arpeggio, 'R_4 C5_4 G4_4 E4_4 G4_8', 'C3 C3 C3')).toEqual([]);
+    expect(run(arpeggio, 'R_4 G4_4 C5_2 G4_2 E4_2 F4_2 E4_8', 'C3 C3 C3')).toEqual([]);
+  });
+
+  it('the final suspension is required when the cantus firmus allows it (second degree, a preparable tonic)', () => {
+    expect(run(noFinalSuspension, 'R_4 G4_4 C5_4 C5_4 B4_8 C5_8', 'C4 E4 D4 C4')).toEqual(['noFinalSuspension:error']);
+    expect(run(noFinalSuspension, 'R_4 G4_4 G4_4 C5_4~ C5_4 B4_4 C5_8', 'C4 E4 D4 C4')).toEqual([]);
+    // 7-2-1 with the counterpoint above: the tonic over the leading tone cannot be prepared
+    expect(run(noFinalSuspension, 'R_4 G4_4 G4_4 D5_4 B4_8 C5_8', 'C4 B3 D4 C4')).toEqual([]);
+    // below: the tonic a sixth under the A can be prepared
+    expect(run(noFinalSuspension, 'R_4 C4_4 C4_4 C4_4 B3_8 C4_8', 'C5 A4 D5 C5', true)).toEqual(['noFinalSuspension:error']);
+  });
+
+  it('more than three thirds or sixths in a row are counted on every point: an error in species 2 and 3, a suggestion here', () => {
+    expect(run(tonalConsecutiveImperfectPoints, 'E5_4 E5_4 F5_4 F5_4 G5_8', 'C5 D5 E5')).toEqual(['consecutiveImperfect:error']);
+    expect(run(tonalConsecutiveImperfectWith('suggestion'), 'E5_4 E5_4 F5_4 F5_4 G5_8', 'C5 D5 E5')).toEqual(['consecutiveImperfect:suggestion']);
+    // thirds on five downbeats with fifths between them: not consecutive
+    expect(run(tonalConsecutiveImperfectPoints, 'E5_4 G5_4 F5_4 A5_4 G5_4 B5_4 A5_4 C6_4 B5_8', 'C5 D5 E5 F5 G5')).toEqual([]);
   });
 });

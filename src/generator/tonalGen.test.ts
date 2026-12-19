@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { cantusFirmusOf, formatEvent, key, parsePitchClass, type Exercise, type Tonality } from '../core';
+import { cantusFirmus, cantusFirmusOf, exercise, formatEvent, key, parseEvents, parsePitchClass, type Exercise, type Tonality } from '../core';
+import { semibreves } from '../rules/fixtures/fux';
 import { checkCantusFirmusIn } from '../rules/ruleBook';
 import { checkExercise } from '../rules';
 import { generateCantusFirmus } from './cantusFirmus';
@@ -74,6 +75,21 @@ describe('tonal species 3 solver', () => {
         expect(solution, `${text(cantus)} ${position}`).toBeDefined();
         const errors = checkExercise(solution!.exercise, 'tonal').filter((v) => v.severity === 'error');
         expect(errors, `${text(cantus)} ${position}`).toEqual([]);
+      }
+    }
+  }, 300_000);
+});
+
+describe('tonal species 4 and 5 solvers: the final suspension (noFinalSuspension, an error when the cantus firmus allows it)', () => {
+  // the cantus firmus ends E D C: over the D the tonic can be prepared above (a sixth over the E) and below (a third under it)
+  const cantus = exercise({ tonality: KEYS[0]!, voices: [cantusFirmus(parseEvents(semibreves('C4 D4 F4 E4 G4 A4 G4 E4 D4 C4')))], source: { kind: 'generated', seed: 0 } });
+  it('writes the dissonant suspension in the penultimate bar, above and below', () => {
+    for (const position of ['above', 'below'] as const) {
+      for (const solve of [solveSpecies4, solveSpecies5]) {
+        const solution = solve({ cantus, position, seed: 3, style: 'tonal' });
+        expect(solution, `${solve.name} ${position}`).toBeDefined();
+        const errors = checkExercise(solution!.exercise, 'tonal').filter((v) => v.severity === 'error');
+        expect(errors, `${solve.name} ${position}`).toEqual([]);
       }
     }
   }, 300_000);

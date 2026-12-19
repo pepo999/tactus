@@ -349,7 +349,7 @@ export const tonalCrossedPerfects: Rule = (exercise) => {
     const kind = perfectKind(intervalBetween(top2.pitch, bottom2.pitch));
     if (kind === undefined || perfectKind(intervalBetween(top1.pitch, bottom1.pitch)) !== kind) continue;
     if (motionBetween(top1.pitch, top2.pitch, bottom1.pitch, bottom2.pitch) !== 'similarMotion') continue;
-    found.push(violation('crossedPerfects', 'suggestion', [top1.ref, bottom1.ref, top2.ref, bottom2.ref], { kind: kind === 'fifth' ? 5 : 8 }));
+    found.push(violation('crossedPerfects', 'error', [top1.ref, bottom1.ref, top2.ref, bottom2.ref], { kind: kind === 'fifth' ? 5 : 8 }));
   }
   return found;
 };
@@ -450,7 +450,7 @@ export const tonalDoubleRepetition: Rule = (exercise) =>
       const earlier = before[voice];
       return entry && earlier && comparePitch(earlier.pitch, entry.pitch) === 0 ? [[earlier.ref, entry.ref]] : [];
     });
-    return held.length > 1 ? [violation('doubleRepetition', 'suggestion', held.flat())] : [];
+    return held.length > 1 ? [violation('doubleRepetition', 'error', held.flat())] : [];
   });
 
 /**
@@ -469,7 +469,7 @@ export const tonalParallelImperfects: Rule = (exercise) => {
   const same = (p: HarmonicPoint[], q: HarmonicPoint[]) => p.every((point, voice) => simpleNumber(point.interval) === simpleNumber((q[voice] as HarmonicPoint).interval));
   return runs(together, same)
     .filter((run) => run.length > MAX_PARALLEL_IMPERFECT && (run[0] ?? []).every((point) => isImperfectConsonance(point.interval)))
-    .map((run) => violation('parallelImperfects', 'suggestion', run.flatMap((row) => refs(...row)), { count: run.length }));
+    .map((run) => violation('parallelImperfects', 'error', run.flatMap((row) => refs(...row)), { count: run.length }));
 };
 
 /**
@@ -494,7 +494,7 @@ export const tonalMultiConsecutiveImperfect: Rule = (exercise) =>
     .filter((run) => run.length > 3 && run[0] !== undefined && isImperfectConsonance(run[0].interval))
     .map((run) =>
       // From four parts on the rule "may sometimes be relaxed" for the melodic line (Dubois, footnote to PDF 49): a remark.
-      violation('consecutiveImperfect', exercise.voices.length >= 4 ? 'remark' : 'suggestion', refs(...run), {
+      violation('consecutiveImperfect', exercise.voices.length >= 4 ? 'remark' : 'error', refs(...run), {
         number: simpleNumber((run[0] as HarmonicPoint).interval),
         count: run.length,
       }),

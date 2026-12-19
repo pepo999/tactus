@@ -21,6 +21,7 @@ export type RuleId =
   | 'impliedSixFour'
   | 'chordSuccession'
   | 'augmentedOutline'
+  | 'arpeggio'
   | 'lineRange'
   | 'repeatedFigure'
   | 'tritoneRelation'

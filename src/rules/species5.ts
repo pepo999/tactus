@@ -331,7 +331,7 @@ export const limpingCrotchetsFor =
 
 /** The same bar pattern more than three times in a row: florid counterpoint is meant to vary its figures. */
 export const monotonousRhythmFor =
-  (voices: (exercise: Exercise) => number[] = counterpointIndices, allowed = 3): Rule =>
+  (voices: (exercise: Exercise) => number[] = counterpointIndices, allowed = 3, severity: 'error' | 'suggestion' = 'suggestion'): Rule =>
   (exercise) =>
   voices(exercise).flatMap((voiceIndex) => {
     const patterns = barPatterns(timing(exercise, voiceIndex)).map((p) => p[0]);
@@ -342,7 +342,7 @@ export const monotonousRhythmFor =
       run = patterns[bar] === patterns[bar - 1] ? run + 1 : 1;
       if (run === allowed + 1) {
         const eventIndex = timed.findIndex((t) => t.bar === bar);
-        found.push(violation('monotonousRhythm', 'suggestion', [{ voiceIndex, eventIndex }], { allowed }));
+        found.push(violation('monotonousRhythm', severity, [{ voiceIndex, eventIndex }], { allowed }));
       }
     }
     return found;

@@ -10,6 +10,11 @@ text is the book page + 4 (in part one).
 - **S** (suggestion): he says to avoid it, to prefer something else, or to use it sparingly.
 - **R** (remark, no score change): he tolerates it.
 - **Silent**: where he says nothing, an older rule is kept only if it is general melodic craft, and never as an error.
+- "Si deve evitare" / "si eviterà" with no softening word is a ban (E), unless his own examples break it (then S). The severity
+  audit of 2026-12-19 (`rule-check.md`, "Severity audit") moved crossing that gives the impression of fifths/octaves, more than
+  three thirds/sixths in a row, the unison from a minor second, the final suspension (where the cantus allows it), the dotted
+  minim in two voices, the doubled repetition, parallel thirds of the upper voices, sequences and arpeggios on one chord to E;
+  where a row below says otherwise, that section wins.
 
 ## General rules (all species, p. 3-8)
 | Topic | Rule | Class |

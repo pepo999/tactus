@@ -131,10 +131,13 @@ const MESSAGES: Record<RuleId, (violation: Violation) => string> = {
       : 'Il ritardo si risolve sul secondo tempo della battuta (decorando se serve): toccare la risoluzione sulla seconda semiminima e poi lasciarla ne diminuisce il valore.',
   manyQuavers: (v) => `${v.params.count} crome nella battuta: per quanto possibile non più di due; quattro solo divise due e due.`,
   delayedSuspension: () => 'Eccezione ammessa: la settima minore sincopata sopra il basso si risolve solo sulla battuta seguente, fiorita al di sopra.',
-  valueRun: (v) => `Più di due battute con lo stesso valore prevalente (${v.params.count} battute): nella quinta specie deve prevalere un miscuglio di valori; il valore prevalente cambi a metà battuta, non sulla stanghetta.`,
+  valueRun: (v) =>
+    v.params.reason === 'mixture'
+      ? `Troppe battute con lo stesso valore (${v.params.count} su ${v.params.total}): la quinta specie è un miscuglio delle specie precedenti, non una sola di esse.`
+      : `Lo stesso valore prevalente per più di due battute di seguito (${v.params.count} battute): nella quinta specie deve prevalere un miscuglio di valori. È consigliabile cambiare valore a metà battuta (per esempio una minima e due semiminime), non da una battuta all’altra.`,
   monotonousRhythm: (v) =>
     v.params.allowed === 2
-      ? 'La stessa figurazione ritmica più di due battute di fila: meglio variare le figure.'
+      ? 'La stessa figurazione ritmica per più di due battute di seguito: nella quinta specie non si usano le stesse figure per più di due battute.'
       : 'La stessa figurazione ritmica più di tre battute di fila: la quinta specie vive della varietà delle figure (Fux, p. 76).',
   incompleteTriad: (v) =>
     `Accordo senza terza o senza quinta sul basso${v.params.sixth === 1 ? " (c'è una sesta)" : ''}: a più voci si usa la triade armonica ovunque nulla lo impedisca (Fux, p. 82). Una sesta al posto della quinta è ammessa per evitare quinte o ottave parallele.`,
@@ -407,11 +410,12 @@ const MESSAGES: Record<RuleId, (violation: Violation) => string> = {
   chordSuccession: (v) =>
     v.params.reason === 'fourFiveFour' ? 'La successione IV - V - IV non è ammessa.' : 'Dopo l’accordo di V, quello di IV è da evitare.',
   dottedMinim: () =>
-    'Minima puntata dentro la battuta: in un contrappunto a due parti (o sopra voci in semibrevi) Dubois la evita; va bene quando un’altra voce si muove.',
+    'Minima puntata dentro la battuta: a due parti non si usa, sopra voci in semibrevi è da evitare; va bene quando un’altra voce si muove.',
   penultimateTie: () =>
     'Legatura nella penultima battuta: un’eccezione che Dubois concede col canto fermo al basso. Il ritardo deve essere preparato da una consonanza e risolvere scendendo di grado.',
   compoundOutline: (v) => `Due salti nella stessa direzione disegnano una ${v.params.number === 7 ? 'settima' : 'nona'}: da evitare, soprattutto in valori brevi.`,
   augmentedOutline: (v) => `La linea disegna una ${v.params.number === 4 ? 'quarta' : 'quinta'} aumentata in una sola direzione: meglio evitarla, o proseguire oltre per grado.`,
+  arpeggio: () => 'Quattro o più note per salti successivi arpeggiano lo stesso accordo: le forme arpeggiate vanno evitate.',
   lineRange: () => 'La linea supera l’undicesima di estensione.',
   repeatedFigure: () => 'La stessa piccola figura ripetuta subito: meglio variare.',
   minorSecondClash: () => 'Una minima di passaggio o di volta a distanza di seconda minore da una nota di un’altra voce: urto aspro, meglio evitarlo (alla distanza di nona va bene).',
@@ -421,15 +425,17 @@ const MESSAGES: Record<RuleId, (violation: Violation) => string> = {
       : v.params.reason === 'penultimate'
         ? 'Due accordi nella penultima battuta: deve averne uno solo, quello che porta alla fine.'
         : 'Due accordi nella battuta: devono occupare due semiminime ciascuno.',
-  unisonByClash: () => 'Unisono raggiunto da una seconda minore: meglio evitarlo.',
+  unisonByClash: () => 'Unisono raggiunto da una seconda minore: non è permesso.',
   unisonNeighbour: () => 'L’unisono non si ornamenta con una nota di volta.',
   sixthAcrossBar: () => 'La sesta minore si usa solo dentro la battuta, non a cavallo della stanghetta.',
   shortPreparation: () => 'Il ritardo va preparato con una nota di almeno una minima.',
-  noFinalSuspension: () => 'Alla penultima battuta era possibile un ritardo dissonante che porta alla cadenza.',
-  doubleRepetition: () => 'Due voci ripetono la nota nello stesso momento: meglio che ne ripeta una sola.',
+  noFinalSuspension: () => 'Quando il canto fermo è sul 2° grado, la penultima battuta deve avere il ritardo dissonante che porta alla cadenza.',
+  doubleRepetition: () => 'Due voci ripetono la nota nello stesso momento: non è permesso, può ripeterla una sola.',
   parallelImperfects: (v) => `Le due voci superiori procedono insieme in terze o seste per ${v.params.count} accordi: non più di due di seguito.`,
   speciesStart: (v) =>
-    v.params.reason === 'tonic'
+    v.params.reason === 'third'
+      ? 'Quando la voce in specie è il basso, la voce subito sopra dovrebbe cominciare sulla tonica; a quattro voci la terza è tollerata, se è difficile fare altrimenti.'
+      : v.params.reason === 'tonic'
       ? 'Quando la voce in specie è il basso, la voce subito sopra comincia sulla tonica.'
       : 'La voce in specie comincia all’unisono, alla quinta o all’ottava col basso.',
   finalInversion: () => 'L’accordo finale è rivoltato: la tonica finale è di solito in stato fondamentale.',

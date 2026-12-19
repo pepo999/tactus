@@ -37,6 +37,7 @@ import {
   unisonOctaveExchange,
   voiceOverlap,
 } from './species1';
+import { tonalConsecutiveImperfectPoints } from './species2';
 
 /** A neighbour or passing note is a step: a note this close to the high point is part of its decoration. */
 const DECORATION_SEMITONES = 4;
@@ -190,6 +191,7 @@ export const tonalSpecies3Rules: readonly Rule[] = [
   duboisRepeatedNote,
   voiceOverlap,
   unisonByClash,
+  tonalConsecutiveImperfectPoints,
   thirdAcrossBar,
   tonalMultipleClimax3,
   perfectInMiddleOn(isDownbeat),
@@ -228,6 +230,7 @@ export const tonalSpecies3Prefix: readonly Rule[] = [
   duboisRepeatedNote,
   voiceOverlap,
   unisonByClash,
+  tonalConsecutiveImperfectPoints,
   thirdAcrossBar,
   tonalLeapNotRecovered,
   tonalConsecutiveLeaps,

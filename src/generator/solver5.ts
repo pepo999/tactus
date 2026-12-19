@@ -45,6 +45,7 @@ import { cantusNotesOf, diatonicCandidates, type CounterpointPosition, type Solu
 import { melodicPreference } from './solver2';
 import { DEFAULT_STYLE, type CounterpointStyle } from '../rules/style';
 import { tonalCadence } from '../rules/tonal/species1';
+import { finalSuspensionNeeded } from '../rules/tonal/dubois';
 import { tonalSpecies5Prefix } from '../rules/tonal/species5';
 
 const STRICT_STEPS_PER_ATTEMPT = 1500;
@@ -111,7 +112,7 @@ function valueClass(units: readonly number[]): string {
   return sizes.every((size) => size === 4) ? 'minim' : sizes.every((size) => size === 2) ? 'crotchet' : 'mixed';
 }
 
-function makeSkeleton(bars: number, withRest: boolean, random: Random, style: CounterpointStyle = DEFAULT_STYLE): Slot[] {
+function makeSkeleton(bars: number, withRest: boolean, random: Random, style: CounterpointStyle = DEFAULT_STYLE, suspendLast = false): Slot[] {
   const slots: Slot[] = [];
   const patterns: string[] = [];
   let tiedIn = false;
@@ -129,6 +130,8 @@ function makeSkeleton(bars: number, withRest: boolean, random: Random, style: Co
       const key = figure.units.join(',');
       const limping = key === '2,2,4' || key === '2,1,1,4';
       if (limping && !mayTie) return false;
+      // the final suspension: the bar before the penultimate ends on a minim tied over the barline
+      if (suspendLast && bar === bars - 3 && !(figure.units.at(-1) === 4 && figure.units.length > 1)) return false;
       if (style === 'tonal') {
         const value = valueClass(figure.units);
         const recent = patterns.slice(-2).map((p) => valueClass(p.split(',').map(Number)));
@@ -140,7 +143,7 @@ function makeSkeleton(bars: number, withRest: boolean, random: Random, style: Co
     const units = (chosen ?? FIGURES[0]!).units;
     const endsWithMinim = units.at(-1) === 4 && units.length > 1 && units.slice(0, -1).reduce((a, b) => a + b, 0) === 4;
     const limpingFigure = units.join(',') === '2,2,4' || units.join(',') === '2,1,1,4';
-    const tiedOut = mayTie && endsWithMinim && (limpingFigure || random.next() < 0.55);
+    const tiedOut = mayTie && endsWithMinim && ((suspendLast && bar === bars - 3) || limpingFigure || random.next() < 0.55);
     let offset = 0;
     units.forEach((size, index) => {
       slots.push({
@@ -159,6 +162,12 @@ function makeSkeleton(bars: number, withRest: boolean, random: Random, style: Co
   return slots;
 }
 
+/** Tonal: over a second degree in the penultimate bar the line must hold a dissonant suspension into the cadence (noFinalSuspension). */
+function needsFinalSuspension(cantus: Exercise, cantusNotes: readonly Note[], style: CounterpointStyle, position: CounterpointPosition): boolean {
+  const penultimate = cantusNotes[cantusNotes.length - 2];
+  return style === 'tonal' && cantusNotes.length >= 3 && penultimate !== undefined && finalSuspensionNeeded(cantus, penultimate.pitch, cantusNotes.length - 2, cantusNotes[cantusNotes.length - 3]?.pitch, position === 'above');
+}
+
 /** A counterpoint without errors (and, if the search allows it, without suggestions) in florid species, or undefined. */
 export function solveSpecies5(options: SolveOptions): Solution | undefined {
   const { cantus, position, seed = 0, style = DEFAULT_STYLE } = options;
@@ -168,11 +177,12 @@ export function solveSpecies5(options: SolveOptions): Solution | undefined {
   const tonal = style === 'tonal';
   // a tonal florid line should open with a rest; modal ones may or may not
   const restFirst = random.next() < 0.5 || tonal;
+  const suspendLast = needsFinalSuspension(cantus, cantusNotes, style, position);
   for (const strict of [true, false]) {
     for (const withRest of [restFirst, !restFirst]) {
       const attempts = strict ? (tonal ? TONAL_STRICT_ATTEMPTS : STRICT_ATTEMPTS) : tonal ? TONAL_RESTART_ATTEMPTS : EXHAUSTIVE_SKELETONS;
       for (let attempt = 0; attempt < attempts; attempt++) {
-        const skeleton = makeSkeleton(cantusNotes.length, withRest, random, style);
+        const skeleton = makeSkeleton(cantusNotes.length, withRest, random, style, suspendLast);
         const found = search(cantus, cantusNotes, position, skeleton, strict, random, style);
         if (found) return { exercise: found, strict };
       }
@@ -186,10 +196,11 @@ export function hasSpecies5Solution(cantus: Exercise, position: CounterpointPosi
   const cantusNotes = cantusNotesOf(cantus);
   const random = seededRandom(0);
   const attempts = style === 'tonal' ? TONAL_RESTART_ATTEMPTS : EXHAUSTIVE_SKELETONS;
+  const suspendLast = needsFinalSuspension(cantus, cantusNotes, style, position);
   const tries = (strict: boolean, count: number) =>
     [true, false].some((withRest) =>
       Array.from({ length: count }).some(
-        () => search(cantus, cantusNotes, position, makeSkeleton(cantusNotes.length, withRest, random, style), strict, random, style) !== undefined,
+        () => search(cantus, cantusNotes, position, makeSkeleton(cantusNotes.length, withRest, random, style, suspendLast), strict, random, style) !== undefined,
       ),
     );
   // tonal: a solution without suggestions is also one without errors, and the budgeted search finds one sooner than the restarts
@@ -305,6 +316,11 @@ function search(
       if ((afterQuaver || secondQuaver) && previous) pool = pool.filter((p) => intervalBetween(previous, p).number === 2);
       const next = skeleton[index + 1];
       if (next && next.bar === bars - 1) pool = pool.filter((p) => cadenceReachable(p, slot.units));
+      // the note tied into the penultimate bar: a dissonance over its cantus firmus note when the final suspension is needed
+      if (slot.tiedOut && next?.bar === bars - 2 && needsFinalSuspension(cantus, cantusNotes, style, position)) {
+        const penultimateCf = (cantusNotes[bars - 2] as Note).pitch;
+        pool = pool.filter((p) => !isConsonance(intervalBetween(p, penultimateCf)));
+      }
     }
     const heldDissonant = tonal && previousSlot?.tiedIn === true && previous !== undefined && !isConsonance(intervalBetween(previous, cf));
     return random.weightedOrder(pool, (p) => {

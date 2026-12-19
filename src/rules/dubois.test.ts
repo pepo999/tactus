@@ -348,8 +348,9 @@ describe('Dubois, fifth species, three voices (PDF 45-47)', () => {
 /**
  * The mixtures of the fifth species (PDF 47) have no example: semibreves, crotchets and a florid part, or semibreves, syncopes and a florid
  * part, "no harder than the preceding ones". A florid line may be written in minims (or crotchets), so Dubois' own mixtures, the minim
- * part (or the crotchet part) read as a florid part, are such mixtures with his notes: they must have no errors either. They need not
- * pass: a florid line of one value all along draws the florid suggestions (the same value bar after bar).
+ * part (or the crotchet part) read as a florid part, are such mixtures with his notes: they must have no errors either, except the two
+ * rules on the variety of the florid line (rule 14 and the mixture of values), which a line of one value all along breaks by design:
+ * these cases check the harmonic licences, not the rhythm.
  */
 describe('Dubois, mixtures of the fifth species, three voices (PDF 47)', () => {
   const toEighths = (row: string, unit: number) =>
@@ -361,7 +362,8 @@ describe('Dubois, mixtures of the fifth species, three voices (PDF 47)', () => {
     voices: e.voices.map((row, i) => ((e.species ?? [])[i] === from ? toEighths(row, from === 2 ? 4 : 2) : row)),
   });
   const cases = [...THREE_MIXED23.map((e) => asFlorid(e, 2)), ...THREE_MIXED24.map((e) => asFlorid(e, 2)), ...THREE_MIXED34.map((e) => asFlorid(e, 3))];
+  const variety = new Set(['valueRun', 'monotonousRhythm']);
   it.each(cases.map((e) => [e.name, e] as const))('%s has no errors', (_, example) => {
-    expect(checkExercise(duboisChorale(example), 'tonal').filter((v) => v.severity === 'error').map((v) => v.ruleId)).toEqual([]);
+    expect(checkExercise(duboisChorale(example), 'tonal').filter((v) => v.severity === 'error' && !variety.has(v.ruleId)).map((v) => v.ruleId)).toEqual([]);
   });
 });

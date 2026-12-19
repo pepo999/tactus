@@ -56,6 +56,7 @@ import {
 } from './solver';
 import { DEFAULT_STYLE, type CounterpointStyle } from '../rules/style';
 import { tonalCadence } from '../rules/tonal/species1';
+import { finalSuspensionNeeded } from '../rules/tonal/dubois';
 import { tonalSpecies2Prefix } from '../rules/tonal/species2';
 import { tonalSpecies3Prefix } from '../rules/tonal/species3';
 import { tonalSpecies4Prefix } from '../rules/tonal/species4';
@@ -285,6 +286,14 @@ function search(
     return ok;
   }
 
+  const penultimateCf = (cantusNotes[bars - 2] as Note | undefined)?.pitch;
+  const finalSuspension = style === 'tonal' && syncopated && bars >= 3 && penultimateCf !== undefined && finalSuspensionNeeded(cantus, penultimateCf, bars - 2, (cantusNotes[bars - 3] as Note | undefined)?.pitch, above);
+  /** The weak half before the penultimate bar, held over it, is a dissonance that a step down turns into a note of the cadence. */
+  const suspendsIntoCadence = (p: Pitch): boolean =>
+    penultimateCf !== undefined &&
+    !isConsonance(intervalBetween(p, penultimateCf)) &&
+    (options[bars - 2]?.downbeat ?? []).some((q) => comparePitch(q, p) < 0 && intervalBetween(q, p).number === 2 && cadenceReachable(q));
+
   /** Pitches to try at `slot`, best first. Fourth species: a downbeat may hold the previous note (a tie, even dissonant), weak halves are consonant. */
   function candidatesFor(
     slot: number,
@@ -309,6 +318,11 @@ function search(
     // tonal: the ending is a unison or octave, and the weak half of the penultimate bar must make the cadence with one of those endings
     if (style === 'tonal' && slot === total - 1) consonant = consonant.filter((p) => [1, 8].includes(intervalBetween(p, cfPitch).number));
     if (style === 'tonal' && slot === total - 2) consonant = consonant.filter((p) => cadenceReachable(p));
+    // tonal: over a second degree the penultimate bar must hold a dissonant suspension into the cadence (noFinalSuspension)
+    if (finalSuspension) {
+      if (slot === total - 3) return previous !== undefined && !isConsonance(intervalBetween(previous, cfPitch)) ? [previous] : [];
+      if (slot === total - 4) consonant = consonant.filter((p) => suspendsIntoCadence(p));
+    }
     const pool: Pitch[] = [...consonant];
     const canTie = isDownbeat && previous !== undefined && bar < bars - 1;
     if (canTie && !pool.some((p) => formatPitch(p) === formatPitch(previous))) pool.push(previous);

@@ -50,6 +50,24 @@ export const tonalUnisonInMiddle: Rule = (exercise) =>
     .filter((p) => p.interval.number === 1)
     .map((p) => (isDownbeat(exercise, p) ? violation('unisonInMiddle', 'error', refs(p)) : violation('weakBeatUnison', 'remark', refs(p), { tonal: 1 })));
 
+/**
+ * More than three thirds or sixths in a row, counted on every point where a note starts (the intervals really heard one after
+ * the other), as in the first species ("Si asterrà", rule 4). Dubois means it beyond the first species: in the fourth he says the
+ * syncopes "often force" more than three (rule 7, so that species leaves it out), and in three voices he sends back to "la stessa
+ * specie a due parti" (rule 10). It was missing from species 2, 3 and 5 (severity audit, rule-check.md). Counted on the downbeats
+ * only, his own examples break it (seven downbeat thirds in a row in his second species), so a third or sixth heard between them
+ * breaks the run. An error in species 2 and 3; a suggestion in the fifth, where one of his examples has four in a row.
+ */
+export const tonalConsecutiveImperfectWith =
+  (severity: Violation['severity']): Rule =>
+  (exercise) =>
+    runs(points(exercise), (a, b) => simpleNumber(a.interval) === simpleNumber(b.interval))
+      .filter((run) => run.length > 3 && run[0] !== undefined && [3, 6].includes(simpleNumber(run[0].interval)))
+      .map((run) => violation('consecutiveImperfect', severity, refs(...run), { number: simpleNumber((run[0] as HarmonicPoint).interval), count: run.length }));
+
+/** More than three thirds or sixths in a row in species 2 and 3: an error. */
+export const tonalConsecutiveImperfectPoints: Rule = tonalConsecutiveImperfectWith('error');
+
 /** The weak-beat dissonance of species 2: in the tonal setting a neighbour note is allowed too (rule-check.md, S2-1). */
 export const tonalWeakBeatDissonance: Rule = (exercise) =>
   weakBeatDissonanceWith({ neighbours: true })(exercise).map((v) => ({ ...v, params: { ...v.params, tonal: 1 } }));
@@ -111,6 +129,7 @@ export const tonalSpecies2Rules: readonly Rule[] = [
   duboisRepeatedNote,
   voiceOverlap,
   minorSecondClash,
+  tonalConsecutiveImperfectPoints,
   tonalMultipleClimax,
   perfectInMiddleOn(isDownbeat),
   tonalLeapNotRecovered,
@@ -145,6 +164,7 @@ export const tonalSpecies2Prefix: readonly Rule[] = [
   duboisRepeatedNote,
   voiceOverlap,
   minorSecondClash,
+  tonalConsecutiveImperfectPoints,
   tonalLeapNotRecovered,
   tonalConsecutiveLeaps,
   tonalLeapsInRow,
