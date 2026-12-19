@@ -150,7 +150,7 @@ function barPatterns(timed: readonly TimedEvent[]): string[][] {
  * a weak-half minim to the minim that begins the next bar (never into the last
  * bar); the last bar is one semibreve.
  */
-function floridRhythm(style: CounterpointStyle): Rule {
+function floridRhythm(style: CounterpointStyle, crotchetRest = false): Rule {
   return (exercise) =>
     counterpointIndices(exercise).flatMap((voiceIndex) => {
       const voice = exercise.voices[voiceIndex];
@@ -161,7 +161,7 @@ function floridRhythm(style: CounterpointStyle): Rule {
       if (total !== bars * 8) {
         return [violation('species5Rhythm', 'error', [{ voiceIndex, eventIndex: voice.events.length - 1 }], { reason: 'pattern', ...(style === 'tonal' ? { tonal: 1 } : {}) })];
       }
-      return floridBarProblems(voice, voiceIndex, timed, bars, style, 0, bars, style === 'tonal');
+      return floridBarProblems(voice, voiceIndex, timed, bars, style, 0, bars, style === 'tonal', crotchetRest);
     });
 }
 
@@ -178,8 +178,15 @@ export function floridBarProblems(
   fromBar = 0,
   toBar = bars,
   dotted = false,
+  crotchetRest = false,
 ): Violation[] {
   const tonal = style === 'tonal' ? { tonal: 1 } : {};
+  // a crotchet rest in place of a note that begins a half bar (the first or the third crotchet), between two notes
+  const restOnThird = (index: number, here: TimedEvent): boolean => {
+    const before = voice.events[index - 1];
+    const after = voice.events[index + 1];
+    return crotchetRest && (here.offset === 0 || here.offset === 4) && here.units === 2 && before?.kind === 'note' && after?.kind === 'note';
+  };
   const fail = (eventIndex: number, reason: string): Violation[] => [
     violation('species5Rhythm', 'error', [{ voiceIndex, eventIndex: Math.min(eventIndex, voice.events.length - 1) }], { reason, ...tonal }),
   ];
@@ -188,7 +195,7 @@ export function floridBarProblems(
     const here = timed[index];
     if (!event || !here || here.bar < fromBar || here.bar >= toBar) continue;
     if (here.offset + here.units > 8) return fail(index, 'pattern');
-    if (event.kind === 'rest' && !floridRestAllowed(here.bar, here.offset, here.units)) return fail(index, 'pattern');
+    if (event.kind === 'rest' && !floridRestAllowed(here.bar, here.offset, here.units) && !restOnThird(index, here)) return fail(index, 'pattern');
     if (event.kind === 'note' && event.tiedToNext) {
       const next = timed[index + 1];
       if (!floridTieAllowed(here.bar, here.offset, here.units, next?.units, bars, style)) return fail(index, 'tie');
@@ -210,6 +217,13 @@ export const species5Rhythm: Rule = floridRhythm('modal');
 
 /** The tonal rhythm of fifth species (see `TONAL_FLORID_PATTERNS`). */
 export const tonalSpecies5Rhythm: Rule = floridRhythm('tonal');
+
+/**
+ * The tonal florid rhythm of a voice among three or four: Dubois also writes a crotchet rest in the middle of the line, in place of the
+ * note that begins a half bar (fifth species in three voices: the first-manner example in G major, bar 10, a rest on the downbeat; the
+ * third-manner example in G major with the cantus firmus above, a rest on the third beat after a minim).
+ */
+export const tonalMultiSpecies5Rhythm: Rule = floridRhythm('tonal', true);
 
 // ---------------------------------------------------------------- dissonance
 

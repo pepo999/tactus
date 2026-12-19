@@ -32,8 +32,13 @@ export const canonDissonance: Rule = (exercise) => {
     const struck = upper ? point.upper : point.lower;
     const heldAbove = comparePitch(held.note.pitch, struck.note.pitch) > 0;
     const previous = exercise.voices[held.ref.voiceIndex]?.events[held.ref.eventIndex - 1];
+    // the preparation is the point where the held note was struck (the other voice may pass by it before the bar line)
+    const heldSide = upper ? 'lower' : 'upper';
+    const struckAt = (p: HarmonicPoint) => (heldSide === 'upper' ? upperStruck(exercise, p) : lowerStruck(exercise, p));
+    const attack = all.slice(0, k).reverse().find((p) => p[heldSide].ref.eventIndex === held.ref.eventIndex - 1 && struckAt(p));
     const before = all[k - 1];
-    if (!(previous?.kind === 'note' && previous.tiedToNext) || !before || !isConsonance(before.interval)) {
+    const prepared = [before, attack].some((p) => p !== undefined && isConsonance(p.interval));
+    if (!(previous?.kind === 'note' && previous.tiedToNext) || !before || !prepared) {
       return [violation('dissonance', 'error', both, { reason: 'downbeat', ...params })];
     }
     const simple = simpleNumber(point.interval);

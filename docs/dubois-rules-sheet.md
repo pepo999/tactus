@@ -62,15 +62,37 @@ text is the book page + 4 (in part one).
 
 ## Three and four voices (p. 22-46)
 - Chords consonant from the bass; first chord unison, third, fifth or octave over the bass; the last one the same; the penultimate
-  complete. Not every chord has to be complete. Sixth chords: best to double the sixth.
-- Hidden fifths and octaves: never between the outer voices; elsewhere tolerated when one of the two moves by step, else S.
-- Do not repeat a note in two voices at once (S). Voices not far apart (S). Both upper voices in thirds or sixths at once: at most
-  two in a row (S).
+  complete. Not every chord has to be complete. Sixth chords: best to double the sixth; the third or the bass may be doubled (so
+  the doubled-fifth suggestion is only for root-position chords).
+- Hidden fifths and octaves: never between the outer voices, i.e. the highest and the lowest notes of the chord reached (a voice
+  crossed by another is not outer there); elsewhere tolerated when one of the two moves by step, else S. A voice that only leaps an
+  octave on the same note does not make a hidden fifth or octave (also in two voices).
+- Do not repeat a note in two voices at once (S). Voices not far apart (S, once per exercise): outer voices beyond a seventeenth;
+  neighbouring upper voices beyond an octave on more than two chords, or beyond a thirteenth. Both upper voices in thirds or sixths
+  at once: at most two in a row (S). More than three thirds or sixths in a row between the outer voices (S; an inner voice with the
+  bass is free). Fifths and octaves between the outer voices in the middle: more than a third of the chords (S).
+- A leap of a fourth or more followed by another leap in the same direction is reported once, as two leaps in the same direction
+  (`consecutiveLeaps`), not also as a leap without a turn (every tonal species).
+- Thresholds measured on Dubois' fifteen first-species examples (PDF 27-28): see `docs/rule-check.md`.
 - Second species: no repeated minim except into the last bar; the species voice starts on unison, fifth or octave; when it is the
   bass, the voice above starts on the tonic; a hidden octave into the end is tolerated between the outer voices when the upper one
-  rises a semitone.
-- Fourth species: the diminished fifth and the six-four may come from a suspension; thirds in the two semibreve voices at most
-  three in a row (S).
+  rises a semitone. The chord of the penultimate bar is read from the whole bar (any note the moving voice strikes there may give the
+  chord; the reading with the fewest errors counts), and the perfect intervals between the outer voices use the three-voice share
+  (a third). Checked on his six examples (PDF 29-30).
+- Third species: as two voices, except two fifths the second diminished (allowed between the upper parts, even on the first beat).
+  The cadence chord may be spread over the penultimate bar (semibreves plus the crotchets consonant with the bass). Between two upper
+  voices the tritone of a diminished 6 chord is a consonance on any crotchet, and a passing note next to it or next to a supported
+  fourth is accepted. A passing fifth, then a fifth by leap off the first beat, is saved (three and four voices only). Checked on his
+  nine examples (PDF 31-33).
+- Every species: a unison then an octave, or two fifths with the same pitch classes, by oblique motion (an octave leap under a held
+  note) are not consecutive perfects.
+- Fourth species: the diminished fifth may come from a syncope (the tied note a diminished fifth from a voice, falling a step to a
+  consonance; or the note after the syncope, a step down from it and going on by step, making a diminished triad, also as the cadence
+  chord); a tied tritone between upper voices in a diminished 6 chord is consonant; the six-four only at the end, as a retardation (a
+  weak-half fourth over the dominant, tied into the penultimate bar and falling a step); an incomplete cadence chord over the syncope is
+  a suggestion; with the cantus firmus on top and the syncopes in the second voice, a direct octave of the outer voices into the end
+  when the bass's other way would meet the middle voice in unison; thirds in the two semibreve voices at most three in a row (S); the
+  syncope that delays the doubled bass of the 6 chord on the 3rd or 7th degree of a major key (S, "debole").
 - Four voices: as three; tenor and bass may meet in unison, with reserve (S).
 
 ## Imitation and canon (p. 73-84)
@@ -103,6 +125,25 @@ own species (its kit) and by the melodic rules of that species; two moving voice
 (`pairFindings` in `rules/canon/pairs.ts`: a dissonance struck by both is an error, on the downbeat a suspension, elsewhere a passing or
 neighbour note); the chords at the semibreve (each moving voice reduced to its chord note) go through the first-species rules for more voices;
 `chordsInBar` applies when any voice is in species 3 or 5. No solver: "Correggi" only.
+
+Mixture of minims and crotchets (Dubois p. 30-32, PDF 34-36; checked on his seven examples, `THREE_MIXED23`). When every moving voice is
+in species 2 or 3, `mixtureLicence` relaxes the pair rules: a dissonance struck by both moving voices is accepted when they move in
+contrary motion with the faster voice moving by step, or when both notes are passing; a second struck at the minim part's entry stays an
+error, a seventh or ninth is accepted there (rules 4, 5, 7); a second is never accepted otherwise. Fifths and octaves separated by a note of
+the other moving voice (a change of chord) are free; fifths by contrary motion between strong beats are free except between the outer voices
+(rule 2). In species 2 with three and four voices the minim part may tie from the weak half of the third-last bar into the penultimate bar
+(a remark; the tied downbeat is judged as a suspension). Not built: the "nota di cambio" and arpeggio cases of similar motion in rule 4.
+
+Mixtures with syncopes (Dubois p. 36-39, PDF 40-43; checked on his fifteen examples, `THREE_MIXED24` and `THREE_MIXED34`). The licences
+above apply to every mixture without a florid voice (species 2-4; a tied note is not a change of chord). Also: the second moving part may
+enter a bar late (a whole-bar rest), not both; a fifth or octave made with the held note of a syncope does not count with another one; a
+dissonance between two moving voices is judged by time only (the chords at the semibreve pair notes that do not sound together); the
+preparation of a suspension is the point where the held note was struck; the seventh chord in root position or first or third inversion
+is accepted for notes struck together and as the cadence chord (three notes with the leading tone and the seventh); the minor sixth of the
+crotchets may cross the bar line while the syncope holds the chord; a unison struck by the crotchets off the downbeat is a remark; in the
+penultimate bar two chords, two and two, when a syncope is tied into it; with crotchets and syncopes, fifths and octaves between the
+crotchets and a semibreve voice are free with two or three crotchets between them unless the second is on a downbeat; a direct fifth
+between the two lower parts is free.
 
 ## Not implemented (decided by Claude, to review)
 Modulation to related keys (the app stays in one key); seventh chords and their preparation; the unresolved seventh tied with the bass (p. 20, 7 bis); five to eight voices and double choir; the infinite canon.

@@ -1084,6 +1084,23 @@ generating cantus firmus.** Never duplicate rules between checker and generator.
   (`DOTTED_PATTERNS`; a suggestion over semibreves, free in mixed species, not in the canon), sequences, V-IV, a figure three times
   in five bars, the implied 6/4. Dubois' own examples (`src/rules/fixtures/dubois.ts`, `src/rules/dubois.test.ts`) have no errors
   except notes of key changes the fixtures lack. New doubts go to "Open doubts (for the owner)" in that file.
+  Three voices, first species: his fifteen examples (`THREE_SPECIES1`) have no other errors and all pass the score; the corrections
+  this took (outer voices = sounding outer notes, octave leap, spacing once per exercise, 6-chord doubling, thirds/sixths and
+  perfects between the outer voices, one finding per leap gesture) are under "Corrections" in `docs/rule-check.md`.
+  Three voices, species 2, 3 and 4 (`THREE_SPECIES2`, `THREE_SPECIES3`, `THREE_SPECIES4`, 21 examples): the same, all pass (scores
+  68-92). The fourth species added Dubois' own licences of that chapter (`syncopeLicence`, `cadentialSixFour`, `finalOctaveTolerated`,
+  `semibreveThirds`, `weakSuspension`, `syncopeCadence` in `rules/tonal/multiSpecies.ts`, species 4 only).
+  Mixture of minims and crotchets in three voices (`THREE_MIXED23`, seven examples, PDF 34-36): all pass (scores 72-92) after
+  `mixtureLicence` (only when every moving voice is species 2 or 3: a dissonance struck by both moving voices by contrary motion with the
+  faster one moving by step, or between two passing notes; fifths/octaves separated by a change of chord; contrary fifths between strong
+  beats of inner parts) and the tie from the third-last into the penultimate bar in species 2 with three and four voices (a remark). The
+  app's mixed setup does not offer such mixtures yet (open doubt in `docs/rule-check.md`).
+  Mixtures of minims and syncopes (`THREE_MIXED24`, seven examples, PDF 40-41) and crotchets and syncopes (`THREE_MIXED34`, eight, PDF
+  42-43): all pass (scores 76-98 and 64-91) after: a late entry of one moving part (`lateEntry`), separated perfects with a held syncope
+  free, dissonances between moving voices judged by time only (not in the reduced chords), the suspension's preparation at the held
+  note's attack (`canonDissonance`, also the canon), the seventh chord (`seventhChordAt`, `seventhCadence`), the minor sixth over a held
+  chord, a crotchet unison off the downbeat a remark (`crotchetUnison`), two chords in the penultimate bar under a tied syncope, rule 2
+  of crotchets and syncopes and the direct fifth of the lower parts (`mixtureLicence`). Details in `docs/rule-check.md`, "Corrections".
 
 ### Next steps to implement Dubois fully (owner's decisions, 2026-12-14; not built yet)
 - Order: (1) the small rules (DONE 2026-12-14: `chordsInBar` in `rules/tonal/dubois.ts`, species 3 and florid: one chord in the first

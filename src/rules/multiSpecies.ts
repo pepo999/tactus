@@ -103,7 +103,13 @@ export function pairExercise(exercise: Exercise, active: number, other: number):
 const bassOf = (exercise: Exercise) => exercise.voices.length - 1;
 
 /** Index in the active voice of the note that stands for bar `bar` in the chords: the downbeat, but the last note of the bar in the penultimate bar (the cadence). */
-function chordEvent(bar: number, bars: number, events: Voice['events'], per: number, species: number, barOf?: readonly number[]): number {
+function chordEvent(bar: number, bars: number, events: Voice['events'], per: number, species: number, barOf?: readonly number[], held?: HeldPick): number {
+  if (species === 5 && barOf && held && bar !== bars - 2) {
+    // tonal florid: the note sounding on the downbeat (a tied one too) when it is consonant with the bass, else the first later one that is
+    // (the end of a tie is an event of its own, the first of the bar)
+    const found = events.findIndex((event, index) => barOf[index] === bar && event.kind === 'note' && held(bar, index));
+    if (found >= 0) return found;
+  }
   if (species === 5 && barOf) {
     // florid: the first note struck in the bar (not the end of a tie); in the penultimate bar the last note, the cadence
     const inBar = events.flatMap((event, index) => (barOf[index] === bar && event.kind === 'note' ? [index] : []));
@@ -115,6 +121,9 @@ function chordEvent(bar: number, bars: number, events: Voice['events'], per: num
   const first = bar === bars - 2 ? per * bar + per - 1 : per * bar;
   return events[first]?.kind === 'note' ? first : first + 1;
 }
+
+/** True when a note of the active voice (bar, event index) can stand for the chord of its bar. */
+export type HeldPick = (bar: number, index: number) => boolean;
 
 /** The bar each event of a voice falls in (the bars have the length of a cantus firmus note). */
 function barsOfEvents(exercise: Exercise, voice: Voice): number[] {
@@ -128,12 +137,32 @@ function barsOfEvents(exercise: Exercise, voice: Voice): number[] {
   });
 }
 
-/** The exercise with the active voice reduced to one semibreve per bar, to apply the first-species rules for more voices to its chords. */
-export function chordExercise(exercise: Exercise, active: number, per: number, species: number): { chords: Exercise; eventOf: (bar: number) => number } | undefined {
+/** The notes the active voice strikes in the penultimate bar (event indexes), the candidates for its chord note there. */
+export function penultimateNotes(exercise: Exercise, active: number): number[] {
   const bars = cantusFirmusOf(exercise).events.length;
   const voice = exercise.voices[active] as Voice;
   const barOf = barsOfEvents(exercise, voice);
-  const picks = Array.from({ length: bars }, (_, bar) => (bar === bars - 1 ? voice.events.length - 1 : chordEvent(bar, bars, voice.events, per, species, barOf)));
+  return voice.events.flatMap((event, index) => (barOf[index] === bars - 2 && event.kind === 'note' ? [index] : []));
+}
+
+/**
+ * The exercise with the active voice reduced to one semibreve per bar, to apply the first-species rules for more voices to its chords.
+ * `penultimate` chooses the note that stands for the penultimate bar (default: its last note, the cadence). `held` (florid only, the tonal
+ * setting) lets a tied or later note stand for a bar: the first note sounding in the bar that it accepts.
+ */
+export function chordExercise(
+  exercise: Exercise,
+  active: number,
+  per: number,
+  species: number,
+  penultimate?: number,
+  held?: HeldPick,
+): { chords: Exercise; eventOf: (bar: number) => number } | undefined {
+  const bars = cantusFirmusOf(exercise).events.length;
+  const voice = exercise.voices[active] as Voice;
+  const barOf = barsOfEvents(exercise, voice);
+  const picks = Array.from({ length: bars }, (_, bar) =>
+    bar === bars - 1 ? voice.events.length - 1 : bar === bars - 2 && penultimate !== undefined ? penultimate : chordEvent(bar, bars, voice.events, per, species, barOf, held));
   const length = cantusFirmusOf(exercise).events[0]?.duration;
   const pitches = picks.flatMap((index) => {
     const event = voice.events[index];

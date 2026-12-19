@@ -33,6 +33,18 @@ import { monotonicSegments, pairs, runs, violation } from '../helpers';
 import type { NoteRef, Rule, Violation } from '../types';
 
 const points = (exercise: Exercise): HarmonicPoint[] => harmonicPoints(exercise, 0, 1);
+
+/**
+ * A leap of one octave keeps the note: for hidden fifths and octaves it counts as standing still (oblique motion), not as
+ * similar motion. Dubois writes a fifth reached so between the outer voices (three voices, first species, A flat major,
+ * bars 8-9: the bass F4-F3 under D flat-C), where the outer voices never take a hidden fifth.
+ */
+export const octaveLeap = (from: Pitch, to: Pitch): boolean =>
+  Math.abs(midi(to) - midi(from)) === 12 && from.step === to.step && from.alter === to.alter;
+
+/** Similar motion into a perfect interval that is a real hidden fifth or octave: neither voice only leaps an octave. */
+export const hiddenMotion = (upperFrom: Pitch, upperTo: Pitch, lowerFrom: Pitch, lowerTo: Pitch): boolean =>
+  !octaveLeap(upperFrom, upperTo) && !octaveLeap(lowerFrom, lowerTo);
 const refs = (...all: HarmonicPoint[]): NoteRef[] => all.flatMap((p) => [p.upper.ref, p.lower.ref]);
 const side = (exercise: Exercise): 'upper' | 'lower' => (exercise.voices[0]?.role === 'counterpoint' ? 'upper' : 'lower');
 
@@ -122,8 +134,10 @@ export const separatedPerfects: Rule = (exercise) => {
       if (perfectKind(earlier.interval) !== kind) continue;
       // a unison and an octave are different intervals here (rule-check.md, S2-2)
       if ((earlier.interval.number === 1) !== (current.interval.number === 1)) continue;
-      // the same two notes heard again are not a second fifth
-      if (comparePitch(earlier.upper.note.pitch, current.upper.note.pitch) === 0 && comparePitch(earlier.lower.note.pitch, current.lower.note.pitch) === 0) continue;
+      // the same two notes heard again, also with an octave leap in a voice, are not a second fifth (oblique motion; Dubois' third species
+      // in three voices, example C: the bass leaps A3-A2 under the held E5)
+      const samePitchClass = (a: Pitch, b: Pitch) => a.step === b.step && a.alter === b.alter;
+      if (samePitchClass(earlier.upper.note.pitch, current.upper.note.pitch) && samePitchClass(earlier.lower.note.pitch, current.lower.note.pitch)) continue;
       const short = length(exercise, current[cp].ref) <= 0.25;
       const contrary = motion(earlier, current) === 'contraryMotion';
       let saved = false;
@@ -132,7 +146,11 @@ export const separatedPerfects: Rule = (exercise) => {
           // Dubois' "both in the second half": both on the third crotchet, corresponding accented places (rule-check.md, S3-2)
           const bothLate = short && Math.abs(now - barOf(now) - 0.5) < 1e-9 && Math.abs(then - barOf(then) - 0.5) < 1e-9;
           saved = !bothLate && (contrary || steppedThrough(exercise, current));
-        } else saved = short && contrary;
+        } else {
+          // octaves: the crotchet rule (contrary motion with crotchets between) when either note is a crotchet; a florid line mixes values
+          // (Dubois, fifth species in three voices, first manner, the example with the florid bass: D flat crotchet, then A flat minim)
+          saved = (short || length(exercise, earlier[cp].ref) <= 0.25) && contrary;
+        }
       }
       if (!saved) {
         found.push(violation(kind === 'fifth' ? 'separatedFifths' : 'separatedOctaves', 'error', refs(earlier, current)));
@@ -412,7 +430,8 @@ export const chordsInBar: Rule = (exercise) => {
     if (oneChord(real) || !oneChord(bar.flatMap((notes) => (notes.length === 1 && !notes[0]!.tiedIn ? notes : [])))) return [];
     const flag = (reason: 'first' | 'penultimate' | 'split') => [violation('chordsInBar', 'error', real.map((n) => n.ref), { reason })];
     if (index === 0) return flag('first');
-    const crotchets = bar.find((notes) => notes.length === 4);
+    // four real crotchets: a florid bar of four notes (crotchet, two quavers, minim) is not one
+    const crotchets = bar.find((notes) => notes.length === 4 && notes.every((n) => Math.abs(length(exercise, n.ref) - 0.25) < 1e-9));
     if (!crotchets) return [];
     if (index === penultimate) return flag('penultimate');
     const half = (second: boolean) => real.filter((n) => bar[n.ref.voiceIndex]!.length === 1 || (n.start - index >= 0.5 - 1e-9) === second);

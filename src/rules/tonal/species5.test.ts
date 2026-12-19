@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { cantusFirmus, counterpoint, exercise, key, parseEvents, parsePitchClass, type Exercise } from '../../core';
 import { checkExercise } from '../check';
 import { semibreves } from '../fixtures/fux';
-import { floridPatternsFor, floridTieAllowed, TONAL_FLORID_PATTERNS } from '../species5';
+import { floridPatternsFor, floridTieAllowed, TONAL_FLORID_PATTERNS, tonalMultiSpecies5Rhythm } from '../species5';
 import type { Rule } from '../types';
 import { separatedPerfects } from './dubois';
 import { tonalPerfectMotion } from './species1';
@@ -87,6 +87,14 @@ describe('tonal species 5: rhythm', () => {
     expect(run(tonalSpecies5Rhythm, split, cf)).toEqual([]);
     expect(run(manyQuavers, split, cf)).toEqual(['manyQuavers:suggestion']);
     expect(run(tonalSpecies5Rhythm, 'E5_4 D5_1 C5_1 B4_1 C5_1 D5_8', 'C4 G3')).toEqual(['species5Rhythm:error:quaver']);
+  });
+
+  it('a crotchet rest between two notes on the first or third crotchet: only with more voices (Dubois, three voices, PDF 45 and 47)', () => {
+    const cp = 'G4_4 R_2 A4_2 R_2 B4_2 C5_2 D5_2 E5_4 D5_4 D5_4 C5_4 C5_8';
+    expect(run(tonalSpecies5Rhythm, cp, cf)).toEqual(['species5Rhythm:error:pattern']);
+    expect(run(tonalMultiSpecies5Rhythm, cp, cf)).toEqual([]);
+    // not on the second or fourth crotchet
+    expect(run(tonalMultiSpecies5Rhythm, 'G4_2 R_2 A4_4 B4_4 C5_4 D5_4 E5_4 D5_4 C5_4 C5_8', cf)).toEqual(['species5Rhythm:error:pattern']);
   });
 
   it('flags a tie into the last bar', () => {

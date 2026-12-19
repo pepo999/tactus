@@ -32,7 +32,7 @@ import { closingInterval, dissonance, species1Rhythm, unisonInMiddle, consecutiv
 import type { NoteRef, Rule, RuleId, Severity, Violation } from '../types';
 import { leapsInRowLine, raisedSixth } from './cantusFirmus';
 import { raisedLeadingTone } from '../cantusFirmus';
-import { duboisCrossing, duboisLinePrefix, duboisLineRules, duboisRepeatedNote, tritoneRelation, duboisVoiceSpacing, impliedSixFour } from './dubois';
+import { duboisCrossing, duboisLinePrefix, duboisLineRules, duboisRepeatedNote, tritoneRelation, duboisVoiceSpacing, impliedSixFour, hiddenMotion } from './dubois';
 import { keyOfNote, keysOfNote } from './keys';
 
 const UPPER = 0;
@@ -126,6 +126,7 @@ export const tonalPerfectMotion: Rule = (exercise) =>
     const kind = perfectKind(current.interval);
     if (kind === undefined || motion(previous, current) !== 'similarMotion') return [];
     const parallel = perfectKind(previous.interval) === kind;
+    if (!parallel && !hiddenMotion(previous.upper.note.pitch, current.upper.note.pitch, previous.lower.note.pitch, current.lower.note.pitch)) return [];
     const ruleId: RuleId =
       kind === 'fifth' ? (parallel ? 'parallelFifths' : 'hiddenFifths') : parallel ? 'parallelOctaves' : 'hiddenOctaves';
     return [violation(ruleId, 'error', refs(previous, current))];
@@ -142,20 +143,28 @@ export const antiparallelPerfects: Rule = (exercise) =>
       : [];
   });
 
-/** A unison followed by an octave, or the reverse. */
+/**
+ * A unison followed by an octave, or the reverse, by similar or contrary motion (Dubois' rule 6, PDF 8). By oblique motion it is
+ * the same note held under an octave leap, not a second octave (third species in three voices, C minor 3: the bass C4 C3 under
+ * the held C4).
+ */
 export const unisonOctaveExchange: Rule = (exercise) =>
   pairs(points(exercise)).flatMap(([previous, current]) => {
     const a = previous.interval.number;
     const b = current.interval.number;
-    return (a === 1 && b === 8) || (a === 8 && b === 1) ? [violation('unisonOctaveExchange', 'error', refs(previous, current))] : [];
+    if (!((a === 1 && b === 8) || (a === 8 && b === 1))) return [];
+    return motion(previous, current) === 'obliqueMotion' ? [] : [violation('unisonOctaveExchange', 'error', refs(previous, current))];
   });
 
-/** More perfect consonances in the middle than the limit, counted on the selected points (species 2: the downbeats). */
-export function perfectInMiddleOn(select: (exercise: Exercise, point: HarmonicPoint) => boolean = () => true): Rule {
+/**
+ * More perfect consonances in the middle than the limit, counted on the selected points (species 2: the downbeats). `share` is the
+ * share of the points allowed (more voices: `MULTI_MIDDLE_PERFECT_SHARE`, for the outer voices).
+ */
+export function perfectInMiddleOn(select: (exercise: Exercise, point: HarmonicPoint) => boolean = () => true, share = MIDDLE_PERFECT_SHARE): Rule {
   return (exercise) => {
     const all = points(exercise).filter((p) => select(exercise, p));
     const middle = all.slice(1, -1).filter((p) => perfectKind(p.interval) !== undefined && p.interval.number !== 1);
-    const limit = Math.max(MIDDLE_PERFECT_MIN, Math.floor(all.length * MIDDLE_PERFECT_SHARE));
+    const limit = Math.max(MIDDLE_PERFECT_MIN, Math.floor(all.length * share));
     return middle.length > limit ? [violation('perfectInMiddle', 'suggestion', refs(...middle), { count: middle.length, limit })] : [];
   };
 }
@@ -264,7 +273,11 @@ export const tonalNonDiatonicLine: Rule = (exercise) => {
   );
 };
 
-/** A leap of a fourth or more should be followed by a change of direction (by step or by leap). */
+/**
+ * A leap of a fourth or more should be followed by a change of direction (by step or by leap). A second leap in the same
+ * direction is left to `consecutiveLeaps`, which names that same gesture: one fault, one finding (rule-check.md, three
+ * voices, first species).
+ */
 export const tonalLeapNotRecovered: Rule = (exercise) =>
   counterpointLines(exercise).flatMap((line) =>
     line.slice(0, -2).flatMap((from, index) => {
@@ -275,6 +288,7 @@ export const tonalLeapNotRecovered: Rule = (exercise) =>
       if (leap.number < 4) return [];
       const back = directionBetween(leapTo.note.pitch, next.note.pitch);
       if (back !== 'unison' && back !== directionBetween(from.note.pitch, leapTo.note.pitch)) return [];
+      if (back !== 'unison' && isLeap(intervalBetween(leapTo.note.pitch, next.note.pitch))) return [];
       return [violation('leapNotRecovered', 'suggestion', [from.ref, leapTo.ref, next.ref], { ...intervalParams(leap), relaxed: 1 })];
     }),
   );

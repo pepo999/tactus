@@ -99,6 +99,9 @@ function readSuspensions(exercise: Exercise): SuspensionReading[] {
       return only(violation('dissonance', 'error', refs(point), { beat: 'strong', reason: 'notTied', species: 5, ...params }));
     }
     const simple = simpleNumber(point.interval);
+    // the form of a suspension is that of the sounding voices: a crossed counterpoint holds its note below (Dubois, three voices, fifth
+    // species, first manner, complete example, bar 3: G held under the tenor's A flat, resolved to F, a 2-3)
+    const held: 'upper' | 'lower' = comparePitch(note.pitch, point[side === 'upper' ? 'lower' : 'upper'].note.pitch) > 0 ? 'upper' : 'lower';
     if ((timed[i - 1]?.units ?? 0) < 4) return only(violation('shortPreparation', 'error', refs(point)));
     if (simple !== 2 && simple !== 4 && simple !== 7) return only(violation('syncopation', 'error', refs(point), { reason: 'type', ...params }));
 
@@ -133,16 +136,16 @@ function readSuspensions(exercise: Exercise): SuspensionReading[] {
         const pitch = pitchAt(exercise, voiceIndex, n);
         return pitch !== undefined && comparePitch(pitch, note.pitch) >= 0;
       });
-      const delayed = side === 'upper' && simple === 7 && point.interval.quality === 'minor' && rest.length > 0 && above && timed[next]?.offset === 0 && resolves(next);
+      const delayed = held === 'upper' && simple === 7 && point.interval.quality === 'minor' && rest.length > 0 && above && timed[next]?.offset === 0 && resolves(next);
       if (!delayed) {
         const where: NoteRef[] = [...refs(point), ...between.slice(0, 2).map((eventIndex) => ({ voiceIndex, eventIndex }))];
         return only(violation('syncopation', 'error', where, { reason: 'resolution', ...params }));
       }
       reading = { findings: [violation('delayedSuspension', 'remark', refs(point), params)], decorations: rest };
     }
-    if (side === 'lower' && simple === 7) return only(violation('syncopation', 'error', refs(point), { reason: 'seventhBelow', ...params }));
-    if (side === 'upper' && point.interval.number === 2) return only(violation('syncopation', 'error', refs(point), { reason: 'type', ...params }));
-    if (side === 'lower' && simple === 4) reading.findings.unshift(violation('unusualSuspension', 'suggestion', refs(point), { form: '4-5' }));
+    if (held === 'lower' && simple === 7) return only(violation('syncopation', 'error', refs(point), { reason: 'seventhBelow', ...params }));
+    if (held === 'upper' && point.interval.number === 2) return only(violation('syncopation', 'error', refs(point), { reason: 'type', ...params }));
+    if (held === 'lower' && simple === 4) reading.findings.unshift(violation('unusualSuspension', 'suggestion', refs(point), { form: '4-5' }));
     return [reading];
   });
 }
@@ -372,7 +375,10 @@ function barValues(exercise: Exercise, voiceIndex: number): { kind: 'minim' | 'c
   const result: { kind: 'minim' | 'crotchet' | 'mixed'; first: number }[] = [];
   for (let bar = 0; bar < bars; bar++) {
     const sizes = timed.filter((t) => t.bar === bar && t.units !== 1).map((t) => t.units);
-    const kind = sizes.every((s) => s === 4) ? 'minim' : sizes.every((s) => s === 2) ? 'crotchet' : 'mixed';
+    // a first bar that opens with a rest is one of the opening formulas, not a choice of values (Dubois, fifth species in three
+    // voices, the example with the florid bass: rest and minim, then two bars of minims)
+    const formula = bar === 0 && exercise.voices[voiceIndex]?.events[0]?.kind === 'rest';
+    const kind = formula ? 'mixed' : sizes.every((s) => s === 4) ? 'minim' : sizes.every((s) => s === 2) ? 'crotchet' : 'mixed';
     result.push({ kind, first: timed.findIndex((t) => t.bar === bar) });
   }
   return result;

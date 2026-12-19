@@ -236,19 +236,23 @@ const MESSAGES: Record<RuleId, (violation: Violation) => string> = {
       ? 'Meglio che la sensibile salga alla tonica per grado congiunto.'
       : v.params.reason === 'secondDegree'
       ? 'Nelle voci estreme è meglio che il secondo grado scenda alla tonica per grado congiunto.'
+      : v.params.reason === 'incomplete' && v.params.syncope
+      ? "Cadenza su una sincope con l'accordo penultimo incompleto: la sincope lo scusa, ma è meglio che l'accordo sia completo (dominante o sensibile)."
       : v.params.reason === 'incomplete'
       ? "Cadenza: la penultima battuta è un accordo completo (tre note diverse) di dominante o di sensibile."
       : "Cadenza: la penultima battuta è la dominante (stato fondamentale o primo rivolto) o l'accordo di sensibile in primo rivolto, con sensibile e secondo grado.",
   chordDoubling: (v) =>
     v.params.reason === 'leadingTone'
       ? 'La sensibile non si raddoppia mai.'
+      : v.params.reason === 'suspendedBass'
+      ? 'Sincope che ritarda il raddoppio del basso nell’accordo di sesta del 3° o del 7° grado (modo maggiore): effetto debole, da usare con riserbo.'
       : v.params.reason === 'tripled'
       ? "Nota triplicata: meglio solo nel primo e nell'ultimo accordo."
       : "Quinta raddoppiata: si raddoppia di preferenza il basso (o la terza); la quinta solo all'inizio e alla fine.",
   incompleteChords: (v) => `${v.params.count} accordi incompleti di seguito: sono ammessi, ma non molti.`,
-  outerSpacing: () => 'Le voci estreme distano più di due ottave.',
+  outerSpacing: () => 'Le voci estreme distano più di una diciassettesima: armonia troppo lata.',
   middleVoiceLow: () => 'Con le voci estreme a un’ottava o più, la voce centrale sta di preferenza più vicina a quella superiore che al basso.',
-  upperSpacing: () => "Le voci superiori contigue distano più di un'ottava.",
+  upperSpacing: () => "Le voci superiori contigue distano spesso più di un'ottava (o troppo, più di una tredicesima): armonia troppo lata.",
   crossRelation: () => "Falso incrocio: una nota e la sua alterazione cromatica compaiono in voci diverse su note vicine. Può suonare bene, ma implica un cromatismo che non è adatto all'esercizio.",
   downbeatPerfects: () => "Quinte o ottave consecutive sul primo tempo per moto retto: da evitare, a meno che la seconda sia raggiunta per moto contrario o per grado congiunto nella stessa direzione.",
   ottavaBattuta: () => "Ottava sul tempo forte raggiunta per moto contrario con un salto della voce superiore dal tempo debole (ottava battuta): da evitare.",
@@ -424,7 +428,10 @@ const MESSAGES: Record<RuleId, (violation: Violation) => string> = {
   noFinalSuspension: () => 'Alla penultima battuta era possibile un ritardo dissonante che porta alla cadenza.',
   doubleRepetition: () => 'Due voci ripetono la nota nello stesso momento: meglio che ne ripeta una sola.',
   parallelImperfects: (v) => `Le due voci superiori procedono insieme in terze o seste per ${v.params.count} accordi: non più di due di seguito.`,
-  speciesStart: () => 'La voce in specie comincia all’unisono, alla quinta o all’ottava col basso.',
+  speciesStart: (v) =>
+    v.params.reason === 'tonic'
+      ? 'Quando la voce in specie è il basso, la voce subito sopra comincia sulla tonica.'
+      : 'La voce in specie comincia all’unisono, alla quinta o all’ottava col basso.',
   finalInversion: () => 'L’accordo finale è rivoltato: la tonica finale è di solito in stato fondamentale.',
 };
 

@@ -21,10 +21,9 @@ import { harmonicPoints, isImperfectConsonance, isConsonance, isStep, perfectKin
 import { intervalParams, pairs, runs, violation } from '../helpers';
 import { species1Rhythm } from '../species1';
 import type { NoteRef, Rule, RuleId, Violation } from '../types';
-import { duboisCrossingOf, duboisLinePrefix, duboisLineRules, duboisRepeatedNote, tritoneRelationOf, chordSuccession } from './dubois';
+import { duboisCrossingOf, duboisLinePrefix, duboisLineRules, duboisRepeatedNote, tritoneRelationOf, chordSuccession, hiddenMotion } from './dubois';
 import {
   MIDDLE_PERFECT_MIN,
-  MIDDLE_PERFECT_SHARE,
   tonalConsecutiveLeaps,
   tonalForbiddenLeap,
   tonalLeapNotRecovered,
@@ -35,8 +34,16 @@ import {
 
 /** More than this many bars in a row with both upper voices in thirds or sixths with the bass is a suggestion. */
 export const MAX_PARALLEL_IMPERFECT = 2;
-/** Outer voices: further than two octaves apart is a suggestion. */
+/** The solver keeps the outer voices within two octaves (close or moderately open harmony, Dubois rule 9). */
 export const OUTER_MAX = 15;
+/**
+ * Dubois' three-voice examples take the outer voices to a seventeenth, a nineteenth and once a twentieth; wider than a
+ * seventeenth is one suggestion per exercise, as in two voices (rule-check.md, three voices, first species).
+ */
+export const OUTER_WIDEST = 17;
+/** Neighbouring upper voices more than an octave apart on more than this many chords, or ever wider than `UPPER_WIDEST`. */
+export const UPPER_WIDE_CHORDS = 2;
+export const UPPER_WIDEST = 13;
 
 // ---------------------------------------------------------------- helpers
 
@@ -164,6 +171,21 @@ export const tonalMultiClosing: Rule = (exercise) => {
 };
 
 /**
+ * Whether the degrees (semitones above the tonic) sounding in the next-to-last chord make the cadence chord: a complete dominant with
+ * the dominant or the leading tone in the bass, or the leading-tone triad with the second degree in the bass. Extra degrees (passing
+ * notes of a moving voice) do not matter.
+ */
+export function cadenceDegreesComplete(degrees: ReadonlySet<number>, bassDegree: number): boolean {
+  const has = (set: readonly number[]) => set.every((degree) => degrees.has(degree));
+  return (has([2, 7, 11]) && (bassDegree === 7 || bassDegree === 11)) || (has([2, 5, 11]) && bassDegree === 2);
+}
+
+/** Semitones above the tonic of a pitch, 0-11. */
+export function degreeAboveTonic(exercise: Exercise, pitch: Pitch): number {
+  return degreeOf(exercise, pitch);
+}
+
+/**
  * The cadence: the next-to-last chord is a complete dominant (V or V6) or the leading-tone triad in first inversion (vii 6),
  * so it holds the leading tone and the second degree. V with the dominant in the bass (the bass leaps to the tonic) is
  * acceptable, not preferred: a remark. A leading tone that does not rise to the tonic, or a second degree of an outer voice
@@ -213,12 +235,26 @@ const voiceMove = (exercise: Exercise, voice: number, from: number, to: number):
 };
 
 /**
+ * Whether two voices are the outer parts of a chord: the highest and the lowest sounding notes. A voice that another one crosses
+ * is not an outer part there (Dubois, three voices, first species, D major, bars 9-10: the soprano reaches an octave with the
+ * bass by similar motion while the cantus firmus sounds above it).
+ */
+function outerAt(exercise: Exercise, index: number, upper: number, lower: number): boolean {
+  const sounding = chordAt(exercise, index).flatMap((entry) => (entry ? [entry] : []));
+  if (sounding.length === 0) return false;
+  // On a unison the voice written outside is the outer part: the highest voice of the top pitch, the lowest of the bottom one.
+  const top = sounding.reduce((best, entry) => (midi(entry.pitch) > midi(best.pitch) ? entry : best));
+  const bottom = sounding.reduce((best, entry) => (midi(entry.pitch) <= midi(best.pitch) ? entry : best));
+  return top.ref.voiceIndex === upper && bottom.ref.voiceIndex === lower;
+}
+
+/**
  * Parallel fifths, octaves and unisons between any two voices are errors, as are the "antiparallel" ones and a unison followed
- * by an octave. A fifth or octave reached by similar motion (hidden) is an error between the outer voices; elsewhere it is
- * accepted when one of the two voices moves by step, otherwise a suggestion.
+ * by an octave. A fifth or octave reached by similar motion (hidden) is an error between the outer voices (the highest and the
+ * lowest sounding notes of the chord it reaches); elsewhere it is accepted when one of the two voices moves by step, otherwise
+ * a suggestion. A voice that only leaps an octave does not make a hidden fifth or octave (see `octaveLeap`).
  */
 export const tonalMultiPerfects: Rule = (exercise) => {
-  const bass = bassOf(exercise);
   return voicePairs(exercise).flatMap(([upper, lower]) => {
     const all = harmonicPoints(exercise, upper, lower);
     return pairs(all).flatMap(([previous, current]): Violation[] => {
@@ -235,7 +271,9 @@ export const tonalMultiPerfects: Rule = (exercise) => {
       if (moved !== 'similarMotion') return found;
       const parallel = perfectKind(previous.interval) === kind;
       const ruleId: RuleId = kind === 'fifth' ? (parallel ? 'parallelFifths' : 'hiddenFifths') : parallel ? 'parallelOctaves' : 'hiddenOctaves';
-      if (parallel || (upper === 0 && lower === bass)) return [...found, violation(ruleId, 'error', refs(previous, current))];
+      if (parallel) return [...found, violation(ruleId, 'error', refs(previous, current))];
+      if (!hiddenMotion(previous.upper.note.pitch, current.upper.note.pitch, previous.lower.note.pitch, current.lower.note.pitch)) return found;
+      if (outerAt(exercise, current.upper.ref.eventIndex, upper, lower)) return [...found, violation(ruleId, 'error', refs(previous, current))];
       const stepped = [upper, lower].some((voice) => {
         const move = voiceMove(exercise, voice, previous.upper.ref.eventIndex, current.upper.ref.eventIndex);
         return move !== undefined && isStep(intervalBetween(move.from, move.to));
@@ -300,11 +338,11 @@ export const tonalMultiOverlap: Rule = (exercise) =>
 /** The false tritone relation between the outer voices. */
 export const tonalMultiTritone: Rule = (exercise) => tritoneRelationOf(0, bassOf(exercise))(exercise);
 
-/** The outer voices not further than two octaves apart. */
-export const tonalOuterSpacing: Rule = (exercise) =>
-  harmonicPoints(exercise, 0, bassOf(exercise)).flatMap((point): Violation[] =>
-    point.interval.number > OUTER_MAX ? [violation('outerSpacing', 'suggestion', refs(point), { reason: 'wide', ...intervalParams(point.interval) })] : [],
-  );
+/** The outer voices not further than a seventeenth apart: one suggestion per exercise, naming every such chord. */
+export const tonalOuterSpacing: Rule = (exercise) => {
+  const wide = harmonicPoints(exercise, 0, bassOf(exercise)).filter((point) => point.interval.number > OUTER_WIDEST);
+  return wide.length === 0 ? [] : [violation('outerSpacing', 'suggestion', refs(...wide), { reason: 'wide', limit: OUTER_WIDEST })];
+};
 
 /** A note tripled in the middle of the exercise (a doubled leading tone is allowed). */
 export const tonalChordDoubling: Rule = (exercise) => {
@@ -323,7 +361,10 @@ export const tonalChordDoubling: Rule = (exercise) => {
 
 // ---------------------------------------------------------------- suggestions
 
-/** The fifth of a chord doubled in the middle of the exercise (the third of a first-inversion chord's root position counts as its fifth). */
+/**
+ * The fifth of a root-position chord doubled in the middle of the exercise. In a 6 chord any note may be doubled: the sixth
+ * is best, the third or the bass are allowed (Dubois, three voices, rule 3), so it is not judged.
+ */
 export const tonalFifthDoubled: Rule = (exercise) => {
   const found: Violation[] = [];
   const bass = bassOf(exercise);
@@ -336,8 +377,7 @@ export const tonalFifthDoubled: Rule = (exercise) => {
     const hasSeventhFree = upper.every((entry) => [0, 3, 4, 7, 8, 9].includes(over(entry)));
     if (!hasSeventhFree) continue;
     const rootPosition = upper.some((entry) => over(entry) === 7) && upper.every((entry) => ![8, 9].includes(over(entry)));
-    const firstInversion = upper.some((entry) => [8, 9].includes(over(entry))) && upper.some((entry) => [3, 4].includes(over(entry)));
-    const fifths = upper.filter((entry) => (rootPosition ? over(entry) === 7 : firstInversion ? [3, 4].includes(over(entry)) : false));
+    const fifths = rootPosition ? upper.filter((entry) => over(entry) === 7) : [];
     if (fifths.length > 1) found.push(violation('chordDoubling', 'suggestion', fifths.map((entry) => entry.ref), { reason: 'fifth' }));
   }
   return found;
@@ -378,27 +418,38 @@ export const tonalParallelImperfects: Rule = (exercise) => {
   return found;
 };
 
-/** The adjacent upper voices (not the pair with the bass) stay within an octave. */
-export const tonalUpperSpacing: Rule = (exercise) =>
-  exercise.voices.slice(1, -1).flatMap((_voice, index) =>
-    harmonicPoints(exercise, index, index + 1)
-      .filter((point) => point.interval.number > 8)
-      .map((point) => violation('upperSpacing', 'suggestion', refs(point), intervalParams(point.interval))),
-  );
+/**
+ * The adjacent upper voices (not the pair with the bass) stay within an octave, apart from a chord or two (Forty Lessons;
+ * Dubois' examples go beyond the octave once or twice each, up to a thirteenth). One suggestion per exercise when they are
+ * wider than an octave on more than two chords, or wider than a thirteenth anywhere.
+ */
+export const tonalUpperSpacing: Rule = (exercise) => {
+  const wide = exercise.voices.slice(1, -1).flatMap((_voice, index) => harmonicPoints(exercise, index, index + 1).filter((point) => point.interval.number > 8));
+  const tooMany = new Set(wide.map((point) => point.upper.ref.eventIndex)).size > UPPER_WIDE_CHORDS;
+  const extreme = wide.some((point) => point.interval.number > UPPER_WIDEST);
+  return tooMany || extreme ? [violation('upperSpacing', 'suggestion', refs(...wide))] : [];
+};
 
-/** More than three consecutive thirds (or sixths) between any two voices. */
+/**
+ * More than three consecutive thirds (or sixths) between the outer voices, the two-voice rule (Dubois, three voices, rule 10:
+ * "see the same species in two parts"). An inner voice may go on longer with the bass: Dubois' examples have four and five
+ * thirds there (nine combinations, C, G and A flat major).
+ */
 export const tonalMultiConsecutiveImperfect: Rule = (exercise) =>
-  voicePairs(exercise).flatMap(([upper, lower]) =>
-    runs(harmonicPoints(exercise, upper, lower), (a, b) => simpleNumber(a.interval) === simpleNumber(b.interval))
-      .filter((run) => run.length > 3 && run[0] !== undefined && isImperfectConsonance(run[0].interval))
-      .map((run) => violation('consecutiveImperfect', 'suggestion', refs(...run), { number: simpleNumber((run[0] as HarmonicPoint).interval), count: run.length })),
-  );
+  runs(harmonicPoints(exercise, 0, bassOf(exercise)), (a, b) => simpleNumber(a.interval) === simpleNumber(b.interval))
+    .filter((run) => run.length > 3 && run[0] !== undefined && isImperfectConsonance(run[0].interval))
+    .map((run) => violation('consecutiveImperfect', 'suggestion', refs(...run), { number: simpleNumber((run[0] as HarmonicPoint).interval), count: run.length }));
 
-/** Too many perfect intervals between the outer voices in the middle. */
+/**
+ * Too many perfect intervals between the outer voices in the middle: more than a third of the chords (the third of a triad
+ * often lies in the middle voice). Dubois' three-voice examples have three in ten chords and four in thirteen; in two voices
+ * the limit is a quarter.
+ */
+export const MULTI_MIDDLE_PERFECT_SHARE = 1 / 3;
 export const tonalMultiPerfectInMiddle: Rule = (exercise) => {
   const all = harmonicPoints(exercise, 0, bassOf(exercise));
   const middle = all.slice(1, -1).filter((point) => perfectKind(point.interval) !== undefined && point.interval.number !== 1);
-  const limit = Math.max(MIDDLE_PERFECT_MIN, Math.floor(all.length * MIDDLE_PERFECT_SHARE));
+  const limit = Math.max(MIDDLE_PERFECT_MIN, Math.floor(all.length * MULTI_MIDDLE_PERFECT_SHARE));
   return middle.length > limit ? [violation('perfectInMiddle', 'suggestion', refs(...middle), { count: middle.length, limit })] : [];
 };
 

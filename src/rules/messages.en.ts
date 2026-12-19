@@ -239,19 +239,23 @@ const MESSAGES: Record<RuleId, (violation: Violation) => string> = {
       ? 'The leading tone should rise to the tonic by step.'
       : v.params.reason === 'secondDegree'
       ? 'In the outer voices the second degree should fall to the tonic by step.'
+      : v.params.reason === 'incomplete' && v.params.syncope
+      ? 'Cadence on a syncope with an incomplete next-to-last chord: the syncope excuses it, but a complete chord (dominant or leading-tone chord) is better.'
       : v.params.reason === 'incomplete'
       ? 'Cadence: the next-to-last chord is complete (three different notes), a dominant or a leading-tone chord.'
       : 'Cadence: the next-to-last chord is the dominant (root position or first inversion) or the leading-tone chord in first inversion, with the leading tone and the second degree.',
   chordDoubling: (v) =>
     v.params.reason === 'leadingTone'
       ? 'The leading tone is never doubled.'
+      : v.params.reason === 'suspendedBass'
+      ? 'A syncope delaying the doubled bass of the 6 chord on the 3rd or the 7th degree (major key): a weak effect, to be used with reserve.'
       : v.params.reason === 'tripled'
       ? 'Tripled note: better only in the first and the last chord.'
       : 'Doubled fifth: the bass (or the third) is the preferred doubling; the fifth only at the beginning and at the end.',
   incompleteChords: (v) => `${v.params.count} incomplete chords in a row: they are allowed, but not many.`,
-  outerSpacing: () => 'The outer voices are more than two octaves apart.',
+  outerSpacing: () => 'The outer voices are more than a seventeenth apart: the harmony is too open.',
   middleVoiceLow: () => 'With the outer voices an octave or more apart, the middle voice is better placed closer to the top than to the bottom.',
-  upperSpacing: () => 'Neighbouring upper voices are more than an octave apart.',
+  upperSpacing: () => 'Neighbouring upper voices are often more than an octave apart (or far too wide, beyond a thirteenth): the harmony is too open.',
   crossRelation: () => "Cross relation: a note and its chromatic alteration appear in different voices on neighbouring notes. It can sound fine, but it implies chromaticism, which is not suited to the exercise.",
   downbeatPerfects: () => "Fifths or octaves on consecutive downbeats in similar motion: better avoided, unless the second is reached by contrary motion or by steps all in one direction.",
   ottavaBattuta: () => "Octave on the downbeat reached by contrary motion with a leap of the upper voice from the weak beat (ottava battuta): better avoided.",
@@ -427,7 +431,10 @@ const MESSAGES: Record<RuleId, (violation: Violation) => string> = {
   noFinalSuspension: () => 'A dissonant suspension leading into the cadence was possible in the next-to-last bar.',
   doubleRepetition: () => 'Two voices repeat their note at the same moment: better that only one does.',
   parallelImperfects: (v) => `The two upper voices move together in thirds or sixths for ${v.params.count} chords: no more than two in a row.`,
-  speciesStart: () => 'The voice in species begins on a unison, fifth or octave with the bass.',
+  speciesStart: (v) =>
+    v.params.reason === 'tonic'
+      ? 'When the voice in species is the bass, the voice just above it begins on the tonic.'
+      : 'The voice in species begins on a unison, fifth or octave with the bass.',
   finalInversion: () => 'The final chord is inverted: the final tonic is usually in root position.',
 };
 
