@@ -33,7 +33,7 @@ import type { NoteRef, Rule, RuleId, Severity, Violation } from '../types';
 import { leapsInRowLine, raisedSixth } from './cantusFirmus';
 import { raisedLeadingTone } from '../cantusFirmus';
 import { duboisCrossing, duboisLinePrefix, duboisLineRules, duboisRepeatedNote, tritoneRelation, duboisVoiceSpacing, impliedSixFour, hiddenMotion } from './dubois';
-import { keyOfNote, keysOfNote } from './keys';
+import { barOfNote, keyOfNote, keysOfNote } from './keys';
 
 const UPPER = 0;
 const LOWER = 1;
@@ -242,9 +242,22 @@ function isChromaticLowerNeighbour(exercise: Exercise, line: readonly PlacedNote
   );
 }
 
+/** Whether another voice sounds `pitch` in the bar of the note or in a neighbouring one. */
+function soundsNearby(exercise: Exercise, ref: NoteRef, pitch: PitchClass): boolean {
+  const bar = barOfNote(exercise, ref);
+  return exercise.voices.some(
+    (voice, voiceIndex) =>
+      voiceIndex !== ref.voiceIndex &&
+      voice.events.some(
+        (event, eventIndex) =>
+          event.kind === 'note' && samePc(event.pitch, pitch) && Math.abs(barOfNote(exercise, { voiceIndex, eventIndex }) - bar) <= 1,
+      ),
+  );
+}
+
 /**
  * Notes outside the key (errors); in minor, suggestions when the raised sixth does not go on to the raised seventh and when the
- * natural seventh goes up to the tonic.
+ * natural seventh goes up to the tonic (not where another voice has that natural seventh nearby: raising it would clash).
  */
 export const tonalNonDiatonicLine: Rule = (exercise) => {
   return counterpointLines(exercise).flatMap((line) =>
@@ -272,7 +285,14 @@ export const tonalNonDiatonicLine: Rule = (exercise) => {
         return goesToSeventh ? [] : [violation('minorAlterations', 'suggestion', [placed.ref], { degree: 6 })];
       }
       const natural7 = scale[6];
-      if (natural7 && samePc(natural7, pc) && next && samePc(next.note.pitch, tonic) && directionBetween(pc, next.note.pitch) === 'ascending') {
+      if (
+        natural7 &&
+        samePc(natural7, pc) &&
+        next &&
+        samePc(next.note.pitch, tonic) &&
+        directionBetween(pc, next.note.pitch) === 'ascending' &&
+        !soundsNearby(exercise, placed.ref, natural7)
+      ) {
         return [violation('minorAlterations', 'suggestion', [placed.ref], { degree: 7, natural: 1 })];
       }
       return [];

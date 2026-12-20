@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { cantusFirmus, counterpoint, duration, exercise, key, note, parsePitch, parsePitchClass, type Exercise } from '../../core';
+import { messageEn } from '../messages.en';
+import { messageIt } from '../messages.it';
 import { chordSuccession, compoundOutline, figureReturns, impliedSixFour, sequence } from './dubois';
 
 const whole = duration(1, 1);
@@ -51,6 +53,12 @@ describe('a figure that returns', () => {
 describe('an implied six-four', () => {
   it('flags a sixth over the fifth degree after its fourth', () => {
     expect(impliedSixFour(written('C4 G3', 'C5', 'E4'))).toHaveLength(1);
+  });
+
+  it('names the degree, the two notes and the note still in the ear', () => {
+    const [found] = impliedSixFour(written('C4 G3', 'C5', 'E4'));
+    expect(messageEn(found!)).toContain('5th degree (G–E): the C heard just before');
+    expect(messageIt(found!)).toContain('5° grado (Sol–Mi): il Do sentito subito prima');
   });
 
   it('accepts it when the fourth was not heard, or on another degree', () => {

@@ -56,6 +56,14 @@ function voiceName(index: string | number | undefined): string {
   return VOICE_NAMES[Number(index)] ?? 'a voice';
 }
 
+const NOTE_NAMES = ['C', 'D', 'E', 'F', 'G', 'A', 'B'];
+
+/** The name of a note passed by a rule as "step,alter". */
+function noteOf(param: string | number | undefined): string {
+  const [step = 0, alter = 0] = String(param).split(',').map(Number);
+  return `${NOTE_NAMES[step] ?? ''}${alter > 0 ? '♯' : alter < 0 ? '♭' : ''}`;
+}
+
 const MESSAGES: Record<RuleId, (violation: Violation) => string> = {
   species1Rhythm: (v) =>
     v.params.reason === 'noteCount'
@@ -140,7 +148,7 @@ const MESSAGES: Record<RuleId, (violation: Violation) => string> = {
   valueRun: (v) =>
     v.params.reason === 'mixture'
       ? `Too many bars in a single value (${v.params.count} of ${v.params.total}): fifth species is a mixture of the earlier species, not just one of them.`
-      : `The same prevailing note value for more than two bars in a row (${v.params.count} bars): in fifth species a mixture of values should prevail. It is better to change value in the middle of a bar (for example a minim and two crotchets), not from one bar to the next.`,
+      : `The same prevailing note value from bar ${v.params.from} to bar ${v.params.to} (more than two in a row): in fifth species a mixture of values should prevail. It is better to change value in the middle of a bar (for example a minim and two crotchets), not from one bar to the next.`,
   monotonousRhythm: (v) =>
     v.params.allowed === 2
       ? 'The same rhythmic figure for more than two bars in a row: fifth species does not use the same figures for more than two bars.'
@@ -409,7 +417,8 @@ const MESSAGES: Record<RuleId, (violation: Violation) => string> = {
       : 'False tritone relation: from V to IV (the bass falls from the 5th to the 4th degree) the leading tone in the upper voice must rise to the tonic.',
   sequence: () => 'The same formula comes three times running, moved by the same interval each time: a sequence, to be avoided.',
   figureReturns: () => 'The same figure (the same moves and rhythm) comes three times in five bars: vary the line.',
-  impliedSixFour: () => 'A sixth without its third on the 2nd or 5th degree, after a note that would be its fourth: it sounds like a six-four chord.',
+  impliedSixFour: (v) =>
+    `A sixth without its third on the ${v.params.degree === 2 ? '2nd' : '5th'} degree (${noteOf(v.params.low)}–${noteOf(v.params.high)}): the ${noteOf(v.params.carried)} heard just before stays in the ear and, with ${noteOf(v.params.low)} in the bass, makes it sound like a six-four chord.`,
   chordSuccession: (v) =>
     v.params.reason === 'fourFiveFour' ? 'The succession IV - V - IV is not allowed.' : 'Avoid the IV chord after the V chord.',
   dottedMinim: () =>

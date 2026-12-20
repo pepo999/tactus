@@ -79,6 +79,15 @@ describe('tonal species 1, two voices', () => {
     expect(found('E3 G3 F3 A3 G3 F3 E3 G3 A3', cf, A_MINOR)).toContain('minorAlterations:suggestion');
   });
 
+  it('minor: the natural seventh may rise to the tonic where another voice has it in the same or a neighbouring bar', () => {
+    const natural7 = (cp: string, cf: string) => found(cp, cf, A_MINOR, true).includes('minorAlterations:suggestion');
+    // the counterpoint (below) has G natural rising to A in bar 8; the cantus firmus has its G in bar 8, 7 or 6
+    const cp = 'A2 B2 C3 D3 E3 D3 C3 G2 A2';
+    expect(natural7(cp, 'A4 D4 E4 F4 G3 A3 E4 G4 A4')).toBe(false);
+    expect(natural7(cp, 'A4 D4 E4 F4 E4 F4 G4 E4 A4')).toBe(false);
+    expect(natural7(cp, 'A4 D4 E4 F4 E4 G4 F4 E4 A4')).toBe(true);
+  });
+
   it('a semibreve may be heard twice, not three times', () => {
     expect(found('C4 B3 B3 C4 B3 C4 E4 B3 C4').filter((s) => s.startsWith('repeatedNote'))).toEqual([]);
     expect(found('G3 B3 B3 B3 B3 A3 G3 B3 C4')).toContain('repeatedNote:error');

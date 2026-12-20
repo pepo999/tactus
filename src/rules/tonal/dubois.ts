@@ -602,8 +602,13 @@ export const impliedSixFour: Rule = (exercise) =>
     const rank = (root - stepOf({ ...tonic, octave: 4 }) + 7) % 7;
     if (rank !== 1 && rank !== 4) return [];
     const fourth = (root + 3) % 7;
-    const heard = [previous.upper, previous.lower].some((n) => stepOf(n.note.pitch) === fourth);
-    return heard ? [violation('impliedSixFour', 'suggestion', refs(previous, current))] : [];
+    const carried = [previous.upper, previous.lower].find((n) => stepOf(n.note.pitch) === fourth);
+    if (!carried) return [];
+    const high = low === current.lower ? current.upper : current.lower;
+    // notes are passed as "step,alter": the message catalogues name them in their language
+    const name = (pitch: Pitch): string => `${pitch.step},${pitch.alter}`;
+    const params = { degree: rank + 1, low: name(low.note.pitch), high: name(high.note.pitch), carried: name(carried.note.pitch) };
+    return [violation('impliedSixFour', 'suggestion', refs(previous, current), params)];
   });
 
 /**

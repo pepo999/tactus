@@ -551,9 +551,11 @@ function keepTiesValid(state: EditorState, voiceRef: CellRef, policy: ValuePolic
 export function canSetValue(state: EditorState, ref: CellRef, units: number): boolean {
   const content = cellAt(state, ref)?.content;
   if (!content || !valuePolicy(state, ref)) return false;
-  if (content.kind === 'note' && (content.tiedToNext || chainOf(state, ref).length > 1)) return false; // untie first
+  if (content.kind === 'note' && content.tiedToNext) return false; // untie first
   const probe: CellContent = content.kind === 'empty' ? { kind: 'note', pitch: { step: 0, alter: 0, octave: 4 }, tiedToNext: false } : content;
-  return rewrite(state, ref, units, probe) !== undefined;
+  const changed = rewrite(state, ref, units, probe);
+  // a note tied from the bar before may change length only if that tie can stay with the new one
+  return changed !== undefined && (content.kind !== 'note' || chainOf(state, ref).length === 1 || chainOf(changed, ref).length > 1);
 }
 
 /** Gives a note or a rest another length (species 5). An empty cell is not changed. */

@@ -372,25 +372,31 @@ export const tonalUnisonInMiddle5: Rule = (exercise) =>
 
 // ---------------------------------------------------------------- rhythm of the line
 
-/** The prevailing value of each bar but the last: minims, crotchets (quavers do not count as a change), or a mixture. */
-function barValues(exercise: Exercise, voiceIndex: number): { kind: 'minim' | 'crotchet' | 'mixed'; first: number }[] {
+/**
+ * The prevailing value of each bar but the last: minims, crotchets (quavers do not count as a change), or a mixture. A bar of minims
+ * that begins with a tied note is a syncopation (the fourth species), a kind of its own (owner's decision, 2026-12-20).
+ */
+function barValues(exercise: Exercise, voiceIndex: number): { kind: 'minim' | 'crotchet' | 'syncope' | 'mixed'; first: number; bar: number }[] {
   const timed = timing(exercise, voiceIndex);
   const bars = Math.max(-1, ...timed.map((t) => t.bar));
-  const result: { kind: 'minim' | 'crotchet' | 'mixed'; first: number }[] = [];
+  const result: { kind: 'minim' | 'crotchet' | 'syncope' | 'mixed'; first: number; bar: number }[] = [];
   for (let bar = 0; bar < bars; bar++) {
     const sizes = timed.filter((t) => t.bar === bar && t.units !== 1).map((t) => t.units);
     // a first bar that opens with a rest is one of the opening formulas, not a choice of values (Dubois, fifth species in three
     // voices, the example with the florid bass: rest and minim, then two bars of minims)
     const formula = bar === 0 && exercise.voices[voiceIndex]?.events[0]?.kind === 'rest';
-    const kind = formula ? 'mixed' : sizes.every((s) => s === 4) ? 'minim' : sizes.every((s) => s === 2) ? 'crotchet' : 'mixed';
-    result.push({ kind, first: timed.findIndex((t) => t.bar === bar) });
+    const first = timed.findIndex((t) => t.bar === bar);
+    const before = exercise.voices[voiceIndex]?.events[first - 1];
+    const tiedIn = before?.kind === 'note' && before.tiedToNext;
+    const value = sizes.every((s) => s === 4) ? (tiedIn ? 'syncope' : 'minim') : sizes.every((s) => s === 2) ? 'crotchet' : 'mixed';
+    result.push({ kind: formula ? 'mixed' : value, first, bar });
   }
   return result;
 }
 
 /**
  * More than two bars of one prevailing note value (quavers do not count as a change): a suggestion in every bar past the second (Dubois
- * himself writes three such bars twice in his three-voice examples, with quavers that change the figure; the error of his rule 14 is the
+ * himself writes three bars of minims twice in his three-voice examples, where a tie changes the figure; the error of his rule 14 is the
  * identical figure, `floridMonotony`). Rule 1 defines the florid counterpoint as "a mixture of the preceding species": when the bars past
  * the second of such runs are more than half of the bars (all but the last), the line is no longer florid, an error (owner's decision,
  * 2026-12-19, as for the fourth species).
@@ -402,7 +408,7 @@ export const valueRunFor =
     const bars = barValues(exercise, voiceIndex);
     const long = runs(bars, (a, b) => a.kind === b.kind && a.kind !== 'mixed').filter((run) => run.length > MAX_SAME_VALUE_BARS && run[0]?.kind !== 'mixed');
     const repeated = long.flatMap((run) => run.slice(MAX_SAME_VALUE_BARS));
-    const found = long.flatMap((run) => run.slice(MAX_SAME_VALUE_BARS).map((bar) => violation('valueRun', 'suggestion', [{ voiceIndex, eventIndex: bar.first }], { count: run.length })));
+    const found = long.flatMap((run) => run.slice(MAX_SAME_VALUE_BARS).map((bar) => violation('valueRun', 'suggestion', [{ voiceIndex, eventIndex: bar.first }], { from: (run[0]?.bar ?? 0) + 1, to: (run.at(-1)?.bar ?? 0) + 1 })));
     if (bars.length > 0 && repeated.length / bars.length > MAX_REPEATED_SHARE) {
       found.push(violation('valueRun', 'error', repeated.map((bar) => ({ voiceIndex, eventIndex: bar.first })), { reason: 'mixture', count: repeated.length, total: bars.length }));
     }

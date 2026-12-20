@@ -47,6 +47,14 @@ function intervalOf(violation: Violation): string {
     : 'intervallo';
 }
 
+const NOTE_NAMES = ['Do', 'Re', 'Mi', 'Fa', 'Sol', 'La', 'Si'];
+
+/** The name of a note passed by a rule as "step,alter". */
+function noteOf(param: string | number | undefined): string {
+  const [step = 0, alter = 0] = String(param).split(',').map(Number);
+  return `${NOTE_NAMES[step] ?? ''}${alter > 0 ? '♯' : alter < 0 ? '♭' : ''}`;
+}
+
 const MESSAGES: Record<RuleId, (violation: Violation) => string> = {
   species1Rhythm: (v) =>
     v.params.reason === 'noteCount'
@@ -134,7 +142,7 @@ const MESSAGES: Record<RuleId, (violation: Violation) => string> = {
   valueRun: (v) =>
     v.params.reason === 'mixture'
       ? `Troppe battute con lo stesso valore (${v.params.count} su ${v.params.total}): la quinta specie è un miscuglio delle specie precedenti, non una sola di esse.`
-      : `Lo stesso valore prevalente per più di due battute di seguito (${v.params.count} battute): nella quinta specie deve prevalere un miscuglio di valori. È consigliabile cambiare valore a metà battuta (per esempio una minima e due semiminime), non da una battuta all’altra.`,
+      : `Lo stesso valore prevalente dalla battuta ${v.params.from} alla battuta ${v.params.to} (più di due di seguito): nella quinta specie deve prevalere un miscuglio di valori. È consigliabile cambiare valore a metà battuta (per esempio una minima e due semiminime), non da una battuta all’altra.`,
   monotonousRhythm: (v) =>
     v.params.allowed === 2
       ? 'La stessa figurazione ritmica per più di due battute di seguito: nella quinta specie non si usano le stesse figure per più di due battute.'
@@ -406,7 +414,8 @@ const MESSAGES: Record<RuleId, (violation: Violation) => string> = {
       : 'Falsa relazione di tritono: da V a IV (il basso scende dal 5° al 4° grado) la sensibile della voce superiore deve salire alla tonica.',
   sequence: () => 'La stessa formula torna tre volte di seguito, spostata sempre dello stesso intervallo: una progressione, da evitare.',
   figureReturns: () => 'La stessa figura (stessi movimenti e stesso ritmo) torna tre volte in cinque battute: variare la linea.',
-  impliedSixFour: () => 'Sesta senza terza sul 2° o sul 5° grado, dopo una nota che ne sarebbe la quarta: si sente come un accordo di quarta e sesta.',
+  impliedSixFour: (v) =>
+    `Sesta senza terza sul ${v.params.degree}° grado (${noteOf(v.params.low)}–${noteOf(v.params.high)}): il ${noteOf(v.params.carried)} sentito subito prima resta nell'orecchio e, con il ${noteOf(v.params.low)} al basso, fa sentire un accordo di quarta e sesta.`,
   chordSuccession: (v) =>
     v.params.reason === 'fourFiveFour' ? 'La successione IV - V - IV non è ammessa.' : 'Dopo l’accordo di V, quello di IV è da evitare.',
   dottedMinim: () =>

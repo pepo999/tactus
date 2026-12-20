@@ -198,7 +198,7 @@ generating cantus firmus.** Never duplicate rules between checker and generator.
     the bar. A palette of semibreve, minim, crotchet and quaver, drawn as note icons (`noteMinim`, `noteCrotchet`, `noteQuaver` and `semibreve` in `icons.ts`; the name is the tooltip; owner's request), sets the value of the next note; a bar starts as
     one empty cell, and the time left after each note becomes new empty cells (dashed circles); the cursor goes
     on to the next empty one. Choosing a value while a note or rest is selected changes it (shorter frees time,
-    longer silently overwrites what follows, undo restores; a tied note must be untied first). The editor blocks
+    longer silently overwrites what follows, undo restores; a note tied onward must be untied first, while a note tied from the bar before can change value if that tie stays legal, owner's request). The editor blocks
     what species 5 does not allow: a value is greyed out when no florid pattern can still be completed with it
     (e.g. a quaver only at the second or fourth crotchet, a semibreve only in the last bar). Rests only as the
     very first event (minim or crotchet); a tie from a weak-half minim makes the minim in the empty next bar.

@@ -215,6 +215,16 @@ describe('tonal species 5: rhythm of the line', () => {
     expect(run(valueRun, 'C5_4 B4_4 A4_4 G4_4 E5_2 D5_2 C5_2 D5_2 C5_4 B4_4 A4_4 G4_4 B4_4 A4_2 G4_2 C5_8', cf)).toEqual([]);
     // five bars of minims: the third, fourth and fifth are charged
     expect(run(valueRun, 'C5_4 B4_4 A4_4 G4_4 E5_4 D5_4 C5_4 B4_4 A4_4 G4_4 B4_2 C5_2 B4_4 C5_8', cf)).toEqual(['valueRun:suggestion', 'valueRun:suggestion', 'valueRun:suggestion']);
+    // the message names the bars of the run
+    const line = 'C5_4 B4_4 A4_4 G4_4 E5_4 D5_4 C5_4 B4_4 A4_4 G4_4 B4_2 C5_2 B4_4 C5_8';
+    const [first] = valueRun(ex(line, cf));
+    expect(first?.params).toMatchObject({ from: 1, to: 5 });
+  });
+
+  it('a bar of minims that begins with a tie is a syncopation, not one more bar of minims', () => {
+    // bars 3 and 4 struck minims, bar 5 tied over from bar 4
+    const cp = 'R_4 C4_2 B3_2 A3_4 G3_2 F3_2 G3_4 C3_4 D3_4 D4_4~ D4_4 C4_4 B3_4 B2_2 C3_2 D3_4 F3_4 G3_4 B3_4 C4_8';
+    expect(run(valueRun, cp, 'C4 C5 E4 F4 E4 D4 F4 D4 C4', true)).toEqual([]);
   });
 
   it('a line where repeated bars are more than half is not a mixture of species: an error', () => {

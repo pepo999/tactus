@@ -723,6 +723,9 @@ to verify there, with his examples.
   value are more than half of the bars (all but the last). `valueRun` per bar stays a suggestion, with the advice to change value in the
   middle of a bar. Both apply to two voices, more voices and the canon's leader (`canon/lines.ts`; one fixed "?" canon example was
   rewritten). Dubois' examples: no errors; the synthetic PDF 47 tests (lines of one value read as florid) leave the two variety rules out.
+- **Syncope bars in `valueRun` (owner, 2026-12-20).** A bar of minims that begins with a tied note is a kind of its own (fourth
+  species), so it does not add to a run of struck minims; a run of such bars is still charged. Our reading of rule 1, not stated
+  by Dubois for this case.
 - **Four voices, first and second species (2026-12-19).** (1) A dissonance "with the bass" is judged against the lowest sounding note:
   in PDF 51 (A minor, cantus firmus on top, bar 9) the tenor F lies under the bass A, and the soprano's D is a sixth over it, not a fourth
   (`againstBass` in `multivoice.ts`, `crossedBelow` in `multiSpecies.ts` for the pair rules). (2) The tolerated final octave between the
@@ -994,7 +997,9 @@ G4. **Rule 3, raised and natural 6th/7th in minor.** D's examples: natural 7th r
   harmony, raised going up otherwise; L II: the raised 6th goes on up to the raised 7th. Ke p. 12-13: melodic minor; the raised
   form also descending to imply V; raised degrees tend up, natural down. **Settled:** (a) augmented second between 6 and 7: E;
   (b) raised 7th leaving by leap or falling: allowed; (c) natural 7th rising to the tonic: S; (d) raised 6th not going on to
-  the raised 7th: S. `minorAlterations` changes accordingly.
+  the raised 7th: S. `minorAlterations` changes accordingly. **Exception to (c) (owner, 2026-12-20):** no
+  suggestion when another voice (the cantus firmus included) has that natural 7th in the same bar or a neighbouring one:
+  raising the note would make a chromatic clash.
 
 G5. **Rule 2, major sixth leap.** D rules p. 3-8: only with 7-8 parts. K p. 9: the minor sixth is the only sixth. F p. 37: forbidden.
   L I: allowed. **Settled: E in the species; the canon (now S) waits for D's canon chapter.**

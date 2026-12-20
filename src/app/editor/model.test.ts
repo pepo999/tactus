@@ -344,6 +344,17 @@ describe('tonal fifth species: the editor follows the tonal patterns and ties', 
     expect(canSetValue(first, at(1, 1), 6)).toBe(false);
   });
 
+  it('a crotchet tied from the bar before can become a minim, taking the next crotchet, and the tie stays', () => {
+    const halves = placeNoteWithValue(placeNoteWithValue(tonal, at(1), d('A4'), 4), at(1, 1), d('G4'), 4);
+    const filled = quarters(halves, 2);
+    const tied = toggleTie(filled, at(1, 1));
+    expect(canSetValue(tied, at(2, 0), 4)).toBe(true);
+    const longer = setValue(tied, at(2, 0), 4);
+    expect((longer.tracks[0]?.[2] ?? []).map((cell) => unitsOfCell(cell))).toEqual([4, 2, 2]);
+    expect((contentOf(longer, at(1, 1)) as { tiedToNext: boolean }).tiedToNext).toBe(true);
+    expect(pitchAt(longer, at(2, 0))).toBe('G4');
+  });
+
   it('has no semibreve before the last bar', () => {
     expect(canSetValue(tonal, at(1), 8)).toBe(false);
     expect(canSetValue(modalState, at(1), 8)).toBe(true);
