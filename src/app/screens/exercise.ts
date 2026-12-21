@@ -529,12 +529,13 @@ export function exerciseScreen(initialSpecies: Species = 1, initialVoices: 2 | 3
     veil.hidden = !solutionOn();
     solutionButton.textContent = solutionOn() ? it.exercise.hideSolution : it.exercise.solution;
     valueRow.hidden = !counterpointVoices(state).some((voice) => speciesOfVoice(state, voice) === 5);
-    const tonal = state.style === 'tonal';
-    valueRow.classList.toggle('five', tonal);
-    if (!tonal && noteValue === 6) noteValue = 4;
+    // the dotted minim only where the editor accepts it: tonal with three or four voices (as `valuePolicy`)
+    const dottedOn = state.style === 'tonal' && state.tracks.length >= 2;
+    valueRow.classList.toggle('five', dottedOn);
+    if (!dottedOn && noteValue === 6) noteValue = 4;
     VALUES.forEach((units, index) => {
       const button = valueButtons[index] as HTMLButtonElement;
-      button.hidden = units === 6 && !tonal;
+      button.hidden = units === 6 && !dottedOn;
       button.classList.toggle('active', noteValue === units);
       button.disabled = selected ? !canSetValue(state, selected, units) : false;
     });
