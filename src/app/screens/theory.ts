@@ -14,7 +14,7 @@ import { buildNotation, metreOptions } from '../notation/model';
 import { markKey } from '../notation/render';
 import { checkHarmony } from '../../rules';
 import { it } from '../strings.it';
-import { ornamentExamples } from '../theory/ornamentExamples';
+import { chordExamples, ornamentExamples } from '../theory/ornamentExamples';
 import { createNotationView } from '../notation/view';
 import { SCORE_RULES, THEORY_IT, THEORY_LABELS, THEORY_MULTI_IT, THEORY_MULTI_SPECIES2_IT, THEORY_MULTI_SPECIES3_IT, THEORY_MULTI_SPECIES4_IT, THEORY_MULTI_SPECIES5_IT, THEORY_HARMONY_IT, THEORY_CANON_IT,
   THEORY_MIXED_IT, THEORY_MODULATION, THEORY_MODULATION_CANON, THEORY_CANON_FAMILIES, THEORY_TONAL_IT, THEORY_TONAL_MULTI_IT, THEORY_TONAL_MULTI_SPECIES2_IT, THEORY_TONAL_MULTI_SPECIES3_IT, THEORY_TONAL_MULTI_SPECIES4_IT, THEORY_TONAL_MULTI_SPECIES5_IT } from '../theory/content.it';
@@ -86,11 +86,12 @@ export function harmonyTheoryScreen(melody: HarmonyMelody): Screen {
     // three little exercises written by hand (plain, decorated, one wrong note), judged by the real checker
     const handmade = (): HTMLElement[] => {
       const examples = ornamentExamples();
+      const chords = chordExamples();
       const errorColor = getComputedStyle(document.documentElement).getPropertyValue('--error').trim();
-      return ([['plain', examples.plain, false], ['decorated', examples.decorated, true], ['wrong', examples.wrong, true]] as const).map(([name, exercise, on]) => {
+      return ([['sevenths', chords.sevenths, false], ['diminished', chords.diminished, false], ['unprepared', chords.unprepared, false], ['modulation', chords.modulation, false], ['falseRelation', chords.falseRelation, false], ['altered', chords.altered, false], ['diminishedThird', chords.diminishedThird, false], ['pedal', chords.pedal, false], ['plain', examples.plain, false], ['decorated', examples.decorated, true], ['wrong', examples.wrong, true]] as const).map(([name, exercise, on]) => {
         const view = createNotationView(undefined, () => 'full');
         const marks = new Map<string, string>();
-        if (name === 'wrong') for (const found of checkHarmony(exercise, { ornaments: on })) if (found.severity === 'error') for (const ref of found.notes) marks.set(markKey(ref.voiceIndex, ref.eventIndex), errorColor);
+        if (name === 'wrong' || name === 'unprepared' || name === 'falseRelation' || name === 'diminishedThird') for (const found of checkHarmony(exercise, { ornaments: on })) if (found.severity === 'error') for (const ref of found.notes) marks.set(markKey(ref.voiceIndex, ref.eventIndex), errorColor);
         view.show(buildNotation(exercise.voices, exercise.tonality, exercise.metre ? metreOptions(exercise.metre) : undefined), marks);
         return h('section', { class: 'card' }, view.element, h('p', { class: 'muted small' }, it.harmony.ornamentExamples[name]));
       });

@@ -47,6 +47,7 @@ const HARMONY_LEAPS: Readonly<Record<string, string>> = {
   diminishedFourth: 'a diminished fourth',
   augmentedFifth: 'an augmented fifth',
   augmentedSecond: 'an augmented second',
+  altered: 'an augmented or diminished interval to the altered note',
 };
 
 /** What is wrong with a six-four chord (the Armonia rule `sixFour`). */
@@ -57,6 +58,7 @@ const SIX_FOUR: Readonly<Record<string, (v: Violation) => string>> = {
   bass: () => 'the bass of a six-four must come and go by step, or stay.',
   direct: () => 'the fourth between the outer voices is reached by similar motion.',
   fall: () => 'in the cadence the fourth above the bass must fall by step to the leading tone.',
+  sixth: (v) => `from the seventh chord of the second degree in first inversion, ${voiceName(v.params.voice)} falls on the fourth of the six-four: the effect is flat. Use the plain sixth chord (without the seventh) or another layout.`,
   resolution: () => 'the fourth of the six-four is not resolved: one of the two notes that make it must stay or move by a semitone.',
 };
 
@@ -383,13 +385,17 @@ const MESSAGES: Record<RuleId, (violation: Violation) => string> = {
         : 'The voices stay crossed for more than a bar: a crossing should be brief.'
       : (v.severity === 'error' ? 'The voices must not cross.' : v.severity === 'remark' ? 'The voices cross: Fux allows it, and recommends it when it helps the melody. No penalty.' : 'The voices cross: better to avoid it.'),
   // harmony
-  unknownChord: (v) => `the notes do not make a chord of the key (the chords used are the main degrees and the dominant seventh).`,
+  unknownChord: (v) => `the notes do not make a chord of the key  or to a related one. The chords used are the triads of the degrees, the seventh chords and the dominant ninth. A seventh chord may only leave out its fifth.`,
   missingThird: (v) => `the chord has no third, which gives it its major or minor character.`,
   leadingToneDoubled: (v) => `the leading tone is doubled; it should rise to the tonic in two voices, and that would give parallel octaves.`,
-  seventhDoubled: (v) => `the seventh of the chord is doubled; it is a dissonance and should be used only once.`,
+  seventhDoubled: (v) => `the dissonance of the chord (seventh or ninth) is doubled: only allowed when it also belongs to the next chord and stays in one of the two voices.`,
   harmonyParallel: (v) =>
     v.params.kind === 'diminishedFifth'
       ? `between ${voiceName(v.params.voice)} and ${voiceName(v.params.voice2)} a perfect fifth is followed by a diminished one: with two consonant chords only alto and tenor may do it, with a seventh chord never the outer voices.`
+      : v.params.kind === 'afterDiminished'
+        ? `between ${voiceName(v.params.voice)} and ${voiceName(v.params.voice2)} the diminished fifth of the diminished seventh chord is followed by a perfect one: ${v.severity === 'remark' ? 'between alto and tenor it is tolerated, but better avoided.' : 'it is only tolerated between alto and tenor.'}`
+      : v.params.reason === 'augmentedSixth'
+        ? `fifths between ${voiceName(v.params.voice)} and ${voiceName(v.params.voice2)} after the augmented sixth chord: ${v.severity === 'remark' ? 'they are tolerated, best between tenor and bass.' : 'they are only tolerated when the soprano takes no part in them.'}`
       : v.params.suspended === 1
         ? `fifths between ${voiceName(v.params.voice)} and ${voiceName(v.params.voice2)} separated by a suspension: here they are tolerated.`
         : `parallel ${v.params.kind === 'fifth' ? 'fifths' : 'octaves'} between ${voiceName(v.params.voice)} and ${voiceName(v.params.voice2)}.`,
@@ -402,14 +408,16 @@ const MESSAGES: Record<RuleId, (violation: Violation) => string> = {
   leadingToneResolution: (v) => `the leading tone (${voiceName(v.params.voice)}) must rise to the tonic when the next chord contains the tonic.`,
   seventhResolution: (v) =>
     v.params.reason === 'melts'
-      ? `the seventh (${voiceName(v.params.voice)}) disappears into the plain triad on the same degree: a licence, tolerated.`
+      ? `the ${v.params.ninth === 1 ? 'ninth' : 'seventh'} (${voiceName(v.params.voice)}) disappears into a simpler chord on the same degree: a licence, tolerated.`
+      : v.params.reason === 'rises'
+        ? `the seventh (${voiceName(v.params.voice)}) rises by step: here it is tolerated, because the bass goes from the second degree to the tonic chord in first inversion.`
       : v.params.reason === 'doubled'
-        ? `the note on which the seventh (${voiceName(v.params.voice)}) falls is reached by ${voiceName(v.params.voice2)} going down too: it must not be doubled by similar motion.`
-        : `the seventh (${voiceName(v.params.voice)}) must fall by step in the next chord, or stay if it belongs to it.`,
+        ? `the note on which the ${v.params.ninth === 1 ? 'ninth' : 'seventh'} (${voiceName(v.params.voice)}) falls is reached by ${voiceName(v.params.voice2)} going down too: ${v.severity === 'remark' ? 'with the ninth chord without its root it is tolerated in difficult passages.' : 'it must not be doubled by similar motion.'}`
+        : `the ${v.params.ninth === 1 ? 'ninth' : 'seventh'} (${voiceName(v.params.voice)}) must fall by step in the next chord, or stay if it belongs to it.`,
   harmonyCadence: (v) =>
     v.params.reason === 'final'
       ? 'The exercise must end on the tonic chord.'
-      : 'The final tonic chord must be preceded by the dominant (V or V7), or by IV if the perfect cadence has already been made (plagal cadence).',
+      : 'The final tonic chord must be preceded by the dominant (V, V7 or V9), or by IV if the perfect cadence has already been made (plagal cadence).',
   leadingToneFrustrated: (v) => `the leading tone in an inner voice (${voiceName(v.params.voice)}) does not rise to the tonic, which is in the voice above: in the major succession V-VI it is tolerated.`,
   contraryPerfect: (v) =>
     v.severity === 'remark'
@@ -438,6 +446,61 @@ const MESSAGES: Record<RuleId, (violation: Violation) => string> = {
     v.params.reason === 'second'
       ? `in the minor key the second-degree chord in root position is only good before V or IV.`
       : `the third degree in root position is weak here: better not to reach it by step in the bass, nor after the tonic on a strong beat.`,
+  falseRelation: (v) => `false relation: the same note appears natural and altered in two different voices (${voiceName(v.params.voice)} and ${voiceName(v.params.voice2)}). ${v.severity === 'remark' ? 'Here it is softened, because the new note is in the bass.' : 'One single voice must make the chromatic semitone.'}`,
+  chromaticDoubling: (v) => `the note that moves by a chromatic semitone (${voiceName(v.params.voice)}) is doubled by ${voiceName(v.params.voice2)}: better avoided, or move the two voices in contrary motion.`,
+  chromaticResolution: (v) => `after a falling chromatic semitone ${voiceName(v.params.voice)} must go on down by step or stay.`,
+  chromaticApproach: (v) => `the chromatic semitone in ${voiceName(v.params.voice)} is better prepared from the opposite side: from the note above when it falls, from the note below when it rises.`,
+  modulationUnresolved: () => 'this chord is foreign to the key and does not lead into a related one: the dominant of another key must go to its tonic chord (or to another dominant). Check the accidentals.',
+  modulationConfirm: (v) =>
+    v.params.reason === 'opening'
+      ? 'the exercise begins with a chord of another key: establish the key first with some of its chords.'
+      : 'the move to another key is not confirmed: let the dominant chord of the new key be heard before leaving it.',
+  modulationExit: () => 'the minor key is left from its second degree: it is nearly always harsh. Better leave it from another degree.',
+  keySuccession: (v) => `these two chords, from two different keys, do not follow each other well${v.severity === 'error' ? '' : ' (the inversion softens them, but it is better avoided)'}: avoid going from the second or fourth degree to the third of the new key, two minor chords a rising tone apart, and a major chord followed by a minor one a semitone below.`,
+  alteredResolution: (v) =>
+    v.severity === 'remark'
+      ? 'the bass of the augmented sixth chord leaves the altered note by a leap: it is allowed, but it usually falls by step.'
+      : `the altered note in ${voiceName(v.params.voice)} must ${v.params.reason === 'raised' ? 'rise' : 'fall'} by step; it may also stay or move by a chromatic semitone, but not leap.`,
+  alteredDoubling: (v) =>
+    v.params.reason === 'before'
+      ? 'the note that is about to be altered is doubled: better avoided.'
+      : 'the altered note is doubled: better double another note of the chord.',
+  alteredPosition: (v) =>
+    v.params.reason === 'bass'
+      ? 'the augmented fifth is in the bass on a strong beat: it is harsh. Better another inversion, or a weak beat.'
+      : v.params.reason === 'tenth'
+        ? `between ${voiceName(v.params.voice)} and ${voiceName(v.params.voice2)} there is a diminished tenth: it is good if the same voice has the unaltered note first. Better still, turn the two notes round, so that they make an augmented sixth.`
+        : `between ${voiceName(v.params.voice)} and ${voiceName(v.params.voice2)} there is a diminished third${v.severity === 'remark' ? ': it is tolerated, because the altered note comes from the same note unaltered.' : ', to be avoided: place the two notes an augmented sixth apart.'}`,
+  pedal: (v) =>
+    v.params.reason === 'held'
+      ? 'the bass holds a pedal foreign to this chord: the voice just above is the real bass.'
+      : v.params.reason === 'heldUpper'
+        ? `${voiceName(v.params.voice)} holds a pedal foreign to this chord: it may be so for two chords in a row at most.`
+        : v.params.reason === 'upper'
+          ? `the pedal in ${voiceName(v.params.voice)} is foreign to more than two chords in a row: only the bass may do it.`
+          : v.params.reason === 'long'
+            ? 'the pedal stays foreign to the chords for long: come back now and then to a chord that contains the held note.'
+            : v.params.reason === 'bass'
+              ? 'over the pedal the tenor is the real bass and leaps often: better move it mostly by step.'
+              : v.params.reason === 'friction'
+                ? `${voiceName(v.params.voice)} is a semitone from the pedal: it must move away from it by step.`
+                : 'the pedal ends on a chord it is foreign to: it must end on a chord that contains the held note, or move by step when the next chord contains it.',
+  seventhPreparation: (v) => `the seventh in ${voiceName(v.params.voice)} is not prepared: on every degree but the dominant the same note must already be in the previous chord, in the same voice.`,
+  seventhToRoot: (v) => `the seventh in ${voiceName(v.params.voice)} rises to the root of the same chord: it is harsh. Better let it fall to another note of the chord.`,
+  fourThree: (v) => `seventh chord in second inversion (4/3): the fourth over the bass is not prepared. ${v.severity === 'error' ? 'The two chords must have at least one note in common.' : 'It is better if the root or the bass is already in the previous chord, in the same voice.'}`,
+  outerSyncope: () => 'soprano and bass both stay still when the seventh chord arrives on the strong beat: the effect is flat. Move one of the two voices (it is only tolerated with the second inversion).',
+  ninthPosition: (v) =>
+    v.params.reason === 'bass'
+      ? 'the major ninth is in the bass without preparation: the same note must already be in the bass in the previous chord.'
+      : v.params.reason === 'leading'
+        ? `the major ninth (${voiceName(v.params.voice)}) is too close to the leading tone: it must be at least a seventh above it.`
+        : `the ninth (${voiceName(v.params.voice)}) is too close to the root: it must be at least a ninth above it.`,
+  ninthApproach: (v) =>
+    v.params.reason === 'octave'
+      ? `${voiceName(v.params.voice)} and ${voiceName(v.params.voice2)} go from an octave to a ninth: only allowed when the root stays still.`
+      : `${voiceName(v.params.voice)} and ${voiceName(v.params.voice2)} reach the ninth by similar motion: only allowed in root position, when the upper voice moves by step.`,
+  ninthInversion: () => 'inverted ninth chord with its root: it is harsh, unless the root is already in the previous chord and stays in the next one, in the same voice.',
+  ninthCadence: () => 'the dominant ninth is not usually placed just before the final chord: resolve it earlier, going to V7.',
   seventhApproach: (v) => `${voiceName(v.params.voice)} and ${voiceName(v.params.voice2)} arrive at the seventh of the dominant by similar motion: one of the two notes must already be there, or arrive by contrary motion.`,
   suspensionWeakBeat: (v) => `the suspension in ${voiceName(v.params.voice)} falls on a weak beat: it ${v.severity === 'error' ? 'must' : 'had better'} be on a strong one (in 3/4 also on the second).`,
   suspensionVague: (v) => `the suspension in ${voiceName(v.params.voice)} makes no second, seventh or ninth with any note of the chord: it sounds vague.`,

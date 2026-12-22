@@ -13,9 +13,9 @@
  */
 import { barsOfSlots, midi, slotDuration, slotPosition, HARMONY_RANGES, type Duration, type Exercise, type Metre, type SlotPosition, type Voice, type VoiceEvent } from '../core';
 import {
-  analyseChord,
+  readChord,
   cadenceFindings,
-  chordLabel,
+  openingFindings,
   chordMoveFindings,
   contextOf,
   givenVoiceOf,
@@ -31,6 +31,8 @@ import {
   type HarmonyContext,
   type SlotSurroundings,
 } from './harmony';
+import { assignKeys, costIn, keyFindings, labelIn, localKeys, moveKey, type LocalKey } from './harmonyKeys';
+import { markPedals, withPedal } from './harmonyPedals';
 import { violation } from './helpers';
 import type { NoteRef, RuleId, Severity, Violation } from './types';
 
@@ -237,18 +239,37 @@ const isSmaller = (a: readonly number[], b: readonly number[]): boolean => {
 };
 
 /**
- * The chord of beat `slot`: the interpretation with the fewest faults, then the fewest replaced voices, then tied candidates
+ * A seventh or ninth chord whose dissonance behaves like a decoration: it moves by step inside the beat while the chord stays, it is the leading
+ * tone held over the tonic that then rises (a retardation), or it is a seventh that needs preparation and has none. A suspension or an appoggiatura over a simpler chord is then the likelier reading.
+ */
+function soundsLikeOrnament(context: HarmonyContext, frames: readonly SlotFrame[], slot: number, analysis: ChordAnalysis, notes: readonly number[]): boolean {
+  const { chord } = analysis;
+  if (!chord.extended) return false;
+  const top = chord.tones[chord.tones.length - 1] as number;
+  return (frames[slot] as SlotFrame).voices.some((voice, index) => {
+    if (notes[index] !== voice.onset || pitchClassOf(voice.onset) !== top) return false;
+    const moves = voice.afterbeat !== undefined && [1, 2].includes(Math.abs(voice.onset - voice.afterbeat.midi));
+    const next = frames[slot + 1]?.voices[index]?.onset;
+    const rises = chord.tonic && relative(context, voice.onset) === 11 && next === voice.onset + 1;
+    return moves || rises || (chord.kind === 'artificial' && frames[slot - 1]?.voices[index]?.last !== voice.onset);
+  });
+}
+
+/**
+ * The chord of beat `slot`: the interpretation with the fewest faults, then one that is not a decoration in disguise (`soundsLikeOrnament`), then the fewest replaced voices, then tied candidates
  * (a suspension is a likelier reading than an appoggiatura), then the one with more chord tones present, then the lowest voice.
  */
-function interpret(context: HarmonyContext, frames: readonly SlotFrame[], slot: number): SlotReading {
+function interpret(context: HarmonyContext, frames: readonly SlotFrame[], slot: number, held?: Bar): SlotReading {
   const onsets = (frames[slot] as SlotFrame).voices.map((voice) => voice.onset);
   const candidates = candidatesOf(context, frames, slot);
   let best: { reading: SlotReading; key: number[] } | undefined;
   for (let mask = 0; mask < 1 << candidates.length; mask++) {
     const chosen = candidates.filter((_, index) => (mask & (1 << index)) !== 0);
-    const notes = [...onsets];
-    for (const candidate of chosen) notes[candidate.voice] = candidate.resolution;
-    const analysis = analyseChord(context.table, notes, notes[3] as number);
+    const replaced = [...onsets];
+    for (const candidate of chosen) replaced[candidate.voice] = candidate.resolution;
+    const pedal = (held?.pedal ?? []).filter((voice) => !chosen.some((candidate) => candidate.voice === voice));
+    const notes = pedal.length > 0 ? withPedal(replaced as unknown as Bar, pedal, held?.foreign === true) : (replaced as unknown as Bar);
+    const analysis = readChord(context, notes);
     if (!analysis) continue;
     // a replaced note must really be a non-chord tone of the chord it was replaced for
     if (chosen.some((candidate) => isTone(analysis, onsets[candidate.voice] as number))) continue;
@@ -259,20 +280,24 @@ function interpret(context: HarmonyContext, frames: readonly SlotFrame[], slot: 
     });
     const key = [
       replacements.reduce((sum, replacement) => sum + replacement.faults.length, 0),
+      soundsLikeOrnament(context, frames, slot, analysis, notes) || analysis.over !== undefined ? 1 : 0,
       chosen.length,
       -chosen.filter((candidate) => candidate.tiedIn).length,
       -analysis.present.filter(Boolean).length,
       chosen.reduce((sum, candidate) => sum * 4 + candidate.voice + 1, 0),
     ];
     if (!best || isSmaller(key, best.key)) {
-      best = { reading: { analysis, replacements, skeleton: notes as unknown as Bar }, key };
+      best = { reading: { analysis, replacements, skeleton: notes }, key };
     }
   }
   return best?.reading ?? { replacements: [], skeleton: onsets as unknown as Bar };
 }
 
 export interface OrnamentReading {
+  /** The home key. */
   readonly context: HarmonyContext;
+  /** The key of every beat. */
+  readonly keys: readonly LocalKey[];
   readonly frames: readonly SlotFrame[];
   readonly readings: readonly SlotReading[];
 }
@@ -283,8 +308,16 @@ export function readOrnaments(exercise: Exercise): OrnamentReading | undefined {
   const frames = slotFrames(exercise);
   if (!frames) return undefined;
   const context = contextOf(exercise.tonality, givenVoiceOf(exercise));
-  const readings = frames.map((_, slot) => interpret(context, frames, slot));
-  return { context, frames, readings };
+  const locals = localKeys(exercise.tonality, context.given);
+  const onsets = frames.map((frame) => frame.voices.map((voice) => voice.onset) as unknown as Bar);
+  const held = markPedals(onsets, locals.map((local) => local.context), (slot, voice) => frames[slot]?.voices[voice]?.afterbeat !== undefined);
+  const all = locals.map((local) => frames.map((_, slot) => interpret(local.context, frames, slot, held[slot])));
+  const chosen = assignKeys(locals, frames.length, (key, slot) => {
+    const reading = all[key]?.[slot] as SlotReading;
+    const cost = costIn(locals[key] as LocalKey, reading.analysis, all[key]?.[slot + 1]?.skeleton);
+    return cost === undefined ? undefined : cost + reading.replacements.reduce((sum, replacement) => sum + 3 * replacement.faults.length + (key === 0 ? 0 : 1), 0);
+  });
+  return { context, keys: chosen.map((key) => locals[key] as LocalKey), frames, readings: chosen.map((key, slot) => all[key]?.[slot] as SlotReading) };
 }
 
 // ---------------------------------------------------------------- non-chord tones
@@ -313,7 +346,10 @@ export function classifyAfterbeat(context: HarmonyContext, frames: readonly Slot
   if (!afterbeat || !here || !there || !following || !readings[slot]) return undefined;
   if (readings[slot].replacements.some((replacement) => replacement.voice === voice)) return undefined;
   const x = afterbeat.midi;
+  const [before, after] = [(frame.voices[voice] as VoiceInSlot).onset, (following.voices[voice] as VoiceInSlot).onset];
   if (isTone(here, x)) return { type: 'chordTone' };
+  // a chromatic passing tone between two chord notes (paragraph 99, 2)
+  if (!diatonic(context, x) && Math.abs(x - before) === 1 && after - x === x - before && isTone(there, after)) return { type: 'passing' };
   if (!diatonic(context, x)) return { type: 'unexplained', reason: 'chromatic', rule: { ruleId: 'unexplainedNote', severity: 'error' } };
   const previous = (frame.voices[voice] as VoiceInSlot).onset;
   const next = (following.voices[voice] as VoiceInSlot).onset;
@@ -412,7 +448,8 @@ interface Point {
 export function checkHarmonyOrnaments(exercise: Exercise): Violation[] {
   const read = readOrnaments(exercise);
   if (!read) return [];
-  const { context, frames, readings } = read;
+  const { context, keys, frames, readings } = read;
+  const contextAt = (slot: number): HarmonyContext => (keys[slot] as LocalKey).context;
   const count = frames.length;
   const skeleton = readings.map((reading) => reading.skeleton);
   const result: Violation[] = [];
@@ -446,23 +483,25 @@ export function checkHarmonyOrnaments(exercise: Exercise): Violation[] {
   };
 
   // 1. the skeleton: the chords, the moves between them and the cadence, with the very same functions as the plain level
+  if (skeleton[0]) for (const found of openingFindings(contextAt(0), skeleton[0])) putSkeleton(found, 0);
   for (let slot = 0; slot < count; slot++) {
     const position = frames[slot]?.position;
     const around: SlotSurroundings = { ...(skeleton[slot - 1] ? { previous: skeleton[slot - 1] as Bar } : {}), ...(skeleton[slot + 1] ? { next: skeleton[slot + 1] as Bar } : {}), ...(position ? { position } : {}) };
-    for (const found of slotFindings(context, skeleton[slot] as Bar, around)) putSkeleton(found, slot);
+    for (const found of slotFindings(contextAt(slot), skeleton[slot] as Bar, around)) putSkeleton(found, slot);
     const next = skeleton[slot + 1];
     if (!next) continue;
     const nextPosition = frames[slot + 1]?.position;
     const positions = position && nextPosition ? { from: position, to: nextPosition } : undefined;
-    for (const found of chordMoveFindings(context, skeleton[slot] as Bar, next, positions, skeleton[slot - 1])) putSkeleton(softened(found, slot), slot + 1);
+    const key = moveKey(keys[slot] as LocalKey, keys[slot + 1] as LocalKey, skeleton[slot] as Bar, next);
+    for (const found of chordMoveFindings(key.context, skeleton[slot] as Bar, next, positions, skeleton[slot - 1], key)) putSkeleton(softened(found, slot), slot + 1);
     // the leading tone and the seventh are followed from the last chord tone each voice sounds on the beat [5.2]
     const reading = readings[slot] as SlotReading;
     const lastTones = frames[slot]?.voices.map((voice, index) => (voice.afterbeat && reading.analysis && isTone(reading.analysis, voice.afterbeat.midi) ? voice.afterbeat.midi : (skeleton[slot] as Bar)[index])) as unknown as Bar;
-    for (const found of resolutionFindings(context, lastTones, next, { before: reading.analysis, after: (readings[slot + 1] as SlotReading).analysis })) putSkeleton(found, slot + 1);
+    for (const found of resolutionFindings(key.context, lastTones, next, key, key)) putSkeleton(found, slot + 1);
     // [varies] a leading tone that leaves its chord for another tone of the chord is resolved by another voice: a remark, so the user learns
     const after = (readings[slot + 1] as SlotReading).analysis;
     if (reading.analysis && after?.chord.tonic && (reading.analysis.chord.dominant || reading.analysis.chord.roman === 'vii°')) {
-      const leading = pitchClassOf(context.tonic + 11);
+      const leading = pitchClassOf(contextAt(slot).tonic + 11);
       (frames[slot] as SlotFrame).voices.forEach((voice, index) => {
         const afterbeat = voice.afterbeat;
         if (afterbeat && pitchClassOf((skeleton[slot] as Bar)[index] as number) === leading && afterbeat.midi !== (skeleton[slot] as Bar)[index] && isTone(reading.analysis as ChordAnalysis, afterbeat.midi)) {
@@ -471,6 +510,7 @@ export function checkHarmonyOrnaments(exercise: Exercise): Violation[] {
       });
     }
   }
+  for (const { slot, found } of keyFindings(keys, skeleton)) putSkeleton(found, slot);
   if (count >= 2) for (const found of cadenceFindings(context, skeleton[count - 2] as Bar, skeleton[count - 1] as Bar, skeleton.slice(0, count - 2))) putSkeleton(found, count - 1);
 
   // 2. the surface: every point where a note starts
@@ -487,11 +527,11 @@ export function checkHarmonyOrnaments(exercise: Exercise): Violation[] {
     if (before) {
       const crossing = point.half === 1 && before.slot === point.slot - 1;
       // parallel fifths and octaves between consecutive points are errors, decorations neither cause nor cure them (owner's Q10); the beat-to-beat ones are already reported on the skeleton
-      for (const found of chordMoveFindings(context, before.notes, point.notes).filter((candidate) => (candidate.ruleId === 'harmonyParallel' || candidate.ruleId === 'contraryPerfect') && candidate.params.kind !== 'diminishedFifth')) {
+      for (const found of chordMoveFindings(contextAt(point.slot), before.notes, point.notes).filter((candidate) => (candidate.ruleId === 'harmonyParallel' || candidate.ruleId === 'contraryPerfect') && candidate.params.kind !== 'diminishedFifth')) {
         if (crossing && seen.has(keyOf(found.ruleId, point.slot, found.voices, found.params.kind))) continue;
         result.push(make(found.ruleId, found.severity, point.slot, found.voices, pointRefs(point, found.voices), { ...found.params, surface: 1 }, point.half));
       }
-      for (const found of leapFindings(context, before.notes, point.notes)) result.push(make(found.ruleId, found.severity, point.slot, found.voices, pointRefs(point, found.voices), found.params, point.half));
+      for (const found of leapFindings(contextAt(point.slot), before.notes, point.notes, keys[before.slot] !== keys[point.slot])) result.push(make(found.ruleId, found.severity, point.slot, found.voices, pointRefs(point, found.voices), found.params, point.half));
     }
     // crossing and range of every note, once per beat and voices (a beat with no chord is only reported as that, as in the plain level)
     if (!(readings[point.slot] as SlotReading).analysis) return;
@@ -560,13 +600,13 @@ export function checkHarmonyOrnaments(exercise: Exercise): Violation[] {
         result.push(make('retardation', 'remark', slot, [voice], notes));
       } else {
         // appoggiatura: a remark; accented passing tone: no finding (owner's Q6); the resolution doubled too near, or against the major third: an error
-        if (accentedKind(context, frames, slot, replacement) === 'appoggiatura') result.push(make('appoggiatura', 'remark', slot, [voice], notes));
+        if (accentedKind(contextAt(slot), frames, slot, replacement) === 'appoggiatura') result.push(make('appoggiatura', 'remark', slot, [voice], notes));
         if (doubling.length > 0) result.push(make('accentedDoubledResolution', 'error', slot, [voice], notes));
       }
     }
     for (let voice = 0; voice < 4; voice++) {
       const afterbeat = (frame.voices[voice] as VoiceInSlot).afterbeat;
-      const found = classifyAfterbeat(context, frames, readings, slot, voice);
+      const found = classifyAfterbeat(contextAt(slot), frames, readings, slot, voice);
       if (!afterbeat || !found) continue;
       if (found.type !== 'chordTone' && found.type !== 'unexplained') {
         afterNotes.push({ voice, note: afterbeat.midi });
@@ -635,5 +675,5 @@ export function hasOrnaments(exercise: Exercise): boolean {
 /** The chords of the exercise as roman numerals as they were recognised ("I – V – I"), with decorations read. */
 export function ornamentAnalysisLine(exercise: Exercise): string {
   const read = readOrnaments(exercise);
-  return read ? read.readings.map((reading) => chordLabel(reading.analysis)).join(' – ') : '';
+  return read ? read.readings.map((reading, slot) => labelIn(read.keys[slot] as LocalKey, reading.analysis)).join(' – ') : '';
 }

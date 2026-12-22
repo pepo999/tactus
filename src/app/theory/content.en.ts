@@ -837,10 +837,10 @@ const HARMONY_ERRORS: readonly { heading: string; items: readonly string[] }[] =
   {
     heading: 'Chords',
     items: [
-      'The notes of every beat must form a chord of the key: a triad of one of the degrees or the dominant seventh (V7). The minor key uses the raised sixth and seventh (V, vii°, IV).',
+      'The notes of every beat must form a chord of the key: a triad of one of the degrees, a seventh chord or the dominant ninth, of the home key or of a related one (see above). The minor key uses the raised sixth and seventh (V, vii°, IV).',
       'The third of the chord must not be missing.',
-      'The leading tone must not be doubled (in the dominant chord and in vii°), and neither must the seventh of the chord.',
-      'The seventh-degree chord must not be in root position: only its first inversion is allowed.',
+      'The leading tone must not be doubled (in the dominant and seventh-degree chords).',
+      'The seventh-degree triad (vii°) must not be in root position: only its first inversion is allowed.',
       'The voices must not cross.',
       'Soprano and alto, and alto and tenor, must not be more than an octave apart.',
     ],
@@ -859,9 +859,45 @@ const HARMONY_ERRORS: readonly { heading: string; items: readonly string[] }[] =
       'A fifth must not be reached by similar motion. It is allowed if the upper voice moves by step (between the outer voices, by a semitone, or by a tone on I and V), if one of the two notes was already in the previous chord (not between the outer voices), or if the chord reached is a first inversion.',
       'An octave between the outer voices must not be reached by similar motion, except when the soprano moves by a semitone on a good degree; between other voices it is allowed if the upper one moves by step.',
       'The leading tone must rise to the tonic when the next chord contains the tonic.',
-      'The seventh of a chord must fall by step, or stay if it belongs to the next chord; the note on which it falls must not be doubled by similar motion.',
-      'The seventh of the dominant must not be reached by similar motion together with the root, if neither note was already there.',
       'In the succession V-IV in root position the leading tone must not be in the soprano.',
+    ],
+  },
+  {
+    heading: 'Moves to other keys',
+    items: [
+      'The dominant of another key must go to its tonic chord, to a chord that contains that tonic, or to another dominant; a foreign chord that leads nowhere is an error.',
+      'The leading tone of the new key must rise to its tonic.',
+      'The chromatic semitone must be sung by one single voice: the same note, natural and altered, must not pass from one voice to another (false relation).',
+      'After a falling chromatic semitone the voice must go on down by step or stay.',
+      'Between two different keys these must not follow each other: the second or fourth degree of one key and the third of the other; two minor chords, the second a tone higher; a major chord and a minor one a semitone lower.',
+    ],
+  },
+  {
+    heading: 'Altered chords and pedal',
+    items: [
+      'The altered note must not leap: the raised one rises by step, the lowered one falls, or it stays or moves by a chromatic semitone.',
+      'The altered note must not be reached by an augmented or diminished interval.',
+      'Between the altered note and the leading tone (lowered fifth) or the seventh (raised fifth) there must not be a diminished third: use the augmented sixth.',
+      'The fifths between the augmented sixth chord and the dominant chord must not involve the soprano.',
+      'A pedal must end on a chord that contains the held note; it may end on another only if the next chord contains it and the voice moves by step.',
+      'In an upper or inner voice, a pedal must not be foreign to more than two chords in a row.',
+      'A voice a semitone from the pedal must move away from it by step.',
+    ],
+  },
+  {
+    heading: 'Sevenths and ninths',
+    items: [
+      'The seventh on a degree other than the dominant must be prepared: the same note in the previous chord, in the same voice. So the exercise cannot begin with one of these chords.',
+      'The seventh and the ninth must fall by step in the next chord, or stay if they belong to it; the note on which they fall must not be doubled by similar motion.',
+      'The seventh and the ninth must not be doubled, unless they belong to the next chord and stay in one of the two voices.',
+      'A seventh chord may only leave out its fifth.',
+      'The dominant seventh must not be reached by similar motion together with the root, when neither of the two notes was already there.',
+      'The ninth must be at least a ninth above the root. The major ninth must also be at least a seventh above the leading tone; it may be in the bass only without the root and if it is prepared.',
+      'The ninth and the root must not come from an octave (unless the root stays), nor be reached by similar motion; similar motion is only allowed in root position, when the upper voice moves by step.',
+      'In the second inversion of a seventh chord (4/3) with a perfect fourth over the bass, the two chords must have at least one note in common.',
+      'Soprano and bass must not both stay still when a seventh chord that needs preparation arrives on a strong beat, except with the second inversion.',
+      'From the second-degree seventh in first inversion to the tonic six-four, the root of the first chord must not fall on the fourth of the second.',
+      'The diminished fifth of the diminished seventh must not be followed by a perfect fifth, except between alto and tenor.',
     ],
   },
   {
@@ -893,12 +929,34 @@ const HARMONY_SUGGESTIONS: readonly string[] = [
   'Stay within the range of each voice: soprano C4–A5, alto G3–D5, tenor C3–A4, bass F2–D4.',
   'Avoid leaps of more than a fifth in the alto and tenor.',
   'After an augmented fourth covered in two moves, go on by step in the same direction.',
+  'Avoid doubling the altered note, or the same note when it is about to be altered.',
+  'Prepare the diminished tenth of a chord with a raised fifth, letting the altered note come from the same note unaltered.',
+  'Avoid the raised fifth in the bass on a strong beat.',
+  'Come back now and then, during a pedal, to a chord that contains the held note, and move the tenor, the real bass, mostly by step.',
+  'Begin with some chords of the home key before going to another one.',
+  'Confirm the new key with its dominant chord before leaving it.',
+  'Avoid doubling the note that moves by a chromatic semitone; if it is doubled, move the two voices in contrary motion.',
+  'Prepare the chromatic semitone from the opposite side: from the note above when it falls, from the note below when it rises.',
+  'Avoid leaving a minor key from its second degree.',
+  'Avoid, in first inversion too, the successions between two keys listed among the errors.',
+  'Prepare the perfect fourth in the second inversion of a seventh chord (4/3): the root or the bass already in the previous chord, in the same voice.',
+  'Use the inversions of the ninth chord with its root only when the root is already in the previous chord and stays in the next one.',
+  'Avoid the dominant ninth just before the final chord: resolve it earlier into V7.',
+  'When the seventh moves inside the same chord, avoid letting it rise to the root.',
 ];
 const HARMONY_REMARKS: readonly string[] = [
   'It is tolerated, in the major V-VI, that the leading tone of an inner voice does not rise, if the tonic is in the voice above.',
   'A leap of a diminished fifth down to the leading tone, or one that then closes by step, is tolerated; in the minor key, also a falling diminished fourth in the outer voices and a rising augmented second in the inner ones.',
   'An octave reached by similar motion is tolerated in some cases: between the outer voices if the soprano falls by a tone, between others if the lower voice rises by step.',
-  'The seventh that disappears when V7 becomes V is tolerated.',
+  'The false relation is tolerated when the new note is in the bass.',
+  'The fifths between the augmented sixth chord and the dominant chord are tolerated if the soprano takes no part in them; the best are between tenor and bass.',
+  'The leap of the bass that leaves the lowered note of the augmented sixth chord is tolerated.',
+  'The diminished third with the lowered fifth is tolerated, if the same voice comes from the unaltered note.',
+  'The first chord foreign to a pedal is pointed out, at no cost.',
+  'The seventh or the ninth that disappears when the dominant chord becomes a simpler one is tolerated (V9–V7, V7–V).',
+  'The dominant seventh that rises by step is tolerated when the bass goes from the second degree to the tonic chord in first inversion (V4/3–I6).',
+  'With the ninth chord without its root, doubling by similar motion the note on which the ninth falls is tolerated.',
+  'Between alto and tenor, the diminished fifth of the diminished seventh followed by a perfect fifth is tolerated.',
   'A six-four on another degree is tolerated, in passing on a weak beat.',
   'It is tolerated that a voice goes past the note the neighbouring voice has just left.',
 ];
@@ -910,6 +968,66 @@ export const THEORY_HARMONY_IT: SpeciesTheory = {
   summary:
     'One voice (soprano, alto, tenor or bass) is given; you write the other three, with one chord for every beat of the bar, in 4/4 or 3/4. Every chord is a chord of the key (major or minor), recognised from the notes. If you like, you can add decorations: passing tones, suspensions and so on. The rules are those of Théodore Dubois’ treatise on harmony.',
   sections: [
+    {
+      heading: 'The chords: which ones you can use',
+      items: [
+        'Triads: three notes piled up in thirds (root, third and fifth) on a degree of the scale. In four voices one note is doubled, usually the root.',
+        'Dominant seventh (V7): the triad of the fifth degree plus a seventh. In C major: G B D F.',
+        'Dominant ninth (V9): V7 plus a ninth, major in the major key (G B D F A) and minor in the minor key. It has five notes: in four voices the fifth (the D) is left out.',
+        'Ninth without its root, on the leading tone: B D F A in major (viiø7), B D F A♭ in minor (vii°7, the diminished seventh). It is used much more than the complete ninth.',
+        'Sevenths on the other degrees. In major: ii7, iii7, vi7, I7 and IV7. In minor: iiø7, iv7 and VI7. The most common is the one on the second degree, before the dominant.',
+        'The major key may borrow the chords with the lowered sixth degree from the minor key of the same name: iiø7, vii°7 and V♭9. The minor key does not borrow from the major.',
+        'Any chord may have a note other than the root in the bass (an inversion). The figures after the degree show it: 6 and 6/4 for triads; 7, 6/5, 4/3 and 4/2 for sevenths.',
+      ],
+    },
+    {
+      heading: 'Going to another key',
+      items: [
+        'The given melody stays in its key, but the chords may go for a while to a related key, that is one whose signature differs by one accidental at most. From C major: G, F, A minor, D minor, E minor. From A minor: C, G, F, E minor, D minor.',
+        'There is nothing to set: just write the accidentals. The app recognises the key from the chords.',
+        'How to do it: first establish the home key; then a chord with the characteristic note of the new key; then its tonic chord. The characteristic note is nearly always the leading tone. Example from C to G: C, then D F♯ A, then G.',
+        'The same move may last only two chords: the dominant of another degree and that degree, then back home. It is the most useful case: E G♯ B D before A minor, A C♯ E G before D minor, D F♯ A C before G.',
+        'In the analysis, after the stroke there is the home degree the chord leans on: V7/V is the dominant seventh of the fifth degree, V7/vi that of the sixth. In C major: D F♯ A C and E G♯ B D.',
+        'Chromatic note: when G becomes G♯, one single voice must sing that semitone. If the G is in one voice and the G♯ arrives in another, a false relation is heard.',
+        'Two dominant sevenths may follow each other, even from different keys: the notes that usually have to move may then stay or move by a chromatic semitone; the leading tone may also rise by a tone.',
+        'The exercise always ends in the home key, with its cadence. Changing key too often makes the listener lose the home key: better few times and to the point.',
+      ],
+    },
+    {
+      heading: 'Dissonant chords: how to treat them',
+      items: [
+        'The seventh and the ninth are dissonances: they ask to move. There is one basic rule: in the next chord they fall by step, in the same voice. Example: in V7 of C, the F falls to E.',
+        'They may also stay, if they belong to the next chord: they will resolve later.',
+        'On the dominant (V7, V9, viiø7, vii°7) the dissonance is free: it may be struck without preparation.',
+        'On every other degree the seventh must be prepared: the same note must already be in the previous chord, in the same voice. In three steps: the note is consonant, it stays while the chord changes under it, then it falls.',
+        'Example in C major: the C of the I chord stays over ii7 (D F A C), then falls to the B of the V chord.',
+        'In the most natural resolution the root rises a fourth or falls a fifth: ii7–V, vi7–ii, I7–IV, V7–I. Other chords are allowed if the dissonance moves as described above.',
+      ],
+    },
+    {
+      heading: 'Altered chords',
+      items: [
+        'An altered chord is a chord with a major third whose fifth is raised or lowered by a semitone. If another note changes, the result is only a chord you already know, perhaps from another key.',
+        'Raised fifth, sign +: above all V and I of the major key, also with the seventh or the ninth. In C: V+ is G B D♯, I+ is C E G♯, V+7 is G B D♯ F. IV+ is used too and, in minor, III+. The sign vii+ stands for V+7 or V+9 without the root.',
+        'Lowered fifth, sign ♭5: only on the dominant, with the seventh or the ninth (rarely without). It is nearly always the dominant of the dominant: in C, the chord of D with an A♭ (D F♯ A♭ C).',
+        'The augmented sixth chord is just that, with the lowered note in the bass. In C the bass has A♭ and another voice has F♯: the two notes open, one downwards and one upwards, onto the octave G–G. It works in the same way in major and in minor.',
+        'In the analysis it is written 6+, and it has three forms: 6+ (A♭ C F♯, with the C doubled); 6+(4), with the root (A♭ C D F♯); 6+(5), with the ninth (A♭ C E♭ F♯). After the stroke there is the degree it leans on: 6+/V.',
+        'Where it goes: to the V chord, or first to I6/4 and then to V. It is not a change of key: it stays in the home key.',
+        'The altered note tends to go on in the same direction: the raised one rises by step, the lowered one falls. It may also stay or go back to the unaltered note; it must not leap. The simplest way to use it is to let it come from the same note unaltered: D, D♯, E.',
+        'Mind the distance: D♯ and F, or F♯ and A♭, close together make a diminished third, which is harsh. With the two notes turned round you get an augmented sixth, the best layout.',
+      ],
+    },
+    {
+      heading: 'The pedal',
+      items: [
+        'A pedal is a note held while the chords change, even when it does not belong to them. It can only be the tonic or the dominant, and it is nearly always in the bass.',
+        'There is nothing to set: the app recognises it when a voice holds (or repeats) the tonic or the dominant for at least three beats.',
+        'When the held note is foreign to the chord, the chord is read from the other three voices. If the pedal is in the bass, the real bass is then the tenor: it is best moved by step. In the analysis these chords have the sign (ped.).',
+        'Example in C major: the bass holds the C while the other voices do I – V7 – I. On V7 (G B F) the C is foreign, but it is allowed.',
+        'Now and then the harmony comes back to a chord that contains the held note, and on such a chord the pedal ends.',
+        'An upper or inner voice may hold a pedal too, but it may be foreign to two chords in a row at most.',
+      ],
+    },
     {
       heading: 'Decorations: the idea',
       items: [
@@ -929,7 +1047,7 @@ export const THEORY_HARMONY_IT: SpeciesTheory = {
     {
       heading: 'Decorations: which they are',
       items: [
-        'Passing tone: it joins by step, in the same direction, two notes a third apart. It may fall on the second quaver or on the beat.',
+        'Passing tone: it joins by step, in the same direction, two notes a third apart. It may fall on the second quaver or on the beat. On the second quaver it may also be chromatic, between two notes a tone apart: C, C♯, D.',
         'Neighbour tone: it leaves a chord note by step and comes back to the same note.',
         'Anticipation: the second quaver anticipates the note of the next beat.',
         'Escape tone: it leaves the chord by step and leaps in the opposite direction to a note of the next chord.',
@@ -955,7 +1073,7 @@ export const THEORY_HARMONY_IT: SpeciesTheory = {
         {
           heading: 'Decorations',
           items: [
-            'Every non-chord tone must be one of the decorations described on this page, and belong to the key.',
+            'Every non-chord tone must be one of the decorations described on this page, and belong to the key (except the chromatic passing tone).',
             'A suspension must be prepared: the note must belong to the chord on which it begins, and last at least as long as the suspension.',
             'A suspension that resolves on the next beat must fall on a strong beat (in 3/4 also on the second).',
             'A suspension must resolve by step, in the same voice, over the same chord or another that contains the note of resolution.',

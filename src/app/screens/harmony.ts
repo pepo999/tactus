@@ -347,6 +347,14 @@ export const harmonyScreen: Screen = (context) => {
     selected = previousUsable(eventIndexOf(state, ref), (i) => refOfEventIndex(state, i, ref.voice), (r) => cellAt(state, r)?.content.kind !== 'empty') ?? ref;
     commit(next, ref);
   }
+  /** Empties the written voices, keeping the melody; undo brings them back. */
+  const clearAllButton = iconTool('trash', it.canon.clearAll, () => {
+    const before = selected;
+    player.stop();
+    selected = undefined;
+    view.scrollToStart();
+    commit(editorFor(melodyOf(state)), before);
+  });
   const goTo = (step: { history: History<EditorState>; state: EditorState } | undefined): void => {
     if (!step) return;
     focus.remember(state, selected);
@@ -426,6 +434,7 @@ export const harmonyScreen: Screen = (context) => {
     dotButton.disabled = !hasDot && (!canDot(plainUnits) || (selected !== undefined && !canWriteUnits(state, selected, plainUnits * 1.5)));
     for (const button of [up, down, sharp, natural, flat]) button.disabled = !note;
     clearButton.disabled = !selected || cellAt(state, selected)?.content.kind === 'empty';
+    clearAllButton.disabled = filledCount(state) === 0 || solutionOn();
     undoButton.disabled = !canUndo(hist);
     redoButton.disabled = !canRedo(hist) || solutionOn();
     checkButton.disabled = !isComplete(state) || solutionOn();
@@ -661,7 +670,7 @@ export const harmonyScreen: Screen = (context) => {
   body.append(
     h('details', { class: 'card' }, h('summary', {}, it.harmony.setup), row(it.harmony.givenVoice, voiceSelect), row(it.harmony.scale, scaleSelect), row(it.exercise.tonic, tonicSelect), row(it.harmony.metre, metreSelect), row(it.harmony.upbeat, upbeatSelect)),
     h('section', { class: 'card' }, sourceLine, h('div', { class: 'sheet' }, view.mount(overlay, player.playhead), veil)),
-    h('section', { class: 'card' }, h('div', { class: 'tools' }, up, down, sharp, natural, flat, tieButton, clearButton, undoButton, redoButton), valueRow),
+    h('section', { class: 'card' }, h('div', { class: 'tools' }, up, down, sharp, natural, flat, tieButton, clearButton, clearAllButton, undoButton, redoButton), valueRow),
     h('div', { class: 'play-row' }, h('div', { class: 'chips play' }, playAll, playWritten, pauseButton, stopButton), tempoControl(context, tempoAccess(context, () => 'harmony'), false, tempoUnitAccess(context, () => 'harmony'))),
     h('div', { class: 'actions' }, h('button', { class: 'chip', onclick: newRandomMelody }, it.harmony.newMelody), solutionButton),
     h('div', { class: 'actions' }, checkButton),

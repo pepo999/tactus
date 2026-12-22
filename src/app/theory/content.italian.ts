@@ -863,10 +863,10 @@ const HARMONY_ERRORS: readonly { heading: string; items: readonly string[] }[] =
   {
     heading: 'Accordi',
     items: [
-      'Le note di ogni movimento devono formare un accordo della tonalità: una triade dei gradi o la settima di dominante (V7). Il minore usa la sesta e la settima alzate (V, vii°, IV).',
+      'Le note di ogni movimento devono formare un accordo della tonalità: una triade dei gradi, una settima o la nona di dominante, della tonalità o di un tono vicino (vedi sopra). Il minore usa la sesta e la settima alzate (V, vii°, IV).',
       'La terza dell’accordo non deve mancare.',
-      'La sensibile non deve essere raddoppiata (nell’accordo di dominante e in vii°), e nemmeno la settima dell’accordo.',
-      'L’accordo di settimo grado non deve stare in stato fondamentale: è ammesso solo in primo rivolto.',
+      'La sensibile non deve essere raddoppiata (negli accordi di dominante e di settimo grado).',
+      'La triade di settimo grado (vii°) non deve stare in stato fondamentale: è ammessa solo in primo rivolto.',
       'Le voci non devono incrociarsi.',
       'Soprano e contralto, e contralto e tenore, non devono distare più di un’ottava.',
     ],
@@ -885,9 +885,45 @@ const HARMONY_ERRORS: readonly { heading: string; items: readonly string[] }[] =
       'Una quinta non deve essere raggiunta per moto retto. È ammesso se la voce superiore procede per grado (tra le voci estreme, di semitono, o di tono sul I e sul V), se una delle due note era già nell’accordo precedente (non tra le voci estreme), o se si arriva a un primo rivolto.',
       'Un’ottava tra le voci estreme non deve essere raggiunta per moto retto, tranne quando il soprano sale o scende di semitono su un grado buono; tra le altre voci è ammesso se la voce superiore procede per grado.',
       'La sensibile deve salire alla tonica quando l’accordo seguente contiene la tonica.',
-      'La settima di un accordo deve scendere di grado, o restare ferma se fa parte dell’accordo seguente; la nota su cui scende non deve essere raddoppiata per moto retto.',
-      'La settima della dominante non deve essere raggiunta per moto retto insieme alla fondamentale, se nessuna delle due note era già presente.',
       'Nella successione V-IV in stato fondamentale la sensibile non deve essere al soprano.',
+    ],
+  },
+  {
+    heading: 'Passaggi ad altri toni',
+    items: [
+      'La dominante di un altro tono deve andare al suo accordo di tonica, a un accordo che contenga quella tonica, o a un’altra dominante; un accordo estraneo che non porta da nessuna parte è un errore.',
+      'La sensibile del nuovo tono deve salire alla sua tonica.',
+      'Il semitono cromatico deve essere cantato da una sola voce: la stessa nota, naturale e alterata, non deve passare da una voce a un’altra (falsa relazione).',
+      'Dopo un semitono cromatico discendente la voce deve scendere ancora di grado o restare ferma.',
+      'Tra due toni diversi non devono seguirsi: il secondo o quarto grado di un tono e il terzo dell’altro; due accordi minori, il secondo un tono sopra; un accordo maggiore e uno minore un semitono sotto.',
+    ],
+  },
+  {
+    heading: 'Accordi alterati e pedale',
+    items: [
+      'La nota alterata non deve saltare: quella alzata sale di grado, quella abbassata scende, oppure resta ferma o si muove di semitono cromatico.',
+      'La nota alterata non deve essere raggiunta con un intervallo aumentato o diminuito.',
+      'Tra la nota alterata e la sensibile (quinta abbassata) o la settima (quinta alzata) non deve esserci una terza diminuita: usare la sesta aumentata.',
+      'Le quinte tra l’accordo di sesta aumentata e quello di dominante non devono coinvolgere il soprano.',
+      'Il pedale deve finire su un accordo che contiene la nota tenuta; può finire su un altro solo se la contiene l’accordo seguente e la voce si muove di grado.',
+      'In una voce superiore o interna, il pedale non deve essere estraneo a più di due accordi di fila.',
+      'Una voce a un semitono dal pedale deve allontanarsene di grado.',
+    ],
+  },
+  {
+    heading: 'Settime e none',
+    items: [
+      'La settima su un grado diverso dalla dominante deve essere preparata: la stessa nota nell’accordo precedente, nella stessa voce. L’esercizio non può quindi cominciare con uno di questi accordi.',
+      'La settima e la nona devono scendere di grado nell’accordo seguente, o restare ferme se ne fanno parte; la nota su cui scendono non deve essere raddoppiata per moto retto.',
+      'La settima e la nona non devono essere raddoppiate, a meno che facciano parte dell’accordo seguente e in una delle due voci restino ferme.',
+      'In un accordo di settima può mancare solo la quinta.',
+      'La settima della dominante non deve essere raggiunta per moto retto insieme alla fondamentale, se nessuna delle due note era già presente.',
+      'La nona deve stare almeno una nona sopra la fondamentale. La nona maggiore deve stare anche almeno una settima sopra la sensibile; può essere al basso solo senza la fondamentale e se è preparata.',
+      'La nona e la fondamentale non devono venire da un’ottava (a meno che la fondamentale resti ferma), né essere raggiunte per moto retto; per moto retto è ammesso solo in stato fondamentale, se la voce superiore procede per grado.',
+      'Nel secondo rivolto di una settima (4/3) con una quarta giusta sul basso, i due accordi devono avere almeno una nota in comune.',
+      'Soprano e basso non devono restare fermi insieme quando un accordo di settima da preparare arriva su un movimento forte, tranne con il secondo rivolto.',
+      'Dalla settima di secondo grado in primo rivolto alla quarta e sesta di tonica, la fondamentale del primo accordo non deve scendere sulla quarta del secondo.',
+      'La quinta diminuita della settima diminuita non deve essere seguita da una quinta giusta, tranne tra contralto e tenore.',
     ],
   },
   {
@@ -918,13 +954,35 @@ const HARMONY_SUGGESTIONS: readonly string[] = [
   'Chiudere con la tonica in stato fondamentale.',
   'Restare nell’estensione di ogni voce: soprano Do4–La5, contralto Sol3–Re5, tenore Do3–La4, basso Fa2–Re4.',
   'Evitare di far saltare contralto e tenore oltre la quinta.',
+  'Non raddoppiare la nota alterata, né la stessa nota quando sta per essere alterata.',
+  'Preparare la decima diminuita di un accordo con la quinta alzata, facendo venire la nota alterata dalla stessa nota non alterata.',
+  'Evitare la quinta alzata al basso su un movimento forte.',
+  'Tornare ogni tanto, durante un pedale, a un accordo che contiene la nota tenuta, e muovere soprattutto di grado il tenore che fa da vero basso.',
+  'Cominciare con qualche accordo della tonalità, prima di passare a un altro tono.',
+  'Confermare il nuovo tono con il suo accordo di dominante, prima di lasciarlo.',
+  'Non raddoppiare la nota che si muove per semitono cromatico; se è raddoppiata, muovere le due voci per moto contrario.',
+  'Preparare il semitono cromatico dal lato opposto: se scende, dalla nota sopra; se sale, dalla nota sotto.',
+  'Evitare di lasciare un tono minore dal suo secondo grado.',
+  'Evitare anche in primo rivolto le successioni tra due toni elencate negli errori.',
+  'Preparare la quarta giusta nel secondo rivolto di una settima (4/3): la fondamentale o il basso già presenti nell’accordo precedente, nella stessa voce.',
+  'Usare i rivolti della nona con la fondamentale solo se la fondamentale è già nell’accordo precedente e resta ferma in quello seguente.',
+  'Evitare la nona di dominante subito prima dell’accordo finale: risolverla prima in V7.',
+  'Se la settima si sposta dentro lo stesso accordo, evitare di farla salire sulla fondamentale.',
   'Dopo una quarta aumentata percorsa in due movimenti, continuare di grado nella stessa direzione.',
 ];
 const HARMONY_REMARKS: readonly string[] = [
   'È tollerata, in V-VI maggiore, la sensibile di una voce interna che non sale, se la tonica è nella voce superiore.',
   'È tollerato il salto di quinta diminuita che scende sulla sensibile, o che poi si chiude per grado; nel minore, la quarta diminuita discendente nelle voci estreme e la seconda aumentata ascendente nelle voci interne.',
   'È tollerata, in alcuni casi, l’ottava raggiunta per moto retto: tra le voci estreme se il soprano scende di tono, tra le altre se la voce inferiore procede per grado salendo.',
-  'È tollerata la settima che sparisce quando V7 diventa V.',
+  'È tollerata la falsa relazione quando la nota nuova è al basso.',
+  'Sono tollerate le quinte tra l’accordo di sesta aumentata e quello di dominante se non vi partecipa il soprano; le migliori sono tra tenore e basso.',
+  'È tollerato il salto del basso che lascia la nota abbassata dell’accordo di sesta aumentata.',
+  'È tollerata la terza diminuita con la quinta abbassata, se la stessa voce viene dalla nota non alterata.',
+  'È segnalato, senza togliere punti, il primo accordo estraneo a un pedale.',
+  'È tollerata la settima o la nona che sparisce quando l’accordo di dominante ne diventa uno più semplice (V9–V7, V7–V).',
+  'È tollerata la settima di dominante che sale di grado, quando il basso va dal secondo grado all’accordo di tonica in primo rivolto (V4/3–I6).',
+  'È tollerato, con la nona senza fondamentale, raddoppiare per moto retto la nota su cui scende la nona.',
+  'È tollerata, tra contralto e tenore, la quinta diminuita della settima diminuita seguita da una quinta giusta.',
   'È tollerata una quarta e sesta su un altro grado, di passaggio su un movimento debole.',
   'È tollerato che una voce superi la nota che la voce vicina ha appena lasciato.',
 ];
@@ -936,6 +994,66 @@ export const THEORY_HARMONY_IT: SpeciesTheory = {
   summary:
     'Una voce (soprano, contralto, tenore o basso) è data; le altre tre si scrivono, con un accordo per ogni movimento della battuta, in 4/4 o in 3/4. Ogni accordo è un accordo della tonalità (maggiore o minore), riconosciuto dalle note. Chi vuole può aggiungere le fioriture: note di passaggio, ritardi e simili. Le regole sono quelle del trattato di armonia di Théodore Dubois.',
   sections: [
+    {
+      heading: 'Gli accordi: quali si possono usare',
+      items: [
+        'Triadi: tre note sovrapposte per terze (fondamentale, terza e quinta) su un grado della scala. A quattro voci una nota si raddoppia, di solito la fondamentale.',
+        'Settima di dominante (V7): la triade del V grado più una settima. In Do maggiore: Sol Si Re Fa.',
+        'Nona di dominante (V9): V7 più una nona, maggiore nel modo maggiore (Sol Si Re Fa La) e minore nel minore. Ha cinque note: a quattro voci si toglie la quinta (il Re).',
+        'Nona senza fondamentale, sulla sensibile: Si Re Fa La in maggiore (viiø7), Si Re Fa La♭ in minore (vii°7, settima diminuita). È molto più usata della nona completa.',
+        'Settime sugli altri gradi. In maggiore: ii7, iii7, vi7, I7 e IV7. In minore: iiø7, iv7 e VI7. La più usata è quella del secondo grado, prima della dominante.',
+        'Il maggiore può prendere in prestito dal minore dello stesso nome gli accordi con il sesto grado abbassato: iiø7, vii°7 e V♭9. Il minore non prende in prestito dal maggiore.',
+        'Ogni accordo può avere al basso una nota diversa dalla fondamentale (rivolto). I numeri dopo il grado lo indicano: 6 e 6/4 per le triadi; 7, 6/5, 4/3 e 4/2 per le settime.',
+      ],
+    },
+    {
+      heading: 'Passare a un altro tono',
+      items: [
+        'La melodia data resta nella sua tonalità, ma gli accordi possono passare per qualche tempo a un tono vicino, cioè con al massimo un’alterazione in chiave di differenza. Da Do maggiore: Sol, Fa, La minore, Re minore, Mi minore. Da La minore: Do, Sol, Fa, Mi minore, Re minore.',
+        'Non c’è niente da impostare: basta scrivere le alterazioni. L’app riconosce il tono dagli accordi.',
+        'Come si fa: stabilire prima la tonalità iniziale; poi un accordo con la nota caratteristica del nuovo tono; poi il suo accordo di tonica. La nota caratteristica è quasi sempre la sensibile. Esempio da Do a Sol: Do, poi Re Fa♯ La, poi Sol.',
+        'Lo stesso passaggio può durare due soli accordi: la dominante di un altro grado e quel grado, poi si torna a casa. È il caso più utile: Mi Sol♯ Si Re prima di La minore, La Do♯ Mi Sol prima di Re minore, Re Fa♯ La Do prima di Sol.',
+        'Nell’analisi, dopo la barra c’è il grado di casa su cui si appoggia l’accordo: V7/V è la settima di dominante del quinto grado, V7/vi quella del sesto. In Do maggiore: Re Fa♯ La Do e Mi Sol♯ Si Re.',
+        'Nota cromatica: quando Sol diventa Sol♯, lo stesso semitono deve cantarlo una sola voce. Se il Sol è in una voce e il Sol♯ arriva in un’altra, si sente una falsa relazione.',
+        'Due settime di dominante possono seguirsi, anche di toni diversi: le note che di solito sono obbligate possono allora restare ferme o muoversi di un semitono cromatico; la sensibile può anche salire di un tono.',
+        'L’esercizio finisce sempre nella tonalità di partenza, con la sua cadenza. Cambiare tono troppo spesso fa perdere il senso della tonalità: meglio poche volte e a proposito.',
+      ],
+    },
+    {
+      heading: 'Gli accordi dissonanti: come si trattano',
+      items: [
+        'La settima e la nona sono dissonanze: chiedono di muoversi. La regola di base è una sola: nell’accordo seguente scendono di grado, nella stessa voce. Esempio: in V7 di Do, il Fa scende al Mi.',
+        'Possono anche restare ferme, se fanno parte dell’accordo seguente: risolveranno più tardi.',
+        'Sulla dominante (V7, V9, viiø7, vii°7) la dissonanza è libera: si può attaccare senza prepararla.',
+        'Su tutti gli altri gradi la settima va preparata: la stessa nota deve essere già nell’accordo precedente, nella stessa voce. In tre passi: la nota è consonante, resta ferma mentre l’accordo cambia sotto di lei, poi scende.',
+        'Esempio in Do maggiore: il Do dell’accordo di I resta fermo su ii7 (Re Fa La Do), poi scende al Si dell’accordo di V.',
+        'Nella risoluzione più naturale la fondamentale sale di quarta o scende di quinta: ii7–V, vi7–ii, I7–IV, V7–I. Gli altri accordi sono ammessi se la dissonanza si muove come detto sopra.',
+      ],
+    },
+    {
+      heading: 'Gli accordi alterati',
+      items: [
+        'Un accordo alterato è un accordo con la terza maggiore la cui quinta è alzata o abbassata di un semitono. Se cambia un’altra nota, nasce solo un accordo già noto, magari di un altro tono.',
+        'Quinta alzata, segno +: soprattutto V e I del modo maggiore, anche con la settima o la nona. In Do: V+ è Sol Si Re♯, I+ è Do Mi Sol♯, V+7 è Sol Si Re♯ Fa. Si usano anche IV+ e, nel minore, III+. Il segno vii+ indica V+7 o V+9 senza la fondamentale.',
+        'Quinta abbassata, segno ♭5: solo sulla dominante, con la settima o la nona (di rado senza). Quasi sempre è la dominante della dominante: in Do, l’accordo di Re con il La♭ (Re Fa♯ La♭ Do).',
+        'L’accordo di sesta aumentata è proprio quello, con la nota abbassata al basso. In Do il basso ha La♭ e un’altra voce ha Fa♯: le due note si aprono, una verso il basso e una verso l’alto, sull’ottava Sol–Sol. Funziona allo stesso modo in maggiore e in minore.',
+        'Nell’analisi si scrive 6+, e ha tre forme: 6+ (La♭ Do Fa♯, con il Do raddoppiato); 6+(4), con la fondamentale (La♭ Do Re Fa♯); 6+(5), con la nona (La♭ Do Mi♭ Fa♯). Dopo la barra c’è il grado su cui si appoggia: 6+/V.',
+        'Dove va: all’accordo di V, oppure prima a I6/4 e poi a V. Non è un cambio di tono: resta nella tonalità di casa.',
+        'La nota alterata tende a proseguire nella stessa direzione: quella alzata sale di grado, quella abbassata scende. Può anche restare ferma o tornare alla nota non alterata; non deve saltare. Il modo più semplice di usarla è farla venire dalla stessa nota non alterata: Re, Re♯, Mi.',
+        'Attenzione alla distanza: Re♯ e Fa, o Fa♯ e La♭, vicini formano una terza diminuita, che è dura. Con le due note rovesciate si ha una sesta aumentata, che è la disposizione migliore.',
+      ],
+    },
+    {
+      heading: 'Il pedale',
+      items: [
+        'Il pedale è una nota tenuta mentre gli accordi cambiano, anche quando non ne fa parte. Può essere solo la tonica o la dominante, e sta quasi sempre al basso.',
+        'Non c’è niente da impostare: l’app lo riconosce quando una voce tiene (o ripete) la tonica o la dominante per almeno tre movimenti.',
+        'Quando la nota tenuta è estranea all’accordo, questo si legge dalle altre tre voci. Se il pedale è al basso, il vero basso è allora il tenore: conviene muoverlo di grado. Nell’analisi questi accordi hanno il segno (ped.).',
+        'Esempio in Do maggiore: il basso tiene il Do mentre le altre voci fanno I – V7 – I. Su V7 (Sol Si Fa) il Do è estraneo, ma è ammesso.',
+        'Ogni tanto si torna a un accordo che contiene la nota tenuta, e su un accordo così il pedale finisce.',
+        'Anche una voce superiore o interna può tenere un pedale, ma può essere estranea al massimo a due accordi di fila.',
+      ],
+    },
     {
       heading: 'Le fioriture: l’idea',
       items: [
@@ -955,7 +1073,7 @@ export const THEORY_HARMONY_IT: SpeciesTheory = {
     {
       heading: 'Le fioriture: quali sono',
       items: [
-        'Nota di passaggio: collega per grado, nella stessa direzione, due note che distano una terza. Può cadere sulla seconda croma o sul tempo.',
+        'Nota di passaggio: collega per grado, nella stessa direzione, due note che distano una terza. Può cadere sulla seconda croma o sul tempo. Sulla seconda croma può anche essere cromatica, tra due note a distanza di tono: Do, Do♯, Re.',
         'Nota di volta: parte da una nota dell’accordo, sale o scende di grado e torna alla stessa nota.',
         'Anticipazione: la seconda croma anticipa la nota del movimento seguente.',
         'Scappata: si lascia l’accordo per grado e si salta nella direzione opposta a una nota dell’accordo seguente.',
@@ -981,7 +1099,7 @@ export const THEORY_HARMONY_IT: SpeciesTheory = {
         {
           heading: 'Fioriture',
           items: [
-            'Ogni nota estranea all’accordo deve essere una delle fioriture descritte in questa pagina, e appartenere alla tonalità.',
+            'Ogni nota estranea all’accordo deve essere una delle fioriture descritte in questa pagina, e appartenere alla tonalità (tranne la nota di passaggio cromatica).',
             'Il ritardo deve essere preparato: la nota deve appartenere all’accordo in cui comincia, e durare almeno quanto il ritardo.',
             'Il ritardo che risolve sul movimento seguente deve cadere su un movimento forte (in 3/4 anche sul secondo).',
             'Il ritardo deve risolvere per grado, nella stessa voce, sullo stesso accordo o su un altro che contiene la nota di risoluzione.',

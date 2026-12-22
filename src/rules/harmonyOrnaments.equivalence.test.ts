@@ -18,7 +18,8 @@ function expectEquivalent(ex: Exercise, label: string): void {
   expect(other.passed, label).toBe(score.passed);
 }
 
-describe('the level with decorations on exercises that have none', () => {
+// (long: it solves some 140 exercises, and the whole suite runs beside it)
+describe('the level with decorations on exercises that have none', { timeout: 120_000 }, () => {
   it('judges the solver solutions of generated melodies exactly as the plain level', () => {
     let done = 0;
     for (let seed = 0; seed < 200 && done < 72; seed++) {

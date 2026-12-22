@@ -50,6 +50,7 @@ const HARMONY_LEAPS: Readonly<Record<string, string>> = {
   diminishedFourth: 'di quarta diminuita',
   augmentedFifth: 'di quinta aumentata',
   augmentedSecond: 'di seconda aumentata',
+  altered: 'aumentato o diminuito verso la nota alterata',
 };
 
 /** What is wrong with a six-four chord (the Armonia rule `sixFour`). */
@@ -60,6 +61,7 @@ const SIX_FOUR: Readonly<Record<string, (v: Violation) => string>> = {
   bass: () => 'il basso della quarta e sesta deve arrivare e proseguire per grado, o restare fermo.',
   direct: () => 'la quarta tra le voci estreme è raggiunta per moto retto.',
   fall: () => 'nella cadenza la quarta sul basso deve scendere di grado sulla sensibile.',
+  sixth: (v) => `dall’accordo di settima sul secondo grado in primo rivolto, ${voiceName(v.params.voice)} scende sulla quarta della quarta e sesta: l’effetto è piatto. Usare il semplice accordo di sesta (senza la settima) o un’altra disposizione.`,
   resolution: () => 'la quarta della quarta e sesta non è risolta: una delle due note che la formano deve restare o muoversi di semitono.',
 };
 
@@ -380,13 +382,17 @@ const MESSAGES: Record<RuleId, (violation: Violation) => string> = {
         : 'Le voci restano incrociate per più di una battuta: l’incrocio sia breve.'
       : (v.severity === 'error' ? 'Le voci non devono incrociarsi.' : v.severity === 'remark' ? 'Le voci si incrociano: Fux lo ammette, e lo consiglia quando giova alla melodia. Nessuna penalità.' : 'Le voci si incrociano: meglio evitarlo.'),
   // harmony
-  unknownChord: (v) => `le note non formano un accordo della tonalità (accordi usati: gradi principali e settima di dominante).`,
+  unknownChord: (v) => `le note non formano un accordo della tonalità né a un tono vicino. Accordi usati: le triadi dei gradi, le settime e la nona di dominante. In una settima può mancare solo la quinta.`,
   missingThird: (v) => `all’accordo manca la terza, che gli dà il carattere maggiore o minore.`,
   leadingToneDoubled: (v) => `la sensibile è raddoppiata; dovrebbe salire alla tonica in due voci, e si avrebbero ottave parallele.`,
-  seventhDoubled: (v) => `la settima dell’accordo è raddoppiata; è una dissonanza e va usata una volta sola.`,
+  seventhDoubled: (v) => `la dissonanza dell’accordo (settima o nona) è raddoppiata: si può solo se fa parte anche dell’accordo seguente e in una delle due voci resta ferma.`,
   harmonyParallel: (v) =>
     v.params.kind === 'diminishedFifth'
       ? `tra ${voiceName(v.params.voice)} e ${voiceName(v.params.voice2)} una quinta giusta è seguita da una quinta diminuita: con due accordi consonanti è ammesso solo tra contralto e tenore, con un accordo di settima mai tra le voci estreme.`
+      : v.params.kind === 'afterDiminished'
+        ? `tra ${voiceName(v.params.voice)} e ${voiceName(v.params.voice2)} la quinta diminuita dell’accordo di settima diminuita è seguita da una quinta giusta: ${v.severity === 'remark' ? 'tra contralto e tenore è tollerato, ma è meglio evitarlo.' : 'è tollerato solo tra contralto e tenore.'}`
+      : v.params.reason === 'augmentedSixth'
+        ? `quinte tra ${voiceName(v.params.voice)} e ${voiceName(v.params.voice2)} dopo l’accordo di sesta aumentata: ${v.severity === 'remark' ? 'sono tollerate, meglio se tra tenore e basso.' : 'sono tollerate solo se non vi partecipa il soprano.'}`
       : v.params.suspended === 1
         ? `quinte tra ${voiceName(v.params.voice)} e ${voiceName(v.params.voice2)} separate da un ritardo: qui sono tollerate.`
         : `${v.params.kind === 'fifth' ? 'quinte' : 'ottave'} parallele tra ${voiceName(v.params.voice)} e ${voiceName(v.params.voice2)}.`,
@@ -399,14 +405,16 @@ const MESSAGES: Record<RuleId, (violation: Violation) => string> = {
   leadingToneResolution: (v) => `la sensibile (${voiceName(v.params.voice)}) deve salire alla tonica quando l’accordo seguente contiene la tonica.`,
   seventhResolution: (v) =>
     v.params.reason === 'melts'
-      ? `la settima (${voiceName(v.params.voice)}) sparisce nell’accordo di quinta sullo stesso grado: è una licenza, tollerata.`
+      ? `la ${v.params.ninth === 1 ? 'nona' : 'settima'} (${voiceName(v.params.voice)}) sparisce in un accordo più semplice sullo stesso grado: è una licenza, tollerata.`
+      : v.params.reason === 'rises'
+        ? `la settima (${voiceName(v.params.voice)}) sale di grado: qui è tollerato, perché il basso va dal secondo grado all’accordo di tonica in primo rivolto.`
       : v.params.reason === 'doubled'
-        ? `la nota su cui scende la settima (${voiceName(v.params.voice)}) è raggiunta anche da ${voiceName(v.params.voice2)} scendendo: non si raddoppia per moto retto.`
-        : `la settima (${voiceName(v.params.voice)}) deve scendere di grado nell’accordo seguente, o restare ferma se ne fa parte.`,
+        ? `la nota su cui scende la ${v.params.ninth === 1 ? 'nona' : 'settima'} (${voiceName(v.params.voice)}) è raggiunta anche da ${voiceName(v.params.voice2)} scendendo: ${v.severity === 'remark' ? 'con la nona senza fondamentale è tollerato nei passaggi difficili.' : 'non si raddoppia per moto retto.'}`
+        : `la ${v.params.ninth === 1 ? 'nona' : 'settima'} (${voiceName(v.params.voice)}) deve scendere di grado nell’accordo seguente, o restare ferma se ne fa parte.`,
   harmonyCadence: (v) =>
     v.params.reason === 'final'
       ? 'L’esercizio deve finire sull’accordo di tonica.'
-      : 'L’accordo di tonica finale deve essere preceduto dalla dominante (V o V7), oppure dal IV se la cadenza perfetta è già avvenuta (cadenza plagale).',
+      : 'L’accordo di tonica finale deve essere preceduto dalla dominante (V, V7 o V9), oppure dal IV se la cadenza perfetta è già avvenuta (cadenza plagale).',
   leadingToneFrustrated: (v) => `la sensibile in una voce interna (${voiceName(v.params.voice)}) non sale alla tonica, che è nella voce superiore: nella successione V-VI in maggiore è tollerato.`,
   contraryPerfect: (v) =>
     v.severity === 'remark'
@@ -435,6 +443,61 @@ const MESSAGES: Record<RuleId, (violation: Violation) => string> = {
     v.params.reason === 'second'
       ? `nel minore l’accordo di secondo grado in stato fondamentale va bene solo prima del V o del IV.`
       : `il terzo grado in stato fondamentale è debole qui: meglio non raggiungerlo per grado al basso, né dopo la tonica su un movimento forte.`,
+  falseRelation: (v) => `falsa relazione: la stessa nota compare naturale e alterata in due voci diverse (${voiceName(v.params.voice)} e ${voiceName(v.params.voice2)}). ${v.severity === 'remark' ? 'Qui è attenuata, perché la nota nuova è al basso.' : 'Il semitono cromatico deve farlo una sola voce.'}`,
+  chromaticDoubling: (v) => `la nota che si muove per semitono cromatico (${voiceName(v.params.voice)}) è raddoppiata da ${voiceName(v.params.voice2)}: meglio evitarlo, o muovere le due voci per moto contrario.`,
+  chromaticResolution: (v) => `dopo un semitono cromatico discendente ${voiceName(v.params.voice)} deve scendere ancora di grado o restare ferma.`,
+  chromaticApproach: (v) => `il semitono cromatico ${ofVoice(v.params.voice)} è meglio preparato dal lato opposto: se scende, dalla nota sopra; se sale, dalla nota sotto.`,
+  modulationUnresolved: () => 'questo accordo è estraneo alla tonalità e non porta in un tono vicino: la dominante di un altro tono deve andare al suo accordo di tonica (o a un’altra dominante). Controllare le alterazioni.',
+  modulationConfirm: (v) =>
+    v.params.reason === 'opening'
+      ? 'l’esercizio comincia con un accordo di un altro tono: stabilire prima la tonalità con qualche suo accordo.'
+      : 'il passaggio a un altro tono non è confermato: far sentire l’accordo di dominante del nuovo tono prima di lasciarlo.',
+  modulationExit: () => 'il modo minore viene lasciato dal secondo grado: è quasi sempre duro. Meglio uscire da un altro grado.',
+  keySuccession: (v) => `questi due accordi, di due toni diversi, non si collegano bene${v.severity === 'error' ? '' : ' (il rivolto li addolcisce, ma è meglio evitarlo)'}: da evitare il passaggio dal secondo o quarto grado al terzo del nuovo tono, due accordi minori a distanza di un tono ascendente, e un accordo maggiore seguito da uno minore un semitono sotto.`,
+  alteredResolution: (v) =>
+    v.severity === 'remark'
+      ? 'il basso dell’accordo di sesta aumentata lascia la nota alterata per salto: è ammesso, ma di solito scende di grado.'
+      : `la nota alterata ${ofVoice(v.params.voice)} deve ${v.params.reason === 'raised' ? 'salire' : 'scendere'} di grado; può anche restare ferma o muoversi di semitono cromatico, ma non saltare.`,
+  alteredDoubling: (v) =>
+    v.params.reason === 'before'
+      ? 'la nota che sta per essere alterata è raddoppiata: meglio evitarlo.'
+      : 'la nota alterata è raddoppiata: meglio raddoppiare un’altra nota dell’accordo.',
+  alteredPosition: (v) =>
+    v.params.reason === 'bass'
+      ? 'la quinta aumentata è al basso su un movimento forte: è duro. Meglio un altro rivolto, o un movimento debole.'
+      : v.params.reason === 'tenth'
+        ? `tra ${voiceName(v.params.voice)} e ${voiceName(v.params.voice2)} c’è una decima diminuita: è buona se la stessa voce ha prima la nota non alterata. Meglio ancora rovesciare le due note, che formano una sesta aumentata.`
+        : `tra ${voiceName(v.params.voice)} e ${voiceName(v.params.voice2)} c’è una terza diminuita${v.severity === 'remark' ? ': è tollerata, perché la nota alterata viene dalla stessa nota non alterata.' : ', da evitare: disporre le due note a distanza di sesta aumentata.'}`,
+  pedal: (v) =>
+    v.params.reason === 'held'
+      ? 'il basso tiene un pedale estraneo a questo accordo: la voce subito sopra fa da vero basso.'
+      : v.params.reason === 'heldUpper'
+        ? `${voiceName(v.params.voice)} tiene un pedale estraneo a questo accordo: può esserlo per due accordi di fila al massimo.`
+        : v.params.reason === 'upper'
+          ? `il pedale ${ofVoice(v.params.voice)} è estraneo a più di due accordi di fila: è ammesso solo al basso.`
+          : v.params.reason === 'long'
+            ? 'il pedale resta a lungo estraneo agli accordi: tornare ogni tanto a un accordo che contiene la nota tenuta.'
+            : v.params.reason === 'bass'
+              ? 'sul pedale il tenore fa da vero basso e salta spesso: meglio muoverlo soprattutto di grado.'
+              : v.params.reason === 'friction'
+                ? `${voiceName(v.params.voice)} è a un semitono dal pedale: deve allontanarsene di grado.`
+                : 'il pedale finisce su un accordo a cui è estraneo: deve finire su un accordo che contiene la nota tenuta, o muoversi di grado se la contiene l’accordo seguente.',
+  seventhPreparation: (v) => `la settima ${ofVoice(v.params.voice)} non è preparata: su tutti i gradi tranne la dominante la stessa nota deve essere già nell’accordo precedente, nella stessa voce.`,
+  seventhToRoot: (v) => `la settima ${ofVoice(v.params.voice)} sale sulla fondamentale dello stesso accordo: è duro. Meglio farla scendere su un’altra nota dell’accordo.`,
+  fourThree: (v) => `settima in secondo rivolto (4/3): la quarta sul basso non è preparata. ${v.severity === 'error' ? 'I due accordi devono avere almeno una nota in comune.' : 'È meglio che la fondamentale o il basso siano già nell’accordo precedente, nella stessa voce.'}`,
+  outerSyncope: () => 'soprano e basso restano fermi insieme quando l’accordo di settima arriva sul movimento forte: l’effetto è piatto. Muovere una delle due voci (è tollerato solo con il secondo rivolto).',
+  ninthPosition: (v) =>
+    v.params.reason === 'bass'
+      ? 'la nona maggiore è al basso senza essere preparata: la stessa nota deve essere già al basso nell’accordo precedente.'
+      : v.params.reason === 'leading'
+        ? `la nona maggiore (${voiceName(v.params.voice)}) è troppo vicina alla sensibile: deve stare almeno una settima sopra.`
+        : `la nona (${voiceName(v.params.voice)}) è troppo vicina alla fondamentale: deve stare almeno una nona sopra.`,
+  ninthApproach: (v) =>
+    v.params.reason === 'octave'
+      ? `${voiceName(v.params.voice)} e ${voiceName(v.params.voice2)} passano da un’ottava a una nona: è ammesso solo se la fondamentale resta ferma.`
+      : `${voiceName(v.params.voice)} e ${voiceName(v.params.voice2)} arrivano alla nona per moto retto: è ammesso solo in stato fondamentale, se la voce superiore procede per grado.`,
+  ninthInversion: () => 'accordo di nona in rivolto con la fondamentale: è duro, se la fondamentale non è già nell’accordo precedente e non resta ferma in quello seguente, nella stessa voce.',
+  ninthCadence: () => 'la nona di dominante non si usa di solito subito prima dell’accordo finale: risolverla prima, passando a V7.',
   seventhApproach: (v) => `${voiceName(v.params.voice)} e ${voiceName(v.params.voice2)} arrivano alla settima della dominante per moto retto: una delle due note deve essere già presente, o arrivare per moto contrario.`,
   suspensionWeakBeat: (v) => `il ritardo ${ofVoice(v.params.voice)} cade su un movimento debole: ${v.severity === 'error' ? 'deve' : 'è meglio farlo'} stare su un movimento forte (in 3/4 anche sul secondo).`,
   suspensionVague: (v) => `il ritardo ${ofVoice(v.params.voice)} non fa seconda, settima o nona con nessuna nota dell’accordo: suona vago.`,

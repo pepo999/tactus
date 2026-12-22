@@ -1187,6 +1187,74 @@ Code: `rules/harmony.ts`, `rules/harmonyOrnaments.ts`; texts: `HARMONY_*` in bot
   advice on how often to use the inversions.
 - The third example of the "?" page of the decorations was rewritten (its cadence made a tolerated octave).
 
+#### Second part: sevenths on every degree and ninths (§§78-98, PDF 79-123)
+
+Always on. The solver still writes triads and V7 only, so every melody keeps its solution; the new chords are allowed, never required.
+Tests with his own examples: `rules/harmonySevenths.test.ts`. The "?" page has two sections and three examples of our own.
+
+| Rule | Dubois | Class |
+|---|---|---|
+| Chords: V9, viiø7 / vii°7, ii7 iii7 vi7 I7 IV7 (minor: iiø7 iv7 VI7); major borrows iiø7, vii°7, V♭9 from its minor | §§90-98 | accepted |
+| Seventh outside the dominant prepared in the same voice (`seventhPreparation`) | §97 | E |
+| Dissonance falls by step or stays; doubled only if it stays (`seventhResolution`, `seventhDoubled`) | §§81-97 | E; R for V9-V7-V, V4/3-I6 rising, and the doubled resolution of a rootless ninth |
+| Seventh rising to the root inside its chord (`seventhToRoot`) | §88 | S |
+| 4/3 with a perfect fourth over the bass: a common note (`fourThree`) | §§85, 97 | E without one, S when it is in another voice |
+| Both outer voices still when a prepared seventh arrives on the strong beat (`outerSyncope`) | §97 | E, not in 4/3 |
+| Ninth a ninth above the root, major ninth a seventh above the leading tone, not in the bass unless prepared (`ninthPosition`) | §§90-94 | E |
+| Ninth by similar motion or from an octave (`ninthApproach`) | §92 | E |
+| Inverted ninth with its root (`ninthInversion`); V9 just before the end (`ninthCadence`) | §§91, 96 | S |
+| ii6/5 to I6/4 with the root falling on the fourth (`sixFour`, `sixth`) | §98 | E |
+| Diminished then perfect fifth from vii°7 | §94 | E, R between alto and tenor |
+
+- With decorations: a seventh that moves by step inside the beat, or that lacks its preparation, is read as a suspension or appoggiatura first.
+- Not built: V-V7-I parallels when V7 is not longer (§85, 3), the preferred top voice (§98, 3), chromatic resolutions (with modulation).
+
+#### Changes of key (§§65-73 and 86, PDF 56-70 and 86)
+
+`rules/harmonyKeys.ts`: a key for every beat, home whenever the chord belongs there; a related key (§68: his five) only when it does not.
+Of the wrong accidentals put one at a time into solved exercises, 94% are still errors; the others make a chord that does resolve.
+
+| Rule | Dubois | Class |
+|---|---|---|
+| A foreign dominant goes to its tonic or to another dominant (`modulationUnresolved`) | §§67 bis, 70, 86 | E |
+| New key without its dominant; beginning in another key (`modulationConfirm`) | §§70, 71 (2) | S |
+| False relation (`falseRelation`) | §66 | E, R with the new note in the bass |
+| Bass onto the new leading tone by falling 4th/5th dim., rising 2nd aug. | §66 bis | accepted |
+| Chromatic note doubled (`chromaticDoubling`) | §67 | S, contrary motion accepted |
+| Falling chromatic note goes on down or stays (`chromaticResolution`) | §67 ter | E |
+| Chromatic note reached from the wrong side (`chromaticApproach`) | §67 quater | S |
+| ii or IV to iii of the new key, minor chords a tone up, major to minor a semitone down (`keySuccession`) | §69 | E, S in first inversion |
+| Minor key left from its second degree (`modulationExit`) | §71 (3) | S |
+| Chain of dominants: constrained notes stay or move a semitone, leading tone up a tone too | §86 | accepted |
+
+#### Altered chords and pedals (§§99-111 and 121-126, PDF 124-145 and 173-181)
+
+Altered = the fifth of a chord with a major third (§100); the tables are `ALTERED` in `rules/harmony.ts`. The lowered fifth of the dominant
+of the dominant is the same chord in the key of the dominant (`harmonyKeys.ts`), so its label is "6+/V". Pedals: `rules/harmonyPedals.ts`.
+Tests with his own examples (§§102-104, 109): `rules/harmonyAltered.test.ts`. The solver writes neither. Of the wrong accidentals put one at a
+time into solved exercises, about 88% are still errors.
+
+| Rule | Dubois | Class |
+|---|---|---|
+| Raised fifth: V I IV of the major with their sevenths and ninths (minor: III+); lowered fifth: the dominant | §§104-105 | accepted |
+| Altered note by step, held, or by its semitone (`alteredResolution`) | §§103, 103 bis | E; R for the bass of the augmented sixth that leaps (§109) |
+| Altered note, or the note before it, doubled (`alteredDoubling`) | §103 ter (2) | S |
+| Diminished third (`alteredPosition`) | §103 ter (3-4) | E; R lowered fifth coming from the plain note |
+| Diminished tenth with the raised fifth, not from the plain note | §103 ter (5) | S |
+| Raised fifth in the bass on a strong beat | §104 | S |
+| Altered note reached by an augmented or diminished interval (`harmonyLeap`) | §15 | E |
+| Fifths from 6+(5) to V (`harmonyParallel`) | §§105-107 | R, E with the soprano |
+| Chromatic passing tone on the second quaver | §99 (2) | accepted |
+| Pedal: tonic or dominant; ends on a chord it belongs to, or moves by step into one (`pedal`) | §§121-122 | E |
+| Foreign to more than two chords in an upper voice | §§123, 126 ter | E |
+| A voice a semitone away leaves it by step | §123 bis | E |
+| Comes back now and then; the voice above it by step | §122 bis | S (our numbers: 4 beats; more leaps than steps) |
+
+- Ours: a pedal lasts at least three beats; the four notes are read as a chord first, and only then without the pedal; with a foreign pedal
+  the six-four and 4/3 rules are left out (his §126 ter example has a chain of six-fours over it).
+- Not built: pedals on a degree taken for a moment as tonic (§126 bis), double pedals (§125 bis), chords of the raised fifth in minor resolving in major.
+- Not built (changes of key): distant keys (§73), a number for "too many modulations" (§72: he gives none).
+
 ## Doubts settled by the sources (2026-12-17)
 
 The owner intervenes only in extreme cases (owner, 2026-12-17); doubts are settled by the method in "Sources and method".

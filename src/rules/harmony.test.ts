@@ -153,10 +153,10 @@ describe('harmony with real measures', () => {
   });
 
   it('says in which bar and beat a finding is, and none for the whole final bar', () => {
-    const ex = measured([I, I, I, I, I, 'C5 F#4 E4 C3', I, I, I]);
+    const ex = measured([I, I, I, I, I, 'C5 C#4 E4 C3', I, I, I]);
     const unknown = checkHarmony(ex).find((v) => v.ruleId === 'unknownChord');
     expect(unknown?.params).toMatchObject({ bar: 2, beat: 2 });
-    const last = checkHarmony(measured([I, I, I, I, I, I, I, I, 'C5 F#4 E4 C3'])).find((v) => v.ruleId === 'unknownChord');
+    const last = checkHarmony(measured([I, I, I, I, I, I, I, I, 'C5 C#4 E4 C3'])).find((v) => v.ruleId === 'unknownChord');
     expect(last?.params).toMatchObject({ bar: 3, beat: 0 });
   });
 

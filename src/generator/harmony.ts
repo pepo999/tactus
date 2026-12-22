@@ -30,6 +30,7 @@ import {
   type VoiceEvent,
 } from '../core';
 import { FAMOUS_MELODIES, famousMelody } from '../ear';
+import { analyse, chromaticLines } from '../rules/harmonyKeys';
 import { analyseChord, cadenceFindings, chordTable, contextOf, harmonyScale, moveFindings, pitchClassOf, seventhInTwoLeaps, slotFindings, checkHarmony, type Bar, type Finding, type HarmonyContext } from '../rules';
 
 /**
@@ -326,7 +327,8 @@ function search(melody: HarmonyMelody, context: HarmonyContext, strict: boolean,
   const random = seededRandom(seed);
   const given = melody.voice;
   const notes = melody.pitches.map(midi);
-  const classes = new Set(context.table.flatMap((chord) => chord.tones));
+  // the solver writes with the plain chords only (triads and the dominant seventh)
+  const classes = new Set(chordTable(melody.tonality).flatMap((chord) => chord.tones));
   const pitchesOf = (voice: number): number[] => {
     // comfortable notes only: inside the choir's usual range and the treatise's
     const low = Math.max((VOICE_RANGES[voice] as readonly [number, number])[0], (HARMONY_RANGES[voice] as readonly [number, number])[0]);
@@ -353,6 +355,7 @@ function search(melody: HarmonyMelody, context: HarmonyContext, strict: boolean,
           bar[free[2] as number] = c;
           if (bar[0] as number < (bar[1] as number) || (bar[1] as number) < (bar[2] as number) || (bar[2] as number) < (bar[3] as number)) continue;
           if ((bar[0] as number) - (bar[1] as number) > 12 || (bar[1] as number) - (bar[2] as number) > 12) continue;
+          if (analyseChord(context.table, bar, bar[3] as number)?.chord.extended) continue;
           if (!bad(slotFindings(context, bar as unknown as Bar), strict)) list.push(bar as unknown as Bar);
         }
       }
@@ -366,12 +369,15 @@ function search(melody: HarmonyMelody, context: HarmonyContext, strict: boolean,
   if (candidates.some((list) => list.length === 0)) return undefined;
 
   const path: Bar[] = [];
-  /** Chords from which the rest cannot be completed, so they are never tried twice. The rest depends on the chord and, for the rule on two leaps in a row, on the leaps the written voices came by. */
+  /** Chords from which the rest cannot be completed, so they are never tried twice. The rest depends on the chord and, for the rule on two leaps in a row, on how the written voices came to it. */
   const dead = new Set<string>();
-  const leapsInto = (previous: Bar | undefined, bar: Bar): string => (previous ? free.map((voice) => (bar[voice] as number) - (previous[voice] as number)).map((move) => (Math.abs(move) <= 2 ? 0 : move)).join('/') : '');
+  const leapsInto = (previous: Bar | undefined, bar: Bar): string => (previous ? free.map((voice) => (bar[voice] as number) - (previous[voice] as number)).map((move) => move).join('/') : '');
   const oneBeat = (note: number) => ({ note, length: 1 });
   /** A written voice makes a seventh or a ninth in two leaps (`seventhInTwoLeaps`) with the two chords before. */
   const twoLeaps = (first: Bar, second: Bar, third: Bar): boolean => free.some((voice) => seventhInTwoLeaps(oneBeat(first[voice] as number), oneBeat(second[voice] as number), oneBeat(third[voice] as number)));
+  const home = [{ context }, { context }, { context }];
+  /** The chromatic semitones of the written voices over three chords. */
+  const chromatic = (bars: readonly Bar[]): Finding[] => chromaticLines(home, bars, bars.map((bar) => analyse(context, bar))).map(({ found }) => found);
   let nodes = 0;
   /** How little a chord is wanted (only the order the search tries chords in, never what is allowed): tonic, subdominant and dominant first, the weak degrees last, root position before inversions. */
   const taste = new Map<string, number>();
@@ -399,7 +405,7 @@ function search(melody: HarmonyMelody, context: HarmonyContext, strict: boolean,
       const positions = here && before ? { from: before, to: here } : undefined;
       options = options.filter((bar) => !bad(moveFindings(context, previous, bar, positions, path[index - 2]), strict));
       const earlier = path[index - 2];
-      if (earlier) options = options.filter((bar) => !twoLeaps(earlier, previous, bar));
+      if (earlier) options = options.filter((bar) => !twoLeaps(earlier, previous, bar) && !bad(chromatic([earlier, previous, bar]), strict));
       if (index === notes.length - 1) options = options.filter((bar) => !bad(cadenceFindings(context, previous, bar), strict));
       options = options.map((bar) => ({ bar, key: cost(previous, bar) })).sort((x, y) => x.key - y.key).map((x) => x.bar);
     } else {
