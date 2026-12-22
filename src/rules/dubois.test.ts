@@ -5,7 +5,7 @@
 import { describe, expect, it } from 'vitest';
 import { checkExercise } from './check';
 import { scoreExercise } from './score';
-import { duboisChorale, duboisExercise, SPECIES1, SPECIES2, SPECIES3, SPECIES4, SPECIES5, THREE_SPECIES1, THREE_SPECIES2, THREE_SPECIES3, THREE_SPECIES4, THREE_MIXED23, THREE_MIXED24, THREE_MIXED34, THREE_SPECIES5, FOUR_SPECIES1, FOUR_SPECIES2, type DuboisChorale, type DuboisExample } from './fixtures/dubois';
+import { duboisChorale, duboisExercise, SPECIES1, SPECIES2, SPECIES3, SPECIES4, SPECIES5, THREE_SPECIES1, THREE_SPECIES2, THREE_SPECIES3, THREE_SPECIES4, THREE_MIXED23, THREE_MIXED24, THREE_MIXED34, THREE_SPECIES5, FOUR_SPECIES1, FOUR_SPECIES2, FOUR_SPECIES3, FOUR_SPECIES4, FOUR_MIXED, FOUR_SPECIES5, type DuboisChorale, type DuboisExample } from './fixtures/dubois';
 
 const errors = (example: DuboisExample) =>
   checkExercise(duboisExercise(example), 'tonal')
@@ -370,11 +370,12 @@ describe('Dubois, mixtures of the fifth species, three voices (PDF 47)', () => {
 
 const OPEN_FOUR: Record<string, string[]> = {
   'C major, cantus firmus in the bass': ['tonalNonDiatonic'], // F sharp in the alto (towards G)
+  'Combination, C major, syncopes on top, cantus firmus in the bass': ['tonalNonDiatonic'], // F sharp in the soprano (towards G)
 };
 
-describe('Dubois, first and second species, four voices (PDF 48-51)', () => {
+describe('Dubois, all the species and mixtures, four voices (PDF 48-62)', () => {
   const findings = (example: DuboisChorale) => checkExercise(duboisChorale(example), 'tonal');
-  const all = [...FOUR_SPECIES1, ...FOUR_SPECIES2];
+  const all = [...FOUR_SPECIES1, ...FOUR_SPECIES2, ...FOUR_SPECIES3, ...FOUR_SPECIES4, ...FOUR_MIXED, ...FOUR_SPECIES5];
   it.each(all.map((e) => [e.name, e] as const))('%s: only the errors of the open doubts', (name, example) => {
     const found = findings(example).filter((v) => v.severity === 'error').map((v) => v.ruleId).sort();
     expect(found).toEqual([...(OPEN_FOUR[name] ?? [])].sort());
@@ -382,5 +383,145 @@ describe('Dubois, first and second species, four voices (PDF 48-51)', () => {
   it.each(all.map((e) => [e.name, e] as const))('%s passes, the notes of the modulation set aside', (_, example) => {
     const kept = findings(example).filter((v) => v.ruleId !== 'tonalNonDiatonic');
     expect(scoreExercise(duboisChorale(example), kept).passed).toBe(true);
+  });
+});
+
+describe('Dubois, third species, four voices: the limits of its licences', () => {
+  const example = (start: string) => FOUR_SPECIES3.find((e) => e.name.startsWith(start)) as DuboisChorale;
+  const errors = (e: DuboisChorale) => checkExercise(duboisChorale(e), 'tonal').filter((v) => v.severity === 'error').map((v) => v.ruleId);
+
+  it('V to ii 6 is free, V to IV under the leading tone is the false tritone relation', () => {
+    const e = example('B flat major, crotchets in the soprano');
+    expect(errors(e)).not.toContain('tritoneRelation');
+    // bar 6: B flat for the two C, so that the chord over E flat is IV
+    const four = { ...e, voices: [e.voices[0]!, 'F4 Bb4 F4 G4 F4 Bb4 C4 Bb3 C4 F4', 'F4 Eb4 C4 D4 C4 Bb3 G3 F3 A3 Bb3', e.voices[3]!] };
+    expect(errors(four)).toContain('tritoneRelation');
+  });
+
+  it('fifths by contrary motion with crotchets between are free between soprano and tenor, not between the outer voices', () => {
+    const e = example('B flat major, crotchets in the tenor');
+    expect(errors(e)).not.toContain('separatedFifths');
+    // without the bass the tenor is the lowest voice
+    expect(errors({ ...e, voices: e.voices.slice(0, 3), species: [1, 1, 3] })).toContain('separatedFifths');
+  });
+});
+
+describe('Dubois, fourth species, four voices: the limits of its licences', () => {
+  const example = (start: string) => FOUR_SPECIES4.find((e) => e.name.startsWith(start)) as DuboisChorale;
+  const errors = (e: DuboisChorale) => checkExercise(duboisChorale(e), 'tonal').filter((v) => v.severity === 'error');
+  const withRow = (e: DuboisChorale, voice: number, row: string) => ({ ...e, voices: e.voices.map((old, i) => (i === voice ? row : old)) });
+
+  it('after a consonant tie the last minim before the end may pass by step, not leap away', () => {
+    const e = example('C minor');
+    const leaping = withRow(e, 1, e.voices[1]!.replace('F4 Eb4!', 'F4 C4!'));
+    expect(errors(leaping).map((v) => v.ruleId)).toContain('weakBeatDissonance');
+  });
+
+  it('in the middle the minim after a tie stays consonant', () => {
+    const e = example('C minor');
+    const passing = withRow(e, 1, 'R C5~ C5 Bb4~ Bb4 Ab4~ Ab4 G4~ G4 Ab4~ Ab4 Bb4 C5 B4 C5 G4~ G4 F4 Eb4!');
+    expect(errors(passing).filter((v) => v.notes.some((n) => n.voiceIndex === 1 && n.eventIndex === 11)).map((v) => v.ruleId)).toContain('weakBeatDissonance');
+  });
+
+  it('where the syncopation is interrupted the second minim may be a passing note', () => {
+    const e = example('C minor');
+    // bar 7: D and C struck over G, the C passing (the notes around it are not judged here)
+    const interrupted = withRow(e, 1, 'R C5~ C5 Bb4~ Bb4 Ab4~ Ab4 G4~ G4 Ab4~ Ab4 C5 D5 C5 B4 G4~ G4 F4 Eb4!');
+    expect(errors(interrupted).filter((v) => v.notes.some((n) => n.voiceIndex === 1 && n.eventIndex === 13)).map((v) => v.ruleId)).toEqual([]);
+    const leaping = withRow(e, 1, 'R C5~ C5 Bb4~ Bb4 Ab4~ Ab4 G4~ G4 Ab4~ Ab4 C5 D5 C5 Eb5 G4~ G4 F4 Eb4!');
+    expect(errors(leaping).some((v) => v.notes.some((n) => n.voiceIndex === 1 && n.eventIndex === 13))).toBe(true);
+  });
+
+  it('two voices repeat their note only under the cadential six-four', () => {
+    const e = example('G major');
+    // the soprano without the six-four: bar 15 A held, then F sharp
+    const plain = withRow(e, 0, e.voices[0]!.replace('A4~ A4 G4~ G4 F#4 G4!', 'A4~ A4 F#4~ F#4 A4 G4!'));
+    expect(errors(plain).map((v) => v.ruleId)).toContain('doubleRepetition');
+  });
+
+  it('the same two notes with an octave leap in both voices are no second fifth, other notes are', () => {
+    const e = example('D major, syncopes in the tenor');
+    expect(errors(e)).toEqual([]);
+    // bar 5: A over D instead of F sharp over B
+    const moved = withRow(withRow(e, 0, 'A4 A5 C#5 F#5 A4 D5 D5 C#5 E5 F#5'), 3, 'D3 A2 E3 B2 D3 B2 D3 A2 C#3 D3');
+    expect(errors(moved).map((v) => v.ruleId)).toContain('antiparallelPerfects');
+  });
+});
+
+describe('Dubois, mixtures and fifth species, four voices: the limits of the licences', () => {
+  const example = (start: string) => [...FOUR_MIXED, ...FOUR_SPECIES5].find((e) => e.name.startsWith(start)) as DuboisChorale;
+  const errors = (e: DuboisChorale) => checkExercise(duboisChorale(e), 'tonal').filter((v) => v.severity === 'error').map((v) => v.ruleId);
+  const change = (e: DuboisChorale, voice: number, from: string, to: string): DuboisChorale => {
+    const row = e.voices[voice] as string;
+    expect(row).toContain(from);
+    return { ...e, voices: e.voices.map((old, i) => (i === voice ? row.replace(from, to) : old)) };
+  };
+
+  it('the bass may touch the fifth of the chord and come back to the root, not go on from it', () => {
+    const e = example('One florid part, F major');
+    expect(errors(change(e, 3, 'F3_2 C3_2 F3_4~', 'A3_2 C3_2 F3_4~'))).toContain('weakBeatDissonance');
+  });
+
+  it('two crotchets save the octaves, not when the second falls on a first beat', () => {
+    // the bass against the alto: F over F, then C over C two crotchets later (bars 7-8)
+    const e = example('One florid part, A major');
+    expect(errors(e)).toEqual([]);
+    const early = change(e, 0, 'F#5_4 D5_4~ | D5_4 C#5_2 B4_2', 'F#5_4 D5_4 | E5_4 C#5_2 B4_2');
+    expect(errors(early).some((id) => ['parallelOctaves', 'separatedOctaves', 'parallelFifths', 'separatedFifths'].includes(id))).toBe(true);
+  });
+
+  it('a held fourth over the dominant needs its fall by step', () => {
+    const e = example('One florid part, E flat major');
+    expect(errors(change(e, 1, 'Eb4_2 D4_1 C4_1 D4_4', 'Eb4_2 G4_2 D4_4')).length).toBeGreaterThan(0);
+  });
+
+  it('a florid part may tie its semibreve, not hold two in a row', () => {
+    const e = example('Two florid parts, G major');
+    expect(errors(e)).toEqual([]);
+    expect(errors(change(e, 0, 'D5_2 E5_2 F#5_2 G5_2 | E5_8~', 'D5_8 | E5_8~'))).toContain('species5Rhythm');
+  });
+
+  it('a part may rest through two bars only when two others have entered', () => {
+    expect(errors(example('Three florid parts, G major'))).toEqual([]);
+    const two = example('Two florid parts, F major');
+    expect(errors(change(two, 0, 'R_8 | R_4 Bb4_4~ | Bb4_4 A4_2 G4_2', 'R_8 | R_8 | C5_4 A4_2 G4_2'))).toContain('species5Rhythm');
+  });
+
+  it('only the soprano keeps the suggestions about leaps', () => {
+    const leaps = checkExercise(duboisChorale(example('Combination, C major')), 'tonal').filter((v) => ['leapNotRecovered', 'consecutiveLeaps', 'leapsInRow'].includes(v.ruleId));
+    expect(leaps.some((v) => v.severity === 'remark')).toBe(true);
+    expect(leaps.filter((v) => v.severity === 'suggestion').every((v) => v.notes.every((n) => n.voiceIndex === 0))).toBe(true);
+  });
+});
+
+describe('Dubois, the reread of the written rules (2026-12-22)', () => {
+  const errors = (e: DuboisChorale) => checkExercise(duboisChorale(e), 'tonal').filter((v) => v.severity === 'error').map((v) => v.ruleId);
+  const change = (e: DuboisChorale, voice: number, from: string, to: string): DuboisChorale => {
+    expect(e.voices[voice]).toContain(from);
+    return { ...e, voices: e.voices.map((old, i) => (i === voice ? old.replace(from, to) : old)) };
+  };
+
+  it('the crotchets too begin on a unison, fifth or octave with the bass', () => {
+    const e = THREE_SPECIES3.find((x) => x.name.startsWith('C minor 1')) as DuboisChorale;
+    expect(errors(e)).not.toContain('speciesStart');
+    const first = (e.voices[0] as string).split(' ')[1] as string;
+    expect(errors(change(e, 0, `R ${first}`, 'R Eb5'))).toContain('speciesStart');
+  });
+
+  it('a third at the entry of the crotchets is a remark when the other part has syncopes', () => {
+    const e = THREE_MIXED34.find((x) => x.name.startsWith('A flat major')) as DuboisChorale;
+    expect(checkExercise(duboisChorale(e), 'tonal').filter((v) => v.ruleId === 'speciesStart').every((v) => v.severity === 'remark')).toBe(true);
+  });
+
+  it('two florid parts do not make four thirds in a row', () => {
+    const third = (upper: string, lower: string) => ({ name: 'x', tonic: 'C', mode: 'major', cantus: 2, species: [5, 5, 1], voices: [upper, lower, 'C3 A2 D3 C3'] }) as DuboisChorale;
+    const lines = (a: string, b: string) => third(`R_4 G4_4 | ${a} | D5_4 B4_4 | C5_8`, `R_4 E4_4 | ${b} | F4_4 D4_4 | C4_8`);
+    expect(errors(lines('A4_2 B4_2 C5_2 B4_2', 'F4_2 G4_2 A4_2 G4_2'))).toContain('consecutiveImperfect');
+    expect(errors(lines('A4_2 G4_2 C5_2 B4_2', 'F4_2 C4_2 F4_2 G4_2'))).not.toContain('consecutiveImperfect');
+  });
+
+  it('an octave leap in crotchets and back is a suggestion', () => {
+    const e = FOUR_SPECIES3.find((x) => x.name.startsWith('C minor, crotchets in the soprano')) as DuboisChorale;
+    expect(checkExercise(duboisChorale(e), 'tonal').filter((v) => v.ruleId === 'octaveReturn').map((v) => v.severity)).toEqual(['suggestion']);
   });
 });

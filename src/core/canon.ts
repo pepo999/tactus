@@ -52,6 +52,17 @@ export interface CanonSpec {
    * related keys are not errors. The followers answer the leader as always. Absent: the canon stays in the home key.
    */
   readonly modulate?: true;
+  /**
+   * An infinite canon: no coda and no cadence. The last bars of the leader, as many as the last answer waits, are its beginning again, and
+   * every answer that has finished starts again too, so from the last entry on the music can go round for ever. Similar or contrary
+   * motion, entries on whole bars, no given cantus firmus; `coda` is 0.
+   */
+  readonly infinite?: true;
+  /**
+   * The metre: absent = bars of a semibreve. '3/4' = bars of a dotted minim, only the first beat strong (no given cantus firmus).
+   * '3/2' is the same canon in doubled values, as Dubois writes it: only the rules use it (`rules/canon/triple.ts`), never a setup.
+   */
+  readonly metre?: '3/4' | '3/2';
   /** Followers after the first (the first one lives in the fields above): absent or empty = a canon in two voices. */
   readonly more?: readonly FollowerSpec[];
 }
@@ -101,7 +112,10 @@ export type Derived =
   | { readonly ok: false; readonly unrepresentable: readonly number[] };
 
 export const BAR = 8;
-const MIN_CANONIC = 24;
+/** The length of a bar, in eighths. */
+export const barLength = (spec: Pick<CanonSpec, 'metre'> | undefined): number => (spec?.metre === '3/4' ? 6 : spec?.metre === '3/2' ? 12 : BAR);
+/** The canonic part is at least this many bars. */
+const MIN_CANONIC_BARS = 3;
 const STEPS = 7;
 
 /** The number of followers of a canon (1 for a canon in two voices). */
@@ -124,6 +138,8 @@ export function followerView(spec: CanonSpec, k: number): CanonSpec {
     delay: extra.delay,
     bars: spec.bars,
     coda: spec.coda,
+    ...(spec.infinite ? { infinite: true as const } : {}),
+    ...(spec.metre ? { metre: spec.metre } : {}),
   };
 }
 
@@ -134,14 +150,18 @@ export function canonLayout(spec: CanonSpec): CanonLayout | undefined {
   if (!Number.isInteger(coda) || coda < 0 || coda > MAX_CODA) return undefined;
   // entries on a crotchet; together with the leader the voices would only run in parallel
   if (!Number.isInteger(delay) || delay <= 0 || delay % 2 !== 0) return undefined;
+  const bar = barLength(spec);
+  if (spec.metre && spec.cantus) return undefined; // the given melody is in semibreves
   const counterTime = isCounterTime(spec);
   if (counterTime && (scale !== 1 || spec.retrograde)) return undefined;
+  if (spec.infinite && (coda !== 0 || scale !== 1 || spec.retrograde || delay % bar !== 0 || spec.cantus)) return undefined;
   // a retrograde stretch can only be answered once the leader has sung it
-  const unit = (spec.retrograde ?? 0) * BAR;
-  if (unit > 0 && (scale !== 1 || delay % BAR !== 0 || delay < unit)) return undefined;
-  const granularity = unit || 4;
-  const total = bars * BAR;
-  const end = (bars - coda) * BAR;
+  const unit = (spec.retrograde ?? 0) * bar;
+  if (unit > 0 && (scale !== 1 || delay % bar !== 0 || delay < unit)) return undefined;
+  // in three the canonic parts end on bar lines, in four on half bars
+  const granularity = unit || (spec.metre ? (scale === 0.5 ? 2 * bar : bar) : 4);
+  const total = bars * bar;
+  const end = (bars - coda) * bar;
   let canonic: number;
   if (counterTime) {
     // the follower ends on a bar line, so the leader's imitated part ends on a crotchet
@@ -153,7 +173,7 @@ export function canonLayout(spec: CanonSpec): CanonLayout | undefined {
   } else {
     canonic = Math.floor((end - delay) / (scale * granularity)) * granularity;
   }
-  if (canonic < MIN_CANONIC || delay > canonic) return undefined;
+  if (canonic < MIN_CANONIC_BARS * bar || delay > canonic) return undefined;
   return { total, leaderCanonic: canonic, followerStart: delay, followerEnd: delay + scale * canonic, codaStart: end };
 }
 
@@ -183,11 +203,11 @@ export function canonLayoutN(spec: CanonSpec): CanonLayoutN | undefined {
   if (count === 1) return { total: first.total, codaStart: first.codaStart, leaderCanonic: first.leaderCanonic, followers: [{ start: first.followerStart, end: first.followerEnd }] };
   if (spec.scale !== 1 || spec.retrograde) return undefined;
   const delays = [spec.delay, ...(spec.more ?? []).map((f) => f.delay)];
-  if (delays.some((d, i) => !Number.isInteger(d) || d % BAR !== 0 || (i > 0 && d <= (delays[i - 1] as number)))) return undefined;
+  if (delays.some((d, i) => !Number.isInteger(d) || d % barLength(spec) !== 0 || (i > 0 && d <= (delays[i - 1] as number)))) return undefined;
   const views = delays.map((_, k) => canonLayout(followerView(spec, k)));
   if (views.some((view) => !view)) return undefined;
   const canonic = Math.min(...views.map((view) => (view as CanonLayout).leaderCanonic));
-  if (canonic < MIN_CANONIC || (delays[delays.length - 1] as number) > canonic) return undefined;
+  if (canonic < MIN_CANONIC_BARS * barLength(spec) || (delays[delays.length - 1] as number) > canonic) return undefined;
   return { total: first.total, codaStart: first.codaStart, leaderCanonic: canonic, followers: delays.map((d) => ({ start: d, end: d + canonic })) };
 }
 
@@ -198,21 +218,47 @@ export function layoutView(layout: CanonLayoutN, k: number): CanonLayout {
   return { total: layout.total, leaderCanonic: layout.leaderCanonic, followerStart: follower.start, followerEnd: follower.end, codaStart: layout.codaStart };
 }
 
-/** The follower enters after an odd number of crotchets. */
-export const isCounterTime = (spec: Pick<CanonSpec, 'delay'>): boolean => spec.delay % 4 === 2;
+/**
+ * A voice of an infinite canon sung on: its events up to its entry, then its round (the `period` eighths from the entry) over and over
+ * until `until`. As long as the drawn voice already repeats its beginning, the events are the drawn ones, in the same order.
+ */
+export function unrollVoice(events: readonly VoiceEvent[], entry: number, period: number, until: number): { events: VoiceEvent[]; entryIndex: number; roundCount: number } {
+  const starts: number[] = [];
+  let time = 0;
+  for (const event of events) {
+    starts.push(time);
+    time += eighths(event.duration);
+  }
+  const entryIndex = starts.findIndex((start) => start >= entry);
+  const round = events.filter((_, i) => (starts[i] as number) >= entry && (starts[i] as number) < entry + period);
+  const sung = events.slice(0, entryIndex);
+  for (time = entry; time < until; ) {
+    for (const event of round) {
+      if (time >= until) break;
+      sung.push(event);
+      time += eighths(event.duration);
+    }
+  }
+  const last = sung[sung.length - 1];
+  if (last?.kind === 'note' && last.tiedToNext) sung[sung.length - 1] = note(last.pitch, last.duration);
+  return { events: sung, entryIndex, roundCount: round.length };
+}
+
+/** The follower's strong beats fall on the leader's weak ones: it enters after an odd number of crotchets, or, in three, inside a bar. */
+export const isCounterTime = (spec: Pick<CanonSpec, 'delay' | 'metre'>): boolean => (spec.metre ? spec.delay % barLength(spec) !== 0 : spec.delay % 4 === 2);
 
 /**
  * Whether the bar line at `time` (in eighths) closes a retrograde stretch of the leader's imitated part: no note or tie of the
  * leader may cross it.
  */
 export function isStretchEnd(spec: CanonSpec, leaderCanonic: number, time: number): boolean {
-  return spec.retrograde !== undefined && time <= leaderCanonic && time % (spec.retrograde * BAR) === 0;
+  return spec.retrograde !== undefined && time <= leaderCanonic && time % (spec.retrograde * barLength(spec)) === 0;
 }
 
 /** Time of the answer to a leader note: scaled, after the delay; in a retrograde canon mirrored inside its stretch. */
 export function mapTime(spec: CanonSpec, start: number, length: number): { start: number; length: number } {
   if (spec.retrograde) {
-    const unit = spec.retrograde * BAR;
+    const unit = spec.retrograde * barLength(spec);
     const from = Math.floor(start / unit) * unit;
     return { start: spec.delay + from + (unit - (start - from) - length), length };
   }
@@ -330,6 +376,12 @@ function eighths(d: { numerator: number; denominator: number }): number {
   return value;
 }
 
+/** A stretch of time, in eighths. */
+export interface TimedSpan {
+  readonly start: number;
+  readonly length: number;
+}
+
 /** The notes of the leader's canonic part [0, leaderCanonic): ties merged into one note, rests skipped. */
 export function leaderNotes(events: readonly VoiceEvent[], layout: CanonLayout): TimedPitch[] {
   const notes: TimedPitch[] = [];
@@ -350,6 +402,18 @@ export function leaderNotes(events: readonly VoiceEvent[], layout: CanonLayout):
   return notes;
 }
 
+/** The rests of the leader's canonic part (a rest that passes its end is cut there), one for each written rest, in time order. */
+export function leaderRests(events: readonly VoiceEvent[], layout: CanonLayout): TimedSpan[] {
+  const rests: TimedSpan[] = [];
+  let time = 0;
+  for (const event of events) {
+    const length = eighths(event.duration);
+    if (event.kind === 'rest' && time < layout.leaderCanonic) rests.push({ start: time, length: Math.min(length, layout.leaderCanonic - time) });
+    time += length;
+  }
+  return rests;
+}
+
 /** Largest power of two (8, 4, 2, 1) that fits in `remaining` and starts on its own grid. */
 function pieceSize(time: number, remaining: number): number {
   for (const size of [8, 4, 2, 1]) {
@@ -358,13 +422,27 @@ function pieceSize(time: number, remaining: number): number {
   return 1;
 }
 
-/** Cuts timed notes into voice events from `from` to `to`: tied pieces that never cross a bar line, rests in the gaps. */
-export function toEvents(notes: readonly TimedPitch[], from: number, to: number): VoiceEvent[] {
+/**
+ * The same in a bar of three crotchets: a note keeps one value inside its bar (dotted ones included) where there is one that shows the
+ * beats; a silence is cut into whole bars and crotchets.
+ */
+function triplePieceSize(time: number, remaining: number, silent: boolean): number {
+  const at = time % 6;
+  const length = Math.min(remaining, 6 - at);
+  if (length === 6) return 6;
+  if (silent) return at % 2 === 0 && length >= 2 ? 2 : 1;
+  if (length === 5) return at === 0 ? 4 : 1;
+  if (length === 4) return at % 2 === 0 ? 4 : 1;
+  return length === 3 && at === 3 ? 1 : length;
+}
+
+/** Cuts timed notes into voice events from `from` to `to`: tied pieces that never cross a bar line (`bar` eighths long: 8, or 6 in three), rests in the gaps. */
+export function toEvents(notes: readonly TimedPitch[], from: number, to: number, bar = BAR): VoiceEvent[] {
   const events: VoiceEvent[] = [];
   let time = from;
   const fill = (until: number, pitch: Pitch | undefined): void => {
     while (time < until) {
-      const size = pieceSize(time, until - time);
+      const size = bar === 6 ? triplePieceSize(time, until - time, pitch === undefined) : pieceSize(time, until - time);
       const last = time + size >= until;
       events.push(pitch ? note(pitch, duration(size, 8), !last) : rest(duration(size, 8)));
       time += size;

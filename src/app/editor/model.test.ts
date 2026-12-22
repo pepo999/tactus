@@ -304,20 +304,24 @@ describe('fifth species: choosing the note values', () => {
     expect(sizes(setValue(rest, at(0), 4), 0)).toEqual([4, 4]);
   });
 
-  it('allows a tie only from a weak-half minim, and makes the minim in the empty next bar', () => {
+  it('allows a tie only from a weak-half minim, into a minim or a crotchet, and makes the minim in the empty next bar', () => {
     const half = placeNoteWithValue(placeNoteWithValue(state, at(1), d('A4'), 4), at(1, 1), d('G4'), 4);
     expect(canTie(half, at(1, 1))).toBe(true);
     expect(canTie(half, at(1, 0))).toBe(false);
     const tied = toggleTie(half, at(1, 1));
     expect(sizes(tied, 2)).toEqual([4, 4]);
     expect(pitchAt(tied, at(2, 0))).toBe('G4');
-    const crotchet = setValue(tied, at(2, 0), 2); // changing the end of a tie is not possible: untie first
-    expect(crotchet).toBe(tied);
+    const crotchet = setValue(tied, at(2, 0), 2); // the end of a tie may become a crotchet: the tie stays
+    expect(sizes(crotchet, 2)[0]).toBe(2);
+    expect((contentOf(crotchet, at(1, 1)) as { tiedToNext: boolean }).tiedToNext).toBe(true);
     const cut = clearCell(tied, at(2, 0));
     expect((contentOf(cut, at(1, 1)) as { tiedToNext: boolean }).tiedToNext).toBe(false);
-    // not into a bar that has a note of another length at its start
+    // into a crotchet too (Fux ties minims to crotchets in his florid examples), but not into a quaver
     const other = placeNoteWithValue(half, at(2), d('F4'), 2);
-    expect(canTie(other, at(1, 1))).toBe(false);
+    expect(canTie(other, at(1, 1))).toBe(true);
+    // a crotchet is never tied over the barline
+    const short = placeNoteWithValue(placeNoteWithValue(placeNoteWithValue(state, at(1), d('A4'), 4), at(1, 1), d('G4'), 2), at(1, 2), d('F4'), 2);
+    expect(canTie(short, at(1, 2))).toBe(false);
   });
 });
 

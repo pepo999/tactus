@@ -28,6 +28,7 @@ import { intervalParams, pairs, runs, violation } from './helpers';
 import {
   consecutiveLeapsLine,
   forbiddenLeapLine,
+  minorSixthDownLine,
   leapNotRecoveredLine,
   multipleClimaxLine,
   outlinedTritoneLine,
@@ -223,7 +224,7 @@ export function onCounterpoint(lineRule: LineRule): Rule {
     });
 }
 
-export const forbiddenLeap: Rule = onCounterpoint(forbiddenLeapLine);
+export const forbiddenLeap: Rule = onCounterpoint((line) => [...forbiddenLeapLine(line, { sixths: 'tonal' }), ...minorSixthDownLine(line)]);
 /** Repeated notes are a suggestion, however many: Fux repeats a note three times (Mixolydian). */
 export const repeatedNote: Rule = onCounterpoint(repeatedNoteLine('suggestion'));
 export const leapNotRecovered: Rule = onCounterpoint(leapNotRecoveredLine);
@@ -249,10 +250,11 @@ export const voiceSpacing: Rule = (exercise) =>
     .filter((point) => point.interval.number > 10)
     .map((point) => violation('voiceSpacing', 'suggestion', refs(point), intervalParams(point.interval)));
 
+/** The voices cross: Fux recommends it where it helps the lines (p. 36 in Mann) and does it in many examples, so it is a remark. */
 export const voiceCrossing: Rule = (exercise) =>
   points(exercise)
     .filter((point) => comparePitch(point.upper.note.pitch, point.lower.note.pitch) < 0)
-    .map((point) => violation('voiceCrossing', 'suggestion', refs(point)));
+    .map((point) => violation('voiceCrossing', 'remark', refs(point)));
 
 /** All species 1 rules, errors first. */
 export const species1Rules: readonly Rule[] = [

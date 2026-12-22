@@ -36,6 +36,8 @@ import {
   openingInterval,
   perfectBySimilarMotion,
   perfectsOnDownbeats,
+  hiddenPerfectsOnDownbeats,
+  cadence,
   perfectsOnWeakHalves,
   repeatedNote,
   syncopation,
@@ -110,7 +112,7 @@ function prefixRules(parts: 2 | 4, syncopated: boolean, style: CounterpointStyle
     parts === 2 ? weakBeatDissonance : weakBeatDissonanceSpecies3,
     openingInterval,
     perfectBySimilarMotion,
-    ...(parts === 2 ? [perfectsOnDownbeats] : []),
+    ...(parts === 2 ? [perfectsOnDownbeats, hiddenPerfectsOnDownbeats] : []),
     unisonInMiddleSpecies2,
     forbiddenLeap,
     repeatedNote,
@@ -241,7 +243,7 @@ function search(
     return ruleSet.every((rule) =>
       rule(candidate).every(
         (v) =>
-          v.severity === 'remark' ||
+          (v.severity === 'remark' && !(strict && style === 'modal' && v.ruleId === 'voiceCrossing')) || // a needless crossing is avoided
           (!strict && v.severity === 'suggestion') ||
           (partial && (v.ruleId === 'weakBeatDissonance' || v.ruleId === 'syncopation') && v.notes.some((ref) => ref.eventIndex >= lastEvent)),
       ),
@@ -267,7 +269,7 @@ function search(
     return `${recent}:${top}:${heights.filter((h) => h === top).length > 1 ? 1 : 0}`;
   };
 
-  /** Tonal: the last crotchet of the penultimate bar `p` can be followed by a final note that makes the cadence. */
+  /** The last note of the penultimate bar `p` can be followed by a final note that makes the cadence. */
   const cadenceMemo = new Map<string, boolean>();
   function cadenceReachable(p: Pitch): boolean {
     const key = formatPitch(p);
@@ -281,13 +283,13 @@ function search(
       const cf = cantusFirmus(cantusNotes.slice(-2));
       return exercise({ tonality: cantus.tonality, voices: above ? [cp, cf] : [cf, cp], source: cantus.source, ...(cantus.sections ? { sections: cantus.sections } : {}) });
     };
-    const ok = ending.some((f) => tonalCadence(tiny(f)).every((v) => v.severity === 'remark'));
+    const ok = ending.some((f) => (style === 'tonal' ? tonalCadence : cadence)(tiny(f)).every((v) => v.severity === 'remark'));
     cadenceMemo.set(key, ok);
     return ok;
   }
 
   const penultimateCf = (cantusNotes[bars - 2] as Note | undefined)?.pitch;
-  const finalSuspension = style === 'tonal' && syncopated && bars >= 3 && penultimateCf !== undefined && finalSuspensionNeeded(cantus, penultimateCf, bars - 2, (cantusNotes[bars - 3] as Note | undefined)?.pitch, above);
+  const finalSuspension = syncopated && bars >= 3 && penultimateCf !== undefined && finalSuspensionNeeded(cantus, penultimateCf, bars - 2, (cantusNotes[bars - 3] as Note | undefined)?.pitch, above);
   /** The weak half before the penultimate bar, held over it, is a dissonance that a step down turns into a note of the cadence. */
   const suspendsIntoCadence = (p: Pitch): boolean =>
     penultimateCf !== undefined &&
@@ -318,7 +320,7 @@ function search(
     // tonal: the ending is a unison or octave, and the weak half of the penultimate bar must make the cadence with one of those endings
     if (style === 'tonal' && slot === total - 1) consonant = consonant.filter((p) => [1, 8].includes(intervalBetween(p, cfPitch).number));
     if (style === 'tonal' && slot === total - 2) consonant = consonant.filter((p) => cadenceReachable(p));
-    // tonal: over a second degree the penultimate bar must hold a dissonant suspension into the cadence (noFinalSuspension)
+    // over a second degree the penultimate bar must hold a dissonant suspension into the cadence (noFinalSuspension)
     if (finalSuspension) {
       if (slot === total - 3) return previous !== undefined && !isConsonance(intervalBetween(previous, cfPitch)) ? [previous] : [];
       if (slot === total - 4) consonant = consonant.filter((p) => suspendsIntoCadence(p));

@@ -5,6 +5,7 @@ import {
   boundaryMarks,
   canCheck,
   canSetValue,
+  canRest,
   canTie,
   canonClefs,
   canonNotationEvents,
@@ -17,10 +18,13 @@ import {
   newCanonState,
   nextEmptyCell,
   placeNote,
+  endlessVoices,
+  repeatedBars,
   playbackVoices,
   refOfEventIndex,
   regionOf,
   setAccidental,
+  setRest,
   setSpec,
   setValue,
   shiftNote,
@@ -32,6 +36,7 @@ import {
   type CanonCellRef,
   type CanonEditorState,
 } from './canon';
+import { parseCanon, serializeCanon } from './serializeCanon';
 
 const C = key(parsePitchClass('C'), 'major');
 const A = key(parsePitchClass('A'), 'minor');
@@ -261,7 +266,7 @@ describe('the accidentals of the follower', () => {
   it('can be changed on a canonic note only, and nothing else of it', () => {
     expect(setAccidental(make(), F(1), 'sharp')).toEqual(make());
     const s = written();
-    expect(toolbarFor(s, F(2))).toEqual({ pitch: false, accidental: true, tie: false, value: false, clear: false });
+    expect(toolbarFor(s, F(2))).toEqual({ pitch: false, accidental: true, tie: false, value: false, rest: false, clear: false });
     expect(setAccidental(s, F(2), 'flat')).not.toBe(s);
     expect(shiftNote(s, F(2), 1)).toBe(s);
     expect(clearCell(s, F(2))).toBe(s);
@@ -541,5 +546,117 @@ describe('retrograde and counter-time', () => {
     const before = follower.slice(0, first).reduce((sum, e) => sum + (e.duration.numerator * 8) / e.duration.denominator, 0);
     expect(before).toBe(6);
     expect(boundaryMarks(state).leaderEnd.time).toBe(66);
+  });
+});
+
+describe('rests', () => {
+  const kind = (state: CanonEditorState, ref: CanonCellRef) => cellAt(state, ref)?.content.kind;
+
+  it('are written in the leader and repeated by the follower', () => {
+    const s = setRest(writeLine(make()), L(2), 4);
+    expect(kind(s, L(2))).toBe('rest');
+    expect(kind(s, F(3))).toBe('rest');
+    expect(kind(s, F(3, 1))).toBe('note');
+    expect(pitchOf(clearCell(s, L(2)), L(2))).toBeUndefined();
+    expect(kind(clearCell(s, L(2)), F(3))).toBe('empty');
+  });
+
+  it('may last a crotchet or a whole bar, and change value', () => {
+    let s = setRest(make(), L(1), 2);
+    expect(s.leader[1]?.[0]).toMatchObject({ content: { kind: 'rest' } });
+    expect(kind(s, L(1, 1))).toBe('empty');
+    s = setValue(s, L(1), 8);
+    expect(s.leader[1]).toHaveLength(1);
+    expect(s.follower[2]).toHaveLength(1);
+    expect(kind(s, F(2))).toBe('rest');
+  });
+
+  it('are not written at the cadence, in the last bar or in the imitated follower', () => {
+    const s = make();
+    expect(canRest(s, L(9), 8)).toBe(false);
+    expect(setRest(s, L(8), 8).leader[8]).not.toHaveLength(1); // falls back on a shorter one
+    const half = placeNote(s, L(8), 28, 4);
+    // the second half of the penultimate bar: only its first crotchet may be silent
+    expect(setRest(half, L(8, 1), 4).leader[8]?.map((c) => c.content.kind)).toEqual(['note', 'rest', 'empty']);
+    expect(canRest(s, F(3), 4)).toBe(false);
+  });
+
+  it('may open the leader, also of an inversion', () => {
+    const s = setRest(writeLine(make({ interval: 0, inversion: { axis: 5, register: 'below' } })), L(0), 4);
+    expect(kind(s, F(1))).toBe('rest');
+    expect(kind(s, F(1, 1))).toBe('note');
+  });
+
+  it('come back from a save, for every scale', () => {
+    for (const changes of [{}, { scale: 2 as const }, { scale: 0.5 as const, delay: 40 }, { retrograde: 1 as const }]) {
+      const s = setRest(setRest(make(changes), L(1), 2), L(0), 4);
+      expect(kind(s, L(0))).toBe('rest');
+      expect(parseCanon(JSON.parse(JSON.stringify(serializeCanon(s))))).toEqual(s);
+    }
+  });
+});
+
+describe('an infinite canon', () => {
+  const endless = (changes: Partial<CanonSpec> = {}): CanonEditorState => make({ infinite: true, coda: 0, ...changes });
+
+  it('brings the leader and its answers back to their beginning', () => {
+    const s = writeLine(endless({ bars: 10 }), [28, 29, 30, 31, 32, 31, 30, 29, 28]);
+    expect(regionOf(s, L(9))).toBe('return');
+    expect(isWritable(s, L(9))).toBe(false);
+    expect(pitchOf(s, L(9))).toEqual(pitchOf(s, L(0)));
+    expect(isComplete(s)).toBe(true); // nothing else to write
+    const moved = shiftNote(s, L(0), 1);
+    expect(pitchOf(moved, L(9))).toEqual(pitchOf(moved, L(0)));
+    const ex = toExercise(s);
+    expect(ex && checkExercise(ex, 'tonal').filter((v) => v.ruleId === 'canonStructure')).toEqual([]);
+  });
+
+  it('works with several answers, whose accidentals come back too', () => {
+    const three = endless({ interval: 0, bars: 10, more: [{ interval: -7, delay: 16 }] });
+    const s = writeLine(three);
+    expect(isComplete(s)).toBe(true);
+    const f = (bar: number): CanonCellRef => ({ voice: 'follower', bar, cell: 0 });
+    expect(regionOf(s, f(9))).toBe('return');
+    const sharp = setAccidental(s, f(1), 'sharp');
+    expect(pitchOf(sharp, f(1))?.alter).toBe(1);
+    expect(pitchOf(sharp, f(9))?.alter).toBe(1);
+    const other = setAccidental(s, { voice: 'follower2', bar: 3, cell: 0 }, 'sharp');
+    expect(pitchOf(other, { voice: 'follower2', bar: 3, cell: 0 })?.alter).toBe(1); // the third voice keeps its own
+    expect(pitchOf(shiftNote(other, L(5), 1), { voice: 'follower2', bar: 3, cell: 0 })?.alter).toBe(1);
+    const ex = toExercise(sharp);
+    expect(ex && checkExercise(ex, 'tonal').filter((v) => v.ruleId === 'canonStructure')).toEqual([]);
+  });
+
+  it('never has a last bar: ties and rests go up to the end of the round', () => {
+    const s = writeLine(endless({ bars: 10 }), [28, 29, 30, 31, 32, 31, 30, 29, 28]);
+    expect(canTie(s, L(8, 1))).toBe(false); // it would cross into the return
+    expect(canRest(s, L(8, 1), 4)).toBe(true);
+    expect(canSetValue(s, L(8), 8)).toBe(false);
+  });
+
+  it('is sung on for the playback and repeats from the last entry', () => {
+    const s = writeLine(endless({ interval: 0, bars: 10, more: [{ interval: -7, delay: 16 }] }));
+    expect(repeatedBars(s)).toEqual({ from: 2, to: 10 });
+    expect(repeatedBars(make())).toBeUndefined();
+    const { voices } = playbackVoices(s, false);
+    const lengths = endlessVoices(s, voices, 2).map((v) => v.events.reduce((sum, e) => sum + e.duration.numerator / e.duration.denominator, 0));
+    expect(lengths).toEqual([26, 26, 26]);
+  });
+
+  it('comes back from a save, and a changed return is refused', () => {
+    const s = writeLine(endless({ bars: 10 }));
+    const data = JSON.parse(JSON.stringify(serializeCanon(s)));
+    expect(parseCanon(data)).toEqual(s);
+    data.leader[9][0].content.pitch.step = 5;
+    expect(parseCanon(data)).toBeUndefined();
+  });
+
+  it('can be switched on and off without losing the leader', () => {
+    const plain = writeLine(make());
+    const on = setSpec(plain, { infinite: true, coda: 0 }) as CanonEditorState;
+    expect(pitchOf(on, L(9))).toEqual(pitchOf(on, L(0)));
+    const off = setSpec(on, { infinite: undefined, coda: 1 }) as CanonEditorState;
+    expect(pitchOf(off, L(3))).toEqual(pitchOf(plain, L(3)));
+    expect(isWritable(off, L(9))).toBe(true);
   });
 });

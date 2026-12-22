@@ -17,6 +17,7 @@ import { fastSolution, hasMultiSpeciesSolution, solveMultiSpecies } from './solv
 import { raisedLeadingTone } from '../rules/cantusFirmus';
 import { tonalMultiSpeciesSupported } from '../rules/tonal/multiSpecies';
 import { hasMixedSolution, solveMixed, type MovingVoice } from './solverMixed';
+import { storedCantus, storedSolution } from './mixedBank';
 
 /** Where the cantus firmus is and how many voices there are (the part of an editor arrangement that decides what can be solved). */
 export interface VoiceLayout {
@@ -132,9 +133,12 @@ function movingOf(mixed: readonly Species[]): MovingVoice[] {
   return mixed.flatMap((species, voice) => (species === 1 ? [] : [{ voice, species: species as MovingVoice['species'] }]));
 }
 
-/** Mixed species: each check is short (a cantus firmus that is not solved quickly is dropped for another), the whole search has a cap. */
+/**
+ * Mixed species: each check is short (a cantus firmus that is not solved quickly is dropped for another) and so is the whole search;
+ * after it a stored cantus firmus with a known solution is given (`mixedBank.ts`), never one that was not solved.
+ */
 const MIXED_CHECK_SECONDS = 5;
-const MIXED_TOTAL_SECONDS = 100;
+const MIXED_TOTAL_SECONDS = 25;
 
 /** True when the cantus firmus can be completed in this layout, species and active voice (always so with two voices). */
 export function completable(cantus: Exercise, layout: VoiceLayout & ExerciseKind, seconds = CHECK_SECONDS): boolean {
@@ -149,7 +153,7 @@ export function completable(cantus: Exercise, layout: VoiceLayout & ExerciseKind
     return species === 5 ? hasSpecies5Solution(cantus, position, style) : species === 4 ? hasSpecies4Solution(cantus, position, style) : species === 3 ? hasSpecies3Solution(cantus, position, style) : hasSpecies2Solution(cantus, position, style);
   }
   const deadline = Date.now() + seconds * 1000;
-  if (layout.mixed) return hasMixedSolution({ cantus: placeCantus(cantus, voices, cantusVoice), voices, cantusVoice, moving: movingOf(layout.mixed), deadline });
+  if (layout.mixed) return storedSolution(placeCantus(cantus, voices, cantusVoice), cantusVoice, layout.mixed) !== undefined || hasMixedSolution({ cantus: placeCantus(cantus, voices, cantusVoice), voices, cantusVoice, moving: movingOf(layout.mixed), deadline });
   cantus = placeCantus(cantus, voices, cantusVoice); // the solver keeps every voice in its range, so where the cantus firmus lies matters
   // the skeleton in semibreves decides for the first species; after it the species has to be writable over the chords as well,
   // which is what the solver's fast search does (it is the same search a solution falls back to, so a solution always exists)
@@ -164,13 +168,15 @@ export function newCantus(job: CantusJob, check: (cantus: Exercise, layout: Voic
   let cantus = generateCantus(tonality, length, seed, style, modulate);
   if (job.voices === 2 && (style ?? DEFAULT_STYLE) === 'modal') return cantus; // always completable, see `completable`
   if (job.mixed) {
-    // short checks on many cantus firmi, up to a total time; the last one is kept if none was solved
+    // short checks on several cantus firmi, up to a total time; then a stored one, which may have another length and never modulates
     const stop = Date.now() + MIXED_TOTAL_SECONDS * 1000;
-    for (let attempt = 0; Date.now() < stop; attempt++) {
+    let stored: Exercise | undefined;
+    for (let attempt = 0; stored === undefined; attempt++) {
       if (attempt > 0) cantus = generateCantus(tonality, length, seed + 17 * attempt, style, modulate);
       if (check(cantus, job, MIXED_CHECK_SECONDS)) return cantus;
+      if (Date.now() >= stop) stored = storedCantus(tonality, job.cantusVoice, job.mixed, seed);
     }
-    return cantus;
+    return stored;
   }
   for (let attempt = 0; attempt < MULTI_ATTEMPTS + SLOW_ATTEMPTS; attempt++) {
     const slow = attempt >= MULTI_ATTEMPTS;
@@ -185,6 +191,10 @@ export function solutionFor(job: SolutionJob): Solution | undefined {
   const { cantus, voices, cantusVoice, species, active, seed, style } = job;
   if (voices !== 2) {
     const tonal = style === 'tonal' ? { style } : {};
+    if (job.mixed) {
+      const stored = storedSolution(placeCantus(cantus, voices, cantusVoice), cantusVoice, job.mixed);
+      if (stored) return { exercise: stored, strict: false };
+    }
     if (job.mixed) return solveMixed({ cantus: placeCantus(cantus, voices, cantusVoice), voices, cantusVoice, moving: movingOf(job.mixed) });
     if (species !== 1) {
       // the last resort is the very search `completable` ran (seed 0), so a cantus firmus that was offered always gets a solution

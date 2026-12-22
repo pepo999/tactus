@@ -132,12 +132,16 @@ export const tonalPerfectMotion: Rule = (exercise) =>
     return [violation(ruleId, 'error', refs(previous, current))];
   });
 
-/** The same perfect interval by contrary motion in a different compound size (a fifth then a twelfth, an octave then a fifteenth). */
+/** The same perfect interval by contrary motion in a different compound size (a fifth then a twelfth, an octave then a fifteenth). The same two
+ * notes with an octave leap in both voices are no second fifth (Dubois, four voices, fourth species, PDF 55: B2 and F sharp 5, then B3 and
+ * F sharp 4). */
 export const antiparallelPerfects: Rule = (exercise) =>
   pairs(points(exercise)).flatMap(([previous, current]) => {
     const kind = perfectKind(current.interval);
     if (kind === undefined || perfectKind(previous.interval) !== kind) return [];
     if (motion(previous, current) !== 'contraryMotion') return [];
+    const sameClass = (side: 'upper' | 'lower') => previous[side].note.pitch.step === current[side].note.pitch.step && previous[side].note.pitch.alter === current[side].note.pitch.alter;
+    if (sameClass('upper') && sameClass('lower')) return [];
     return previous.interval.number !== current.interval.number
       ? [violation('antiparallelPerfects', 'error', refs(previous, current))]
       : [];

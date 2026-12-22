@@ -56,7 +56,8 @@ function beatsOf(exercise: Exercise, all: readonly HarmonicPoint[]): number[] {
  *   between a consonant beat 2 and a consonant beat 4 ("diminutio saltus tertiae");
  * - the cambiata: a dissonant beat 2 reached by step down may leap a third down
  *   to a consonant beat 3.
- * Neighbour notes and dissonances reached or left by other leaps are errors.
+ * A lower neighbour note on beat 2 or 4 is a suggestion: Fux names only the passing note, but writes it twice in more voices and once
+ * in florid counterpoint. Other neighbour notes and dissonances reached or left by other leaps are errors.
  */
 export const weakBeatDissonanceSpecies3: Rule = (exercise) => {
   const side = counterpointSide(exercise);
@@ -69,7 +70,7 @@ export const weakBeatDissonanceSpecies3: Rule = (exercise) => {
     const events = exercise.voices[ref.voiceIndex]?.events ?? [];
     const previous = events[ref.eventIndex - 1];
     const next = events[ref.eventIndex + 1];
-    const params = { beat: beat + 1, ...intervalParams(point.interval) };
+    const params = { beat: beat + 1, cambiata: 1, ...intervalParams(point.interval) };
     const fail = (reason: string) => [violation('weakBeatDissonance', 'error', refs(point), { reason, ...params })];
     if (previous?.kind !== 'note' || next?.kind !== 'note') return fail('leap');
 
@@ -87,7 +88,9 @@ export const weakBeatDissonanceSpecies3: Rule = (exercise) => {
       if (cambiata) return [];
     }
     if (!toStep || !fromStep) return fail('leap');
-    if (directionBetween(previous.pitch, note.pitch) !== directionBetween(note.pitch, next.pitch)) return fail('neighbor');
+    if (directionBetween(previous.pitch, note.pitch) !== directionBetween(note.pitch, next.pitch)) {
+      return comingDown && beat !== 2 ? [violation('weakBeatDissonance', 'suggestion', refs(point), { reason: 'lowerNeighbor', ...params })] : fail('neighbor');
+    }
     if (beat === 2) {
       const before = all[index - 1];
       const filled = before !== undefined && nextPoint !== undefined && isConsonance(before.interval) && isConsonance(nextPoint.interval);

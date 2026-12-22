@@ -15,3 +15,4 @@ export * from './score';
 export * from './messages.it';
 export * from './messages.en';
 export * from './style';
+export { canonPatternsFor, canonRestFits, canonTieFits } from './canon/figures';

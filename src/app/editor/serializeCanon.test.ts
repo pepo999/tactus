@@ -54,7 +54,7 @@ describe('saving a canon', () => {
     expect(damaged((d) => (d.leader = d.leader.slice(1)))).toBeUndefined();
     expect(damaged((d) => (d.leader[0] = []))).toBeUndefined();
     expect(damaged((d) => (d.leader[0][0].duration = { numerator: 1, denominator: 4 }))).toBeUndefined(); // the bar does not add up
-    expect(damaged((d) => (d.leader[0][0].content = { kind: 'rest' }))).toBeUndefined(); // no rests in the leader
+    expect(damaged((d) => (d.leader[0][0].content = { kind: 'rest' }))).toBeUndefined(); // the answer has a note where the leader now rests
     expect(damaged((d) => (d.leader[0][0].content.pitch.alter = 3))).toBeUndefined();
     expect(damaged((d) => (d.leader[0][0].content.tiedToNext = 'no'))).toBeUndefined();
   });

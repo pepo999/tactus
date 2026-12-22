@@ -107,7 +107,7 @@ export const THEORY_IT: Readonly<Record<Species, SpeciesTheory>> = {
           {
             heading: 'Melodia',
             items: [
-              'Non si devono usare salti aumentati o diminuiti, di settima, oltre l’ottava, di sesta maggiore o di sesta minore discendente.',
+              'Non si devono usare salti aumentati o diminuiti, di settima, oltre l’ottava o di sesta maggiore.',
             ],
           },
         ],
@@ -122,12 +122,13 @@ export const THEORY_IT: Readonly<Record<Species, SpeciesTheory>> = {
           'Non percorrere in una sola direzione un tritono.',
           'Toccare la nota più alta una volta sola.',
           'Non allontanare le voci oltre una decima.',
-          'Evitare gli incroci tra le voci.',
         ],
       },
       {
         heading: 'Osservazioni',
         items: [
+          'È tollerato il salto di sesta minore discendente, che Fux usa di rado.',
+          'Sono tollerati gli incroci tra le voci: Fux li consiglia quando giovano alla melodia.',
           'È tollerata l’“ottava battuta” (dalla decima all’ottava per grado in moto contrario).',
         ],
       },
@@ -171,13 +172,14 @@ export const THEORY_IT: Readonly<Record<Species, SpeciesTheory>> = {
             items: [
               'Le voci non devono arrivare a una quinta o a un’ottava muovendosi nella stessa direzione.',
               'Non devono esserci due quinte o due ottave per moto retto sui primi tempi di due battute vicine, se non le separa un salto di quarta o più.',
+              'Da un primo tempo al successivo non si deve arrivare a una quinta o a un’ottava per moto retto, se in mezzo non c’è un salto di quarta o più.',
               'Tranne che all’inizio e alla fine, non deve esserci un unisono sul primo tempo.',
             ],
           },
           {
             heading: 'Melodia',
             items: [
-              'Non si devono usare salti aumentati o diminuiti, di settima, oltre l’ottava, di sesta maggiore o di sesta minore discendente.',
+              'Non si devono usare salti aumentati o diminuiti, di settima, oltre l’ottava o di sesta maggiore.',
             ],
           },
         ],
@@ -192,12 +194,13 @@ export const THEORY_IT: Readonly<Record<Species, SpeciesTheory>> = {
           'Non percorrere in una sola direzione un tritono.',
           'Toccare la nota più alta una volta sola.',
           'Non allontanare le voci oltre una decima.',
-          'Evitare gli incroci tra le voci.',
         ],
       },
       {
         heading: 'Osservazioni',
         items: [
+          'È tollerato il salto di sesta minore discendente, che Fux usa di rado.',
+          'Sono tollerati gli incroci tra le voci: Fux li consiglia quando giovano alla melodia.',
           'Sono tollerate due quinte o due ottave sui primi tempi separate da un salto di quarta o più (Fux, p. 58).',
           'È tollerato un unisono sul secondo tempo.',
         ],
@@ -247,7 +250,7 @@ export const THEORY_IT: Readonly<Record<Species, SpeciesTheory>> = {
           {
             heading: 'Melodia',
             items: [
-              'Non si devono usare salti aumentati o diminuiti, di settima, oltre l’ottava, di sesta maggiore o di sesta minore discendente.',
+              'Non si devono usare salti aumentati o diminuiti, di settima, oltre l’ottava o di sesta maggiore.',
             ],
           },
         ],
@@ -257,17 +260,19 @@ export const THEORY_IT: Readonly<Record<Species, SpeciesTheory>> = {
         items: [
           'Non avere lo stesso intervallo (terza o sesta) su più di tre primi tempi di seguito.',
           'Non ripetere la stessa nota.',
+          'Evitare la dissonanza di volta inferiore sulla seconda o quarta semiminima: Fux la scrive di rado.',
           'Cambiare direzione dopo un salto di quarta o più.',
           'Non fare due salti di seguito nella stessa direzione (due terze sono ammesse).',
           'Non percorrere in una sola direzione un tritono.',
           'Toccare la nota più alta una volta sola.',
           'Non allontanare le voci oltre una decima.',
-          'Evitare gli incroci tra le voci.',
         ],
       },
       {
         heading: 'Osservazioni',
         items: [
+          'È tollerato il salto di sesta minore discendente, che Fux usa di rado.',
+          'Sono tollerati gli incroci tra le voci: Fux li consiglia quando giovano alla melodia.',
           'Sono tollerate quinte o ottave sui primi tempi di due battute vicine.',
           'È tollerato un unisono fuori dal primo tempo.',
         ],
@@ -305,20 +310,21 @@ export const THEORY_IT: Readonly<Record<Species, SpeciesTheory>> = {
               'L’ultima battuta deve avere la finale in entrambe le voci, all’unisono o all’ottava.',
               'La cadenza deve cadere sul secondo tempo della penultima battuta.',
               'Nella cadenza una sesta maggiore deve aprirsi sull’ottava, o una terza minore chiudersi sull’unisono, con le voci per grado in moto contrario.',
+              'Quando il canto fermo scende dal 2° grado alla finale, la penultima battuta deve avere il ritardo dissonante che porta alla cadenza (7-6 sopra, 2-3 sotto), se la nota legata si può preparare.',
             ],
           },
           {
             heading: 'Moto tra le voci',
             items: [
               'Le voci non devono arrivare a una quinta o a un’ottava muovendosi nella stessa direzione.',
-              'Non devono esserci quinte o ottave per moto retto sui secondi tempi di due battute vicine (tolta la legatura sarebbero parallele).',
+              'Non devono esserci due ottave o due unisoni per moto retto sui secondi tempi di due battute vicine, se la nota legata tra loro è dissonante (ritardi 9-8 e 2-1 di seguito).',
               'Tranne che all’inizio e alla fine, non deve esserci un unisono sul primo tempo.',
             ],
           },
           {
             heading: 'Melodia',
             items: [
-              'Non si devono usare salti aumentati o diminuiti, di settima, oltre l’ottava, di sesta maggiore o di sesta minore discendente.',
+              'Non si devono usare salti aumentati o diminuiti, di settima, oltre l’ottava o di sesta maggiore.',
             ],
           },
         ],
@@ -334,12 +340,14 @@ export const THEORY_IT: Readonly<Record<Species, SpeciesTheory>> = {
           'Non percorrere in una sola direzione un tritono.',
           'Toccare la nota più alta una volta sola.',
           'Non allontanare le voci oltre una decima.',
-          'Evitare gli incroci tra le voci.',
         ],
       },
       {
         heading: 'Osservazioni',
         items: [
+          'Sono tollerate due quinte per moto retto sui secondi tempi di due battute vicine con una legatura in mezzo, e due ottave se la nota legata è consonante.',
+          'È tollerato il salto di sesta minore discendente, che Fux usa di rado.',
+          'Sono tollerati gli incroci tra le voci: Fux li consiglia quando giovano alla melodia.',
           'Sono tollerate due quinte o due ottave sui secondi tempi separate da un salto di quarta o più.',
           'È tollerato un unisono sul secondo tempo.',
         ],
@@ -357,7 +365,7 @@ export const THEORY_IT: Readonly<Record<Species, SpeciesTheory>> = {
           'Il contrappunto può cominciare con una pausa di minima o di semiminima.',
           'Ogni battuta ha una semibreve; due minime; una minima e due semiminime; due semiminime e una minima; oppure quattro semiminime.',
           'La seconda o la quarta semiminima può essere divisa in due crome.',
-          'Si lega oltre la stanghetta solo da una minima sul secondo tempo alla minima seguente, mai nell’ultima battuta.',
+          'Si lega oltre la stanghetta solo da una minima sul secondo tempo alla minima o alla semiminima seguente, mai nell’ultima battuta.',
           'L’ultima battuta è una semibreve.',
         ],
       },
@@ -369,7 +377,8 @@ export const THEORY_IT: Readonly<Record<Species, SpeciesTheory>> = {
             heading: 'Dissonanze',
             items: [
               'Sul primo tempo una dissonanza deve essere un ritardo di seconda, quarta o settima, legato dalla battuta precedente e risolto scendendo di grado su una consonanza.',
-              'Fuori dal primo tempo una dissonanza è ammessa solo come nota di passaggio tra due consonanze, o nella cambiata; una nota legata in avanti deve essere consonante.',
+              'Fuori dal primo tempo una dissonanza è ammessa solo come nota di passaggio tra due consonanze, nella cambiata o come croma di volta inferiore; una nota legata in avanti deve essere consonante.',
+              'Se la nota legata è una semiminima, il ritardo può risolvere anche dopo una semiminima consonante, sulla metà della battuta.',
             ],
           },
           {
@@ -384,14 +393,14 @@ export const THEORY_IT: Readonly<Record<Species, SpeciesTheory>> = {
             heading: 'Moto tra le voci',
             items: [
               'Le voci non devono arrivare a una quinta o a un’ottava muovendosi nella stessa direzione.',
-              'Non devono esserci due quinte o due ottave per moto retto sui primi tempi di due battute vicine con meno di tre note in mezzo, né tra due note che preparano legature vicine.',
+              'Non devono esserci due quinte o due ottave per moto retto sui primi tempi di due battute vicine con meno di tre note in mezzo (se la seconda non è legata), né due ottave tra due note che preparano legature vicine, se la nota legata è dissonante.',
               'Tranne che all’inizio e alla fine, non deve esserci un unisono sul primo tempo.',
             ],
           },
           {
             heading: 'Melodia',
             items: [
-              'Non si devono usare salti aumentati o diminuiti, di settima, oltre l’ottava, di sesta maggiore o di sesta minore discendente.',
+              'Non si devono usare salti aumentati o diminuiti, di settima, oltre l’ottava o di sesta maggiore.',
             ],
           },
         ],
@@ -403,17 +412,21 @@ export const THEORY_IT: Readonly<Record<Species, SpeciesTheory>> = {
           'Non far seguire a due semiminime una minima non legata: la linea zoppica.',
           'Non ripetere la stessa figura di battuta per più di tre battute.',
           'Non ripetere la stessa nota.',
+          'Preparare la cadenza con il ritardo dissonante nella penultima battuta (7-6 sopra, 2-3 sotto), come in tutti gli esempi di Fux.',
+          'Evitare la dissonanza di volta inferiore sulla seconda o quarta semiminima: Fux la scrive di rado.',
           'Cambiare direzione dopo un salto di quarta o più.',
           'Non fare due salti di seguito nella stessa direzione (due terze sono ammesse).',
           'Non percorrere in una sola direzione un tritono.',
           'Toccare la nota più alta una volta sola.',
           'Non allontanare le voci oltre una decima.',
-          'Evitare gli incroci tra le voci.',
         ],
       },
       {
         heading: 'Osservazioni',
         items: [
+          'Sono tollerate due quinte per moto retto sui secondi tempi di due battute vicine con una legatura in mezzo, e due ottave se la nota legata è consonante.',
+          'È tollerato il salto di sesta minore discendente, che Fux usa di rado.',
+          'Sono tollerati gli incroci tra le voci: Fux li consiglia quando giovano alla melodia.',
           'Sono tollerate due quinte o due ottave sui primi tempi separate da un salto di quarta o più (Fux, p. 58).',
           'Sono tollerate quinte o ottave sui primi tempi di due battute vicine, con almeno tre note in mezzo.',
           'È tollerato un unisono fuori dal primo tempo.',
@@ -447,10 +460,10 @@ export const THEORY_MULTI_IT: SpeciesTheory = {
             heading: 'Accordi',
             items: [
               'Ogni voce deve essere consonante con il basso; contro il basso la quarta è una dissonanza.',
-              'Due voci superiori devono essere consonanti o a distanza di quarta giusta.',
-              'Le voci estreme devono cominciare con una consonanza perfetta; la quinta non è ammessa se il basso è una voce del contrappunto.',
-              'L’ultimo accordo deve avere la finale al basso; la voce più alta deve essere all’ottava o all’unisono, le altre all’unisono, alla quinta o all’ottava.',
-              'Nella cadenza il basso e almeno una voce superiore devono fare sesta maggiore e ottava, o terza minore e unisono, per grado in moto contrario.',
+              'Tra due voci superiori sono ammesse anche la quarta e la quinta diminuita, perché le consonanze si contano dal basso.',
+              'Il primo accordo deve avere la finale al basso e, nelle altre voci, unisono, terza, quinta o ottava.',
+              'L’ultimo accordo deve avere la finale al basso; la voce più alta deve essere all’ottava o all’unisono, le altre all’unisono, alla quinta o all’ottava; non deve esserci la terza minore.',
+              'Nella cadenza due voci devono fare sesta maggiore e ottava, o terza minore e unisono, per grado in moto contrario; il basso può essere una di queste o andare dal 5° grado alla finale.',
             ],
           },
           {
@@ -462,7 +475,7 @@ export const THEORY_MULTI_IT: SpeciesTheory = {
           {
             heading: 'Melodia',
             items: [
-              'Non si devono usare salti aumentati o diminuiti, di settima, oltre l’ottava, di sesta maggiore o di sesta minore discendente.',
+              'Non si devono usare salti aumentati o diminuiti, di settima, oltre l’ottava o di sesta maggiore.',
             ],
           },
       ],
@@ -471,10 +484,10 @@ export const THEORY_MULTI_IT: SpeciesTheory = {
       heading: 'Suggerimenti',
       items: [
         'Evitare di arrivare a una quinta o a un’ottava per moto retto.',
-        'Dare a ogni accordo interno la terza e la quinta sul basso.',
+        'Dare a ogni accordo interno la terza e la quinta (o la sesta) sul basso.',
         'Non allontanare due voci vicine oltre una dodicesima.',
-        'Evitare gli incroci tra le voci.',
         'Evitare l’unisono nel mezzo dell’esercizio.',
+        'Evitare la terza maggiore nell’ultimo accordo.',
         'Non ripetere la stessa nota.',
         'Dopo un salto di quarta o più tornare indietro per grado.',
         'Non fare due salti di seguito nella stessa direzione (due terze sono ammesse).',
@@ -485,6 +498,9 @@ export const THEORY_MULTI_IT: SpeciesTheory = {
     {
       heading: 'Osservazioni',
       items: [
+        'È tollerato che le voci in semibrevi sotto la più alta ripetano note, saltino e tocchino più volte la nota più alta.',
+        'È tollerato il salto di sesta minore discendente, che Fux usa di rado.',
+        'Sono tollerati gli incroci tra le voci: Fux li consiglia quando giovano alla melodia.',
         'È tollerato il moto da perfetta a perfetta con il basso nell’ultimo movimento di una cadenza corretta (Fux, p. 86).',
       ],
     },
@@ -515,7 +531,7 @@ export const THEORY_MULTI_SPECIES2_IT: SpeciesTheory = {
           {
             heading: 'Dissonanze',
             items: [
-              'Sul primo tempo la voce della specie deve essere consonante con tutte le altre (tra due voci superiori vale anche la quarta giusta).',
+              'Sul primo tempo la voce della specie deve essere consonante con tutte le altre (tra due voci superiori valgono anche la quarta e la quinta diminuita).',
               'Sul secondo tempo una dissonanza è ammessa solo come nota di passaggio: la voce deve arrivarci e uscirne per grado, nella stessa direzione.',
             ],
           },
@@ -523,10 +539,10 @@ export const THEORY_MULTI_SPECIES2_IT: SpeciesTheory = {
             heading: 'Accordi',
             items: [
               'Ogni voce deve essere consonante con il basso; contro il basso la quarta è una dissonanza.',
-              'Due voci superiori devono essere consonanti o a distanza di quarta giusta.',
-              'Le voci estreme devono cominciare con una consonanza perfetta; la quinta non è ammessa se il basso è una voce del contrappunto.',
-              'L’ultimo accordo deve avere la finale al basso; la voce più alta deve essere all’ottava o all’unisono, le altre all’unisono, alla quinta o all’ottava.',
-              'Nella cadenza il basso e almeno una voce superiore devono fare sesta maggiore e ottava, o terza minore e unisono, per grado in moto contrario.',
+              'Tra due voci superiori sono ammesse anche la quarta e la quinta diminuita, perché le consonanze si contano dal basso.',
+              'Il primo accordo deve avere la finale al basso e, nelle altre voci, unisono, terza, quinta o ottava.',
+              'L’ultimo accordo deve avere la finale al basso; la voce più alta deve essere all’ottava o all’unisono, le altre all’unisono, alla quinta o all’ottava; non deve esserci la terza minore.',
+              'Nella cadenza due voci devono fare sesta maggiore e ottava, o terza minore e unisono, per grado in moto contrario; il basso può essere una di queste o andare dal 5° grado alla finale.',
             ],
           },
           {
@@ -539,7 +555,7 @@ export const THEORY_MULTI_SPECIES2_IT: SpeciesTheory = {
           {
             heading: 'Melodia',
             items: [
-              'Non si devono usare salti aumentati o diminuiti, di settima, oltre l’ottava, di sesta maggiore o di sesta minore discendente.',
+              'Non si devono usare salti aumentati o diminuiti, di settima, oltre l’ottava o di sesta maggiore.',
             ],
           },
       ],
@@ -548,9 +564,8 @@ export const THEORY_MULTI_SPECIES2_IT: SpeciesTheory = {
       heading: 'Suggerimenti',
       items: [
         'Evitare di arrivare a una quinta o a un’ottava per moto retto.',
-        'Dare a ogni accordo interno la terza e la quinta sul basso.',
+        'Dare a ogni accordo interno la terza e la quinta (o la sesta) sul basso. Contano tutte le note che la voce della specie canta nella battuta.',
         'Non allontanare due voci vicine oltre una dodicesima.',
-        'Evitare gli incroci tra le voci.',
         'Evitare l’unisono nel mezzo dell’esercizio.',
         'Evitare la terza maggiore nell’ultimo accordo.',
         'Non ripetere la stessa nota.',
@@ -563,6 +578,9 @@ export const THEORY_MULTI_SPECIES2_IT: SpeciesTheory = {
     {
       heading: 'Osservazioni',
       items: [
+        'È tollerato che le voci in semibrevi sotto la più alta ripetano note, saltino e tocchino più volte la nota più alta.',
+        'È tollerato il salto di sesta minore discendente, che Fux usa di rado.',
+        'Sono tollerati gli incroci tra le voci: Fux li consiglia quando giovano alla melodia.',
         'Sono tollerate due quinte o due ottave sui primi tempi separate da un salto di quarta o più (Fux, p. 58).',
         'È tollerato salvare due quinte o due ottave sui primi tempi con un salto di terza (Fux, p. 94).',
         'È tollerato un unisono sul secondo tempo.',
@@ -595,7 +613,7 @@ export const THEORY_MULTI_SPECIES3_IT: SpeciesTheory = {
           {
             heading: 'Dissonanze',
             items: [
-              'Sul primo tempo la voce della specie deve essere consonante con tutte le altre (tra due voci superiori vale anche la quarta giusta).',
+              'Sul primo tempo la voce della specie deve essere consonante con tutte le altre (tra due voci superiori valgono anche la quarta e la quinta diminuita).',
               'Sulla seconda e sulla quarta semiminima una dissonanza è ammessa solo come nota di passaggio, per grado nella stessa direzione; fa eccezione la cambiata (dopo una discesa di grado, un salto di terza in giù su una consonanza).',
               'La terza semiminima può essere dissonante solo come nota di passaggio tra due consonanze.',
             ],
@@ -604,10 +622,10 @@ export const THEORY_MULTI_SPECIES3_IT: SpeciesTheory = {
             heading: 'Accordi',
             items: [
               'Ogni voce deve essere consonante con il basso; contro il basso la quarta è una dissonanza.',
-              'Due voci superiori devono essere consonanti o a distanza di quarta giusta.',
-              'Le voci estreme devono cominciare con una consonanza perfetta; la quinta non è ammessa se il basso è una voce del contrappunto.',
-              'L’ultimo accordo deve avere la finale al basso; la voce più alta deve essere all’ottava o all’unisono, le altre all’unisono, alla quinta o all’ottava.',
-              'Nella cadenza il basso e almeno una voce superiore devono fare sesta maggiore e ottava, o terza minore e unisono, per grado in moto contrario.',
+              'Tra due voci superiori sono ammesse anche la quarta e la quinta diminuita, perché le consonanze si contano dal basso.',
+              'Il primo accordo deve avere la finale al basso e, nelle altre voci, unisono, terza, quinta o ottava.',
+              'L’ultimo accordo deve avere la finale al basso; la voce più alta deve essere all’ottava o all’unisono, le altre all’unisono, alla quinta o all’ottava; non deve esserci la terza minore.',
+              'Nella cadenza due voci devono fare sesta maggiore e ottava, o terza minore e unisono, per grado in moto contrario; il basso può essere una di queste o andare dal 5° grado alla finale.',
             ],
           },
           {
@@ -619,7 +637,7 @@ export const THEORY_MULTI_SPECIES3_IT: SpeciesTheory = {
           {
             heading: 'Melodia',
             items: [
-              'Non si devono usare salti aumentati o diminuiti, di settima, oltre l’ottava, di sesta maggiore o di sesta minore discendente.',
+              'Non si devono usare salti aumentati o diminuiti, di settima, oltre l’ottava o di sesta maggiore.',
             ],
           },
       ],
@@ -628,12 +646,12 @@ export const THEORY_MULTI_SPECIES3_IT: SpeciesTheory = {
       heading: 'Suggerimenti',
       items: [
         'Evitare di arrivare a una quinta o a un’ottava per moto retto.',
-        'Dare a ogni accordo interno la terza e la quinta sul basso.',
+        'Dare a ogni accordo interno la terza e la quinta (o la sesta) sul basso. Contano tutte le note che la voce della specie canta nella battuta.',
         'Non allontanare due voci vicine oltre una dodicesima.',
-        'Evitare gli incroci tra le voci.',
         'Evitare l’unisono nel mezzo dell’esercizio.',
         'Evitare la terza maggiore nell’ultimo accordo.',
         'Non ripetere la stessa nota.',
+        'Evitare la dissonanza di volta inferiore sulla seconda o quarta semiminima: Fux la scrive di rado.',
         'Cambiare direzione dopo un salto di quarta o più.',
         'Non fare due salti di seguito nella stessa direzione (due terze sono ammesse).',
         'Non percorrere in una sola direzione un tritono.',
@@ -643,6 +661,9 @@ export const THEORY_MULTI_SPECIES3_IT: SpeciesTheory = {
     {
       heading: 'Osservazioni',
       items: [
+        'È tollerato che le voci in semibrevi sotto la più alta ripetano note, saltino e tocchino più volte la nota più alta.',
+        'È tollerato il salto di sesta minore discendente, che Fux usa di rado.',
+        'Sono tollerati gli incroci tra le voci: Fux li consiglia quando giovano alla melodia.',
         'Sono tollerate quinte o ottave sui primi tempi di due battute vicine.',
         'È tollerato un unisono fuori dal primo tempo.',
         'È tollerato il moto da perfetta a perfetta con il basso nell’ultimo movimento di una cadenza corretta (Fux, p. 86).',
@@ -677,29 +698,30 @@ export const THEORY_MULTI_SPECIES4_IT: SpeciesTheory = {
             items: [
               'Sul primo tempo una dissonanza deve essere un ritardo di seconda, quarta o settima, legato dalla battuta precedente e risolto scendendo di grado su una consonanza.',
               'Il secondo tempo deve essere consonante; solo dove la sincope è interrotta può essere una nota di passaggio.',
+              'La nota che prepara una legatura può essere dissonante con il basso, se il basso resta fermo.',
             ],
           },
           {
             heading: 'Accordi',
             items: [
               'Ogni voce deve essere consonante con il basso; contro il basso la quarta è una dissonanza.',
-              'Due voci superiori devono essere consonanti o a distanza di quarta giusta.',
-              'Le voci estreme devono cominciare con una consonanza perfetta; la quinta non è ammessa se il basso è una voce del contrappunto.',
-              'L’ultimo accordo deve avere la finale al basso; la voce più alta deve essere all’ottava o all’unisono, le altre all’unisono, alla quinta o all’ottava.',
-              'Nella cadenza il basso e almeno una voce superiore devono fare sesta maggiore e ottava, o terza minore e unisono, per grado in moto contrario.',
+              'Tra due voci superiori sono ammesse anche la quarta e la quinta diminuita, perché le consonanze si contano dal basso.',
+              'Il primo accordo deve avere la finale al basso e, nelle altre voci, unisono, terza, quinta o ottava.',
+              'L’ultimo accordo deve avere la finale al basso; la voce più alta deve essere all’ottava o all’unisono, le altre all’unisono, alla quinta o all’ottava; non deve esserci la terza minore.',
+              'Nella cadenza due voci devono fare sesta maggiore e ottava, o terza minore e unisono, per grado in moto contrario; il basso può essere una di queste o andare dal 5° grado alla finale.',
             ],
           },
           {
             heading: 'Moto tra le voci',
             items: [
               'Due voci qualsiasi non devono procedere per quinte, ottave o unisoni paralleli.',
-              'Non devono esserci quinte o ottave per moto retto sui secondi tempi di due battute vicine (tolta la legatura sarebbero parallele).',
+              'Non devono esserci due ottave o due unisoni per moto retto sui secondi tempi di due battute vicine, se la nota legata tra loro è dissonante (ritardi 9-8 e 2-1 di seguito).',
             ],
           },
           {
             heading: 'Melodia',
             items: [
-              'Non si devono usare salti aumentati o diminuiti, di settima, oltre l’ottava, di sesta maggiore o di sesta minore discendente.',
+              'Non si devono usare salti aumentati o diminuiti, di settima, oltre l’ottava o di sesta maggiore.',
             ],
           },
       ],
@@ -708,9 +730,7 @@ export const THEORY_MULTI_SPECIES4_IT: SpeciesTheory = {
       heading: 'Suggerimenti',
       items: [
         'Evitare di arrivare a una quinta o a un’ottava per moto retto.',
-        'Dare a ogni accordo interno la terza e la quinta sul basso.',
         'Non allontanare due voci vicine oltre una dodicesima.',
-        'Evitare gli incroci tra le voci.',
         'Evitare l’unisono nel mezzo dell’esercizio.',
         'Evitare la terza maggiore nell’ultimo accordo.',
         'Evitare il ritardo di settima con il contrappunto sotto.',
@@ -725,6 +745,11 @@ export const THEORY_MULTI_SPECIES4_IT: SpeciesTheory = {
     {
       heading: 'Osservazioni',
       items: [
+        'È tollerato che le voci in semibrevi sotto la più alta ripetano note, saltino e tocchino più volte la nota più alta.',
+        'È tollerato un accordo senza terza o senza quinta: con le legature non sempre è possibile averle.',
+        'Sono tollerate due quinte per moto retto sui secondi tempi di due battute vicine con una legatura in mezzo, e due ottave se la nota legata è consonante.',
+        'È tollerato il salto di sesta minore discendente, che Fux usa di rado.',
+        'Sono tollerati gli incroci tra le voci: Fux li consiglia quando giovano alla melodia.',
         'Sono tollerate due quinte o due ottave sui secondi tempi separate da un salto di quarta o più.',
         'È tollerato un unisono sul secondo tempo.',
         'È tollerato il moto da perfetta a perfetta con il basso nell’ultimo movimento di una cadenza corretta (Fux, p. 86).',
@@ -747,7 +772,7 @@ export const THEORY_MULTI_SPECIES5_IT: SpeciesTheory = {
         'La voce della specie può cominciare con una pausa di minima o di semiminima.',
         'Ogni battuta ha una semibreve; due minime; una minima e due semiminime; due semiminime e una minima; oppure quattro semiminime.',
         'La seconda o la quarta semiminima può essere divisa in due crome.',
-        'Si lega oltre la stanghetta solo da una minima sul secondo tempo alla minima seguente, mai nell’ultima battuta.',
+        'Si lega oltre la stanghetta solo da una minima sul secondo tempo alla minima o alla semiminima seguente, mai nell’ultima battuta.',
         'L’ultima battuta è una semibreve.',
         'L’accordo di ogni battuta si giudica sulla prima nota battuta, nella penultima sull’ultima.',
       ],
@@ -760,30 +785,31 @@ export const THEORY_MULTI_SPECIES5_IT: SpeciesTheory = {
             heading: 'Dissonanze',
             items: [
               'Sul primo tempo una dissonanza deve essere un ritardo di seconda, quarta o settima, legato dalla battuta precedente e risolto scendendo di grado su una consonanza.',
-              'Fuori dal primo tempo una dissonanza è ammessa solo come nota di passaggio tra due consonanze, o nella cambiata; una nota legata in avanti deve essere consonante.',
+              'Fuori dal primo tempo una dissonanza è ammessa solo come nota di passaggio tra due consonanze, nella cambiata o come croma di volta inferiore; una nota legata in avanti deve essere consonante.',
+              'Se la nota legata è una semiminima, il ritardo può risolvere anche dopo una semiminima consonante, sulla metà della battuta.',
             ],
           },
           {
             heading: 'Accordi',
             items: [
               'Ogni voce deve essere consonante con il basso; contro il basso la quarta è una dissonanza.',
-              'Due voci superiori devono essere consonanti o a distanza di quarta giusta.',
-              'Le voci estreme devono cominciare con una consonanza perfetta; la quinta non è ammessa se il basso è una voce del contrappunto.',
-              'L’ultimo accordo deve avere la finale al basso; la voce più alta deve essere all’ottava o all’unisono, le altre all’unisono, alla quinta o all’ottava.',
-              'Nella cadenza il basso e almeno una voce superiore devono fare sesta maggiore e ottava, o terza minore e unisono, per grado in moto contrario.',
+              'Tra due voci superiori sono ammesse anche la quarta e la quinta diminuita, perché le consonanze si contano dal basso.',
+              'Il primo accordo deve avere la finale al basso e, nelle altre voci, unisono, terza, quinta o ottava.',
+              'L’ultimo accordo deve avere la finale al basso; la voce più alta deve essere all’ottava o all’unisono, le altre all’unisono, alla quinta o all’ottava; non deve esserci la terza minore.',
+              'Nella cadenza due voci devono fare sesta maggiore e ottava, o terza minore e unisono, per grado in moto contrario; il basso può essere una di queste o andare dal 5° grado alla finale.',
             ],
           },
           {
             heading: 'Moto tra le voci',
             items: [
               'Due voci qualsiasi non devono procedere per quinte, ottave o unisoni paralleli.',
-              'Non devono esserci due quinte o due ottave per moto retto sui primi tempi di due battute vicine con meno di tre note in mezzo, né tra due note che preparano legature vicine.',
+              'Non devono esserci due quinte o due ottave per moto retto sui primi tempi di due battute vicine con meno di tre note in mezzo (se la seconda non è legata), né due ottave tra due note che preparano legature vicine, se la nota legata è dissonante.',
             ],
           },
           {
             heading: 'Melodia',
             items: [
-              'Non si devono usare salti aumentati o diminuiti, di settima, oltre l’ottava, di sesta maggiore o di sesta minore discendente.',
+              'Non si devono usare salti aumentati o diminuiti, di settima, oltre l’ottava o di sesta maggiore.',
             ],
           },
       ],
@@ -792,15 +818,15 @@ export const THEORY_MULTI_SPECIES5_IT: SpeciesTheory = {
       heading: 'Suggerimenti',
       items: [
         'Evitare di arrivare a una quinta o a un’ottava per moto retto.',
-        'Dare a ogni accordo interno la terza e la quinta sul basso.',
+        'Dare a ogni accordo interno la terza e la quinta (o la sesta) sul basso. Contano tutte le note che la voce della specie canta nella battuta.',
         'Non allontanare due voci vicine oltre una dodicesima.',
-        'Evitare gli incroci tra le voci.',
         'Evitare l’unisono nel mezzo dell’esercizio.',
         'Evitare la terza maggiore nell’ultimo accordo.',
         'Evitare il ritardo di settima con il contrappunto sotto.',
         'Non far seguire a due semiminime una minima non legata: la linea zoppica.',
         'Non ripetere la stessa figura di battuta per più di tre battute.',
         'Non ripetere la stessa nota.',
+        'Evitare la dissonanza di volta inferiore sulla seconda o quarta semiminima: Fux la scrive di rado.',
         'Cambiare direzione dopo un salto di quarta o più.',
         'Non fare due salti di seguito nella stessa direzione (due terze sono ammesse).',
         'Non percorrere in una sola direzione un tritono.',
@@ -810,6 +836,10 @@ export const THEORY_MULTI_SPECIES5_IT: SpeciesTheory = {
     {
       heading: 'Osservazioni',
       items: [
+        'È tollerato che le voci in semibrevi sotto la più alta ripetano note, saltino e tocchino più volte la nota più alta.',
+        'Sono tollerate due quinte per moto retto sui secondi tempi di due battute vicine con una legatura in mezzo, e due ottave se la nota legata è consonante.',
+        'È tollerato il salto di sesta minore discendente, che Fux usa di rado.',
+        'Sono tollerati gli incroci tra le voci: Fux li consiglia quando giovano alla melodia.',
         'Sono tollerate due quinte o due ottave sui primi tempi separate da un salto di quarta o più (Fux, p. 58).',
         'Sono tollerate quinte o ottave sui primi tempi di due battute vicine, con almeno tre note in mezzo.',
         'È tollerato un unisono fuori dal primo tempo.',
@@ -1118,7 +1148,6 @@ export const THEORY_TONAL_MULTI_IT: SpeciesTheory = {
         'Non coprire una settima minore con due salti nella stessa direzione.',
         'Non percorrere in una sola direzione una quarta o quinta aumentata, salvo proseguire poi di un semitono in salita o di un grado in discesa.',
         'Restare entro un’undicesima tra la nota più bassa e la più alta.',
-        'Evitare di ripetere subito lo stesso disegno (le stesse note nello stesso ordine): in semiminime due note alternate due volte nella stessa battuta (Do Re Do Re); in minime e semibrevi il terzo ritorno sulla stessa nota (Do Re Do Re Do); con qualsiasi valore un disegno di tre o quattro note ripetuto di seguito, per esempio una battuta uguale alla precedente.',
       ],
     },
     {
@@ -1165,7 +1194,7 @@ export const THEORY_TONAL_MULTI_SPECIES2_IT: SpeciesTheory = {
             heading: 'Accordi',
             items: [
               'Non si deve fare la successione IV - V - IV.',
-              'Se la voce della specie non è il basso, la sua prima nota deve essere all’unisono, alla quinta o all’ottava con il basso.',
+              'Se la voce della specie non è il basso, la sua prima nota deve essere all’unisono, alla quinta o all’ottava con il basso (a quattro voci anche alla terza).',
               'Se la voce della specie è il basso (comincia con una pausa), la voce subito sopra deve cominciare sulla tonica.',
               'Ogni voce deve essere consonante con il basso; contro il basso la quarta è una dissonanza.',
               'Due voci superiori devono essere consonanti o a distanza di quarta giusta; il tritono è ammesso solo nell’accordo diminuito di sesta, dove la voce della specie può anche lasciarlo per salto. Una nota di passaggio o di volta tra tali intervalli è ammessa.',
@@ -1222,7 +1251,7 @@ export const THEORY_TONAL_MULTI_SPECIES2_IT: SpeciesTheory = {
         'Non fare due salti di seguito nella stessa direzione (due terze sono ammesse), né più di due salti di seguito.',
         'Non percorrere in una sola direzione una quarta o quinta aumentata, salvo proseguire poi di un semitono in salita o di un grado in discesa.',
         'Restare entro un’undicesima tra la nota più bassa e la più alta.',
-        'Evitare di ripetere subito lo stesso disegno (le stesse note nello stesso ordine): in semiminime due note alternate due volte nella stessa battuta (Do Re Do Re); in minime e semibrevi il terzo ritorno sulla stessa nota (Do Re Do Re Do); con qualsiasi valore un disegno di tre o quattro note ripetuto di seguito, per esempio una battuta uguale alla precedente.',
+        'Evitare di ripetere subito lo stesso disegno (le stesse note nello stesso ordine): in semiminime due note alternate due volte nella stessa battuta (Do Re Do Re) o una battuta uguale alla precedente, mentre un piccolo disegno ripreso da una battuta all’altra va bene; in minime il terzo ritorno sulla stessa nota (Do Re Do Re Do) o un disegno di tre o quattro note ripetuto di seguito.',
         'Toccare la nota più alta una volta sola.',
       ],
     },
@@ -1276,6 +1305,8 @@ export const THEORY_TONAL_MULTI_SPECIES3_IT: SpeciesTheory = {
               'Ogni voce deve essere consonante con il basso; contro il basso la quarta è una dissonanza.',
               'Due voci superiori devono essere consonanti o a distanza di quarta giusta; il tritono è ammesso solo nell’accordo diminuito di sesta, dove la voce della specie può anche lasciarlo per salto. Una nota di passaggio o di volta tra tali intervalli è ammessa.',
               'Il primo accordo deve essere di tonica, con la tonica al basso.',
+              'Se la voce della specie non è il basso, la sua prima nota deve essere all’unisono, alla quinta o all’ottava con il basso (a quattro voci anche alla terza).',
+              'Se la voce della specie è il basso (comincia con una pausa), la voce subito sopra deve cominciare sulla tonica.',
               'L’ultimo accordo deve essere di tonica, con la tonica al basso e solo note dell’accordo.',
               'La penultima battuta deve essere un accordo completo di dominante (in stato fondamentale o primo rivolto) o l’accordo di sensibile in primo rivolto; le note della voce della specie consonanti con il basso possono completarlo nel corso della battuta.',
             ],
@@ -1286,7 +1317,7 @@ export const THEORY_TONAL_MULTI_SPECIES3_IT: SpeciesTheory = {
               'Due voci qualsiasi non devono procedere per quinte o ottave parallele.',
               'Non devono esserci due quinte o due ottave di seguito, nemmeno per moto contrario.',
               'Le voci estreme non devono arrivare a una quinta o a un’ottava muovendosi nella stessa direzione. Una voce che salta soltanto di un’ottava sulla stessa nota non conta come movimento.',
-              'Tra due quinte, o due ottave, devono passare almeno quattro semiminime. Per moto contrario basta una semiminima, se la seconda non cade sul primo tempo; per due quinte basta anche che la seconda sia di passaggio o di volta, sempre fuori dal primo tempo. A tre e quattro voci due quinte sono salvate anche quando la prima è di passaggio o di volta e la seconda fuori dal primo tempo. Due quinte entrambe sulla terza semiminima della loro battuta non sono ammesse. Una quinta diminuita seguita da una quinta giusta è salvata dalle note in mezzo, ma la quinta giusta non deve cadere sul primo tempo.',
+              'Tra due quinte, o due ottave, devono passare almeno quattro semiminime. Per moto contrario basta una semiminima, se la seconda non cade sul primo tempo; per due quinte basta anche che la seconda sia di passaggio o di volta, sempre fuori dal primo tempo. A tre e quattro voci due quinte sono salvate anche quando la prima è di passaggio o di volta e la seconda fuori dal primo tempo. A quattro voci due quinte per moto contrario, con almeno una semiminima in mezzo, vanno bene anche sul primo tempo, ma non tra le voci estreme. Due quinte entrambe sulla terza semiminima della loro battuta non sono ammesse. Una quinta diminuita seguita da una quinta giusta è salvata dalle note in mezzo, ma la quinta giusta non deve cadere sul primo tempo.',
               'Le voci non devono passare dall’unisono all’ottava, o viceversa, per moto retto o contrario (una voce che salta d’ottava sotto una nota tenuta non conta).',
               'Nel mezzo due voci non devono essere all’unisono sul primo tempo (a quattro voci, tra tenore e basso è solo un suggerimento).',
               'Le voci non devono incrociarsi nella prima e nell’ultima battuta.',
@@ -1316,6 +1347,7 @@ export const THEORY_TONAL_MULTI_SPECIES3_IT: SpeciesTheory = {
         'Far scendere sulla tonica il secondo grado del basso nella cadenza (la voce superiore può salire alla terza).',
         'Dove c’è di mezzo una voce interna, arrivare a una quinta o a un’ottava per moto retto solo muovendo una delle due voci per grado.',
         'Evitare, dopo una semiminima, di passare alla battuta seguente con un salto di terza che continua il moto nella stessa direzione (per esempio La Si Do Re | Fa).',
+        'Usare con molta discrezione, in semiminime, il salto d’ottava che torna subito sulla stessa nota.',
         'Non oltrepassare con una voce la nota che la voce vicina ha appena lasciato.',
         'Non far durare un incrocio delle voci più di una battuta.',
         'Non triplicare una nota nel mezzo dell’esercizio.',
@@ -1331,7 +1363,7 @@ export const THEORY_TONAL_MULTI_SPECIES3_IT: SpeciesTheory = {
         'Non fare due salti di seguito nella stessa direzione (due terze sono ammesse), né più di due salti di seguito.',
         'Non percorrere in una sola direzione una quarta o quinta aumentata, salvo proseguire poi di un semitono in salita o di un grado in discesa.',
         'Restare entro un’undicesima tra la nota più bassa e la più alta.',
-        'Evitare di ripetere subito lo stesso disegno (le stesse note nello stesso ordine): in semiminime due note alternate due volte nella stessa battuta (Do Re Do Re); in minime e semibrevi il terzo ritorno sulla stessa nota (Do Re Do Re Do); con qualsiasi valore un disegno di tre o quattro note ripetuto di seguito, per esempio una battuta uguale alla precedente.',
+        'Evitare di ripetere subito lo stesso disegno (le stesse note nello stesso ordine): in semiminime due note alternate due volte nella stessa battuta (Do Re Do Re) o una battuta uguale alla precedente, mentre un piccolo disegno ripreso da una battuta all’altra va bene; in minime il terzo ritorno sulla stessa nota (Do Re Do Re Do) o un disegno di tre o quattro note ripetuto di seguito.',
         'Toccare la nota più alta una volta sola; ripeterla per ornarla è ammesso.',
       ],
     },
@@ -1372,8 +1404,8 @@ export const THEORY_TONAL_MULTI_SPECIES4_IT: SpeciesTheory = {
             heading: 'Dissonanze',
             items: [
               'Sul primo tempo una dissonanza deve essere un ritardo: una nota legata, preparata da una consonanza e risolta scendendo di grado su una consonanza.',
-              'I ritardi devono essere 4-3, 7-6 o 9-8 con il contrappunto sopra, 2-3, 4-5 o 9-10 con il contrappunto sotto. Non si usano 2-1 sopra e 7-8 sotto. La nota legata può anche essere a distanza di quinta diminuita da un’altra voce, se scende di grado su una consonanza.',
-              'Il secondo tempo deve essere consonante; solo dove la sincope è interrotta può essere una nota di passaggio o di volta. Può formare l’accordo diminuito quando scende di grado dalla sincope e prosegue per grado; e, alla fine, l’accordo di quarta e sesta, se la quarta è legata sullo stesso basso nella penultima battuta e lì scende di grado (un ritardo).',
+              'I ritardi devono essere 4-3, 7-6 o 9-8 con il contrappunto sopra, 2-3, 4-5 o 9-10 con il contrappunto sotto. Non si usano 2-1 sopra e 7-8 sotto. La nota legata può anche essere a distanza di quinta diminuita da un’altra voce, se scende di grado su una consonanza. A quattro voci può formare anche una quinta aumentata con un’altra voce superiore, se è una sesta sul basso e scende di grado.',
+              'Il secondo tempo deve essere consonante; solo dove la sincope è interrotta può essere una nota di passaggio o di volta. Può formare l’accordo diminuito quando scende di grado dalla sincope e prosegue per grado; e, alla fine, l’accordo di quarta e sesta, se la quarta è legata sullo stesso basso nella penultima battuta e lì scende di grado (un ritardo). A quattro voci, nella penultima battuta, dopo una nota legata consonante la seconda minima può essere dissonante come nota di passaggio o di volta.',
             ],
           },
           {
@@ -1440,7 +1472,7 @@ export const THEORY_TONAL_MULTI_SPECIES4_IT: SpeciesTheory = {
         'Non fare due salti di seguito nella stessa direzione (due terze sono ammesse), né più di due salti di seguito.',
         'Non percorrere in una sola direzione una quarta o quinta aumentata, salvo proseguire poi di un semitono in salita o di un grado in discesa.',
         'Restare entro un’undicesima tra la nota più bassa e la più alta.',
-        'Evitare di ripetere subito lo stesso disegno (le stesse note nello stesso ordine): in semiminime due note alternate due volte nella stessa battuta (Do Re Do Re); in minime e semibrevi il terzo ritorno sulla stessa nota (Do Re Do Re Do); con qualsiasi valore un disegno di tre o quattro note ripetuto di seguito, per esempio una battuta uguale alla precedente.',
+        'Evitare di ripetere subito lo stesso disegno (le stesse note nello stesso ordine): in semiminime due note alternate due volte nella stessa battuta (Do Re Do Re) o una battuta uguale alla precedente, mentre un piccolo disegno ripreso da una battuta all’altra va bene; in minime il terzo ritorno sulla stessa nota (Do Re Do Re Do) o un disegno di tre o quattro note ripetuto di seguito.',
         'Toccare la nota più alta una volta sola.',
       ],
     },
@@ -1499,6 +1531,8 @@ export const THEORY_TONAL_MULTI_SPECIES5_IT: SpeciesTheory = {
               'Ogni voce deve essere consonante con il basso; contro il basso la quarta è una dissonanza.',
               'Due voci superiori devono essere consonanti o a distanza di quarta giusta; il tritono è ammesso solo nell’accordo diminuito di sesta, dove la voce della specie può anche lasciarlo per salto. Una nota di passaggio o di volta tra tali intervalli è ammessa.',
               'Il primo accordo deve essere di tonica, con la tonica al basso.',
+              'Se la voce della specie non è il basso, la sua prima nota deve essere all’unisono, alla quinta o all’ottava con il basso (a quattro voci anche alla terza).',
+              'Se la voce della specie è il basso (comincia con una pausa), la voce subito sopra deve cominciare sulla tonica.',
               'L’ultimo accordo deve essere di tonica, con la tonica al basso e solo note dell’accordo.',
               'La penultima battuta deve essere un accordo completo di dominante (in stato fondamentale o primo rivolto) o l’accordo di sensibile in primo rivolto; le note della voce della specie consonanti con il basso possono completarlo nel corso della battuta.',
             ],
@@ -1509,7 +1543,7 @@ export const THEORY_TONAL_MULTI_SPECIES5_IT: SpeciesTheory = {
               'Due voci qualsiasi non devono procedere per quinte o ottave parallele.',
               'Non devono esserci due quinte o due ottave di seguito, nemmeno per moto contrario.',
               'Le voci estreme non devono arrivare a una quinta o a un’ottava muovendosi nella stessa direzione. Una voce che salta soltanto di un’ottava sulla stessa nota non conta come movimento.',
-              'Due quinte, o due ottave, a distanza devono essere abbastanza lontane: due minime o quattro semiminime, salvo se la seconda cade fuori dal primo tempo ed è salvata dal moto contrario o dal grado. Non contano quelle formate dalle note di variante tra un ritardo e la sua risoluzione.',
+              'Due quinte, o due ottave, a distanza devono essere abbastanza lontane: due minime o quattro semiminime, salvo se la seconda cade fuori dal primo tempo ed è salvata dal moto contrario o dal grado. Non contano quelle formate dalle note di variante tra un ritardo e la sua risoluzione. A quattro voci bastano due semiminime in mezzo, se la seconda non cade su un primo tempo.',
               'Un ritardo dissonante in mezzo non deve essere usato per separare due quinte o due ottave.',
               'Le voci non devono passare dall’unisono all’ottava, o viceversa, per moto retto o contrario (una voce che salta d’ottava sotto una nota tenuta non conta).',
               'Nel mezzo due voci non devono essere all’unisono sul primo tempo (a quattro voci, tra tenore e basso è solo un suggerimento).',
@@ -1551,6 +1585,7 @@ export const THEORY_TONAL_MULTI_SPECIES5_IT: SpeciesTheory = {
         'Non usare lo stesso valore prevalente per più di due battute di seguito (una battuta di minime che comincia con una nota legata è una sincope e conta a sé): è consigliabile cambiarlo a metà battuta (per esempio una minima e due semiminime), non da una battuta all’altra.',
         'Evitare una minima di passaggio o di volta a distanza di seconda minore da una nota di un’altra voce (alla distanza di nona va bene; in semiminime è ammessa).',
         'Evitare, dopo una semiminima, di passare alla battuta seguente con un salto di terza che continua il moto nella stessa direzione (per esempio La Si Do Re | Fa).',
+        'Usare con molta discrezione, in semiminime, il salto d’ottava che torna subito sulla stessa nota.',
         'Non oltrepassare con una voce la nota che la voce vicina ha appena lasciato.',
         'Non far durare un incrocio delle voci più di una battuta.',
         'Non triplicare una nota nel mezzo dell’esercizio.',
@@ -1566,7 +1601,7 @@ export const THEORY_TONAL_MULTI_SPECIES5_IT: SpeciesTheory = {
         'Non fare due salti di seguito nella stessa direzione (due terze sono ammesse), né più di due salti di seguito.',
         'Non percorrere in una sola direzione una quarta o quinta aumentata, salvo proseguire poi di un semitono in salita o di un grado in discesa.',
         'Restare entro un’undicesima tra la nota più bassa e la più alta.',
-        'Evitare di ripetere subito lo stesso disegno (le stesse note nello stesso ordine): in semiminime due note alternate due volte nella stessa battuta (Do Re Do Re); in minime e semibrevi il terzo ritorno sulla stessa nota (Do Re Do Re Do); con qualsiasi valore un disegno di tre o quattro note ripetuto di seguito, per esempio una battuta uguale alla precedente.',
+        'Evitare di ripetere subito lo stesso disegno (le stesse note nello stesso ordine): in semiminime due note alternate due volte nella stessa battuta (Do Re Do Re) o una battuta uguale alla precedente, mentre un piccolo disegno ripreso da una battuta all’altra va bene; in minime il terzo ritorno sulla stessa nota (Do Re Do Re Do) o un disegno di tre o quattro note ripetuto di seguito.',
         'Toccare la nota più alta una volta sola; ripeterla per ornarla è ammesso.',
       ],
     },
@@ -1658,7 +1693,6 @@ export const THEORY_TONAL_IT: Readonly<Record<1 | 2 | 3 | 4 | 5, SpeciesTheory>>
           'Non coprire una settima minore con due salti nella stessa direzione.',
           'Non percorrere in una sola direzione una quarta o quinta aumentata, salvo proseguire poi di un semitono in salita o di un grado in discesa.',
           'Restare entro un’undicesima tra la nota più bassa e la più alta.',
-          'Evitare di ripetere subito lo stesso disegno (le stesse note nello stesso ordine): in semiminime due note alternate due volte nella stessa battuta (Do Re Do Re); in minime e semibrevi il terzo ritorno sulla stessa nota (Do Re Do Re Do); con qualsiasi valore un disegno di tre o quattro note ripetuto di seguito, per esempio una battuta uguale alla precedente.',
         ],
       },
       {
@@ -1740,7 +1774,7 @@ export const THEORY_TONAL_IT: Readonly<Record<1 | 2 | 3 | 4 | 5, SpeciesTheory>>
           'Toccare la nota più alta una volta sola.',
           'Non percorrere in una sola direzione una quarta o quinta aumentata, salvo proseguire poi di un semitono in salita o di un grado in discesa.',
           'Restare entro un’undicesima tra la nota più bassa e la più alta.',
-          'Evitare di ripetere subito lo stesso disegno (le stesse note nello stesso ordine): in semiminime due note alternate due volte nella stessa battuta (Do Re Do Re); in minime e semibrevi il terzo ritorno sulla stessa nota (Do Re Do Re Do); con qualsiasi valore un disegno di tre o quattro note ripetuto di seguito, per esempio una battuta uguale alla precedente.',
+          'Evitare di ripetere subito lo stesso disegno (le stesse note nello stesso ordine): in semiminime due note alternate due volte nella stessa battuta (Do Re Do Re) o una battuta uguale alla precedente, mentre un piccolo disegno ripreso da una battuta all’altra va bene; in minime il terzo ritorno sulla stessa nota (Do Re Do Re Do) o un disegno di tre o quattro note ripetuto di seguito.',
         ],
       },
       {
@@ -1823,6 +1857,7 @@ export const THEORY_TONAL_IT: Readonly<Record<1 | 2 | 3 | 4 | 5, SpeciesTheory>>
         heading: 'Suggerimenti',
         items: [
           'Evitare, dopo una semiminima, di passare alla battuta seguente con un salto di terza che continua il moto nella stessa direzione (per esempio La Si Do Re | Fa).',
+          'Usare con molta discrezione, in semiminime, il salto d’ottava che torna subito sulla stessa nota.',
           'Usare poche quinte e ottave sui primi tempi, circa una ogni quattro battute.',
           'Non oltrepassare con una voce la nota che l’altra ha appena lasciato.',
           'Non far durare un incrocio delle voci più di una battuta.',
@@ -1836,7 +1871,7 @@ export const THEORY_TONAL_IT: Readonly<Record<1 | 2 | 3 | 4 | 5, SpeciesTheory>>
           'Toccare la nota più alta una volta sola; ripeterla per ornarla è ammesso.',
           'Non percorrere in una sola direzione una quarta o quinta aumentata, salvo proseguire poi di un semitono in salita o di un grado in discesa.',
           'Restare entro un’undicesima tra la nota più bassa e la più alta.',
-          'Evitare di ripetere subito lo stesso disegno (le stesse note nello stesso ordine): in semiminime due note alternate due volte nella stessa battuta (Do Re Do Re); in minime e semibrevi il terzo ritorno sulla stessa nota (Do Re Do Re Do); con qualsiasi valore un disegno di tre o quattro note ripetuto di seguito, per esempio una battuta uguale alla precedente.',
+          'Evitare di ripetere subito lo stesso disegno (le stesse note nello stesso ordine): in semiminime due note alternate due volte nella stessa battuta (Do Re Do Re) o una battuta uguale alla precedente, mentre un piccolo disegno ripreso da una battuta all’altra va bene; in minime il terzo ritorno sulla stessa nota (Do Re Do Re Do) o un disegno di tre o quattro note ripetuto di seguito.',
         ],
       },
       {
@@ -1925,7 +1960,7 @@ export const THEORY_TONAL_IT: Readonly<Record<1 | 2 | 3 | 4 | 5, SpeciesTheory>>
           'Toccare la nota più alta una volta sola.',
           'Non percorrere in una sola direzione una quarta o quinta aumentata, salvo proseguire poi di un semitono in salita o di un grado in discesa.',
           'Restare entro un’undicesima tra la nota più bassa e la più alta.',
-          'Evitare di ripetere subito lo stesso disegno (le stesse note nello stesso ordine): in semiminime due note alternate due volte nella stessa battuta (Do Re Do Re); in minime e semibrevi il terzo ritorno sulla stessa nota (Do Re Do Re Do); con qualsiasi valore un disegno di tre o quattro note ripetuto di seguito, per esempio una battuta uguale alla precedente.',
+          'Evitare di ripetere subito lo stesso disegno (le stesse note nello stesso ordine): in semiminime due note alternate due volte nella stessa battuta (Do Re Do Re) o una battuta uguale alla precedente, mentre un piccolo disegno ripreso da una battuta all’altra va bene; in minime il terzo ritorno sulla stessa nota (Do Re Do Re Do) o un disegno di tre o quattro note ripetuto di seguito.',
         ],
       },
       {
@@ -2024,6 +2059,7 @@ export const THEORY_TONAL_IT: Readonly<Record<1 | 2 | 3 | 4 | 5, SpeciesTheory>>
           'Non usare lo stesso valore prevalente per più di due battute di seguito (una battuta di minime che comincia con una nota legata è una sincope e conta a sé): è consigliabile cambiarlo a metà battuta (per esempio una minima e due semiminime), non da una battuta all’altra.',
           'Evitare una minima di passaggio o di volta a distanza di seconda minore da una nota dell’altra voce (alla distanza di nona va bene; in semiminime è ammessa).',
           'Evitare, dopo una semiminima, di passare alla battuta seguente con un salto di terza che continua il moto nella stessa direzione (per esempio La Si Do Re | Fa).',
+          'Usare con molta discrezione, in semiminime, il salto d’ottava che torna subito sulla stessa nota.',
           'Usare poche quinte e ottave sui primi tempi, circa una ogni quattro battute.',
           'Non oltrepassare con una voce la nota che l’altra ha appena lasciato.',
           'Non far durare un incrocio delle voci più di una battuta.',
@@ -2037,7 +2073,7 @@ export const THEORY_TONAL_IT: Readonly<Record<1 | 2 | 3 | 4 | 5, SpeciesTheory>>
           'Toccare la nota più alta una volta sola; ripeterla per ornarla è ammesso.',
           'Non percorrere in una sola direzione una quarta o quinta aumentata, salvo proseguire poi di un semitono in salita o di un grado in discesa.',
           'Restare entro un’undicesima tra la nota più bassa e la più alta.',
-          'Evitare di ripetere subito lo stesso disegno (le stesse note nello stesso ordine): in semiminime due note alternate due volte nella stessa battuta (Do Re Do Re); in minime e semibrevi il terzo ritorno sulla stessa nota (Do Re Do Re Do); con qualsiasi valore un disegno di tre o quattro note ripetuto di seguito, per esempio una battuta uguale alla precedente.',
+          'Evitare di ripetere subito lo stesso disegno (le stesse note nello stesso ordine): in semiminime due note alternate due volte nella stessa battuta (Do Re Do Re) o una battuta uguale alla precedente, mentre un piccolo disegno ripreso da una battuta all’altra va bene; in minime il terzo ritorno sulla stessa nota (Do Re Do Re Do) o un disegno di tre o quattro note ripetuto di seguito.',
         ],
       },
       {
@@ -2064,7 +2100,7 @@ export const THEORY_CANON_IT: SpeciesTheory = {
       items: [
         'Un canone è una melodia imitata da una seconda voce, nota per nota, mentre la prima continua. La prima voce è la proposta, la seconda la risposta (in inglese leader e follower).',
         'La difficoltà è che le due voci suonano insieme la stessa melodia sfasata: ogni nota che scrivi nella proposta deve andare bene con le note che la risposta sta cantando in quel momento, che sono note scritte prima. Scegli quindi ogni nota pensando a due cose: alla melodia e a ciò che la risposta suonerà contro di essa.',
-        'Il canone dura da 8 a 14 battute. L’ultima battuta è una semibreve in entrambe le voci e il canone finisce con un’ottava o un unisono sulla tonica.',
+        'Il canone dura da 8 a 14 battute. L’ultima battuta è una semibreve in entrambe le voci e il canone finisce con un’ottava o un unisono sulla tonica (anche una terza sopra la tonica è tollerata).',
         'I valori sono quelli del fiorito: minime, semiminime, coppie di crome e legature, come nella quinta specie tonale. La risposta ha gli stessi valori della proposta, salvo aumentazione e diminuzione.',
       ],
     },
@@ -2112,10 +2148,28 @@ export const THEORY_CANON_IT: SpeciesTheory = {
       ],
     },
     {
+      heading: 'Il canone infinito',
+      items: [
+        'Con “Canone infinito: Sì” il canone non finisce: quando la proposta è arrivata in fondo ricomincia dall’inizio, e così ogni risposta. Si può scegliere con due, tre o quattro voci, per moto retto o contrario, con entrate a battute intere e senza canto fermo.',
+        'Scrivi solo la proposta: le sue ultime battute, tante quante ne aspetta l’ultima risposta, sono di nuovo il suo inizio e si scrivono da sole. I segni di ritornello mostrano la parte che si ripete, dall’ultima entrata alla fine. “Ascolta” la fa sentire più volte, finché non premi stop.',
+        'Non c’è coda, non c’è cadenza e non c’è una semibreve alla fine. In cambio bisogna curare il ritorno: l’ultima nota della proposta deve andare bene con la prima, nella melodia e contro le altre voci. “Correggi” ascolta anche quel passaggio.',
+      ],
+    },
+    {
+      heading: 'Il canone in tre',
+      items: [
+        'Con “Misura: 3/4” ogni battuta ha tre semiminime e solo la prima è forte. Si può scegliere con due, tre o quattro voci e per ogni tipo di canone, ma non con il canto fermo, che è in semibrevi. Cambiare la misura svuota il foglio (“Annulla” lo riporta).',
+        'Una battuta può contenere una minima puntata, una minima e un altro tempo, una semiminima puntata con la sua croma, una croma, una semiminima e una croma, semiminime e coppie di crome. L’ultima battuta è una minima puntata. Una nota che arriva alla fine della battuta si può legare alla battuta dopo; le pause sono di una semiminima o di una battuta intera.',
+        'Le regole sono le stesse, ma la semiminima ha il posto che in quattro ha la minima, e la croma quello della semiminima: sul primo tempo le voci sono consonanti, o c’è un ritardo preparato che scende di grado; sul secondo e sul terzo tempo una dissonanza può essere di passaggio.',
+        'Le risposte entrano dopo una o più battute intere. A contrattempo la risposta entra sul secondo o sul terzo tempo.',
+      ],
+    },
+    {
       heading: 'Come si usa la schermata, passo per passo',
       items: [
         '1. In alto c’è “Impostazioni del canone” (si apre toccandola). Per cominciare puoi lasciare quello che c’è: per moto retto, risposta all’ottava sotto, tonale, entrata dopo 1 battuta, 10 battute, 1 battuta di coda. Ogni impostazione è spiegata nella sezione successiva.',
         '2. Sotto ci sono i due righi: sul rigo della proposta i cerchi tratteggiati sono le caselle vuote. Scegli il valore (semibreve, minima, semiminima, croma) nella fila delle durate e tocca il rigo nel punto della riga o dello spazio che vuoi: la nota va nella casella più vicina, scritta come vuole la tonalità, e si sente un breve suono. Il tasto “Legatura” lega l’ultima nota di una battuta alla prima della successiva dove è ammesso.',
+        'Il tasto con la pausa scrive una pausa del valore scelto (semiminima, minima o battuta intera) nella casella selezionata: la risposta la ripete. Una pausa serve a far sentire l’entrata di una voce o a dare respiro alla linea; si cancella come una nota.',
         '3. Guarda il rigo della risposta: la sua prima battuta (o le prime) è una pausa, l’attesa dell’entrata; poi, a ogni nota che scrivi nella proposta, compare la nota corrispondente della risposta. Dove la proposta non è ancora scritta la risposta resta un cerchio tratteggiato. Non puoi scrivere o cancellare le note imitate della risposta: seguono sempre la proposta.',
         '4. Per cambiare una nota: toccala per selezionarla (comparirà il cursore) e usa le frecce su e giù, i tasti diesis, bequadro e bemolle, “Cancella”. “Annulla” e “Ripeti” (le due frecce curve) tornano indietro e avanti di un passo, anche dopo un cambio di impostazioni; nessuna richiesta di conferma, l’annulla è la tua rete di sicurezza.',
         '5. Per ascoltare: “Ascolta tutto” suona le due voci, “Ascolta la proposta” solo la proposta; la velocità si cambia nel riquadro del tempo, con l’unità (semibreve, minima, semiminima) accanto. Le caselle vuote tacciono, quindi puoi ascoltare anche un canone a metà.',
@@ -2157,7 +2211,7 @@ export const THEORY_CANON_IT: SpeciesTheory = {
         'L’ultima parte della proposta non ha una nota da imitare, perché la risposta non fa più in tempo a riprenderla: con un canone semplice è lunga quanto il ritardo. Anche la risposta ha un tratto libero in fondo (a volte mezza battuta o più, con l’aumentazione). In più c’è la coda: da 1 a 4 battute finali libere in tutte le voci.',
         'Le parti libere le scrivi tu, con i valori del fiorito, e valgono le regole del contrappunto. Servono a portare le voci alla cadenza.',
         'Il programma non ti lascia scrivere un valore che attraversa uno di questi segni; un ritmo delle parti libere che non si completa in un modo ammesso è un errore di struttura.',
-        'La cadenza: la penultima sonorità ha la sensibile (alzata in minore) in una voce e il 2° grado nell’altra, che vanno entrambi alla tonica finale, per grado. Con una sola battuta di coda la risposta arriva alla penultima battuta ancora imitando: di solito la sua ultima nota imitata deve essere il 2° grado o la sensibile, e l’altra voce porta l’altra nota. Se non ci riesci, cambia la nota della proposta a cui quella risposta corrisponde.',
+        'La cadenza: la penultima sonorità ha la sensibile (alzata in minore) in una voce e il 2° grado nell’altra, che vanno entrambi alla tonica finale, per grado. Va bene ogni altra forma dell’accordo di dominante che si risolve: il basso che salta dalla dominante alla tonica, oppure sale dalla sensibile, mentre l’altra voce porta la sensibile, il 2° o il 4° grado. Con una sola battuta di coda la risposta arriva alla penultima battuta ancora imitando: di solito la sua ultima nota imitata deve essere il 2° grado o la sensibile, e l’altra voce porta l’altra nota. Se non ci riesci, cambia la nota della proposta a cui quella risposta corrisponde.',
       ],
     },
     {
@@ -2176,7 +2230,7 @@ export const THEORY_CANON_IT: SpeciesTheory = {
         'Dissonanza tra due note battute insieme: nel canone la nota nuova della proposta suona contro una nota vecchia della risposta. Scrivendo, guarda che cosa la risposta canta in quel momento e scegli per i punti d’appoggio una terza, una sesta, una quinta o un’ottava; le altre note si collegano per grado, come note di passaggio.',
         'Dissonanza sul tempo forte con note tenute: controlla che la nota tenuta fosse consonante quando fu battuta, che sia una seconda, quarta o settima e che l’altra voce scenda per grado su una consonanza; se non è possibile, cambia la nota o la durata.',
         'Quinte o ottave parallele tra proposta e risposta: cambia una delle due note, di solito la seconda, in modo che l’intervallo diventi una terza o una sesta.',
-        'La cadenza: guarda la penultima battuta; una voce deve avere la sensibile e l’altra il 2° grado, poi entrambe vanno alla tonica per grado. Se la nota imitata della risposta è già una delle due, metti l’altra nella proposta; altrimenti cambia la nota della proposta che la determina. In minore alza la sensibile con il tasto ♯.',
+        'La cadenza: guarda la penultima battuta; la più semplice ha la sensibile in una voce e il 2° grado nell’altra, che vanno entrambi alla tonica per grado. Se la nota imitata della risposta è già una delle due, metti l’altra nella proposta; altrimenti cambia la nota della proposta che la determina. In minore alza la sensibile con il tasto ♯.',
         'In minore, 6° e 7° alzati: usa il 7° alzato solo per salire alla tonica e il 6° alzato solo per salire al 7° alzato; altrove usa le note naturali. Nella risposta tonale il programma lo fa da solo dove serve.',
         'Un messaggio sulla risposta che nella proposta non c’è (per esempio una quarta eccedente) viene dalla trasposizione: alterala (vedi sopra) o cambia la proposta in quel punto.',
         'Troppi suggerimenti: spesso vengono da una proposta con troppi salti o note ripetute; una proposta più cantabile, per grado e con pochi salti recuperati, dà meno suggerimenti anche nella risposta.',
@@ -2202,7 +2256,9 @@ export const THEORY_CANON_IT: SpeciesTheory = {
           heading: 'Struttura',
           items: [
             'Ogni battuta della proposta e delle parti libere deve essere una figura della quinta specie.',
-            'La proposta non deve avere pause.',
+            'Le pause della proposta e delle parti libere durano una semiminima, una minima o una battuta. Tutte le voci devono cantare alla fine della penultima battuta, e nell’ultima non ci sono pause.',
+            'Una volta cominciato il canone, le voci non devono tacere tutte insieme.',
+            'La pausa iniziale della proposta non deve superare una battuta; dentro la linea una voce non deve tacere per più di due battute e mezza.',
             'Nessuna nota o legatura della proposta deve attraversare il segno di fine imitazione o, nel retrogrado, la fine di un tratto.',
             'Nella diminuzione la parte imitata della proposta non deve avere crome.',
             'Della risposta imitata puoi cambiare solo le alterazioni.',
@@ -2211,9 +2267,9 @@ export const THEORY_CANON_IT: SpeciesTheory = {
         {
           heading: 'Dissonanze',
           items: [
-            'Due note che cominciano insieme devono essere consonanti; la quarta contro il basso è una dissonanza.',
-            'Sul primo tempo una dissonanza con una nota tenuta deve essere un ritardo di seconda, quarta o settima (non 2-1 sopra né 7-8 sotto), preparato su una consonanza e risolto scendendo di grado.',
-            'Fuori dal primo tempo una nota battuta contro una nota tenuta può essere dissonante solo come nota di passaggio o di volta, per grado e tra consonanze.',
+            'Due note che cominciano insieme devono essere consonanti (la quarta contro il basso è una dissonanza), salvo fuori dal primo tempo, quando le voci si muovono per moto contrario e la più rapida (o tutte e due, a valori uguali) procede per grado.',
+            'Sul primo tempo una dissonanza con una nota tenuta deve essere un ritardo di seconda, quarta o settima (non 2-1 sopra né 7-8 sotto), preparato su una consonanza e risolto scendendo di grado; tra la nota tenuta e la risoluzione possono stare altre note, purché la risoluzione arrivi entro la battuta.',
+            'Fuori dal primo tempo una nota battuta contro una nota tenuta può essere dissonante solo come nota di passaggio o di volta, per grado e tra consonanze (due crome di passaggio di seguito sono ammesse).',
             'Due semiminime dissonanti di seguito sono ammesse solo quando riempiono una quarta per grado, nella stessa direzione, tra due consonanze.',
           ],
         },
@@ -2221,37 +2277,34 @@ export const THEORY_CANON_IT: SpeciesTheory = {
           heading: 'Inizio, fine e cadenza',
           items: [
             'La proposta deve cominciare sul 1°, 3° o 5° grado.',
-            'L’ultima nota deve essere la tonica in ogni voce (a due voci, all’unisono o all’ottava).',
-            'A due voci, nella cadenza si arriva alla tonica per grado, una voce dalla sensibile e l’altra dal secondo grado. In alternativa il basso può saltare dalla dominante alla tonica.',
+            'L’ultima nota deve essere la tonica in ogni voce (a due voci, all’unisono o all’ottava; la terza sopra la tonica è tollerata).',
+            'A due voci, la penultima sonorità deve essere di dominante e risolversi: la voce grave arriva alla tonica dal secondo grado, dalla sensibile o saltando dalla dominante; nell’altra voce la sensibile sale alla tonica, il secondo grado va per grado, il quarto scende al terzo.',
           ],
         },
         {
           heading: 'Accordi',
           items: [
             'A tre e quattro voci, da quando sono entrate tutte, ogni voce deve essere consonante con il basso; due voci superiori possono stare a distanza di quarta giusta, e il tritono è ammesso solo nell’accordo diminuito di sesta.',
-            'A tre e quattro voci la penultima battuta deve essere un accordo completo di dominante (in stato fondamentale o primo rivolto) o l’accordo di sensibile in primo rivolto, e l’ultimo accordo deve essere di tonica, con la tonica al basso.',
+            'A tre e quattro voci la penultima battuta deve essere un accordo completo di dominante (in stato fondamentale o primo rivolto, anche con la settima) o l’accordo di sensibile in primo rivolto, e l’ultimo accordo deve essere di tonica, con la tonica al basso (in minore la terza può essere alzata).',
           ],
         },
         {
           heading: 'Moto tra le voci',
           items: [
-            'Due voci non devono procedere per quinte o ottave parallele, nemmeno per moto contrario, né togliendo un ritardo che sta in mezzo.',
-            'Due quinte, o due ottave, per moto retto con una nota in mezzo sono errori se una delle due cade sul primo tempo (due quinte entrambe sui primi tempi e non prese per salto sono solo un suggerimento); con due note in mezzo, sono errori se una cade sul primo tempo e una è presa per salto.',
+            'Due voci non devono procedere per quinte o ottave parallele, nemmeno per moto contrario, né togliendo un ritardo che sta in mezzo (a tre e quattro voci quest’ultimo caso conta solo con il basso).',
+            'Due quinte, o due ottave, per moto retto con una nota in mezzo sono errori se una delle due cade sul primo tempo; con due note in mezzo, sono errori se una cade sul primo tempo e una è presa per salto. A una battuta intera di distanza sono libere.',
             'Sul primo tempo due voci non devono arrivare a una quinta o a un’ottava muovendosi nella stessa direzione (a tre e quattro voci: le voci estreme).',
             'Le voci non devono passare dall’unisono all’ottava, o viceversa, per moto retto o contrario (una voce che salta d’ottava sotto una nota tenuta non conta).',
-            'Due voci non devono battere insieme un unisono sul primo tempo nel mezzo del canone (a quattro voci, tra tenore e basso è solo un suggerimento); fuori dal primo tempo un unisono deve essere lasciato per grado.',
+            'Un incrocio delle voci non deve far sentire due quinte o due ottave di seguito tra la nota più acuta e la più grave.',
             'Le voci non devono incrociarsi nella prima e nell’ultima battuta.',
-            'Passando dall’accordo di V a quello di IV (il basso scende dal 5° al 4° grado) con la sensibile nella voce superiore, la sensibile deve salire alla tonica (falsa relazione di tritono). In maggiore, quando il basso scende dal 4° al 3° grado, la voce superiore non deve andare sulla sensibile.',
           ],
         },
         {
           heading: 'Melodia',
           items: [
-            'Sono ammessi solo questi intervalli melodici: seconde e terze maggiori e minori, quarta e quinta giuste, sesta minore (ascendente o discendente) e ottava; la sesta maggiore è solo un suggerimento. Non si devono usare intervalli aumentati o diminuiti, la settima o salti oltre l’ottava.',
+            'Sono ammessi solo questi intervalli melodici: seconde e terze maggiori e minori, quarta e quinta giuste, sesta minore (ascendente o discendente) e ottava; la sesta maggiore è solo un suggerimento. Non si devono usare intervalli aumentati o diminuiti, la settima o salti oltre l’ottava (un salto diminuito che nasce solo nella risposta è un suggerimento).',
             'Le due crome di una coppia devono procedere per grado.',
             'Non si devono usare note cromatiche, salvo una nota di volta inferiore cromatica in semiminime (per esempio Re Do♯ Re).',
-            'La stessa minima, semiminima o croma non deve essere ripetuta, e una semibreve non deve essere sentita tre volte di seguito.',
-            'Nella proposta la stessa figura ritmica (gli stessi valori, legature comprese) non deve tornare per più di due battute di seguito, e le battute che ripetono lo stesso valore prevalente oltre la seconda di seguito non devono essere più della metà.',
           ],
         },
       ],
@@ -2260,6 +2313,11 @@ export const THEORY_CANON_IT: SpeciesTheory = {
       heading: 'Suggerimenti',
       items: [
         'Alzare la settima che in minore sale alla tonica (può restare naturale se un’altra voce la ha naturale nella stessa battuta o in quella vicina), e far andare la sesta alzata alla sensibile.',
+        'Evitare l’unisono nel mezzo del canone, sul primo tempo.',
+        'Passando dall’accordo di V a quello di IV (il basso scende dal 5° al 4° grado), portare alla tonica la sensibile della voce superiore; in maggiore, quando il basso scende dal 4° al 3° grado, non portare la voce superiore sulla sensibile (falsa relazione di tritono).',
+        'Non ripetere la stessa minima, semiminima o croma (dopo una pausa è libero).',
+        'Nella proposta, non usare la stessa figura ritmica (gli stessi valori, legature comprese) per più di due battute di seguito.',
+        'Quando due voci attaccano insieme un tritono, risolverlo per grado nelle due voci: la quinta diminuita si chiude, la quarta eccedente si apre.',
         'Cambiare direzione dopo un salto di quarta o più.',
         'Non fare due salti di seguito nella stessa direzione (due terze sono ammesse), né più di due salti di seguito.',
         'Toccare la nota più alta una volta sola; ripeterla per ornarla è ammesso.',
@@ -2270,10 +2328,8 @@ export const THEORY_CANON_IT: SpeciesTheory = {
         'Evitare una minima di passaggio o di volta a distanza di seconda minore da una nota di un’altra voce (alla distanza di nona va bene; in semiminime è ammessa).',
         'Evitare, dopo una semiminima, di passare alla battuta seguente con un salto di terza che continua il moto nella stessa direzione (per esempio La Si Do Re | Fa).',
         'Nella proposta, non usare lo stesso valore prevalente per più di due battute di seguito (una battuta di minime che comincia con una nota legata è una sincope e conta a sé): è consigliabile cambiarlo a metà battuta, non da una battuta all’altra.',
-        'Usare con riserva il ritardo 4-5 con la voce tenuta in basso.',
-        'Evitare anche le quinte e ottave nascoste fuori dal primo tempo, due quinte o ottave fuori dal primo tempo con una nota in mezzo, e due quinte sui primi tempi con una nota in mezzo.',
+        'Evitare anche le quinte e ottave nascoste fuori dal primo tempo, e due quinte o ottave fuori dal primo tempo con una nota in mezzo.',
         'Non far durare un incrocio delle voci più di una battuta.',
-        'Evitare che un incrocio delle voci dia l’impressione di due quinte o due ottave di seguito tra la nota più acuta e la più grave che si sentono.',
         'Non oltrepassare con una voce la nota che la voce vicina ha appena lasciato.',
         'Evitare che una nota di una voce sia subito alterata nell’altra (falsa relazione).',
         'Non avere lo stesso intervallo (terza o sesta) più di tre volte di seguito.',
@@ -2286,7 +2342,11 @@ export const THEORY_CANON_IT: SpeciesTheory = {
       heading: 'Osservazioni',
       items: [
         'È tollerata un’alterazione che cambi nella risposta: nessuna penalità.',
-        'È tollerato un unisono fuori dal primo tempo, lasciato per grado.',
+        'È tollerato un unisono fuori dal primo tempo.',
+        'È tollerato il ritardo 4-5 con la voce tenuta in basso.',
+        'È tollerato ripetere, invece di legarla, la nota che forma il ritardo, per prolungare l’imitazione.',
+        'È tollerato un ritardo risolto dopo la metà della battuta, con altre note in mezzo.',
+        'A due voci è tollerata la chiusura su una terza sopra la tonica.',
         'È tollerato un breve incrocio delle voci a metà canone (nei canoni all’unisono e alla seconda, sempre).',
         'A tre e quattro voci è tollerata la dominante in stato fondamentale nella cadenza, con il basso che salta alla tonica.',
       ],
@@ -2338,12 +2398,12 @@ export const THEORY_MODULATION_CANON: TheorySection = {
 
 export const THEORY_MIXED_IT: SpeciesTheory = {
   title: 'Specie miste',
-  summary: 'Ogni voce scritta ha la sua specie (prima, seconda, terza, quarta o quinta) sopra o sotto un canto fermo; si muovono due voci, e almeno una è fiorita (quinta specie), come nelle mescolanze descritte da Dubois. Scrivi tu e premi «Correggi»; «Mostra soluzione» ne scrive una.',
+  summary: 'Ogni voce scritta ha la sua specie (prima, seconda, terza, quarta o quinta) sopra o sotto un canto fermo; si muovono due voci, in due specie diverse o tutte e due fiorite (quinta specie), come nelle mescolanze descritte da Dubois. Scrivi tu e premi «Correggi»; «Mostra soluzione» ne scrive una.',
   sections: [
     {
       heading: 'Come si usa',
       items: [
-        'Per ogni voce che scrivi scegli la sua specie. Due voci si muovono e una delle due è fiorita; le altre restano in semibreve (prima specie). Se scegli una combinazione che non è tra queste, il programma cambia un’altra voce per rispettarla.',
+        'Per ogni voce che scrivi scegli la sua specie. Due voci si muovono, in due specie diverse o tutte e due fiorite; le altre restano in semibreve (prima specie). Se scegli una combinazione che non è tra queste, il programma cambia un’altra voce per rispettarla.',
         'Ogni voce ha il ritmo della propria specie: nella seconda, terza e quarta specie la voce comincia con una pausa che il programma scrive per te; nella quinta scegli tu i valori delle note.',
         'Cambiando la specie di una voce l’esercizio viene riscritto: il canto fermo resta, le note di quella voce no.',
         'Queste regole sono una proposta da rivedere: nelle specie miste Dubois dà poche regole nuove, e il programma applica insieme quelle delle singole specie.',
@@ -2354,10 +2414,12 @@ export const THEORY_MIXED_IT: SpeciesTheory = {
     {
       heading: 'Forma dell’esercizio',
       items: [
-        'Due voci scritte si muovono, e almeno una è fiorita; le altre sono in semibreve.',
+        'Due voci scritte si muovono, in due specie diverse o tutte e due fiorite; le altre sono in semibreve.',
         'Ogni voce ha il ritmo della propria specie.',
-        'Nella voce fiorita una battuta può cominciare con una minima puntata, seguita da una semiminima o da due crome: contro una voce che si muove va bene.',
+        'In una voce fiorita una battuta può cominciare con una minima puntata, seguita da una semiminima o da due crome: contro una voce che si muove va bene.',
         'Con due voci fiorite, una delle due può tenere una semibreve in una battuta, ma non in due battute di seguito.',
+        'A quattro voci due quinte o due ottave sono libere quando tra loro l’accordo cambia, o quando le separano almeno due semiminime e la seconda non cade su un primo tempo.',
+        'Con due voci fiorite non si devono fare tra loro più di tre terze o di tre seste di seguito (a quattro voci è tollerato).',
         'Una voce che entra dopo una battuta intera di pausa non deve cominciare su un grado particolare.',
         'Nel mezzo di una battuta, tra due note, una voce fiorita può avere una pausa di semiminima sul primo o sul terzo tempo (Dubois la usa).',
         'Due quinte o due ottave lontane una battuta intera, la seconda fuori dal primo tempo, sono tollerate.',

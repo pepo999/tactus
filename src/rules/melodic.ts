@@ -39,6 +39,18 @@ export const forbiddenLeapLine = (line: readonly PlacedNote[], options: { sixths
       : [];
   });
 
+/**
+ * A leap of a minor sixth down (modal): Fux forbids the major sixth, and the ban on the descending minor one is the editor's reading
+ * (Mann, p. 27); Fux's own examples take it four times (second, third and fourth species), so it is a remark.
+ */
+export const minorSixthDownLine: LineRule = (line) =>
+  pairs(line).flatMap(([from, to]) => {
+    const { quality, number } = melodicInterval(from, to);
+    return number === 6 && quality === 'minor' && directionBetween(from.note.pitch, to.note.pitch) === 'descending'
+      ? [violation('minorSixthDown', 'remark', [from.ref, to.ref])]
+      : [];
+  });
+
 /** Runs of the same note. The severity depends on the voice: suggestion in a counterpoint, error in a cantus firmus. */
 export function repeatedNoteLine(severity: Severity): LineRule {
   return (line) =>

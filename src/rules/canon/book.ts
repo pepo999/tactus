@@ -25,6 +25,10 @@ import { canonDissonance, canonMinorSecondClash, canonUnisonInMiddle, canonWeakD
 import { canonChordRules } from './chords';
 import { canonLines } from './lines';
 import { canonMultiCrossing, canonMultiOverlap, canonPairs } from './pairs';
+import { licensed } from './licences';
+import { endless, endlessCrossing, endlessLines } from './infinite';
+import { canonRests } from './rests';
+import { inThree } from './triple';
 import { canonContext, canonStructure, mergedNotes } from './structure';
 
 const points = (exercise: Exercise): HarmonicPoint[] => harmonicPoints(exercise, 0, 1);
@@ -63,6 +67,7 @@ const cadence = tonalCadenceWith({ bass: 'pitch' });
 /** Every rule of the canon, errors first. */
 export const canonRules: readonly Rule[] = [
   canonLeaderStart,
+  canonRests,
   canonDissonance,
   canonWeakDissonance,
   perfects,
@@ -82,7 +87,7 @@ export const canonRules: readonly Rule[] = [
   consecutiveImperfect,
   duboisVoiceSpacing,
   canonAlteration,
-];
+].map(licensed);
 
 export const canonRuleBook: RuleBook = { structure: canonStructure, rules: canonRules };
 
@@ -90,5 +95,48 @@ export const canonRuleBook: RuleBook = { structure: canonStructure, rules: canon
  * A canon in three or four voices: every pair of voices by the pair rules (a pair view is a two-voice canon), the chords from the
  * last entry on, the lines with the echoes of every follower merged into the leader's finding.
  */
-export const canonMultiRules: readonly Rule[] = [canonLeaderStart, canonPairs, canonChordRules, canonLines, canonMultiCrossing, canonMultiOverlap, canonAlteration];
+export const canonMultiRules: readonly Rule[] = [canonLeaderStart, canonRests, canonPairs, canonChordRules, canonLines, canonMultiCrossing, canonMultiOverlap, canonAlteration].map(licensed);
 export const canonMultiRuleBook: RuleBook = { structure: canonStructure, rules: canonMultiRules };
+
+/** Judged on the drawn sheet, not on the canon sung on. */
+const sheetRules: readonly Rule[] = [canonLeaderStart, canonAlteration];
+
+/** An infinite canon in two voices: the same rules without the close, the return to the beginning included. */
+export const canonInfiniteRules: readonly Rule[] = [
+  ...sheetRules,
+  ...[
+    canonRests,
+    canonDissonance,
+    canonWeakDissonance,
+    perfects,
+    acrossSuspension,
+    antiparallelPerfects,
+    unisonOctaveExchange,
+    tritoneRelation,
+    canonUnisonInMiddle,
+    endlessCrossing(canonCrossing),
+    voiceOverlapWith('suggestion'),
+    crossRelation,
+    canonMinorSecondClash,
+    perfectInMiddleOn(CANON_CLOCK.downbeat),
+    consecutiveImperfect,
+    duboisVoiceSpacing,
+  ].map((rule) => endless(licensed(rule))),
+  endlessLines,
+];
+export const canonInfiniteRuleBook: RuleBook = { structure: canonStructure, rules: canonInfiniteRules };
+
+/** An infinite canon in three or four voices. */
+export const canonInfiniteMultiRules: readonly Rule[] = [
+  ...sheetRules,
+  ...[canonRests, canonPairs, canonChordRules, endlessCrossing(canonMultiCrossing), canonMultiOverlap].map((rule) => endless(licensed(rule))),
+  endlessLines,
+];
+export const canonInfiniteMultiRuleBook: RuleBook = { structure: canonStructure, rules: canonInfiniteMultiRules };
+
+/** The rule book of a canon, by its setup. */
+export function canonRuleBookFor(exercise: Exercise): RuleBook {
+  const several = exercise.voices.length > 2;
+  const book = exercise.canon?.infinite ? (several ? canonInfiniteMultiRuleBook : canonInfiniteRuleBook) : several ? canonMultiRuleBook : canonRuleBook;
+  return exercise.canon?.metre === '3/4' ? inThree(book) : book;
+}

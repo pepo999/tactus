@@ -306,7 +306,9 @@ export const tonalMultiPerfects: Rule = (exercise) => {
       const b = current.interval.number;
       if ((a === 1 && b === 8) || (a === 8 && b === 1)) found.push(violation('unisonOctaveExchange', 'error', refs(previous, current)));
       if (kind === undefined) return found;
-      if (perfectKind(previous.interval) === kind && moved === 'contraryMotion' && a !== b) {
+      // the same two notes with an octave leap in both voices are no second fifth (as in `antiparallelPerfects`)
+      const sameClass = (side: 'upper' | 'lower') => previous[side].note.pitch.step === current[side].note.pitch.step && previous[side].note.pitch.alter === current[side].note.pitch.alter;
+      if (perfectKind(previous.interval) === kind && moved === 'contraryMotion' && a !== b && !(sameClass('upper') && sameClass('lower'))) {
         found.push(violation('antiparallelPerfects', 'error', refs(previous, current)));
       }
       if (moved !== 'similarMotion') return found;

@@ -33,7 +33,7 @@ import {
   perfectBySimilarMotion,
   perfectsAcrossLigatures,
   perfectsOnDownbeatsSpecies5,
-  repeatedNote,
+  repeatedNoteSpecies5,
   syncopation,
   unisonInMiddleSpecies2,
   voiceCrossing,
@@ -79,7 +79,7 @@ const MODAL_PREFIX_RULES: readonly Rule[] = [
   perfectsAcrossLigatures,
   unisonInMiddleSpecies2,
   forbiddenLeap,
-  repeatedNote,
+  repeatedNoteSpecies5,
   leapNotRecoveredSpecies2,
   consecutiveLeaps,
   voiceSpacing,
@@ -162,10 +162,10 @@ function makeSkeleton(bars: number, withRest: boolean, random: Random, style: Co
   return slots;
 }
 
-/** Tonal: over a second degree in the penultimate bar the line must hold a dissonant suspension into the cadence (noFinalSuspension). */
-function needsFinalSuspension(cantus: Exercise, cantusNotes: readonly Note[], style: CounterpointStyle, position: CounterpointPosition): boolean {
+/** Over a second degree in the penultimate bar the line must hold a dissonant suspension into the cadence (noFinalSuspension). */
+function needsFinalSuspension(cantus: Exercise, cantusNotes: readonly Note[], position: CounterpointPosition): boolean {
   const penultimate = cantusNotes[cantusNotes.length - 2];
-  return style === 'tonal' && cantusNotes.length >= 3 && penultimate !== undefined && finalSuspensionNeeded(cantus, penultimate.pitch, cantusNotes.length - 2, cantusNotes[cantusNotes.length - 3]?.pitch, position === 'above');
+  return cantusNotes.length >= 3 && penultimate !== undefined && finalSuspensionNeeded(cantus, penultimate.pitch, cantusNotes.length - 2, cantusNotes[cantusNotes.length - 3]?.pitch, position === 'above');
 }
 
 /** A counterpoint without errors (and, if the search allows it, without suggestions) in florid species, or undefined. */
@@ -177,7 +177,7 @@ export function solveSpecies5(options: SolveOptions): Solution | undefined {
   const tonal = style === 'tonal';
   // a tonal florid line should open with a rest; modal ones may or may not
   const restFirst = random.next() < 0.5 || tonal;
-  const suspendLast = needsFinalSuspension(cantus, cantusNotes, style, position);
+  const suspendLast = needsFinalSuspension(cantus, cantusNotes, position);
   for (const strict of [true, false]) {
     for (const withRest of [restFirst, !restFirst]) {
       const attempts = strict ? (tonal ? TONAL_STRICT_ATTEMPTS : STRICT_ATTEMPTS) : tonal ? TONAL_RESTART_ATTEMPTS : EXHAUSTIVE_SKELETONS;
@@ -196,7 +196,7 @@ export function hasSpecies5Solution(cantus: Exercise, position: CounterpointPosi
   const cantusNotes = cantusNotesOf(cantus);
   const random = seededRandom(0);
   const attempts = style === 'tonal' ? TONAL_RESTART_ATTEMPTS : EXHAUSTIVE_SKELETONS;
-  const suspendLast = needsFinalSuspension(cantus, cantusNotes, style, position);
+  const suspendLast = needsFinalSuspension(cantus, cantusNotes, position);
   const tries = (strict: boolean, count: number) =>
     [true, false].some((withRest) =>
       Array.from({ length: count }).some(
@@ -248,7 +248,7 @@ function search(
     rules.every((rule) =>
       rule(candidate).every(
         (v) =>
-          v.severity === 'remark' ||
+          (v.severity === 'remark' && !(strict && style === 'modal' && v.ruleId === 'voiceCrossing')) || // a needless crossing is avoided
           (!strict && v.severity === 'suggestion') ||
           ((v.ruleId === 'weakBeatDissonance' || v.ruleId === 'syncopation') && v.notes.some((ref) => ref.eventIndex >= lastPlaced)),
       ),
@@ -307,6 +307,7 @@ function search(
           (p) => isConsonance(intervalBetween(p, cf)) || (previous !== undefined && intervalBetween(previous, p).number === 2),
         );
     const startsLine = (previousSlot === undefined || previousSlot.rest) && !slot.rest;
+    const next = skeleton[index + 1];
     if (tonal) {
       if (index === skeleton.length - 1) pool = pool.filter((p) => [1, 8].includes(intervalBetween(p, cf).number));
       if (startsLine) pool = pool.filter((p) => perfectKind(intervalBetween(p, cf)) !== undefined);
@@ -314,13 +315,12 @@ function search(
       const afterQuaver = previousSlot?.units === 1 && previousSlot.offset % 2 === 1;
       const secondQuaver = slot.units === 1 && slot.offset % 2 === 1;
       if ((afterQuaver || secondQuaver) && previous) pool = pool.filter((p) => intervalBetween(previous, p).number === 2);
-      const next = skeleton[index + 1];
       if (next && next.bar === bars - 1) pool = pool.filter((p) => cadenceReachable(p, slot.units));
-      // the note tied into the penultimate bar: a dissonance over its cantus firmus note when the final suspension is needed
-      if (slot.tiedOut && next?.bar === bars - 2 && needsFinalSuspension(cantus, cantusNotes, style, position)) {
-        const penultimateCf = (cantusNotes[bars - 2] as Note).pitch;
-        pool = pool.filter((p) => !isConsonance(intervalBetween(p, penultimateCf)));
-      }
+    }
+    // the note tied into the penultimate bar: a dissonance over its cantus firmus note when the final suspension is needed
+    if (slot.tiedOut && next?.bar === bars - 2 && needsFinalSuspension(cantus, cantusNotes, position)) {
+      const penultimateCf = (cantusNotes[bars - 2] as Note).pitch;
+      pool = pool.filter((p) => !isConsonance(intervalBetween(p, penultimateCf)));
     }
     const heldDissonant = tonal && previousSlot?.tiedIn === true && previous !== undefined && !isConsonance(intervalBetween(previous, cf));
     return random.weightedOrder(pool, (p) => {

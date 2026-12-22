@@ -185,7 +185,7 @@ function smoothness(previous: Chord | undefined, chord: Chord, cantusVoice: numb
 function triadWeight(chord: Chord): number {
   const bass = chord.at(-1) as Pitch;
   const numbers = new Set(chord.slice(0, -1).map((pitch) => intervalBetween(pitch, bass).number % 7 || 7));
-  return numbers.has(3) && numbers.has(5) ? 6 : 1;
+  return numbers.has(3) && numbers.has(5) ? 6 : numbers.has(3) && numbers.has(6) ? 3 : 1;
 }
 
 /** A chord of three different notes comes first (tonal: first-inversion chords are as good as root position). */
@@ -246,8 +246,10 @@ export function solveMulti({ cantus: given, voices, cantusVoice, seed = 0, relax
   // errors and suggestions that can already be seen in the beginning of the exercise
   const prefix: readonly Rule[] = tonal ? tonalMultiPrefix(voices as 3 | 4) : multiVoiceRules.filter((rule) => rule !== multiClosing && rule !== multiCadence);
 
-  const count = (violations: readonly { severity: string }[]) => violations.filter((v) => v.severity === 'suggestion').length;
-  const clean = (violations: readonly { severity: string }[], allowed: number) =>
+  // a modal crossing is only a remark, but a solution without it is preferred
+  const count = (violations: readonly { severity: string; ruleId: string }[]) =>
+    violations.filter((v) => v.severity === 'suggestion' || (!tonal && v.ruleId === 'voiceCrossing')).length;
+  const clean = (violations: readonly { severity: string; ruleId: string }[], allowed: number) =>
     !violations.some((v) => v.severity === 'error') && count(violations) <= allowed;
 
   let expired = false; // set once `deadline` has passed: every search then stops

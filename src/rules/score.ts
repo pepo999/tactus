@@ -6,7 +6,7 @@
  *   few imperfect consonances, little contrary motion);
  * - a suggestion of one kind costs once in a bar, however many notes show it (errors are all counted).
  */
-import { motionBetween, type Exercise } from '../core';
+import { barLength, motionBetween, type Exercise } from '../core';
 import { harmonicPoints, isImperfectConsonance } from './analysis';
 import type { Violation } from './types';
 
@@ -76,8 +76,8 @@ export function chargedSuggestions(exercise: Exercise, violations: readonly Viol
   const bars = exercise.voices.map((voice) => {
     let onset = 0;
     return voice.events.map((event) => {
-      // canon and species bars are one semibreve long; the small term keeps a sum of fractions from falling short of the bar line
-      const bar = Math.floor(onset + 1e-9);
+      // bars are one semibreve long (in a canon in three, three crotchets); the small term keeps a sum of fractions from falling short of the bar line
+      const bar = Math.floor((onset * 8) / barLength(exercise.canon) + 1e-9);
       onset += event.duration.numerator / event.duration.denominator;
       return bar;
     });

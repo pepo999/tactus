@@ -266,6 +266,16 @@ export function exerciseScreen(initialSpecies: Species = 1, initialVoices: 2 | 3
         it.exercise.loading.cantus,
         () => runInWorker({ kind: 'cantus', style, tonality, length, seed, voices: layout.voices, cantusVoice: layout.cantusVoice, species: wanted.species, active: layout.active ?? activeOf(), ...(modulate ? { modulate } : {}), ...(layout.mixed ? { mixed: layout.mixed } : {}) }),
         (cantus) => {
+          // mixed species: after a long search the generator gives a stored cantus firmus, which may be shorter and does not modulate
+          const changed = layout.mixed && (cantusFirmusOf(cantus).events.length !== length || (modulate && !cantus.sections));
+          if (changed) {
+            length = cantusFirmusOf(cantus).events.length;
+            modulate = cantus.sections !== undefined;
+            startOver(createEditor(cantus, wanted.species, wanted.arrangement));
+            syncSetup();
+            say(it.exercise.storedCantus);
+            return;
+          }
           const better = byDirection && voices === 2 ? positionFor(cantus) : undefined;
           if (!better || better === position) {
             startOver(createEditor(cantus, wanted.species, wanted.arrangement));

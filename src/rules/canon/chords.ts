@@ -6,11 +6,9 @@
  * that sound.
  */
 import { counterpoint, duration, midi, note, type Exercise, type Pitch } from '../../core';
-import { canonLayoutN } from '../../core';
 import {
   tonalChordDoubling,
   tonalFifthDoubled,
-  tonalDoubleRepetition,
   tonalCrossedPerfects,
   tonalMultiCadence,
   tonalMultiClosing,
@@ -20,7 +18,7 @@ import {
 } from '../tonal/multivoice';
 import type { NoteRef, Rule, Violation } from '../types';
 import { unique } from '../multiSpecies';
-import { BAR, eventStarts, lengthOf } from './clock';
+import { barOfCanon, eventStarts, lengthOf } from './clock';
 
 interface Sonorities {
   readonly view: Exercise;
@@ -31,16 +29,18 @@ interface Sonorities {
 const CACHE = new WeakMap<Exercise, Sonorities | undefined>();
 
 function build(exercise: Exercise): Sonorities | undefined {
-  const spec = exercise.canon;
-  const layout = spec ? canonLayoutN(spec) : undefined;
-  if (!spec || !layout) return undefined;
+  if (!exercise.canon) return undefined;
   const voices = exercise.voices.length;
-  const firstBar = Math.ceil(Math.max(...layout.followers.map((f) => f.start)) / BAR);
-  const lastBar = layout.total / BAR - 1;
+  const BAR = barOfCanon(exercise);
+  // where each voice enters: the start of its first note
+  const entries = exercise.voices.map((voice, v) => eventStarts(exercise, v)[Math.max(0, voice.events.findIndex((event) => event.kind === 'note'))] ?? 0);
+  const firstBar = Math.ceil(Math.max(...entries) / BAR);
+  const total = (exercise.voices[0]?.events ?? []).reduce((sum, event) => sum + lengthOf(event), 0);
+  const lastBar = Math.round(total / BAR) - 1;
   const chords: { pitch: Pitch; ref: NoteRef }[][] = [];
   for (let bar = firstBar; bar <= lastBar; bar++) {
     // the chord of a bar is what sounds on its downbeat; in the penultimate bar, the cadence, what sounds at its end
-    const time = bar === lastBar - 1 ? (bar + 1) * BAR - 1 : bar * BAR;
+    const time = !exercise.canon.infinite && bar === lastBar - 1 ? (bar + 1) * BAR - 1 : bar * BAR;
     const chord: { pitch: Pitch; ref: NoteRef }[] = [];
     for (let voice = 0; voice < voices; voice++) {
       const events = exercise.voices[voice]?.events ?? [];
@@ -80,11 +80,9 @@ function onChords(rules: readonly Rule[]): Rule {
 }
 
 /**
- * The species made these two errors (severity audit, rule-check.md, 2026-12-19); the canon keeps them as suggestions until its own
- * chapter is checked (Dubois writes imitations in the freer style "a due cori").
+ * The chord rules that apply to any number of chords. Not the doubled repetition: two chords here are a bar apart with other notes between
+ * them, and Dubois keeps two voices on their notes from bar to bar in all his imitations over a theme.
  */
-const asSuggestion = (rule: Rule): Rule => (exercise) => rule(exercise).map((v) => (v.severity === 'error' ? { ...v, severity: 'suggestion' as const } : v));
-
-/** The chord rules that apply to any number of chords. */
-export const canonChordRules: Rule = (exercise) =>
-  onChords([asSuggestion(tonalCrossedPerfects), tonalChordDoubling, tonalFifthDoubled, asSuggestion(tonalDoubleRepetition), tonalOuterSpacing, tonalUpperSpacing, tonalMultiPerfectInMiddle, tonalMultiClosing, tonalMultiCadence])(exercise);
+const MIDDLE: readonly Rule[] = [tonalCrossedPerfects, tonalChordDoubling, tonalFifthDoubled, tonalOuterSpacing, tonalUpperSpacing, tonalMultiPerfectInMiddle];
+/** An infinite canon has no close. */
+export const canonChordRules: Rule = (exercise) => onChords(exercise.canon?.infinite ? MIDDLE : [...MIDDLE, tonalMultiClosing, tonalMultiCadence])(exercise);

@@ -19,7 +19,7 @@ const build = (top: string, active: string, bass: string): Exercise =>
 // Written by the solver (no errors): a minim rest, minims, crotchets and a pair of quavers; the cadence note is the last one of the penultimate bar.
 const TOP = 'C4 D4 F4 C4 D4 E4 D4 E4 C4';
 const ACTIVE =
-  'R:1/2 C4:1/2 B3:1/2 A3:1/4 B3:1/8 C4:1/8 D4:1/2 C4:1/4 A3:1/4 G3:1/2 E3:1/2 A3:1/2 G3:1/4 F3:1/4 E3:1/2 B2:1/2 G3:1/2 B2:1/2 B3:1/2 A3:1/4 B3:1/4 C4:1';
+  'R:1/2 A3:1/2 B3:1/2 A3:1/4 B3:1/8 C4:1/8 D4:1/2 C4:1/4 A3:1/4 G3:1/2 E3:1/2 A3:1/2 G3:1/4 F3:1/4 E3:1/2 B2:1/2 G3:1/2 B2:1/2 B3:1/2 A3:1/4 B3:1/4 C4:1';
 const BASS = 'A2 G2 F2 E2 F2 G2 B2 G#2 A2';
 const found = (ex: Exercise): string[] => checkExercise(ex, 'tonal').map((v) => `${v.ruleId}:${v.severity}`);
 const errors = (ex: Exercise): string[] => found(ex).filter((s) => s.endsWith(':error'));

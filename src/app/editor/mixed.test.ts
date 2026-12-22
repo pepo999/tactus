@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { cantusFirmus, exercise, key, parseEvents, parsePitchClass, type Exercise, type Species } from '../../core';
 import { checkExercise, scoreExercise } from '../../rules';
 import { counterpoint } from '../../core';
-import { cellAt, counterpointVoices, createEditor, setAccidental, isComplete, isFixedRest, placeNote, speciesOfVoice, toExercise, writeVoice } from './model';
+import { cellAt, counterpointVoices, createEditor, setAccidental, isComplete, isFixedRest, placeNote, placeNoteWithValue, speciesOfVoice, toExercise, writeVoice } from './model';
 import { parseEditorState, serializeEditor } from './serialize';
 
 const cantus: Exercise = exercise({
@@ -92,5 +92,18 @@ describe('modulation saved with the exercise', () => {
     const natural = setAccidental(placed, { bar: 4, cell: 0 }, 'natural');
     expect((cellAt(natural, { bar: 4, cell: 0 })?.content as { pitch: { alter: number } }).pitch.alter).toBe(0);
     expect((cellAt(setAccidental(natural, { bar: 4, cell: 0 }, 'sharp'), { bar: 4, cell: 0 })?.content as { pitch: { alter: number } }).pitch.alter).toBe(1);
+  });
+});
+
+describe('a semibreve in a florid voice', () => {
+  const state = (species: Species[]) => createEditor(cantus, 5, { ...arrangement, mixed: species });
+  it('is offered with two florid voices only, and saved', () => {
+    const ref = { voice: 0, bar: 2, cell: 0 };
+    // one florid voice: a shorter value is written instead
+    expect(placeNoteWithValue(state([5, 2, 1]), ref, 35, 8).tracks[0]?.[2]?.length).toBeGreaterThan(1);
+    const written = placeNoteWithValue(state([5, 5, 1]), ref, 35, 8);
+    expect(written.tracks[0]?.[2]).toHaveLength(1);
+    expect(written.tracks[0]?.[2]?.[0]?.content.kind).toBe('note');
+    expect(parseEditorState(JSON.parse(JSON.stringify(serializeEditor(written))))).toEqual(written);
   });
 });

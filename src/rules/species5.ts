@@ -9,7 +9,7 @@
  * Which findings are errors, suggestions or remarks was decided by Claude on
  * the owner's delegation (see CLAUDE.md).
  */
-import { cantusFirmusOf, directionBetween, intervalBetween, type Exercise, type Voice } from '../core';
+import { barLength, cantusFirmusOf, directionBetween, intervalBetween, type Exercise, type Voice } from '../core';
 import { counterpointIndices, isConsonance } from './analysis';
 import { intervalParams, violation } from './helpers';
 import {
@@ -35,7 +35,8 @@ import {
   voiceCrossing,
   voiceSpacing,
 } from './species1';
-import { syncopation } from './species4';
+import { acrossLigature, syncopation } from './species4';
+import { noFinalSuspension } from './tonal/dubois';
 import type { CounterpointStyle } from './style';
 import type { Rule, Violation } from './types';
 
@@ -93,9 +94,14 @@ export function floridRestAllowed(bar: number, offset: number, units: number): b
   return bar === 0 && offset === 0 && (units === 4 || units === 2);
 }
 
+/** A canon rests freely (Dubois' imitations do): a crotchet, a minim or a whole bar on its own grid, but never in the last bar. */
+export function canonRestAllowed(bar: number, offset: number, units: number, bars: number): boolean {
+  return bar < bars - 1 && (units === 2 || units === 4 || units === 8) && offset % units === 0;
+}
+
 /**
- * A tie joins a weak-half minim to the minim that begins the next bar, never into the last bar. Tonal: the minim may
- * also be followed by a crotchet (the shortened suspension), and the fourth crotchet may be tied to the crotchet that begins the next bar.
+ * A tie joins a weak-half minim to the minim or the crotchet that begins the next bar, never into the last bar (Fux ties a minim to a
+ * crotchet in nearly every florid example). Tonal: the fourth crotchet may be tied to the crotchet that begins the next bar.
  */
 export function floridTieAllowed(
   bar: number,
@@ -110,7 +116,7 @@ export function floridTieAllowed(
     if (offset === 4 && units === 4) return nextUnits === 4 || nextUnits === 2;
     return offset === 6 && units === 2 && nextUnits === 2;
   }
-  return offset === 4 && units === 4 && nextUnits === 4;
+  return offset === 4 && units === 4 && (nextUnits === 4 || nextUnits === 2);
 }
 
 export interface TimedEvent {
@@ -122,12 +128,13 @@ export interface TimedEvent {
 
 /** Position of every event of a voice, assuming a cantus firmus of equal notes. */
 export function timing(exercise: Exercise, voiceIndex: number): TimedEvent[] {
-  const cantusNote = exercise.canon ? undefined : cantusFirmusOf(exercise).events[0]; // a canon has no cantus firmus: its bar is a semibreve
+  const cantusNote = exercise.canon ? undefined : cantusFirmusOf(exercise).events[0]; // a canon has no cantus firmus: its bar is a semibreve, or three beats
   const cantusLength = cantusNote ? cantusNote.duration.numerator / cantusNote.duration.denominator : 1;
+  const bar = barLength(exercise.canon);
   let start = 0;
   return (exercise.voices[voiceIndex]?.events ?? []).map((event) => {
     const units = Math.round((8 * event.duration.numerator) / event.duration.denominator / cantusLength);
-    const timed = { bar: Math.floor(start / 8), offset: start % 8, units };
+    const timed = { bar: Math.floor(start / bar), offset: start % bar, units };
     start += units;
     return timed;
   });
@@ -147,7 +154,7 @@ function barPatterns(timed: readonly TimedEvent[]): string[][] {
 /**
  * Every bar but the last is one of the florid patterns (a bar is never crossed
  * by a note); the first note may be a rest of a minim or a crotchet; a tie joins
- * a weak-half minim to the minim that begins the next bar (never into the last
+ * a weak-half minim to the minim or crotchet that begins the next bar (never into the last
  * bar); the last bar is one semibreve.
  */
 function floridRhythm(style: CounterpointStyle, crotchetRest = false): Rule {
@@ -179,6 +186,7 @@ export function floridBarProblems(
   toBar = bars,
   dotted = false,
   crotchetRest = false,
+  freeRests = false,
 ): Violation[] {
   const tonal = style === 'tonal' ? { tonal: 1 } : {};
   // a crotchet rest in place of a note that begins a half bar (the first or the third crotchet), between two notes
@@ -195,7 +203,7 @@ export function floridBarProblems(
     const here = timed[index];
     if (!event || !here || here.bar < fromBar || here.bar >= toBar) continue;
     if (here.offset + here.units > 8) return fail(index, 'pattern');
-    if (event.kind === 'rest' && !floridRestAllowed(here.bar, here.offset, here.units) && !restOnThird(index, here)) return fail(index, 'pattern');
+    if (event.kind === 'rest' && !(freeRests && canonRestAllowed(here.bar, here.offset, here.units, bars)) && !floridRestAllowed(here.bar, here.offset, here.units) && !restOnThird(index, here)) return fail(index, 'pattern');
     if (event.kind === 'note' && event.tiedToNext) {
       const next = timed[index + 1];
       if (!floridTieAllowed(here.bar, here.offset, here.units, next?.units, bars, style)) return fail(index, 'tie');
@@ -205,6 +213,7 @@ export function floridBarProblems(
   for (let bar = fromBar; bar < toBar; bar++) {
     const pattern = patterns[bar]?.[0];
     const firstEvent = timed.findIndex((t) => t.bar === bar);
+    if (freeRests && pattern === '8' && voice.events[firstEvent]?.kind === 'rest') continue; // a whole bar of rest
     if (pattern === undefined || !floridPatternsFor(bar, bars, style, dotted).includes(pattern)) {
       const quaver = pattern?.includes('1');
       return fail(firstEvent, quaver ? 'quaver' : 'pattern');
@@ -230,7 +239,8 @@ export const tonalMultiSpecies5Rhythm: Rule = floridRhythm('tonal', true);
 /**
  * Dissonance off the downbeat. A dissonant note must be a passing note: reached
  * and left by step in the same direction, between two consonances (pp. 56, 63-64);
- * neighbour notes and leaps into or out of it are errors. In addition:
+ * leaps into or out of it are errors, and so are neighbour notes except the lower one of a quaver (Fux's own ornament of a ligature,
+ * p. 75-76) and of a crotchet off the strong beats (a suggestion, see species 3). In addition:
  * - a note tied to the next bar prepares a syncope and is always consonant (p. 69);
  * - a crotchet or quaver on the third beat (offset 4) is a passing note only
  *   between consonances, "diminutio saltus tertiae" (p. 63);
@@ -250,7 +260,7 @@ export const weakPositionDissonance: Rule = (exercise) => {
     const previous = events[ref.eventIndex - 1];
     const next = events[ref.eventIndex + 1];
     const here = timed[ref.eventIndex];
-    const params = intervalParams(point.interval);
+    const params = { cambiata: 1, ...intervalParams(point.interval) };
     const fail = (reason: string) => [violation('weakBeatDissonance', 'error', refs(point), { reason, ...params })];
     if (note.tiedToNext) return fail('ligature');
     if (previous?.kind !== 'note' || next?.kind !== 'note' || !here) return fail('leap');
@@ -269,7 +279,11 @@ export const weakPositionDissonance: Rule = (exercise) => {
       if (cambiata) return [];
     }
     if (!toStep || !fromStep) return fail('leap');
-    if (directionBetween(previous.pitch, note.pitch) !== directionBetween(note.pitch, next.pitch)) return fail('neighbor');
+    if (directionBetween(previous.pitch, note.pitch) !== directionBetween(note.pitch, next.pitch)) {
+      if (comingDown && here.units === 1 && here.offset % 2 === 1) return [];
+      if (comingDown && here.units === 2 && here.offset % 4 === 2) return [violation('weakBeatDissonance', 'suggestion', refs(point), { reason: 'lowerNeighbor', ...params })];
+      return fail('neighbor');
+    }
     const framed = before !== undefined && after !== undefined && isConsonance(before.interval) && isConsonance(after.interval);
     return framed ? [] : fail('thirdBeat');
   });
@@ -280,12 +294,15 @@ export const weakPositionDissonance: Rule = (exercise) => {
 /**
  * Fifths and octaves on consecutive downbeats: an error when only a few notes lie
  * between them (second species), only a remark when there are at least three
- * (Fux does it in third species, p. 66).
+ * (Fux does it in third species, p. 66). A second one that is held over the barline was struck on the weak half before, so the
+ * voices do not move together into it: nothing to say (Fux's Lydian example below and Mixolydian above).
  */
 export const perfectsOnDownbeatsSpecies5: Rule = (exercise) =>
-  perfectsOnDownbeats(exercise).map((found) => {
+  perfectsOnDownbeats(exercise).flatMap((found) => {
     if (found.severity !== 'error') return found;
     const own = found.notes.filter((n) => n.voiceIndex === counterpointIndices(exercise)[0]).map((n) => n.eventIndex);
+    const before = exercise.voices[counterpointIndices(exercise)[0] ?? 0]?.events[Math.max(...own) - 1];
+    if (before?.kind === 'note' && before.tiedToNext) return [];
     const between = Math.max(...own) - Math.min(...own);
     return between >= 4
       ? violation('perfectsAcrossBar', 'remark', found.notes, { fifth: found.ruleId === 'parallelFifths' ? 1 : 0 })
@@ -295,13 +312,13 @@ export const perfectsOnDownbeatsSpecies5: Rule = (exercise) =>
 /** Syncope preparations in neighbouring bars: the same "retardatione sublata" test as in fourth species. */
 export const perfectsAcrossLigatures: Rule = (exercise) => {
   const side = counterpointSide(exercise);
-  return perfectsOn(
+  return acrossLigature(perfectsOn(
     (ex, point) => !isDownbeat(ex, point) && point[side].note.tiedToNext,
     (previous, current) => {
       const other = side === 'upper' ? 'lower' : 'upper';
       return current[other].ref.eventIndex - previous[other].ref.eventIndex === 1;
     },
-  )(exercise);
+  ))(exercise);
 };
 
 // ---------------------------------------------------------------- suggestions
@@ -351,6 +368,21 @@ export const monotonousRhythmFor =
 export const limpingCrotchets: Rule = limpingCrotchetsFor();
 export const monotonousRhythm: Rule = monotonousRhythmFor();
 
+/** Repeated notes, except the resolution of a ligature announced by a crotchet and struck again on the half bar (Mann, Fig. 80). */
+export const repeatedNoteSpecies5: Rule = (exercise) => {
+  const timed = timing(exercise, counterpointIndices(exercise)[0] ?? 0);
+  return repeatedNote(exercise).filter((found) => {
+    const [first, second] = found.notes;
+    const voice = exercise.voices[first?.voiceIndex ?? 0];
+    const held = first && voice?.events[first.eventIndex - 2];
+    const announced = found.notes.length === 2 && first && second && timed[first.eventIndex]?.offset === 2 && timed[first.eventIndex]?.units === 2 && timed[second.eventIndex]?.offset === 4;
+    return !(announced && held?.kind === 'note' && held.tiedToNext);
+  });
+};
+
+/** The dissonant suspension into the cadence: a rule of fourth species (p. 60 in Mann); here Fux only shows it, in all twelve florid examples: a suggestion. */
+export const finalSuspensionAdvised: Rule = (exercise) => noFinalSuspension(exercise).map((found) => ({ ...found, severity: 'suggestion' }));
+
 /** All species 5 rules, errors first. */
 export const species5Rules: readonly Rule[] = [
   syncopation,
@@ -363,7 +395,7 @@ export const species5Rules: readonly Rule[] = [
   perfectsAcrossLigatures,
   unisonInMiddleSpecies2,
   forbiddenLeap,
-  repeatedNote,
+  repeatedNoteSpecies5,
   leapNotRecoveredSpecies2,
   consecutiveLeaps,
   outlinedTritone,
@@ -372,4 +404,5 @@ export const species5Rules: readonly Rule[] = [
   voiceCrossing,
   limpingCrotchets,
   monotonousRhythm,
+  finalSuspensionAdvised,
 ];

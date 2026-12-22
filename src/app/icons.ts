@@ -35,6 +35,7 @@ export type IconName =
   | 'noteMinim'
   | 'noteCrotchet'
   | 'noteDottedMinim'
+  | 'noteDottedCrotchet'
   | 'noteQuaver'
   | 'arrowDown'
   | 'chevronDown'
@@ -121,6 +122,7 @@ const DRAWINGS: Readonly<Record<IconName, () => string>> = {
   noteMinim: () => `<ellipse cx="9" cy="18" rx="4.6" ry="3.1" transform="rotate(-22 9 18)"/><path d="M13.2 16.6V3"/>`,
   noteDottedMinim: () => `<ellipse cx="8" cy="18" rx="4.6" ry="3.1" transform="rotate(-22 8 18)"/><path d="M12.2 16.6V3"/><circle cx="17.5" cy="18" r="1.5" fill="currentColor" stroke="none"/>`,
   noteCrotchet: () => `<ellipse cx="9" cy="18" rx="4.6" ry="3.1" transform="rotate(-22 9 18)" fill="currentColor"/><path d="M13.2 16.6V3"/>`,
+  noteDottedCrotchet: () => `<ellipse cx="8" cy="18" rx="4.6" ry="3.1" transform="rotate(-22 8 18)" fill="currentColor"/><path d="M12.2 16.6V3"/><circle cx="17.5" cy="18" r="1.5" fill="currentColor" stroke="none"/>`,
   noteQuaver: () =>
     `<ellipse cx="9" cy="18" rx="4.6" ry="3.1" transform="rotate(-22 9 18)" fill="currentColor"/><path d="M13.2 16.6V3c0 4.5 6 5.5 6 11"/>`,
   // a tuning fork: two prongs joined at the bottom, and the handle

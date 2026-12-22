@@ -154,6 +154,8 @@ export function renderNotation(container: HTMLElement, model: NotationModel, opt
           stave.setBegBarType(Barline.type.NONE);
           stave.setEndBarType(Barline.type.NONE);
         }
+        if (model.repeat?.from === measure) stave.setBegBarType(Barline.type.REPEAT_BEGIN);
+        if (model.repeat?.to === measure + 1) stave.setEndBarType(Barline.type.REPEAT_END);
         stave.setContext(context).draw();
         return stave;
       });
@@ -193,7 +195,7 @@ export function renderNotation(container: HTMLElement, model: NotationModel, opt
       model.voices.forEach((voice, voiceIndex) => {
         const items = voice.measures[measure] ?? [];
         if (items.length === 0) return;
-        const notes = items.map((item) => makeNote(item, voice.clef, (item.covers ?? [item.eventIndex]).map((index) => marks?.get(markKey(voiceIndex, index))).find((color) => color !== undefined), colors.ink));
+        const notes = items.map((item) => makeNote(item, voice.clef, (item.covers ?? [item.eventIndex]).map((index) => marks?.get(markKey(voiceIndex, index))).find((color) => color !== undefined), colors.ink, items.length === 1));
         const vexVoice = new Voice(model.timeSignature ?? '4/4').setMode(Voice.Mode.SOFT).addTickables(notes);
         vexVoices.push({ voice: vexVoice, stave: staves[voiceIndex] as Stave, notes, items, voiceIndex });
       });
@@ -245,7 +247,7 @@ export function renderNotation(container: HTMLElement, model: NotationModel, opt
   return { width, height, bars, notes: noteGeometry };
 }
 
-function makeNote(item: NotationItem, clef: Clef, color: string | undefined, ink: string): StaveNote | GhostNote {
+function makeNote(item: NotationItem, clef: Clef, color: string | undefined, ink: string, alone = false): StaveNote | GhostNote {
   if (item.kind === 'ghost') {
     // an empty cell takes the room of a rest (an invisible one), so the cells are spaced like notes and the last one does not sit on the bar line
     const hidden = new StaveNote({ keys: [clef === 'treble' ? 'b/4' : 'd/3'], duration: `${item.code}r`, dots: item.dots ?? 0, clef });
@@ -253,11 +255,14 @@ function makeNote(item: NotationItem, clef: Clef, color: string | undefined, ink
     hidden.setStyle(none);
     return hidden;
   }
+  // a rest alone in its bar is the whole-bar rest in any metre: the sign of a semibreve, in the middle
+  const wholeBar = item.kind === 'rest' && (item.code === 'w' || (alone && item.code === 'h' && item.dots === 1));
+  const dots = wholeBar ? 0 : (item.dots ?? 0);
   const note =
     item.kind === 'rest'
-      ? new StaveNote({ keys: [clef === 'treble' ? 'b/4' : 'd/3'], duration: `${item.code}r`, dots: item.dots ?? 0, clef, alignCenter: item.code === 'w' })
+      ? new StaveNote({ keys: [clef === 'treble' ? 'b/4' : 'd/3'], duration: `${wholeBar ? 'w' : item.code}r`, dots, clef, alignCenter: wholeBar })
       : new StaveNote({ keys: [vexKey(item.pitch as NonNullable<NotationItem['pitch']>)], duration: item.code, dots: item.dots ?? 0, clef });
-  if (item.dots) Dot.buildAndAttach([note], { all: true });
+  if (dots) Dot.buildAndAttach([note], { all: true });
   if (item.accidental) note.addModifier(new Accidental(item.accidental), 0);
   // everything of the note (head, stem, flag, ledger lines) is drawn in the ink colour, or the colour of its finding:
   // left alone VexFlow draws stems and ledger lines in black, which cannot be seen on a dark theme

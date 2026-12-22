@@ -6,6 +6,7 @@
  * (kept as overrides) and writes the free cells of both voices. Pure and immutable: the screen keeps the undo history.
  */
 import {
+  barLength,
   canonExerciseN,
   cantusFirmus,
   cantusIndex,
@@ -22,6 +23,7 @@ import {
   diatonicIndex,
   duration,
   leaderNotes,
+  leaderRests,
   note,
   rest,
   toEvents,
@@ -34,11 +36,13 @@ import {
   type Pitch,
   type Tonality,
   type TimedPitch,
+  type TimedSpan,
   type Voice,
+  unrollVoice,
   type VoiceEvent,
 } from '../../core';
 import { generateCantus } from '../../generator/jobs';
-import { floridPatternsFor, floridTieAllowed } from '../../rules';
+import { canonPatternsFor, canonRestFits, canonTieFits } from '../../rules';
 import { clefFor, type Clef, type NotationEvent } from '../notation/model';
 import type { NotationGeometry } from '../notation/render';
 import { hitTest } from './hit';
@@ -101,14 +105,18 @@ export interface FollowerIssue {
   readonly cells: readonly CanonCellRef[];
 }
 
-/** `entry` = the follower's rests before it enters; `canonic` = imitated (leader) or derived (follower); `free` = written by the user. */
-export type CanonRegion = 'entry' | 'canonic' | 'free';
-
-const BAR = 8;
+/**
+ * `entry` = the follower's rests before it enters; `canonic` = imitated (leader) or derived (follower); `free` = written by the user;
+ * `return` = in an infinite canon, the voice's beginning again (it follows by itself).
+ */
+export type CanonRegion = 'entry' | 'canonic' | 'free' | 'return';
 
 // ---------------------------------------------------------------- small helpers
 
 const sameJson = (a: unknown, b: unknown): boolean => JSON.stringify(a) === JSON.stringify(b);
+
+/** The number of bars the rhythm rules count: an infinite canon has no last bar. */
+const rhythmBars = (spec: CanonSpec): number => (spec.infinite ? spec.bars + 1 : spec.bars);
 
 const layoutNOf = (state: CanonEditorState): CanonLayoutN => canonLayoutN(state.spec) as CanonLayoutN;
 
@@ -133,13 +141,13 @@ function withTrack(state: CanonEditorState, voice: CanonVoice, track: Track): Ca
 
 const emptyCell = (units: number): Cell => ({ duration: duration(units, 8), content: { kind: 'empty' } });
 
-function barsFromCells(cells: readonly Cell[]): Track {
+function barsFromCells(cells: readonly Cell[], bar: number): Track {
   const bars: Cell[][] = [];
   let fill = 0;
   for (const cell of cells) {
     if (fill === 0) bars.push([]);
     (bars[bars.length - 1] as Cell[]).push(cell);
-    fill = (fill + unitsOfCell(cell)) % BAR;
+    fill = (fill + unitsOfCell(cell)) % bar;
   }
   return bars;
 }
@@ -205,15 +213,15 @@ const fromPieces = (pieces: readonly Piece<CellContent>[]): Cell[] =>
   pieces.map((piece) => ({ duration: duration(piece.units, 8), content: piece.value ?? { kind: 'empty' } }));
 
 /** Splits the empty pieces that cross `cut` (an offset in the window), so no cell lies across the end of a canonic part. */
-function splitAtCut(pieces: readonly Piece<CellContent>[], cut: number | undefined): Piece<CellContent>[] {
+function splitAtCut(pieces: readonly Piece<CellContent>[], cut: number | undefined, bar: number): Piece<CellContent>[] {
   if (cut === undefined) return [...pieces];
   const result: Piece<CellContent>[] = [];
   let at = 0;
   for (const piece of pieces) {
     const end = at + piece.units;
     if (piece.value === undefined && at < cut && cut < end) {
-      for (const units of fillGap(at, cut)) result.push({ units, value: undefined });
-      for (const units of fillGap(cut, end)) result.push({ units, value: undefined });
+      for (const units of fillGap(at, cut, bar)) result.push({ units, value: undefined });
+      for (const units of fillGap(cut, end, bar)) result.push({ units, value: undefined });
     } else result.push(piece);
     at = end;
   }
@@ -222,24 +230,26 @@ function splitAtCut(pieces: readonly Piece<CellContent>[], cut: number | undefin
 
 // ---------------------------------------------------------------- creating
 
-/** The leader's empty bars: one semibreve cell each, split where the canonic part ends inside a bar. */
+/** The leader's empty bars: one cell each, split where the canonic part ends inside a bar. */
 function emptyLeader(spec: CanonSpec, layout: CanonLayout): Track {
+  const BAR = barLength(spec);
   return Array.from({ length: spec.bars }, (_, bar) => {
     const cut = layout.leaderCanonic - bar * BAR;
-    return (cut > 0 && cut < BAR ? [...fillGap(0, cut), ...fillGap(cut, BAR)] : [BAR]).map(emptyCell);
+    return (cut > 0 && cut < BAR ? [...fillGap(0, cut, BAR), ...fillGap(cut, BAR, BAR)] : [BAR]).map(emptyCell);
   });
 }
 
 /** The follower's empty free cells: a half bar when the canonic part ends inside a bar, then semibreve bars. */
 function followerFree(spec: CanonSpec, layout: CanonLayout): Cell[] {
-  return fillGap(layout.followerEnd, spec.bars * BAR).map(emptyCell);
+  const BAR = barLength(spec);
+  return fillGap(layout.followerEnd, spec.bars * BAR, BAR).map(emptyCell);
 }
 
 /** The follower tracks after the first: entry rests, empty canonic cells, empty free cells. */
 function emptyMore(spec: CanonSpec, layoutN: CanonLayoutN): Track[] {
   return layoutN.followers.slice(1).map((_, i) => {
     const layout = layoutView(layoutN, i + 1);
-    return barsFromCells([...followerHead(layout, []), ...followerFree(spec, layout)]);
+    return barsFromCells([...followerHead(spec, layout, []), ...followerFree(spec, layout)], barLength(spec));
   });
 }
 
@@ -283,7 +293,7 @@ export function newCanonState(spec: CanonSpec, tonality: Tonality, seed: number)
     seed,
     ...(cantus ? { cantus } : {}),
     leader: emptyLeader(spec, layout),
-    follower: barsFromCells([...followerHead(layout, []), ...followerFree(spec, layout)]),
+    follower: barsFromCells([...followerHead(spec, layout, []), ...followerFree(spec, layout)], barLength(spec)),
     more: emptyMore(spec, layoutN),
     overrides: [],
   };
@@ -295,15 +305,17 @@ export function regionOf(state: CanonEditorState, ref: CanonCellRef): CanonRegio
   const located = locate(state, ref);
   if (!located) return undefined;
   const layout = viewOf(state, ref.voice);
-  if (ref.voice === 'leader') return located.start < layout.leaderCanonic ? 'canonic' : 'free';
+  const after = state.spec.infinite ? 'return' : 'free';
+  if (ref.voice === 'leader') return located.start < layout.leaderCanonic ? 'canonic' : after;
   if (located.start < layout.followerStart) return 'entry';
-  return located.start < layout.followerEnd ? 'canonic' : 'free';
+  return located.start < layout.followerEnd ? 'canonic' : after;
 }
 
 /** The cells the user writes: every cell of the leader and the follower's free cells. */
 export function isWritable(state: CanonEditorState, ref: CanonCellRef): boolean {
   if (!cellAt(state, ref)) return false;
-  return ref.voice === 'leader' || regionOf(state, ref) === 'free';
+  const region = regionOf(state, ref);
+  return region === 'free' || (ref.voice === 'leader' && region === 'canonic');
 }
 
 /** A note of the follower's canonic part whose accidental can be changed. */
@@ -315,8 +327,13 @@ function isAlterable(state: CanonEditorState, ref: CanonCellRef): boolean {
 
 const samePitch = (a: Pitch, b: Pitch): boolean => a.step === b.step && a.alter === b.alter && a.octave === b.octave;
 
+/** An answer; `dotted` when the leader's note is one dotted minim from the first beat and so is the answer (else it is two tied notes). */
+type AnswerNote = TimedPitch & { readonly dotted?: true };
+
 interface Answer {
-  readonly notes: readonly TimedPitch[];
+  readonly notes: readonly AnswerNote[];
+  /** The leader's rests, at the follower's times. */
+  readonly rests: readonly TimedSpan[];
   readonly issue?: FollowerIssue;
 }
 
@@ -330,6 +347,15 @@ function answerTo(state: CanonEditorState, k = 0): Answer {
   const layout = layoutView(layoutNOf(state), k);
   const leader = flat(state, 'leader');
   const timed = leaderNotes(leader.map((l) => eventOf(l.cell, true) as VoiceEvent), layout);
+  // only the rests the user wrote: an empty cell of the leader leaves an empty cell in the answer
+  const written = leader.filter((l) => l.cell.content.kind === 'rest' && l.start < layout.leaderCanonic);
+  const isFree = layout.followerEnd <= layout.followerStart;
+  const rests = isFree
+    ? []
+    : leaderRests(leader.map((l) => eventOf(l.cell, true) as VoiceEvent), layout)
+        .filter((r) => written.some((l) => l.start === r.start))
+        .map((r) => mapTime(spec, r.start, r.length))
+        .filter((r) => Number.isInteger(r.start) && Number.isInteger(r.length));
   const refOf = (item: TimedPitch): CanonCellRef[] => leader.filter((l) => l.start === item.start).map((l) => l.ref);
   const offGrid = timed.filter((item) => {
     const time = mapTime(spec, item.start, item.length);
@@ -349,29 +375,54 @@ function answerTo(state: CanonEditorState, k = 0): Answer {
   const issue: FollowerIssue | undefined =
     missing.length > 0 ? { error: unrepresentable.length > 0 ? 'unrepresentable' : 'off-grid', cells: (unrepresentable.length > 0 ? unrepresentable : offGrid).flatMap(refOf) } : undefined;
   // an inversion hangs on the leader's first note: without it (or without an answer to it) there is nothing to show
-  if (spec.inversion && (usable[0]?.start !== 0 || missing.some((item) => item.start === 0))) return { notes: [], ...(issue ? { issue } : {}) };
-  return { notes: derived.ok ? derived.notes : [], ...(issue ? { issue } : {}) };
+  const opening = leader.find((l) => l.cell.content.kind !== 'rest');
+  const first = opening?.cell.content.kind === 'note' ? opening.start : undefined;
+  if (spec.inversion && (first === undefined || usable[0]?.start !== first)) return { notes: [], rests, ...(issue ? { issue } : {}) };
+  const isDotted = (at: TimedPitch): boolean => !spec.metre && at.length === 6 && at.start % 8 === 0;
+  const notes = (derived.ok ? derived.notes : []).map((item): AnswerNote => {
+    const source = item.source === undefined ? undefined : usable[item.source];
+    return source && isDotted(source) && isDotted(item) ? { ...item, dotted: true } : item;
+  });
+  return { notes, rests, ...(issue ? { issue } : {}) };
 }
 
-/** The follower's cells up to the end of its canonic part: the entry rests, the answers, empty cells in the gaps. */
-function followerHead(layout: CanonLayout, notes: readonly TimedPitch[]): Cell[] {
-  const cells: Cell[] = fillGap(0, layout.followerStart).map((units): Cell => ({ duration: duration(units, 8), content: { kind: 'rest' } }));
+/** The follower's cells up to the end of its canonic part: the entry rests, the answers (notes and rests), empty cells in the gaps. */
+function followerHead(spec: CanonSpec, layout: CanonLayout, notes: readonly AnswerNote[], rests: readonly TimedSpan[] = []): Cell[] {
+  const BAR = barLength(spec);
+  const cells: Cell[] = fillGap(0, layout.followerStart, BAR).map((units): Cell => ({ duration: duration(units, 8), content: { kind: 'rest' } }));
   let time = layout.followerStart;
-  for (const item of [...notes].sort((a, b) => a.start - b.start)) {
-    for (const units of fillGap(time, item.start)) cells.push(emptyCell(units));
-    cells.push(...toEvents([item], item.start, item.start + item.length).map(cellOfEvent));
+  const items: (AnswerNote | (TimedSpan & { readonly pitch?: undefined }))[] = [...notes, ...rests];
+  for (const item of items.sort((a, b) => a.start - b.start)) {
+    for (const units of fillGap(time, item.start, BAR)) cells.push(emptyCell(units));
+    if (item.pitch === undefined) for (const units of fillGap(item.start, item.start + item.length, BAR)) cells.push({ duration: duration(units, 8), content: { kind: 'rest' } });
+    else if (item.dotted) cells.push({ duration: duration(item.length, 8), content: { kind: 'note', pitch: item.pitch, tiedToNext: false } });
+    else cells.push(...toEvents([item], item.start, item.start + item.length, BAR).map(cellOfEvent));
     time = item.start + item.length;
   }
-  for (const units of fillGap(time, layout.followerEnd)) cells.push(emptyCell(units));
+  for (const units of fillGap(time, layout.followerEnd, BAR)) cells.push(emptyCell(units));
   return cells;
+}
+
+/** A voice of an infinite canon that enters at bar `entry`: after its round, its first bars again, up to the end of the sheet. */
+function withReturn(track: Track, entry: number, layoutN: CanonLayoutN, BAR: number): Track {
+  const round = layoutN.leaderCanonic / BAR;
+  const bars = layoutN.total / BAR;
+  const result: Cell[][] = Array.from({ length: bars }, (_, bar) => [...(track[bar < entry + round ? bar : entry + ((bar - entry) % round)] ?? [])]);
+  // the note tied over the repeat sign: the tie has no note to reach on the sheet
+  const last = result[bars - 1] as Cell[];
+  const cell = last[last.length - 1];
+  if (cell && tied(cell)) last[last.length - 1] = { ...cell, content: { ...(cell.content as Extract<CellContent, { kind: 'note' }>), tiedToNext: false } };
+  return result;
 }
 
 /**
  * Makes the follower follow the leader: the canonic part is derived again, the user's accidentals stay on the notes whose
  * derived pitch is unchanged (the others are dropped), the free cells are left as they are.
  */
-export function followLeader(state: CanonEditorState): CanonEditorState {
-  const layoutN = layoutNOf(state);
+export function followLeader(changed: CanonEditorState): CanonEditorState {
+  const layoutN = layoutNOf(changed);
+  const BAR = barLength(changed.spec);
+  const state = changed.spec.infinite ? { ...changed, leader: withReturn(changed.leader, 0, layoutN, BAR) } : changed;
   const kept: AccidentalOverride[] = [];
   const tracks: Track[] = [];
   let issue: FollowerIssue | undefined;
@@ -379,14 +430,19 @@ export function followLeader(state: CanonEditorState): CanonEditorState {
     const layout = layoutView(layoutN, k);
     const answer = answerTo(state, k);
     issue ??= answer.issue;
-    const shown = answer.notes.map((item): TimedPitch => {
+    const shown = answer.notes.map((item): AnswerNote => {
       const override = state.overrides.find((o) => (o.follower ?? 0) === k && o.start === item.start && samePitch(o.base, item.pitch));
       if (!override) return item;
       kept.push(override);
       return { ...item, pitch: override.pitch };
     });
+    if (state.spec.infinite) {
+      const head = barsFromCells(followerHead(state.spec, layout, shown, answer.rests), BAR);
+      tracks.push(withReturn(head, layout.followerStart / BAR, layoutN, BAR));
+      return;
+    }
     const free = flat(state, voice).filter((l) => l.start >= layout.followerEnd).map((l) => l.cell);
-    tracks.push(barsFromCells([...followerHead(layout, shown), ...free]));
+    tracks.push(barsFromCells([...followerHead(state.spec, layout, shown, answer.rests), ...free], BAR));
   });
   const { issue: _old, ...rest } = state;
   return { ...rest, follower: tracks[0] as Track, more: tracks.slice(1), overrides: kept, ...(issue ? { issue } : {}) };
@@ -430,12 +486,14 @@ function setChainPitch(state: CanonEditorState, ref: CanonCellRef, pitch: Pitch)
 /** The offset in the bar from which the voice's cells are the user's, or `undefined` for a bar that is all locked. */
 function windowStart(state: CanonEditorState, voice: CanonVoice, bar: number): number | undefined {
   if (voice === 'leader') return 0;
+  const BAR = barLength(state.spec);
   const end = viewOf(state, voice).followerEnd;
   return end >= (bar + 1) * BAR ? undefined : Math.max(0, end - bar * BAR);
 }
 
 /** The offset inside the bar where the leader's canonic part ends, when it ends inside the bar. */
 function leaderCut(state: CanonEditorState, bar: number): number | undefined {
+  const BAR = barLength(state.spec);
   const cut = layoutOf(state).leaderCanonic - bar * BAR;
   return cut > 0 && cut < BAR ? cut : undefined;
 }
@@ -443,8 +501,9 @@ function leaderCut(state: CanonEditorState, bar: number): number | undefined {
 const HALF_PATTERNS: readonly (readonly number[])[] = [[4], [2, 2], [2, 1, 1]];
 
 function patternsFor(spec: CanonSpec, layout: CanonLayout, voice: CanonVoice, bar: number, from: number): number[][] {
+  const BAR = barLength(spec);
   if (from === 0) {
-    const all = floridPatternsFor(bar, spec.bars, 'tonal').map((pattern) => pattern.split(',').map(Number));
+    const all = canonPatternsFor(spec, bar, rhythmBars(spec)).map((pattern) => pattern.split(',').map(Number));
     const cut = voice === 'leader' ? layout.leaderCanonic - bar * BAR : 0;
     if (cut <= 0 || cut >= BAR) return all;
     return all.filter((pattern) => {
@@ -455,7 +514,7 @@ function patternsFor(spec: CanonSpec, layout: CanonLayout, voice: CanonVoice, ba
       });
     });
   }
-  if (from === 4) return (bar === spec.bars - 1 ? [[4]] : HALF_PATTERNS).map((pattern) => [...pattern]);
+  if (from === 4 && !spec.metre) return (bar === rhythmBars(spec) - 1 ? [[4]] : HALF_PATTERNS).map((pattern) => [...pattern]);
   return [];
 }
 
@@ -465,6 +524,7 @@ function patternsFor(spec: CanonSpec, layout: CanonLayout, voice: CanonVoice, ba
  */
 function rewrite(state: CanonEditorState, ref: CanonCellRef, units: number, content: CellContent): CanonEditorState | undefined {
   if (!isWritable(state, ref)) return undefined;
+  const BAR = barLength(state.spec);
   const from = windowStart(state, ref.voice, ref.bar);
   const cells = trackOf(state, ref.voice)[ref.bar];
   if (from === undefined || !cells) return undefined;
@@ -472,11 +532,12 @@ function rewrite(state: CanonEditorState, ref: CanonCellRef, units: number, cont
   const prefix = starts.filter((start) => start < from).length;
   const index = ref.cell - prefix;
   if (index < 0) return undefined;
-  const pieces = overwrite(piecesOf(cells.slice(prefix)), index, units, content, BAR - from);
+  const pieces = overwrite(piecesOf(cells.slice(prefix)), index, units, content, BAR - from, BAR);
   if (!pieces) return undefined;
-  if (!fitsSomePattern(pieces, patternsFor(state.spec, layoutOf(state), ref.voice, ref.bar, from))) return undefined;
+  const wholeRest = content.kind === 'rest' && units === BAR;
+  if (wholeRest ? from !== 0 || (ref.voice === 'leader' && leaderCut(state, ref.bar) !== undefined) : !fitsSomePattern(pieces, patternsFor(state.spec, layoutOf(state), ref.voice, ref.bar, from))) return undefined;
   const cut = ref.voice === 'leader' ? leaderCut(state, ref.bar) : undefined;
-  const bar = [...cells.slice(0, prefix), ...fromPieces(splitAtCut(pieces, cut))];
+  const bar = [...cells.slice(0, prefix), ...fromPieces(splitAtCut(pieces, cut, BAR))];
   const changed = withTrack(state, ref.voice, trackOf(state, ref.voice).map((b, i) => (i === ref.bar ? bar : b)));
   return keepTiesValid(changed, ref.voice, ref.bar);
 }
@@ -484,13 +545,14 @@ function rewrite(state: CanonEditorState, ref: CanonCellRef, units: number, cont
 /** A tie into a bar needs a note there that the tie rule allows: otherwise it is cut. */
 function keepTiesValid(state: CanonEditorState, voice: CanonVoice, bar: number): CanonEditorState {
   const track = trackOf(state, voice);
+  const BAR = barLength(state.spec);
   const before = track[bar - 1];
   const last = before?.[before.length - 1];
   const first = track[bar]?.[0];
   if (!before || !last || last.content.kind !== 'note' || !last.content.tiedToNext) return state;
   const lastUnits = unitsOfCell(last);
   const stillThere = first?.content.kind === 'note';
-  if (stillThere && floridTieAllowed(bar - 1, BAR - lastUnits, lastUnits, unitsOfCell(first as Cell), state.spec.bars, 'tonal')) return state;
+  if (stillThere && canonTieFits(state.spec, bar - 1, BAR - lastUnits, lastUnits, unitsOfCell(first as Cell), rhythmBars(state.spec))) return state;
   return replaceCell(state, { voice, bar: bar - 1, cell: before.length - 1 }, { ...last.content, tiedToNext: false });
 }
 
@@ -507,7 +569,7 @@ export function placeNote(state: CanonEditorState, ref: CanonCellRef, diatonic: 
   const pitch = spellIn(state.tonality, diatonic);
   if (cell.content.kind === 'note') return followLeader(setChainPitch(state, ref, pitch));
   const content: CellContent = { kind: 'note', pitch, tiedToNext: false };
-  for (const value of [units ?? unitsOfCell(cell), unitsOfCell(cell), 8, 4, 2, 1]) {
+  for (const value of [units ?? unitsOfCell(cell), unitsOfCell(cell), ...(state.spec.metre ? [6, 4, 3, 2, 1] : [8, 4, 2, 1])]) {
     const changed = rewrite(state, ref, value, content);
     if (changed) return followLeader(changed);
   }
@@ -540,10 +602,12 @@ export function setAccidental(state: CanonEditorState, ref: CanonCellRef, choice
   // a derived note: the change is an override, dropped again when the note gets back the pitch it was derived with
   const first = chainOf(state, ref)[0] as CanonCellRef;
   const start = (locate(state, first) as Located).start;
-  const old = state.overrides.find((o) => o.start === start);
-  const base = old?.base ?? content.pitch;
-  const others = state.overrides.filter((o) => o.start !== start);
-  return { ...changed, overrides: samePitch(pitch, base) ? others : [...others, { start, base, pitch }] };
+  const follower = followerIndexOf(ref.voice);
+  const isThis = (o: AccidentalOverride): boolean => o.start === start && (o.follower ?? 0) === follower;
+  const base = state.overrides.find(isThis)?.base ?? content.pitch;
+  const others = state.overrides.filter((o) => !isThis(o));
+  const next = { ...changed, overrides: samePitch(pitch, base) ? others : [...others, { ...(follower > 0 ? { follower } : {}), start, base, pitch }] };
+  return state.spec.infinite ? followLeader(next) : next; // its return changes with it
 }
 
 export const setAlteration = setAccidental;
@@ -558,21 +622,22 @@ export function clearCell(state: CanonEditorState, ref: CanonCellRef): CanonEdit
   const cut =
     before && beforeContent?.kind === 'note' && beforeContent.tiedToNext ? replaceCell(state, before.ref, { ...beforeContent, tiedToNext: false }) : state;
   const cleared = replaceCell(cut, ref, { kind: 'empty' });
+  const BAR = barLength(state.spec);
   const from = windowStart(state, ref.voice, ref.bar) as number;
   const cells = trackOf(cleared, ref.voice)[ref.bar] as Cell[];
   const prefix = offsetsOf(piecesOf(cells)).filter((start) => start < from).length;
-  const gap = overwriteFree(piecesOf(cells.slice(prefix)), BAR - from);
-  const bar = [...cells.slice(0, prefix), ...fromPieces(splitAtCut(gap, ref.voice === 'leader' ? leaderCut(state, ref.bar) : undefined))];
+  const gap = overwriteFree(piecesOf(cells.slice(prefix)), BAR - from, BAR);
+  const bar = [...cells.slice(0, prefix), ...fromPieces(splitAtCut(gap, ref.voice === 'leader' ? leaderCut(state, ref.bar) : undefined, BAR))];
   return followLeader(withTrack(cleared, ref.voice, trackOf(cleared, ref.voice).map((b, i) => (i === ref.bar ? bar : b))));
 }
 
 /** Merges neighbouring empty pieces and cuts the empty time into plain values again. */
-function overwriteFree(pieces: readonly Piece<CellContent>[], length: number): Piece<CellContent>[] {
+function overwriteFree(pieces: readonly Piece<CellContent>[], length: number, bar: number): Piece<CellContent>[] {
   const result: Piece<CellContent>[] = [];
   let at = 0;
   let gap: number | undefined;
   const close = (): void => {
-    if (gap !== undefined) for (const units of fillGap(gap, at)) result.push({ units, value: undefined });
+    if (gap !== undefined) for (const units of fillGap(gap, at, bar)) result.push({ units, value: undefined });
     gap = undefined;
   };
   for (const piece of pieces) {
@@ -597,6 +662,7 @@ export function canTie(state: CanonEditorState, ref: CanonCellRef): boolean {
   if (ref.cell !== (track[ref.bar]?.length ?? 0) - 1) return false;
   const next = track[ref.bar + 1]?.[0];
   if (!next) return false;
+  const BAR = barLength(state.spec);
   const units = unitsOfCell(cell);
   const start = (locate(state, ref) as Located).start;
   const end = (ref.bar + 1) * BAR;
@@ -605,14 +671,50 @@ export function canTie(state: CanonEditorState, ref: CanonCellRef): boolean {
     if (start < cutAt && cutAt < end + unitsOfCell(next)) return false; // a note never crosses the end of the canonic part
     if (isStretchEnd(state.spec, cutAt, end)) return false; // nor from one retrograde stretch into the next
   }
-  const bars = state.spec.bars;
-  if (next.content.kind === 'note') return floridTieAllowed(ref.bar, BAR - units, units, unitsOfCell(next), bars, 'tonal');
+  const bars = rhythmBars(state.spec);
+  if (next.content.kind === 'note') return canonTieFits(state.spec, ref.bar, BAR - units, units, unitsOfCell(next), bars);
   const nextRef: CanonCellRef = { voice: ref.voice, bar: ref.bar + 1, cell: 0 };
   return (
     next.content.kind === 'empty' &&
-    floridTieAllowed(ref.bar, BAR - units, units, units, bars, 'tonal') &&
+    canonTieFits(state.spec, ref.bar, BAR - units, units, units, bars) &&
     rewrite(state, nextRef, units, { kind: 'note', pitch: cell.content.pitch, tiedToNext: false }) !== undefined
   );
+}
+
+/**
+ * Writes a rest in a cell of the user's: of the value `units` in an empty cell, of the length of the note it replaces otherwise (a
+ * quaver becomes a crotchet rest). Not in the last bar, nor at the end of the one before it, where the cadence is.
+ */
+export function setRest(state: CanonEditorState, ref: CanonCellRef, units: number): CanonEditorState {
+  const changed = restAt(state, ref, units);
+  return changed ? followLeader(changed) : state;
+}
+
+export const canRest = (state: CanonEditorState, ref: CanonCellRef, units: number): boolean => restAt(state, ref, units) !== undefined;
+
+/** The rest nearest to a note value: a whole bar, a minim (in four only) or a crotchet. */
+export function restLength(spec: CanonSpec, units: number): 8 | 6 | 4 | 2 {
+  if (barLength(spec) === 6) return units === 6 ? 6 : 2;
+  return units === 8 ? 8 : units >= 4 ? 4 : 2;
+}
+
+function restAt(state: CanonEditorState, ref: CanonCellRef, units: number): CanonEditorState | undefined {
+  const cell = cellAt(state, ref);
+  if (!cell || !isWritable(state, ref) || cell.content.kind === 'rest') return undefined;
+  const wanted = restLength(state.spec, cell.content.kind === 'note' ? unitsOfCell(cell) : units);
+  for (const value of [wanted, Math.max(2, unitsOfCell(cell)), 4, 2]) {
+    const changed = restOfLength(state, ref, value);
+    if (changed) return changed;
+  }
+  return undefined;
+}
+
+function restOfLength(state: CanonEditorState, ref: CanonCellRef, units: number): CanonEditorState | undefined {
+  const start = locate(state, ref)?.start;
+  const BAR = barLength(state.spec);
+  const bars = rhythmBars(state.spec);
+  if (start === undefined || !canonRestFits(state.spec, ref.bar, start % BAR, units, bars) || start + units >= (bars - 1) * BAR) return undefined;
+  return rewrite(state, ref, units, { kind: 'rest' });
 }
 
 /** Adds the tie (the next cell takes the same note) or removes it (the next note stays). */
@@ -633,7 +735,8 @@ export function toggleTie(state: CanonEditorState, ref: CanonCellRef): CanonEdit
 /** Whether a note or an empty cell can take this value now. */
 export function canSetValue(state: CanonEditorState, ref: CanonCellRef, units: number): boolean {
   const content = cellAt(state, ref)?.content;
-  if (!content || !isWritable(state, ref) || content.kind === 'rest') return false;
+  if (!content || !isWritable(state, ref)) return false;
+  if (content.kind === 'rest') return restOfLength(state, ref, units) !== undefined;
   if (content.kind === 'note' && content.tiedToNext) return false; // untie first
   const probe: CellContent = content.kind === 'empty' ? { kind: 'note', pitch: { step: 0, alter: 0, octave: 4 }, tiedToNext: false } : content;
   const changed = rewrite(state, ref, units, probe);
@@ -641,9 +744,13 @@ export function canSetValue(state: CanonEditorState, ref: CanonCellRef, units: n
   return changed !== undefined && (content.kind !== 'note' || chainOf(state, ref).length === 1 || chainOf(changed, ref).length > 1);
 }
 
-/** Gives a note another length; an empty cell is not changed. */
+/** Gives a note or a rest another length; an empty cell is not changed. */
 export function setValue(state: CanonEditorState, ref: CanonCellRef, units: number): CanonEditorState {
   const content = cellAt(state, ref)?.content;
+  if (content?.kind === 'rest') {
+    const rested = restOfLength(state, ref, units);
+    return rested ? followLeader(rested) : state;
+  }
   if (content?.kind !== 'note' || !canSetValue(state, ref, units)) return state;
   const changed = rewrite(state, ref, units, { ...content, tiedToNext: false });
   return changed ? followLeader(changed) : state;
@@ -662,17 +769,18 @@ export interface CanonToolbar {
   readonly accidental: boolean;
   readonly tie: boolean;
   readonly value: boolean;
+  readonly rest: boolean;
   readonly clear: boolean;
 }
 
 export function toolbarFor(state: CanonEditorState, ref: CanonCellRef | undefined): CanonToolbar {
-  const none = { pitch: false, accidental: false, tie: false, value: false, clear: false };
+  const none = { pitch: false, accidental: false, tie: false, value: false, rest: false, clear: false };
   const cell = ref && cellAt(state, ref);
   if (!ref || !cell) return none;
   if (isAlterable(state, ref)) return { ...none, accidental: true };
   if (!isWritable(state, ref)) return none;
   const isNote = cell.content.kind === 'note';
-  return { pitch: isNote, accidental: isNote, tie: canTie(state, ref), value: true, clear: cell.content.kind !== 'empty' };
+  return { pitch: isNote, accidental: isNote, tie: canTie(state, ref), value: true, rest: canRest(state, ref, 4), clear: cell.content.kind !== 'empty' };
 }
 
 /** Runs every pure function of the screen on the state, so a state that cannot be used throws (used when reading saved data). */
@@ -718,7 +826,7 @@ export function adoptFollowers(state: CanonEditorState, saved: readonly Track[])
     unitsOfCell(a) === unitsOfCell(b) &&
     a.content.kind === b.content.kind &&
     (a.content.kind !== 'note' || (b.content.kind === 'note' && a.content.tiedToNext === b.content.tiedToNext && samePitch(a.content.pitch, b.content.pitch)));
-  for (const voice of voices) {
+  for (const voice of state.spec.infinite ? voicesOf(state.spec) : voices) {
     const got = flat(result, voice);
     const all = flat(withSaved, voice);
     if (got.length !== all.length || !got.every((l, index) => same(l.cell, (all[index] as Located).cell))) return undefined;
@@ -779,6 +887,25 @@ export function playbackVoices(state: CanonEditorState, leaderOnly: boolean): { 
   return { voices, indexes: leaderOnly ? [staffOfVoice(state.spec, 'leader')] : voices.map((_, i) => i) };
 }
 
+/** The part of the sheet of an infinite canon that is repeated, in bars: from the last entry to the end. */
+export function repeatedBars(state: CanonEditorState): { from: number; to: number } | undefined {
+  if (!state.spec.infinite) return undefined;
+  const BAR = barLength(state.spec);
+  const entries = layoutNOf(state).followers.map((f) => f.start / BAR);
+  return { from: Math.max(...entries), to: state.spec.bars };
+}
+
+/** The voices of an infinite canon sung `rounds` times more than the sheet shows (a canon with an end: the sheet itself). */
+export function endlessVoices(state: CanonEditorState, voices: readonly Voice[], rounds: number): Voice[] {
+  if (!state.spec.infinite) return [...voices];
+  const layoutN = layoutNOf(state);
+  const until = layoutN.total + rounds * layoutN.leaderCanonic;
+  return voices.map((voice, staff) => {
+    const k = followerIndexOf(voiceOfStaff(state.spec, staff) as CanonVoice);
+    return counterpoint(5, unrollVoice(voice.events, k < 0 ? 0 : (layoutN.followers[k]?.start ?? 0), layoutN.leaderCanonic, until).events);
+  });
+}
+
 // ---------------------------------------------------------------- for the notation and the taps
 
 /** A voice as the notation shows it: empty cells are placeholders. */
@@ -834,6 +961,7 @@ export interface CanonBoundaries {
 
 export function boundaryMarks(state: CanonEditorState): CanonBoundaries {
   const layoutN = layoutNOf(state);
+  const BAR = barLength(state.spec);
   const layout = layoutOf(state);
   const mark = (voice: CanonVoice, time: number): BoundaryMark => {
     const cell = flat(state, voice).find((l) => l.start === time)?.ref;
@@ -862,10 +990,17 @@ export function hitCell(state: CanonEditorState, geometry: NotationGeometry, sta
 // ---------------------------------------------------------------- changing the options
 
 function leaderBarValid(cells: readonly Cell[], bar: number, spec: CanonSpec, layout: CanonLayout): boolean {
-  if (cells.some((cell) => cell.content.kind === 'rest')) return false;
+  const BAR = barLength(spec);
+  let at = 0;
+  for (const cell of cells) {
+    if (cell.content.kind === 'rest' && (!canonRestFits(spec, bar, at, unitsOfCell(cell), rhythmBars(spec)) || bar * BAR + at + unitsOfCell(cell) >= (rhythmBars(spec) - 1) * BAR)) return false;
+    at += unitsOfCell(cell);
+  }
+  const boundary = layout.leaderCanonic - bar * BAR;
+  if (cells.length === 1 && cells[0]?.content.kind === 'rest') return boundary <= 0 || boundary >= BAR;
   const pieces = piecesOf(cells);
   if (pieces.reduce((sum, p) => sum + p.units, 0) !== BAR) return false;
-  return fitsSomePattern(pieces, patternsFor(spec, layout, 'leader', bar, 0)) && cells.every((cell) => [8, 4, 2, 1].includes(unitsOfCell(cell)));
+  return fitsSomePattern(pieces, patternsFor(spec, layout, 'leader', bar, 0));
 }
 
 function tied(cell: Cell): boolean {
@@ -874,6 +1009,7 @@ function tied(cell: Cell): boolean {
 
 /** Cuts a tie that has no note after it, or that the tie rule or the end of the canonic part does not allow. */
 function cleanTies(track: Track, spec: CanonSpec, layout: CanonLayout, voice: CanonVoice): Track {
+  const BAR = barLength(spec);
   return track.map((cells, bar) =>
     cells.map((cell, index) => {
       if (!tied(cell)) return cell;
@@ -886,7 +1022,7 @@ function cleanTies(track: Track, spec: CanonSpec, layout: CanonLayout, voice: Ca
         voice === 'leader' &&
         ((start < layout.leaderCanonic && layout.leaderCanonic < (bar + 1) * BAR + (next ? unitsOfCell(next) : 0)) || isStretchEnd(spec, layout.leaderCanonic, (bar + 1) * BAR));
       const ok =
-        isLast && next?.content.kind === 'note' && !crosses && floridTieAllowed(bar, BAR - units, units, unitsOfCell(next), spec.bars, 'tonal') && sameNote(next, content.pitch);
+        isLast && next?.content.kind === 'note' && !crosses && canonTieFits(spec, bar, BAR - units, units, unitsOfCell(next), rhythmBars(spec)) && sameNote(next, content.pitch);
       return ok ? cell : { ...cell, content: { ...content, tiedToNext: false } };
     }),
   );
@@ -912,6 +1048,7 @@ export function setSpec(state: CanonEditorState, change: SpecChange, tonality: T
   const layoutN = canonLayoutN(spec);
   if (!layoutN) return undefined;
   const layout = layoutView(layoutN, 0);
+  const BAR = barLength(spec);
   if (sameJson(spec, state.spec) && sameJson(tonality, state.tonality)) return state;
   if (!sameJson(tonality, state.tonality)) return newCanonState(spec, tonality, state.seed);
 
@@ -920,7 +1057,7 @@ export function setSpec(state: CanonEditorState, change: SpecChange, tonality: T
       const old = state.leader[bar];
       if (!old || !leaderBarValid(old, bar, spec, layout)) return blank;
       const cut = layout.leaderCanonic - bar * BAR;
-      return fromPieces(splitAtCut(overwriteFree(piecesOf(old), BAR), cut > 0 && cut < BAR ? cut : undefined));
+      return fromPieces(splitAtCut(overwriteFree(piecesOf(old), BAR, BAR), cut > 0 && cut < BAR ? cut : undefined, BAR));
     }),
     spec,
     layout,
@@ -934,16 +1071,16 @@ export function setSpec(state: CanonEditorState, change: SpecChange, tonality: T
       : placed(state.cantus, spec.cantus, tonality);
   const { cantus: _cantus, ...kept } = state;
   const next: CanonEditorState = { ...kept, spec, tonality, leader, ...(cantus ? { cantus } : {}) };
-  if (followerCount(spec) === followerCount(state.spec) && sameJson(layoutN, layoutNOf(state))) return followLeader(next);
+  if (followerCount(spec) === followerCount(state.spec) && spec.metre === state.spec.metre && sameJson(layoutN, layoutNOf(state))) return followLeader(next);
 
   // a new layout: every follower is rebuilt, keeping the user's free notes that sit in the same place and length
   const rebuilt = voicesOf(spec)
     .slice(1)
     .map((voice, k) => {
       const view = layoutView(layoutN, k);
-      const fresh = barsFromCells([...followerHead(view, []), ...followerFree(spec, view)]);
+      const fresh = barsFromCells([...followerHead(spec, view, []), ...followerFree(spec, view)], BAR);
       const old = new Map(
-        (voicesOf(state.spec).includes(voice) ? flat(state, voice) : []).filter((l) => l.cell.content.kind === 'note').map((l) => [`${l.start}:${unitsOfCell(l.cell)}`, l.cell]),
+        (voicesOf(state.spec).includes(voice) && spec.metre === state.spec.metre ? flat(state, voice) : []).filter((l) => l.cell.content.kind !== 'empty').map((l) => [`${l.start}:${unitsOfCell(l.cell)}`, l.cell]),
       );
       let start = 0;
       return cleanTies(
@@ -952,7 +1089,7 @@ export function setSpec(state: CanonEditorState, change: SpecChange, tonality: T
             const here = start;
             start += unitsOfCell(cell);
             const before = old.get(`${here}:${unitsOfCell(cell)}`);
-            return here >= view.followerEnd && before ? before : cell;
+            return here >= view.followerEnd && before && (before.content.kind === 'note' || here + unitsOfCell(before) < (spec.bars - 1) * BAR) ? before : cell;
           }),
         ),
         spec,

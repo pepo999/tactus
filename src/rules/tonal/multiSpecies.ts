@@ -38,6 +38,7 @@ import {
   floridOpeningRest,
   minorSecondClash,
   openingRest,
+  secondDegreeWith,
   separatedPerfects,
   thirdAcrossBar,
   tritoneRelation,
@@ -298,7 +299,9 @@ export const tonalMultiSpeciesRhythm = (shape: MultiSpeciesShape): Rule => (exer
 // ---------------------------------------------------------------- the opening of the species voice
 
 /**
- * Second species in more voices (Dubois, three voices, rules 5 and 6, PDF 29): when the active voice is not the bass, its first note
+ * The species voice in more voices (Dubois, three voices, second species, rules 5 and 6, PDF 29: "the part that characterises the species,
+ * or in this case the part in minims"; so the third and fifth species too, as all his examples show; the syncopes are free, PDF 38, rule
+ * 9): when the active voice is not the bass, its first note
  * is a unison, fifth or octave with the note of the bass; when it is the bass (it opens with a rest), the voice just above it starts
  * on the tonic.
  */
@@ -309,7 +312,7 @@ export const speciesStart: Rule = (exercise) => {
 
 function speciesStartOf(exercise: Exercise, shape: MultiSpeciesShape): Violation[] {
   const bass = bassOf(exercise);
-  if (shape.species !== 2) return [];
+  if (shape.species === 4) return [];
   if (shape.active === bass) {
     const above = exercise.voices[bass - 1]?.events[0];
     const tonic = tonicOf(exercise.tonality);
@@ -341,6 +344,9 @@ function speciesStartOf(exercise: Exercise, shape: MultiSpeciesShape): Violation
 
 const HIDDEN: readonly RuleId[] = ['hiddenFifths', 'hiddenOctaves'];
 
+/** With four voices only the soprano keeps these suggestions (see `bassLeapsLoosened` in `multivoice.ts`); elsewhere they are remarks. */
+const LEAP_PATTERNS: readonly RuleId[] = ['leapNotRecovered', 'consecutiveLeaps', 'leapsInRow'];
+
 /**
  * What changes when the voices are three or four: a hidden fifth or octave other than between the outer voices is accepted when
  * one of the two voices moves by step, otherwise a suggestion; between the outer voices a hidden octave into the end is accepted
@@ -353,12 +359,94 @@ function loosen(exercise: Exercise, active: number, other: number, v: Violation)
     if (!outerPair) return movesByStep(exercise, [active, other], v) ? undefined : { ...v, severity: 'suggestion', params: { ...v.params, inner: 1 } };
     return finalRise(exercise, v) ? undefined : v;
   }
+  // V to ii 6 is no V-IV: the pair rule cannot see the voice with the second degree
+  if (v.ruleId === 'tritoneRelation' && v.params.reason === 'fifthToFourth' && v.notes.length === 4 && secondDegreeWith(exercise, v.notes[2]!, v.notes[3]!)) return undefined;
   if (v.ruleId === 'unisonInMiddle' && v.severity === 'error' && exercise.voices.length === 4 && Math.min(active, other) === 2) return { ...v, severity: 'suggestion' };
   // the two inner voices of four may stay crossed longer (`tonalMultiCrossing`)
   if (v.ruleId === 'voiceCrossing' && v.severity === 'suggestion' && exercise.voices.length >= 4 && Math.min(active, other) === 1 && Math.max(active, other) === 2) return { ...v, severity: 'remark' };
   if (v.ruleId === 'separatedFifths' && v.severity === 'error' && !v.params.diminished && foreignThenOffBeat(exercise, active, v)) return undefined;
+  if (v.ruleId === 'separatedFifths' && v.severity === 'error' && !v.params.diminished && !outerPair && contraryCrotchets(exercise, active, v)) return undefined;
   if ((v.ruleId === 'separatedFifths' || v.ruleId === 'separatedOctaves') && v.severity === 'error' && other !== bass && suspendedLast(exercise, active, v)) return undefined;
+  if (isFlorid(exercise, active) && (crotchetsApart(exercise, v) || (!outerPair && heldIntoPerfect(exercise, active, other, v)))) return undefined;
   return v;
+}
+
+function isFlorid(exercise: Exercise, index: number): boolean {
+  const voice = exercise.voices[index];
+  return voice?.role === 'counterpoint' && voice.species === 5;
+}
+
+/**
+ * Dubois' mixtures in four voices, rule 3 (PDF 57): "two or three crotchets are enough to save the fifths and octaves, provided that the
+ * second never comes on the first crotchet of the bar". The fifth species keeps it (PDF 59, rule 1; PDF 59, the example in A major, bars
+ * 3-4, and the one in F major, bars 7-8; PDF 61, the one in C major, bar 6). Read as: at least two crotchets lie between the two.
+ */
+function crotchetsApart(exercise: Exercise, v: Violation): boolean {
+  if (exercise.voices.length < 4 || v.notes.length < 4) return false;
+  const separated = v.ruleId === 'separatedFifths' || v.ruleId === 'separatedOctaves';
+  const parallel = (v.ruleId === 'parallelFifths' || v.ruleId === 'parallelOctaves') && Number(v.params.distance ?? 0) >= 1;
+  if (!separated && !parallel) return false;
+  const start = (n: { voiceIndex: number; eventIndex: number }) => startOf(exercise.voices[n.voiceIndex] as Voice, n.eventIndex);
+  const unit = cantusUnit(exercise);
+  const t1 = Math.max(start(v.notes[0]!), start(v.notes[1]!));
+  const t2 = Math.max(start(v.notes[2]!), start(v.notes[3]!));
+  const downbeat = Math.abs(t2 / unit - Math.round(t2 / unit)) < 1e-9;
+  return !downbeat && t2 - t1 >= (3 * unit) / 4 - 1e-9;
+}
+
+/**
+ * Fifths or octaves whose second one is made on a first beat by a tied note of the florid part, struck before against another interval:
+ * the struck notes count, as in the syncopes (fourth species, rule 10). Four voices, not between the outer voices (PDF 60, the example in
+ * E flat major, bars 7-8: G over C, F struck over C and held over B flat; PDF 61, the one in G major, bars 13-14).
+ */
+function heldIntoPerfect(exercise: Exercise, active: number, other: number, v: Violation): boolean {
+  if (exercise.voices.length < 4 || (v.ruleId !== 'separatedFifths' && v.ruleId !== 'separatedOctaves')) return false;
+  const last = v.notes.filter((n) => n.voiceIndex === active).map((n) => n.eventIndex).sort((a, b) => a - b).at(-1);
+  if (last === undefined) return false;
+  const line = exercise.voices[active] as Voice;
+  const before = line.events[last - 1];
+  if (before?.kind !== 'note' || !before.tiedToNext) return false;
+  const against = soundingAt(exercise.voices[other] as Voice, startOf(line, last - 1));
+  return against !== undefined && ![1, 5].includes(((simpleNumber(intervalBetween(before.pitch, against)) - 1) % 7) + 1);
+}
+
+/**
+ * The bass touching the fifth of the chord on an off-beat crotchet and coming back to the root (F C F under A, C, F: PDF 59, the example in
+ * F major, bar 8): no 6/4 chord, the harmony stays on the root. Four voices, where the chord is complete in the other parts.
+ */
+function bassTouchesFifth(exercise: Exercise, active: number, v: Violation): boolean {
+  const own = v.notes.find((n) => n.voiceIndex === active);
+  if (!own || exercise.voices.length < 4 || active !== bassOf(exercise)) return false;
+  const [before, at, after] = [-1, 0, 1].map((k) => noteAt(exercise, active, own.eventIndex + k));
+  if (!before || !at || !after || comparePitch(before, after) !== 0) return false;
+  const line = exercise.voices[active] as Voice;
+  const event = line.events[own.eventIndex];
+  if (!event || event.duration.numerator / event.duration.denominator > cantusUnit(exercise) / 4 + 1e-9) return false;
+  const over = (pitch: Pitch) => (((midi(pitch) - midi(before)) % 12) + 12) % 12;
+  if (over(at) !== 7) return false;
+  const others = exercise.voices.flatMap((voice, index) => {
+    const pitch = index === active ? undefined : soundingAt(voice, startOf(line, own.eventIndex));
+    return pitch ? [over(pitch)] : [];
+  });
+  return others.every((step) => [0, 3, 4, 7].includes(step)) && others.some((step) => step === 3 || step === 4);
+}
+
+/**
+ * The florid part's cadence over the dominant in the bass, in four voices (PDF 60, the example in E flat major, bars 8-9: F held under G
+ * over B flat, G, E flat tied, then D): the tied note of the last bar but two falls a step to the note on the third beat, a note of the
+ * harmony between them (a decorated resolution), and that note is the fourth of the cadential 6/4 (`cadentialSixFour`).
+ */
+function floridSixFour(exercise: Exercise, active: number, v: Violation): boolean {
+  if (exercise.voices.length < 4 || !isFlorid(exercise, active)) return false;
+  const own = v.notes.find((n) => n.voiceIndex === active)?.eventIndex;
+  if (own === undefined) return false;
+  if (v.ruleId === 'weakBeatDissonance') return cadentialSixFour(exercise, active, own);
+  if (v.ruleId !== 'dissonance' || v.params.reason !== 'upper') return false;
+  const before = (exercise.voices[active] as Voice).events[own - 1];
+  const held = noteAt(exercise, active, own);
+  const resolved = noteAt(exercise, active, own + 2);
+  if (before?.kind !== 'note' || !before.tiedToNext || !held || !resolved) return false;
+  return isStep(intervalBetween(held, resolved)) && directionBetween(held, resolved) === 'descending' && cadentialSixFour(exercise, active, own + 2);
 }
 
 /**
@@ -408,6 +496,20 @@ function foreignThenOffBeat(exercise: Exercise, active: number, v: Violation): b
   // E4, then E5 against A4, both on the weak minim)
   const freeMinim = lengthOf(second) > unit / 4 + 1e-9;
   return secondPlace > 1e-9 && secondPlace < 1 - 1e-9 && !(late(placeOf(first)) && late(secondPlace) && !freeMinim);
+}
+
+/**
+ * Fifths by contrary motion with crotchets between them, not between the outer voices, in four voices: saved also on a first beat. Dubois
+ * asks a second fifth off the first beat in two voices, but writes three in a row by contrary motion between soprano and tenor in his
+ * third species in four voices (PDF 53, B flat major, bars 3-5: C5 over F4, F5 over B flat 3, A4 over D4), and allows fifths by contrary
+ * motion between the strong beats, not in the outer parts, in the mixture of minims and crotchets (PDF 34).
+ */
+function contraryCrotchets(exercise: Exercise, active: number, v: Violation): boolean {
+  const voice = exercise.voices[active];
+  if (exercise.voices.length < 4 || voice?.role !== 'counterpoint' || voice.species !== 3 || v.notes.length !== 4) return false;
+  const [upperBefore, lowerBefore, upperAfter, lowerAfter] = v.notes.map((n) => noteAt(exercise, n.voiceIndex, n.eventIndex));
+  if (!upperBefore || !lowerBefore || !upperAfter || !lowerAfter) return false;
+  return (midi(upperAfter) - midi(upperBefore)) * (midi(lowerAfter) - midi(lowerBefore)) < 0;
 }
 
 /** The length of a bar (a cantus firmus note), in the units of `startOf`. */
@@ -529,6 +631,7 @@ function activeFindings(exercise: Exercise, shape: MultiSpeciesShape, pair: read
   found.push(
     ...remap(melody.flatMap((rule) => rule(own)), sorted(active, partner))
       .filter((v) => !(v.ruleId === 'limpingCrotchets' && fourthCrotchetStruck(exercise, active, v)))
+      .map((v) => (exercise.voices.length >= 4 && active !== 0 && v.severity === 'suggestion' && LEAP_PATTERNS.includes(v.ruleId) ? { ...v, severity: 'remark' as const } : v))
       .flatMap((v) => loosen(exercise, active, partner, v) ?? []),
   );
   for (const other of others) {
@@ -556,6 +659,8 @@ function activeFindings(exercise: Exercise, shape: MultiSpeciesShape, pair: read
       if (!touchesBass && (v.ruleId === 'parallelFifths' || v.ruleId === 'parallelOctaves') && v.params.suspension && heldFourth(exercise, active, other, v)) continue;
       if (!touchesBass && (v.ruleId === 'weakBeatDissonance' || (v.ruleId === 'syncopation' && v.params.reason === 'type')) && upperDissonanceAccepted(exercise, active, other, v)) continue;
       if (shape.species === 4 && syncopeLicence(exercise, active, v)) continue;
+      if (v.ruleId === 'weakBeatDissonance' && bassTouchesFifth(exercise, active, v)) continue;
+      if (shape.species === 5 && floridSixFour(exercise, active, v)) continue;
       // florid ties follow the fourth species (Dubois, fifth species in three voices, rule 9): its licence for the tied diminished fifth
       if (shape.species === 5 && v.ruleId === 'syncopation' && v.params.reason === 'type' && syncopeLicence(exercise, active, v)) continue;
       // Dubois gives the delayed seventh "with the bass" only (rule-check.md, S5-4): above another voice it is not resolved
@@ -695,15 +800,70 @@ function cadentialSixFour(exercise: Exercise, active: number, index: number): bo
 }
 
 /**
+ * Where the syncopation is interrupted (two struck minims, no tie on either side) the second minim may be a passing or neighbour note, as in
+ * the second species. The chord of a bar is read on the second minim, so the chord rules would call it a dissonance; the pair rules judge
+ * how it is reached and left.
+ */
+function passingWhereInterrupted(exercise: Exercise, active: number, index: number): boolean {
+  const events = (exercise.voices[active] as Voice).events;
+  const [before, struck, at, after] = [index - 2, index - 1, index, index + 1].map((i) => events[i]);
+  if (index % 2 === 0 || struck?.kind !== 'note' || at?.kind !== 'note' || after?.kind !== 'note') return false;
+  if ((before?.kind === 'note' && before.tiedToNext) || struck.tiedToNext || at.tiedToNext) return false;
+  return isStep(intervalBetween(struck.pitch, at.pitch)) && isStep(intervalBetween(at.pitch, after.pitch));
+}
+
+/**
+ * Four voices, the penultimate bar: after a consonant tie the last minim may be a dissonant passing or neighbour note, as in the second
+ * species. Dubois' four-voice cadences: G held over G B D, then F, E flat (PDF 56, C minor); A held over C sharp E, then B, A (PDF 55, D major).
+ */
+function afterConsonantTie(exercise: Exercise, active: number, index: number): boolean {
+  if (exercise.voices.length < 4 || penultimateNotes(exercise, active).at(-1) !== index) return false;
+  const line = exercise.voices[active] as Voice;
+  const [struck, held, at, after] = [index - 2, index - 1, index, index + 1].map((i) => line.events[i]);
+  if (struck?.kind !== 'note' || !struck.tiedToNext || held?.kind !== 'note' || at?.kind !== 'note' || at.tiedToNext || after?.kind !== 'note') return false;
+  if (!isStep(intervalBetween(held.pitch, at.pitch)) || !isStep(intervalBetween(at.pitch, after.pitch))) return false;
+  const bass = bassOf(exercise);
+  const time = startOf(line, index - 1);
+  return exercise.voices.every((voice, other) => {
+    if (other === active) return true;
+    const pitch = soundingAt(voice, time);
+    if (!pitch) return true;
+    const interval = intervalBetween(held.pitch, pitch);
+    return isConsonance(interval) || (active !== bass && other !== bass && simpleNumber(interval) === 4 && interval.quality === 'perfect');
+  });
+}
+
+/**
  * What rule 2 allows to the voice in syncopes: the tied note a diminished fifth from another voice when it falls a step to a consonance
  * with it (sixth combination, bar 3: the bass D held under A flat, then C), and the diminished chord on the note after the syncope
  * (`syncopeChord`), in the pair rules (the weak half, a resolution into that chord) and in the chord rules (its tritone with the bass,
- * the leading-tone triad in root position as the cadence chord).
+ * the leading-tone triad in root position as the cadence chord). In four voices also: the tied note an augmented fifth from another upper
+ * voice, a sixth over the bass, falling a step (PDF 56, D minor: F held under C sharp over A, then E); two voices that repeat their note
+ * under the cadential six-four (PDF 54, G major: D and D under G-F sharp); the last minim after a consonant tie (`afterConsonantTie`).
  */
 function syncopeLicence(exercise: Exercise, active: number, v: Violation): boolean {
   const own = v.notes.filter((n) => n.voiceIndex === active).map((n) => n.eventIndex).sort((a, b) => a - b);
+  if (v.ruleId === 'doubleRepetition') {
+    if (exercise.voices.length < 4) return false;
+    const tied = penultimateNotes(exercise, active)[0];
+    return tied !== undefined && cadentialSixFour(exercise, active, tied - 1) && v.notes.every((n) => n.eventIndex >= (exercise.voices[n.voiceIndex]?.events.length ?? 0) - 3);
+  }
   const first = own[0];
   if (first === undefined) return false;
+  if (v.ruleId === 'dissonance' && v.params.beat === undefined && passingWhereInterrupted(exercise, active, first)) return true;
+  if (v.ruleId === 'weakBeatDissonance' && v.params.reason === 'ligature' && afterConsonantTie(exercise, active, first)) return true;
+  if (exercise.voices.length >= 4 && v.ruleId === 'syncopation' && v.params.reason === 'type' && v.params.quality === 'augmented' && ((Number(v.params.number) - 1) % 7) + 1 === 5) {
+    const bass = bassOf(exercise);
+    const other = v.notes.find((n) => n.voiceIndex !== active);
+    const held = pitchOf(exercise, active, first);
+    const next = pitchOf(exercise, active, first + 1);
+    if (!other || active === bass || other.voiceIndex === bass || !held || !next) return false;
+    if (!isStep(intervalBetween(held, next)) || directionBetween(held, next) !== 'descending') return false;
+    const line = exercise.voices[active] as Voice;
+    const low = soundingAt(exercise.voices[bass] as Voice, startOf(line, first));
+    const against = soundingAt(exercise.voices[other.voiceIndex] as Voice, startOf(line, first + 1));
+    return low !== undefined && against !== undefined && isConsonance(intervalBetween(low, held)) && isConsonance(intervalBetween(next, against));
+  }
   if (v.ruleId === 'syncopation' && v.params.reason === 'type') {
     if (v.params.quality !== 'diminished' || ((Number(v.params.number) - 1) % 7) + 1 !== 5) return false;
     const other = v.notes.find((n) => n.voiceIndex !== active);
@@ -835,6 +995,19 @@ function syncopeCadence(exercise: Exercise, shape: MultiSpeciesShape, v: Violati
 /** Rules about the chords at the semibreve that are about the active voice too (the ones about the other voices only are always kept). */
 const CHORD_KEEP: readonly RuleId[] = ['multiOpening', 'multiClosing', 'multiCadence', 'chordDoubling', 'outerSpacing', 'upperSpacing', 'dissonance', 'crossedPerfects', 'chordSuccession'];
 
+/**
+ * The chord findings without what concerns only a moving voice's own line. A note repeated by two semibreve voices stays reported when the
+ * chord note of the moving voice happens to repeat too: only the moving voice is taken out of it.
+ */
+function withoutOwnLines(found: readonly Violation[], moving: (voice: number) => boolean): Violation[] {
+  return found.flatMap((v): Violation[] => {
+    if (CHORD_KEEP.includes(v.ruleId) || !v.notes.some((n) => moving(n.voiceIndex))) return [v];
+    if (v.ruleId !== 'doubleRepetition') return [];
+    const notes = v.notes.filter((n) => !moving(n.voiceIndex));
+    return new Set(notes.map((n) => n.voiceIndex)).size > 1 ? [{ ...v, notes }] : [];
+  });
+}
+
 /** The chords at the semibreve judged by the first-species rules for more voices. */
 function chordFindings(exercise: Exercise, shape: MultiSpeciesShape, kit: SpeciesKit): Violation[] {
   const { active } = shape;
@@ -845,7 +1018,7 @@ function chordFindings(exercise: Exercise, shape: MultiSpeciesShape, kit: Specie
     const mapEvent = (voice: number, event: number) => (voice === active ? reduced.eventOf(event) : event);
     const all = tonalMultiRules(exercise.voices.length as 3 | 4).flatMap((rule) => rule(reduced.chords));
     const mapped = remap(all, exercise.voices.map((_v, index) => index), mapEvent);
-    return mapped.filter((v) => !v.notes.some((n) => n.voiceIndex === active) || CHORD_KEEP.includes(v.ruleId));
+    return withoutOwnLines(mapped, (voice) => voice === active);
   };
   return withBarCadence(exercise, [active], bestReading([undefined, ...penultimateNotes(exercise, active)].map(judge)));
 }
@@ -914,9 +1087,7 @@ function bestReading(readings: readonly (Violation[] | undefined)[]): Violation[
  * voice per bar, the active voice with its chord notes).
  */
 export const tonalMultiSpeciesChordPrefix = (active: number): Rule => (chords) =>
-  tonalMultiPrefix(chords.voices.length as 3 | 4)
-    .flatMap((rule) => rule(chords))
-    .filter((v) => !v.notes.some((n) => n.voiceIndex === active) || CHORD_KEEP.includes(v.ruleId));
+  withoutOwnLines(tonalMultiPrefix(chords.voices.length as 3 | 4).flatMap((rule) => rule(chords)), (voice) => voice === active);
 
 /** The upper-voice tritone allowed by the diminished 6 chord: a downbeat dissonance of the active voice that the chord rules accept. */
 function acceptedTritone(exercise: Exercise, active: number, v: Violation): boolean {
@@ -980,7 +1151,7 @@ export const tonalMultiSpeciesRules = (shape: MultiSpeciesShape): readonly Rule[
     (exercise) => {
       const found = [...chordFindings(exercise, shape, kit), ...wholeFindings(exercise, shape), ...speciesStart(exercise), ...weakSuspension(exercise, shape), ...semibreveThirds(exercise, shape), ...activeFindings(exercise, shape, kit.pair, kit.melody, kit.outerPair, true)];
       const licensed = (v: Violation) =>
-        (shape.species === 4 && syncopeLicence(exercise, shape.active, v)) || finalOctaveTolerated(exercise, shape, v) || (shape.species === 5 && floridSeventhCadence(exercise, v));
+        (shape.species === 4 && syncopeLicence(exercise, shape.active, v)) || finalOctaveTolerated(exercise, shape, v) || (shape.species === 5 && (floridSeventhCadence(exercise, v) || floridSixFour(exercise, shape.active, v)));
       return unique(found.filter((v) => !acceptedTritone(exercise, shape.active, v) && !acceptedAugmented(exercise, shape.active, v) && !licensed(v)).map((v) => syncopeCadence(exercise, shape, v)));
     },
   ];
@@ -1038,68 +1209,103 @@ export const tonalMixedRhythm = (mixed: MixedShape): Rule => (exercise) => {
   const base = remap(species1Rhythm(makeExercise({ tonality: exercise.tonality, voices: kept.map((index) => exercise.voices[index] as Voice), source: exercise.source, ...(exercise.sections ? { sections: exercise.sections } : {}) })), kept);
   const cantusIndex = exercise.voices.findIndex((voice) => voice.role === 'cantusFirmus');
   const own = mixed.moving.flatMap((m) => {
-    const late = lateEntry(exercise, mixed, m.active);
-    if (late === 0) return remap(kitOf(m).rhythm(pairExercise(exercise, m.active, cantusIndex)), sorted(m.active, cantusIndex));
-    // a late entry: the rhythm is judged from the second bar, where the voice opens as its species does
+    const halves = m.species === 5 ? halvedSemibreves(exercise, mixed, m.active) : { exercise, eventOf: (event: number) => event };
+    const { events: late, bars: restBars } = lateEntry(exercise, mixed, m.active);
+    if (late === 0) return remap(kitOf(m).rhythm(pairExercise(halves.exercise, m.active, cantusIndex)), sorted(m.active, cantusIndex), (voice, event) => (voice === m.active ? halves.eventOf(event) : event));
+    // a late entry: the rhythm is judged from the bar where the voice enters, opening there as its species does
     const cut = (index: number, events: number): Exercise => {
-      const voice = exercise.voices[index] as Voice;
-      return { ...exercise, voices: exercise.voices.map((v, i) => (i === index ? { ...voice, events: voice.events.slice(events) } : i === cantusIndex ? { ...v, events: v.events.slice(1) } : v)) };
+      const voice = halves.exercise.voices[index] as Voice;
+      return { ...exercise, voices: exercise.voices.map((v, i) => (i === index ? { ...voice, events: voice.events.slice(events) } : i === cantusIndex ? { ...v, events: v.events.slice(restBars) } : v)) };
     };
     const shortened = cut(m.active, late);
     const pair = pairExercise(shortened, m.active, cantusIndex);
-    return remap(kitOf(m).rhythm(pair), sorted(m.active, cantusIndex), (voice, event) => event + (voice === m.active ? late : 1));
+    return remap(kitOf(m).rhythm(pair), sorted(m.active, cantusIndex), (voice, event) => (voice === m.active ? halves.eventOf(event + late) : event + restBars));
   });
-  return [...base, ...own.filter((v) => !floridSemibreve(exercise, mixed, v))];
+  return [...base, ...own];
 };
 
 /**
- * Dubois, fifth species in three voices, rule 6 (PDF 44): with two florid parts, one of them may hold a semibreve, but not in two successive
- * bars (the example in A minor of PDF 45, the bass E under the B of the cantus firmus in the penultimate bar). Read as: a bar where exactly one
- * florid part holds a semibreve, with no florid semibreve in the bar before or after it.
+ * Semibreves in florid parts. Dubois, fifth species in three voices, rule 6 (PDF 44): with two florid parts, one of them may hold a
+ * semibreve, but not in two successive bars (the example in A minor of PDF 45, the bass E under the B of the cantus firmus in the
+ * penultimate bar). Read as: a bar where exactly one florid part holds a semibreve, with no florid semibreve in the bar before or after
+ * it. Four voices (PDF 59): the semibreve is used "rather often" when at least two parts are florid; with three florid parts his complete
+ * examples (PDF 61-62) hold it in two parts at once and in successive bars, never twice running in one part, the third part moving. It may be
+ * tied into the next bar (never into the last one).
  */
-function floridSemibreve(exercise: Exercise, mixed: MixedShape, v: Violation): boolean {
-  if (v.ruleId !== 'species5Rhythm' || v.params.reason !== 'pattern' || v.notes.length !== 1) return false;
+function floridSemibreves(exercise: Exercise, mixed: MixedShape): (voice: number, event: number) => boolean {
   const florid = mixed.moving.filter((m) => m.species === 5).map((m) => m.active);
-  if (florid.length < 2) return false;
   const unit = cantusUnit(exercise);
   const bars = exercise.voices.find((voice) => voice.role === 'cantusFirmus')?.events.length ?? 0;
   // the bars (before the last) where a florid part strikes one note that fills the bar
-  const semibreves = (index: number): number[] => {
-    const voice = exercise.voices[index] as Voice;
-    return voice.events.flatMap((event, i) => {
-      const start = startOf(voice, i);
-      const tiedIn = voice.events[i - 1]?.kind === 'note' && (voice.events[i - 1] as { tiedToNext?: boolean }).tiedToNext;
-      const whole = event.kind === 'note' && !event.tiedToNext && !tiedIn && Math.abs(event.duration.numerator / event.duration.denominator - unit) < 1e-9;
-      const bar = Math.round(start / unit);
-      return whole && Math.abs(start - bar * unit) < 1e-9 && bar < bars - 1 ? [bar] : [];
-    });
+  const barsOf = new Map(
+    florid.map((index) => {
+      const voice = exercise.voices[index] as Voice;
+      const held = voice.events.flatMap((event, i) => {
+        const start = startOf(voice, i);
+        const before = voice.events[i - 1];
+        const tiedIn = before?.kind === 'note' && before.tiedToNext;
+        const whole = event.kind === 'note' && !tiedIn && Math.abs(event.duration.numerator / event.duration.denominator - unit) < 1e-9;
+        const bar = Math.round(start / unit);
+        return whole && Math.abs(start - bar * unit) < 1e-9 && bar < bars - 1 ? [bar] : [];
+      });
+      return [index, held] as const;
+    }),
+  );
+  return (voiceIndex, eventIndex) => {
+    const own = barsOf.get(voiceIndex);
+    if (!own || florid.length < 2) return false;
+    const time = startOf(exercise.voices[voiceIndex] as Voice, eventIndex) / unit;
+    const bar = Math.round(time);
+    if (Math.abs(time - bar) > 1e-9 || !own.includes(bar) || own.includes(bar - 1) || own.includes(bar + 1)) return false;
+    const all = [...barsOf.values()].flat();
+    if (florid.length > 2) return all.filter((b) => b === bar).length < florid.length;
+    return all.filter((b) => b === bar).length === 1 && !all.includes(bar - 1) && !all.includes(bar + 1);
   };
-  const [n] = v.notes;
-  if (!n || !florid.includes(n.voiceIndex)) return false;
-  const bar = Math.round(startOf(exercise.voices[n.voiceIndex] as Voice, n.eventIndex) / unit);
-  const all = florid.flatMap(semibreves);
-  return semibreves(n.voiceIndex).includes(bar) && all.filter((b) => b === bar).length === 1 && !all.includes(bar - 1) && !all.includes(bar + 1);
+}
+
+/** The exercise with the allowed semibreves of a florid part written as two minims, for the rhythm rule; `eventOf` gives back the event numbers. */
+function halvedSemibreves(exercise: Exercise, mixed: MixedShape, active: number): { readonly exercise: Exercise; readonly eventOf: (event: number) => number } {
+  const allowed = floridSemibreves(exercise, mixed);
+  const voice = exercise.voices[active] as Voice;
+  const origin: number[] = [];
+  const events = voice.events.flatMap((event, index) => {
+    if (event.kind !== 'note' || !allowed(active, index)) {
+      origin.push(index);
+      return [event];
+    }
+    origin.push(index, index);
+    const half = { ...event, duration: { numerator: event.duration.numerator, denominator: event.duration.denominator * 2 } };
+    return [{ ...half, tiedToNext: false }, half];
+  });
+  return {
+    exercise: { ...exercise, voices: exercise.voices.map((v, i) => (i === active ? { ...voice, events } : v)) },
+    eventOf: (event) => origin[event] ?? voice.events.length - 1,
+  };
 }
 
 /**
  * Dubois' staggered entries (mixtures of syncopes, p. 36-37 and 38-39): the second moving part may rest through the first bar and enter in
- * the second, opening there as its species does. The number of rest events that fill the first bar of `voice` when another moving voice has
- * a note in it; 0 otherwise.
+ * the second, opening there as its species does; the third one may rest through two bars (four voices, PDF 57, rule 5: the parts enter in
+ * succession "as far as possible"; the complete florid example in G major of PDF 61). The number of rest events that fill whole bars at the
+ * start of `voice`, and of those bars, when as many other moving voices have entered before it as there are bars; zeros otherwise.
  */
-function lateEntry(exercise: Exercise, mixed: MixedShape, voice: number): number {
+function lateEntry(exercise: Exercise, mixed: MixedShape, voice: number): { readonly events: number; readonly bars: number } {
+  const none = { events: 0, bars: 0 };
   const events = (exercise.voices[voice] as Voice).events;
-  if ((exercise.voices.find((v) => v.role === 'cantusFirmus')?.events.length ?? 0) < 3) return 0;
+  const length = exercise.voices.find((v) => v.role === 'cantusFirmus')?.events.length ?? 0;
   let time = 0;
-  let count = 0;
-  while (time < 1 - 1e-9) {
-    const event = events[count];
-    if (!event || event.kind !== 'rest') return 0;
+  let last = none;
+  for (const [index, event] of events.entries()) {
+    if (event.kind !== 'rest') break;
     time += event.duration.numerator / event.duration.denominator;
-    count += 1;
+    if (Math.abs(time - Math.round(time)) < 1e-9 && events[index + 1]?.kind === 'rest') last = { events: index + 1, bars: Math.round(time) };
   }
-  if (Math.abs(time - 1) > 1e-9 || events[count]?.kind !== 'rest') return 0;
-  const othersEntered = mixed.moving.some((m) => m.active !== voice && (exercise.voices[m.active] as Voice).events.some((event, index) => event.kind === 'note' && startOf(exercise.voices[m.active] as Voice, index) < 1 - 1e-9));
-  return othersEntered ? count : 0;
+  if (last.bars === 0 || length < last.bars + 2) return none;
+  const entered = mixed.moving.filter((m) => {
+    const other = exercise.voices[m.active] as Voice;
+    return m.active !== voice && other.events.some((event, index) => event.kind === 'note' && startOf(other, index) < last.bars - 1e-9);
+  });
+  return entered.length >= last.bars ? last : none;
 }
 
 /**
@@ -1108,7 +1314,51 @@ function lateEntry(exercise: Exercise, mixed: MixedShape, voice: number): number
  * over E, a tenth).
  */
 function openingOf(exercise: Exercise, mixed: MixedShape, m: MultiSpeciesShape): Violation[] {
-  return lateEntry(exercise, mixed, m.active) > 0 ? [] : speciesStartOf(exercise, m);
+  if (lateEntry(exercise, mixed, m.active).bars > 0) return [];
+  // crotchets with syncopes: the third is allowed, "quite exceptionally", for the difficulty of the species (PDF 42, note 1)
+  const third = (v: Violation) => simpleOf(Number(v.params.number)) === 3 && m.species === 3 && mixed.moving.some((other) => other.species === 4);
+  return speciesStartOf(exercise, m).map((v) => (third(v) ? { ...v, severity: 'remark' as const } : v));
+}
+
+const simpleOf = (number: number): number => ((number - 1) % 7) + 1;
+
+/**
+ * Two florid parts: no more than three thirds or three sixths in a row between them (Dubois, fifth species in three voices, rule 2, PDF
+ * 44), counted wherever one of them strikes a note, as in two voices: none of his examples has more than three. From four voices the
+ * rule is softened (PDF 49, note 1): a remark.
+ */
+function floridImperfects(exercise: Exercise, a: number, b: number): Violation[] {
+  const upper = exercise.voices[a] as Voice;
+  const lower = exercise.voices[b] as Voice;
+  const strikes = (voice: Voice): number[] =>
+    voice.events.flatMap((event, i) => {
+      const before = voice.events[i - 1];
+      return event.kind === 'note' && !(before?.kind === 'note' && before.tiedToNext) ? [startOf(voice, i)] : [];
+    });
+  const indexAt = (voice: Voice, time: number) => voice.events.reduce((found, _event, i) => (startOf(voice, i) <= time + 1e-9 ? i : found), 0);
+  const times = [...new Set([...strikes(upper), ...strikes(lower)])].sort((x, y) => x - y);
+  const found: Violation[] = [];
+  let run: number[] = [];
+  let number = 0;
+  const close = () => {
+    if (run.length > 3 && (number === 3 || number === 6)) {
+      const notes = run.flatMap((time) => [{ voiceIndex: a, eventIndex: indexAt(upper, time) }, { voiceIndex: b, eventIndex: indexAt(lower, time) }]);
+      found.push(violation('consecutiveImperfect', exercise.voices.length >= 4 ? 'remark' : 'error', notes, { number, count: run.length }));
+    }
+  };
+  for (const time of times) {
+    const x = soundingAt(upper, time);
+    const y = soundingAt(lower, time);
+    const now = x && y ? simpleNumber(intervalBetween(y, x)) : 0;
+    if (now !== number) {
+      close();
+      run = [];
+      number = now;
+    }
+    run.push(time);
+  }
+  close();
+  return found;
 }
 
 /** The chords at the semibreve, every moving voice reduced to its chord note, judged by the first-species rules for more voices. */
@@ -1127,7 +1377,7 @@ function mixedChordFindings(exercise: Exercise, mixed: MixedShape): Violation[] 
     // a dissonance between two moving voices is judged by time, by the rules for two moving lines (`pairFindings`): their chord notes
     // need not sound together (a syncope part's chord note is on the weak half, a crotchet part's on the downbeat)
     const between = (v: Violation) => v.ruleId === 'dissonance' && v.notes.every((n) => eventOf.has(n.voiceIndex));
-    return mapped.filter((v) => (!v.notes.some((n) => eventOf.has(n.voiceIndex)) || CHORD_KEEP.includes(v.ruleId)) && !between(v));
+    return withoutOwnLines(mapped, (voice) => eventOf.has(voice)).filter((v) => !between(v));
   };
   // every combination of the moving voices' penultimate notes (two moving voices: a few readings)
   let choices: (number | undefined)[][] = [[]];
@@ -1188,6 +1438,7 @@ function mixtureLicence(exercise: Exercise, mixed: MixedShape, v: Violation): bo
   // greater difficulty than the preceding ones": what is not about the florid part itself falls through to the licences of those mixtures
   // (the syncopes' held fifths, their minor sixth, the direct fifth of the lower parts, two chords in the penultimate bar; rule 2's fifths)
   const between = voices.length === 2 && voices.every((index) => speciesOf.has(index));
+  if (exercise.voices.length >= 4 && fourVoiceLicence(exercise, mixed, voices, v)) return true;
   if (!noFlorid && between) {
     if (v.ruleId === 'weakBeatDissonance' || v.ruleId === 'syncopation' || v.ruleId === 'unusualSuspension') return true;
     if (v.ruleId === 'parallelFifths' && Number(v.params.distance ?? 0) >= 1 && passingIntoHeld(exercise, v)) return true;
@@ -1248,10 +1499,13 @@ function mixtureLicence(exercise: Exercise, mixed: MixedShape, v: Violation): bo
     const bars = exercise.voices.find((voice) => voice.role === 'cantusFirmus')?.events.length ?? 0;
     const unit = cantusUnit(exercise);
     return mixed.moving.some((m) => {
-      if (m.species !== 4) return false;
+      // a florid part may hold that syncope (four voices, PDF 60, the example in C major with two florid parts), a minim long
+      if (m.species !== 4 && m.species !== 5) return false;
       const voice = exercise.voices[m.active] as Voice;
       const index = voice.events.findIndex((_e, i) => Math.abs(startOf(voice, i) - (bars - 2) * unit) < 1e-9);
       const before = voice.events[index - 1];
+      const held = voice.events[index];
+      if (!held || Math.abs(held.duration.numerator / held.duration.denominator - unit / 2) > 1e-9) return false;
       return index > 0 && before?.kind === 'note' && before.tiedToNext;
     });
   }
@@ -1287,6 +1541,70 @@ function mixtureLicence(exercise: Exercise, mixed: MixedShape, v: Violation): bo
   // with syncopes, a seventh chord (p. 36, rule 3): the fifth combination of p. 39, bar 6 (the bass A flat under D and F)
   if (mixed.moving.some((m) => m.species === 4) && seventhChordAt(exercise, Math.max(...v.notes.map(start)))) return true;
   return togetherLicence(exercise, voices, v, (index) => (speciesOf.get(index) === 3 ? 4 : 2)); // notes per bar: minims (species 2 and 4) or crotchets
+}
+
+/** What Dubois' mixtures and florid counterpoint in four voices allow beyond three (PDF 57-62). */
+function fourVoiceLicence(exercise: Exercise, mixed: MixedShape, voices: readonly number[], v: Violation): boolean {
+  const last = exercise.voices.length - 1;
+  const outer = voices.includes(0) && voices.includes(last);
+  if (crotchetsApart(exercise, v)) return true;
+  // rule 2: fifths and octaves separated by a change of chord are no faults, those of the syncopes included (PDF 58, C minor, bars 4-5)
+  const parallel = (v.ruleId === 'parallelFifths' || v.ruleId === 'parallelOctaves') && (v.params.suspension !== undefined || Number(v.params.distance ?? 0) >= 1);
+  if (parallel && changeOfChord(exercise, mixed, v)) return true;
+  if (!outer && voices.length === 2 && voices.some((index) => isFlorid(exercise, index) && heldIntoPerfect(exercise, index, voices.find((i) => i !== index)!, v))) return true;
+  // no direct motion into a note that follows a rest (PDF 61, C major, bar 8: the soprano's G after a crotchet rest, the bass on C)
+  if (HIDDEN.includes(v.ruleId) && restBetween(exercise, voices, v)) return true;
+  const shape = mixed.moving.find((m) => m.active === last) ?? mixed.moving[0]!;
+  if (finalOctaveTolerated(exercise, shape, v)) return true;
+  if (diminishedTritone(exercise, voices, v)) return true;
+  // the seventh chord of the syncopes (three voices, p. 36, rule 3) with a held note falling a step (PDF 61, G major, bar 6)
+  if (v.ruleId === 'dissonance' && v.params.reason === 'downbeat') {
+    const time = Math.max(...v.notes.map((n) => startOf(exercise.voices[n.voiceIndex] as Voice, n.eventIndex)));
+    return seventhChordAt(exercise, time) && voices.some((index) => fallsFromTie(exercise, index, time));
+  }
+  return false;
+}
+
+/** The voice holds at `time` a note tied from before and leaves it by a step down. */
+function fallsFromTie(exercise: Exercise, index: number, time: number): boolean {
+  const voice = exercise.voices[index] as Voice;
+  const at = voice.events.findIndex((_event, i) => Math.abs(startOf(voice, i) - time) < 1e-9);
+  const before = voice.events[at - 1];
+  const held = noteAt(exercise, index, at);
+  const after = noteAt(exercise, index, at + 1);
+  if (before?.kind !== 'note' || !before.tiedToNext || !held || !after) return false;
+  return isStep(intervalBetween(held, after)) && directionBetween(held, after) === 'descending';
+}
+
+/** One of the voices rests between its two notes of a finding. */
+function restBetween(exercise: Exercise, voices: readonly number[], v: Violation): boolean {
+  return voices.some((index) => {
+    const events = v.notes.filter((n) => n.voiceIndex === index).map((n) => n.eventIndex);
+    return (exercise.voices[index] as Voice).events.slice(Math.min(...events), Math.max(...events)).some((event) => event.kind === 'rest');
+  });
+}
+
+/**
+ * A tritone between two upper voices, both notes of it in the diminished 6 chord of the first beat of the bar: the chord lasts through the
+ * bar while the other parts pass (PDF 58, B flat minor, bar 3: C over G flat over the bass E flat, D flat), and a syncope held into it
+ * that falls a step is no part of it (C minor, bar 8: D and A flat over F, C held and falling to B natural).
+ */
+function diminishedTritone(exercise: Exercise, voices: readonly number[], v: Violation): boolean {
+  if (v.ruleId !== 'dissonance' && v.ruleId !== 'syncopation' && v.ruleId !== 'weakBeatDissonance') return false;
+  if (voices.length !== 2 || voices.includes(bassOf(exercise))) return false;
+  const [a, b] = voices.map((index) => v.notes.find((n) => n.voiceIndex === index)!);
+  const x = a && noteAt(exercise, a.voiceIndex, a.eventIndex);
+  const y = b && noteAt(exercise, b.voiceIndex, b.eventIndex);
+  if (!a || !b || !x || !y || !isTritone(x, y)) return false;
+  const unit = cantusUnit(exercise);
+  const time = Math.max(...[a, b].map((n) => startOf(exercise.voices[n.voiceIndex] as Voice, n.eventIndex)));
+  const bar = Math.floor(time / unit + 1e-9) * unit;
+  const chord = exercise.voices.flatMap((voice, index) => {
+    const pitch = soundingAt(voice, bar);
+    return !pitch || (!voices.includes(index) && index !== bassOf(exercise) && fallsFromTie(exercise, index, bar)) ? [] : [pitch];
+  });
+  const classes = new Set(chord.map((pitch) => ((midi(pitch) % 12) + 12) % 12));
+  return chord.length >= 3 && isDiminishedSix(chord) && [x, y].every((pitch) => classes.has(((midi(pitch) % 12) + 12) % 12));
 }
 
 /**
@@ -1382,7 +1700,7 @@ export const tonalMixedRules = (mixed: MixedShape): readonly Rule[] => [
       const kit = kitOf(m);
       found.push(...openingOf(exercise, mixed, m), ...activeFindings(exercise, m, kit.pair, kit.melody, kit.outerPair, true, movingIndexes));
     }
-    for (const [i, a] of mixed.moving.entries()) for (const b of mixed.moving.slice(i + 1)) found.push(...pairFindings(exercise, a.active, b.active));
+    for (const [i, a] of mixed.moving.entries()) for (const b of mixed.moving.slice(i + 1)) found.push(...pairFindings(exercise, a.active, b.active), ...(a.species === 5 && b.species === 5 ? floridImperfects(exercise, a.active, b.active) : []));
     // a dotted minim is good against a voice that moves (rule-check.md, S5-2)
     return unique(
       found
@@ -1408,8 +1726,9 @@ function crotchetUnison(exercise: Exercise, mixed: MixedShape, v: Violation): Vi
   const one = struck[0]!;
   const event = exercise.voices[one.voiceIndex]?.events[one.eventIndex];
   // a florid part striking it with a crotchet, the other moving part holding its note (fifth species in three voices, third manner, the
-  // example in B flat minor: F struck by the upper part against the dotted F of the middle part)
-  const floridCrotchet = speciesOf.get(one.voiceIndex) === 5 && event !== undefined && event.duration.numerator / event.duration.denominator <= 0.25;
+  // example in B flat minor: F struck by the upper part against the dotted F of the middle part); with four voices also a minim (PDF 61, the
+  // example in G major with three florid parts, bar 10: the alto's G under the soprano's semibreve)
+  const floridCrotchet = speciesOf.get(one.voiceIndex) === 5 && event !== undefined && event.duration.numerator / event.duration.denominator <= (exercise.voices.length >= 4 ? 0.5 : 0.25);
   const crotchets = mixed.moving.every((m) => m.species >= 2 && m.species <= 4) && speciesOf.get(one.voiceIndex) === 3;
   return crotchets || floridCrotchet ? { ...v, ruleId: 'weakBeatUnison', severity: 'remark', params: { tonal: 1 } } : v;
 }
@@ -1491,9 +1810,7 @@ function seventhCadenceChord(exercise: Exercise): boolean {
  * without what concerns only a moving voice's own line (its chord note is judged there only by the rules in `CHORD_KEEP`).
  */
 export const tonalMixedChordPrefix = (moving: readonly number[]): Rule => (chords) =>
-  tonalMultiPrefix(chords.voices.length as 3 | 4)
-    .flatMap((rule) => rule(chords))
-    .filter((v) => !v.notes.some((n) => moving.includes(n.voiceIndex)) || CHORD_KEEP.includes(v.ruleId));
+  withoutOwnLines(tonalMultiPrefix(chords.voices.length as 3 | 4).flatMap((rule) => rule(chords)), (voice) => moving.includes(voice));
 
 /**
  * The part of the mixed rules that can be judged on the beginning of an exercise, for the generator: the species rules of each moving voice
@@ -1517,7 +1834,7 @@ export const tonalMixedPrefix = (mixed: MixedShape, lastPlaced: ReadonlyMap<numb
       const kit = kitOf(m);
       found.push(...openingOf(exercise, mixed, m), ...activeFindings(exercise, m, kit.prefixPair, kit.prefixMelody, [], true, movingIndexes));
     }
-    for (const [i, a] of mixed.moving.entries()) for (const b of mixed.moving.slice(i + 1)) found.push(...pairFindings(exercise, a.active, b.active));
+    for (const [i, a] of mixed.moving.entries()) for (const b of mixed.moving.slice(i + 1)) found.push(...pairFindings(exercise, a.active, b.active), ...(a.species === 5 && b.species === 5 ? floridImperfects(exercise, a.active, b.active) : []));
     return unique(found.filter((v) => !acceptedMixedTritone(exercise, v) && !open(v) && !mixtureLicence(exercise, mixed, v)));
   };
 };

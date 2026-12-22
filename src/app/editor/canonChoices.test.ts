@@ -74,3 +74,32 @@ describe('retrograde and counter-time choices', () => {
     expect(typeOf(applyChoice(counter, 'axis', 3)!)).toBe('countertime');
   });
 });
+
+describe('the infinite canon as a choice', () => {
+  it('is offered in similar and contrary motion, for every number of voices, never with a cantus firmus', () => {
+    for (const spec of [DEFAULT_CANON_SPEC, DEFAULT_CANON3_SPEC, DEFAULT_CANON4_SPEC]) {
+      expect(offeredValues(spec, 'infinite')).toEqual(['no', 'yes']);
+      const on = applyChoice(spec, 'infinite', 'yes');
+      expect(on && canonLayoutN(on)).toBeDefined();
+      expect(on).toMatchObject({ infinite: true, coda: 0 });
+      expect(offeredValues(on as typeof spec, 'coda')).toEqual([]);
+      const off = applyChoice(on as typeof spec, 'infinite', 'no');
+      expect(off?.infinite).toBeUndefined();
+      expect(off?.coda).toBe(1);
+    }
+    const contrary = applyChoice(DEFAULT_CANON_SPEC, 'type', 'contrary') as typeof DEFAULT_CANON_SPEC;
+    expect(applyChoice(contrary, 'infinite', 'yes')?.infinite).toBe(true);
+    for (const type of ['retrograde', 'augmentation', 'diminution', 'countertime'] as const) {
+      expect(offeredValues(applyChoice(DEFAULT_CANON_SPEC, 'type', type) as typeof DEFAULT_CANON_SPEC, 'infinite')).toEqual([]);
+    }
+  });
+  it('ends when a type or a cantus firmus that has no return is chosen', () => {
+    const two = applyChoice(DEFAULT_CANON_SPEC, 'infinite', 'yes') as typeof DEFAULT_CANON_SPEC;
+    expect(applyChoice(two, 'type', 'contrary')?.infinite).toBe(true);
+    expect(applyChoice(two, 'type', 'retrograde')).toMatchObject({ coda: 1 });
+    expect(applyChoice(two, 'type', 'retrograde')?.infinite).toBeUndefined();
+    const three = applyChoice(DEFAULT_CANON3_SPEC, 'infinite', 'yes') as typeof DEFAULT_CANON_SPEC;
+    expect(applyChoice(three, 'withCantus', 'yes')?.infinite).toBeUndefined();
+    expect(offeredValues(two, 'delay').every((delay) => Number(delay) % 8 === 0)).toBe(true);
+  });
+});

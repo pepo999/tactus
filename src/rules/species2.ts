@@ -258,6 +258,28 @@ export function perfectsOn(
 
 export const perfectsOnDownbeats: Rule = perfectsOn(isDownbeat);
 
+/**
+ * A fifth or octave on a downbeat reached by similar motion from another interval on the downbeat before: the weak beat between does
+ * not hide it unless it leaps a fourth or more, as for two fifths ("from an imperfect consonance to a perfect consonance one must
+ * proceed in contrary motion", Mann p. 44; every such move in Fux's eleven examples has the leap).
+ */
+export const hiddenPerfectsOnDownbeats: Rule = (exercise) => {
+  const side = counterpointSide(exercise);
+  return pairs(points(exercise).filter((point) => isDownbeat(exercise, point))).flatMap(([previous, current]) => {
+    const kind = perfectKind(current.interval);
+    if (kind === undefined || perfectKind(previous.interval) === kind) return [];
+    const motion = motionBetween(previous.upper.note.pitch, current.upper.note.pitch, previous.lower.note.pitch, current.lower.note.pitch);
+    if (motion !== 'similarMotion') return [];
+    const events = exercise.voices[previous[side].ref.voiceIndex]?.events ?? [];
+    const between = events.slice(previous[side].ref.eventIndex, current[side].ref.eventIndex + 1);
+    const saved = pairs(between).some(([from, to]) => from.kind === 'note' && to.kind === 'note' && intervalBetween(from.pitch, to.pitch).number >= 4);
+    // reached by similar motion from the weak beat as well: `perfectBySimilarMotion` already says so
+    const last = between.at(-2);
+    const direct = last?.kind === 'note' && directionBetween(last.pitch, current[side].note.pitch) === directionBetween(previous[side].note.pitch, current[side].note.pitch);
+    return saved || direct ? [] : [violation(kind === 'fifth' ? 'hiddenFifths' : 'hiddenOctaves', 'error', refs(previous, current), { downbeats: 1 })];
+  });
+};
+
 // ---------------------------------------------------------------- unison
 
 /**
@@ -303,6 +325,7 @@ export const species2Rules: readonly Rule[] = [
   cadence,
   perfectBySimilarMotion,
   perfectsOnDownbeats,
+  hiddenPerfectsOnDownbeats,
   unisonInMiddleSpecies2,
   forbiddenLeap,
   repeatedNote,

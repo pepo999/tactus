@@ -80,8 +80,14 @@ describe('weakBeatDissonanceSpecies3', () => {
     expect(violations[0]?.params.reason).toBe('thirdBeat');
   });
 
-  it('flags a neighbour note', () => {
+  it('only advises against a lower neighbour note', () => {
     const violations = rule('A4 G4 A4 F4 D4 D4 D4 D4 D5:1');
+    expect(summary(violations)).toEqual(['weakBeatDissonance/suggestion@1,0']);
+    expect(violations[0]?.params.reason).toBe('lowerNeighbor');
+  });
+
+  it('flags an upper neighbour note', () => {
+    const violations = rule('F4 G4 F4 F4 D4 D4 D4 D4 D5:1');
     expect(summary(violations)).toEqual(['weakBeatDissonance/error@1,0']);
     expect(violations[0]?.params.reason).toBe('neighbor');
   });

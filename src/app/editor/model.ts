@@ -391,12 +391,9 @@ export function canTie(state: EditorState, ref: CellRef): boolean {
     return allowed && isLastOfBar && minims(cell) && ref.bar === track.length - 3 && minims(track[ref.bar + 1]?.[0]);
   }
   if (species !== 4 && species !== 5) return false;
-  if (species === 5 && state.style === 'tonal') return canTieTonal(state, ref, cell, isLastOfBar, track);
+  if (species === 5) return canTieFlorid(state, ref, cell, isLastOfBar, track);
   if (!(isLastOfBar && minims(cell) && ref.bar < track.length - 2)) return false;
-  const next = track[ref.bar + 1]?.[0];
-  if (minims(next)) return true;
-  // species 5: an empty stretch at the start of the next bar can become the minim
-  return speciesAt(state, ref) === 5 && next?.content.kind === 'empty' && rewrite(state, cellOf(ref, ref.bar + 1, 0), 4, tiePlaceholder(cell)) !== undefined;
+  return minims(track[ref.bar + 1]?.[0]);
 }
 
 /**
@@ -414,19 +411,19 @@ export function canTieOrnament(state: EditorState, ref: CellRef): boolean {
 }
 
 /**
- * Tonal fifth species: a minim (second half) may be tied to a minim or crotchet beginning the next bar, the fourth crotchet to a
- * crotchet (`floridTieAllowed`); an empty next cell takes the same value as the tied note.
+ * Fifth species: a minim (second half) may be tied to a minim or crotchet beginning the next bar, in the tonal setting also the fourth
+ * crotchet to a crotchet (`floridTieAllowed`); an empty next cell takes the same value as the tied note.
  */
-function canTieTonal(state: EditorState, ref: CellRef, cell: Cell, isLastOfBar: boolean, track: Track): boolean {
+function canTieFlorid(state: EditorState, ref: CellRef, cell: Cell, isLastOfBar: boolean, track: Track): boolean {
   if (!isLastOfBar) return false;
   const units = unitsOfCell(cell);
   const bars = track.length;
   const next = track[ref.bar + 1]?.[0];
   if (!next) return false;
-  if (next.content.kind === 'note') return floridTieAllowed(ref.bar, 8 - units, units, unitsOfCell(next), bars, 'tonal');
+  if (next.content.kind === 'note') return floridTieAllowed(ref.bar, 8 - units, units, unitsOfCell(next), bars, state.style);
   return (
     next.content.kind === 'empty' &&
-    floridTieAllowed(ref.bar, 8 - units, units, units, bars, 'tonal') &&
+    floridTieAllowed(ref.bar, 8 - units, units, units, bars, state.style) &&
     rewrite(state, cellOf(ref, ref.bar + 1, 0), units, tiePlaceholder(cell)) !== undefined
   );
 }
@@ -482,7 +479,11 @@ export function valuePolicy(state: EditorState, ref: CellRef): ValuePolicy | und
   if (speciesAt(state, ref) === 5) {
     return {
       // the dotted minim only with more voices: in two voices Dubois forbids it (rule-check.md, severity audit)
-      patterns: floridPatternsFor(ref.bar, bars, state.style, state.tracks.length >= 2).map((pattern) => pattern.split(',').map(Number)),
+      patterns: [
+        ...floridPatternsFor(ref.bar, bars, state.style, state.tracks.length >= 2).map((pattern) => pattern.split(',').map(Number)),
+        // with two florid voices one of them may hold a semibreve (`floridSemibreves` judges where)
+        ...(ref.bar < bars - 1 && (state.mixed ?? []).filter((s) => s === 5).length >= 2 ? [[8]] : []),
+      ],
       slotUnits: 8,
       restAllowed: (start, units) =>
         floridRestAllowed(ref.bar, start, units) || (state.style === 'tonal' && state.tracks.length >= 2 && units === 2 && (start === 0 || start === 4)),

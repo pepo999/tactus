@@ -2,8 +2,8 @@
  * The canon editor state as plain data for saving, and the way back. Reading is strict, as in `serialize.ts`: anything that
  * is not exactly what the editor could have produced gives undefined, so a damaged slot is dropped and never a crash.
  */
-import { CANTUS_PARTS, canonLayoutN, diatonicIndex, duration, isStretchEnd, layoutView, MAX_CODA, type CanonSpec, type FollowerSpec, type Pitch, type Tonality } from '../../core';
-import { floridTieAllowed } from '../../rules';
+import { barLength, CANTUS_PARTS, canonLayoutN, diatonicIndex, duration, isStretchEnd, layoutView, MAX_CODA, type CanonSpec, type FollowerSpec, type Pitch, type Tonality } from '../../core';
+import { canonRestFits, canonTieFits } from '../../rules';
 import { adoptFollowers, assertUsable, voicesOf, followLeader, toExercise, type CanonEditorState } from './canon';
 import { contentOf, isInt, isObject, pitchOf, tonalityOf, unitsOf, type Data } from './serialize';
 import type { Cell, Track } from './model';
@@ -68,12 +68,21 @@ function specOf(value: unknown): CanonSpec | undefined {
       more.push({ interval: item.interval, ...(own ? { inversion: own } : {}), delay: item.delay, ...(item.free === true ? { free: true as const } : {}) });
     }
   }
+  if (value.infinite !== undefined && value.infinite !== true) return undefined;
+  if (value.metre !== undefined && value.metre !== '3/4') return undefined;
   const cantus = CANTUS_PARTS.find((part) => part === value.cantus);
   if (value.cantus !== undefined && !cantus) return undefined;
-  return { ...(cantus ? { cantus } : {}), ...(value.modulate === true ? { modulate: true as const } : {}), interval, transposition, ...(mirror ? { inversion: mirror } : {}), ...(retrograde === 1 || retrograde === 2 ? { retrograde } : {}), scale, delay, bars, coda, ...(more ? { more } : {}) };
+  return { ...(cantus ? { cantus } : {}), ...(value.modulate === true ? { modulate: true as const } : {}), ...(value.infinite === true ? { infinite: true as const } : {}), ...(value.metre === '3/4' ? { metre: '3/4' as const } : {}), interval, transposition, ...(mirror ? { inversion: mirror } : {}), ...(retrograde === 1 || retrograde === 2 ? { retrograde } : {}), scale, delay, bars, coda, ...(more ? { more } : {}) };
 }
 
-function trackOf(value: unknown, bars: number): Track | undefined {
+/** The length of a cell in eighths; a bar of three also has the dotted crotchet, and no semibreve. */
+function lengthIn(value: unknown, barUnits: number): number | undefined {
+  if (barUnits === 6 && isObject(value) && value.numerator === 3 && value.denominator === 8) return 3;
+  const units = unitsOf(value);
+  return units !== undefined && units <= barUnits ? units : undefined;
+}
+
+function trackOf(value: unknown, bars: number, barUnits: number): Track | undefined {
   if (!Array.isArray(value) || value.length !== bars) return undefined;
   const track: Cell[][] = [];
   for (const bar of value) {
@@ -81,13 +90,13 @@ function trackOf(value: unknown, bars: number): Track | undefined {
     const cells: Cell[] = [];
     let sum = 0;
     for (const cell of bar) {
-      const units = isObject(cell) ? unitsOf(cell.duration) : undefined;
+      const units = isObject(cell) ? lengthIn(cell.duration, barUnits) : undefined;
       const content = isObject(cell) ? contentOf(cell.content) : undefined;
-      if (units === undefined || ![8, 4, 2, 1].includes(units) || !content) return undefined;
+      if (units === undefined || !content) return undefined;
       sum += units;
       cells.push({ duration: duration(units, 8), content });
     }
-    if (sum !== 8) return undefined;
+    if (sum !== barUnits) return undefined;
     track.push(cells);
   }
   return track;
@@ -98,6 +107,7 @@ function shapeOk(state: CanonEditorState): boolean {
   const layoutN = canonLayoutN(state.spec);
   if (!layoutN) return false;
   const { spec } = state;
+  const barUnits = barLength(spec);
   const lengthOf = (cell: Cell): number => (cell.duration.numerator * 8) / cell.duration.denominator;
   const walk = (track: Track): { cell: Cell; start: number; bar: number; index: number }[] => {
     let start = 0;
@@ -109,10 +119,13 @@ function shapeOk(state: CanonEditorState): boolean {
       }),
     );
   };
+  const rhythmBars = spec.infinite ? spec.bars + 1 : spec.bars; // an infinite canon has no last bar
+  // a rest never comes just before the last note; an infinite canon has none, and its rests may reach the end of the sheet
+  const restOk = (start: number, units: number): boolean => canonRestFits(spec, Math.floor(start / barUnits), start % barUnits, units, rhythmBars) && (spec.infinite === true || start + units < (rhythmBars - 1) * barUnits);
   const leader = walk(state.leader);
   const layout = layoutView(layoutN, 0);
   for (const { cell, start } of leader) {
-    if (cell.content.kind === 'rest') return false;
+    if (cell.content.kind === 'rest' && !restOk(start, lengthOf(cell))) return false;
     if (start < layout.leaderCanonic && start + lengthOf(cell) > layout.leaderCanonic) return false;
   }
   const tracks = [state.follower, ...state.more];
@@ -121,23 +134,28 @@ function shapeOk(state: CanonEditorState): boolean {
     const end = start + lengthOf(cell);
     if (start < layout.followerStart && (cell.content.kind !== 'rest' || end > layout.followerStart)) return false;
     if (start >= layout.followerStart && start < layout.followerEnd) {
-      if (end > layout.followerEnd || cell.content.kind === 'rest') return false;
+      if (end > layout.followerEnd) return false; // that its rests are the leader's is checked with the answer (`adoptFollowers`)
     }
-    if (start >= layout.followerEnd && cell.content.kind === 'rest') return false;
+    if (start >= layout.followerEnd && cell.content.kind === 'rest' && !restOk(start, lengthOf(cell))) return false;
     if (start < layout.followerEnd && start + lengthOf(cell) > layout.followerEnd) return false;
   }
-  // every tie joins a note to a note of the same pitch, from the last cell of a bar into the next bar, as the tonal fifth species allows
-  for (const track of [state.leader, ...tracks]) {
+  // every tie the user wrote joins a note to a note of the same pitch, from the last cell of a bar into the next bar; the answer's own ties
+  // (a long note entering inside a bar) are checked with the answer
+  for (const [t, track] of [state.leader, ...tracks].entries()) {
+    const from = t === 0 ? 0 : layoutView(layoutN, t - 1).followerEnd;
+    let start = 0;
     for (const [bar, cells] of track.entries()) {
       const last = cells[cells.length - 1];
-      if (track === state.leader && last?.content.kind === 'note' && last.content.tiedToNext && isStretchEnd(spec, layout.leaderCanonic, (bar + 1) * 8)) return false;
+      if (track === state.leader && last?.content.kind === 'note' && last.content.tiedToNext && isStretchEnd(spec, layout.leaderCanonic, (bar + 1) * barUnits)) return false;
       for (const [index, cell] of cells.entries()) {
-        if (cell.content.kind !== 'note' || !cell.content.tiedToNext) continue;
+        const here = start;
+        start += lengthOf(cell);
+        if (here < from || cell.content.kind !== 'note' || !cell.content.tiedToNext) continue;
         const next = track[bar + 1]?.[0];
         if (index !== cells.length - 1 || next?.content.kind !== 'note') return false;
         if (diatonicIndex(next.content.pitch) !== diatonicIndex(cell.content.pitch) || next.content.pitch.alter !== cell.content.pitch.alter) return false;
         const units = lengthOf(cell);
-        if (!floridTieAllowed(bar, 8 - units, units, lengthOf(next), spec.bars, 'tonal')) return false;
+        if (!canonTieFits(spec, bar, barUnits - units, units, lengthOf(next), rhythmBars)) return false;
       }
     }
   }
@@ -151,13 +169,13 @@ export function parseCanon(data: unknown): CanonEditorState | undefined {
     const spec = specOf(data.spec);
     const tonality = tonalityOf(data.tonality);
     if (!spec || !tonality || tonality.kind !== 'key' || !isInt(data.seed, 0, Number.MAX_SAFE_INTEGER)) return undefined;
-    const leader = trackOf(data.leader, spec.bars);
-    const follower = trackOf(data.follower, spec.bars);
+    const leader = trackOf(data.leader, spec.bars, barLength(spec));
+    const follower = trackOf(data.follower, spec.bars, barLength(spec));
     if (!leader || !follower) return undefined;
     const wanted = (spec.more?.length ?? 0);
     const rawMore = data.more === undefined ? [] : data.more;
     if (!Array.isArray(rawMore) || rawMore.length !== wanted || (data.version === CANON_FORMAT_VERSION) !== (wanted === 0)) return undefined;
-    const more = rawMore.map((track) => trackOf(track, spec.bars));
+    const more = rawMore.map((track) => trackOf(track, spec.bars, barLength(spec)));
     if (more.some((track) => !track)) return undefined;
     let cantus: Pitch[] | undefined;
     if (spec.cantus) {

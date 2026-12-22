@@ -8,9 +8,11 @@
  * choices below were made by Claude on the owner's delegation and are to be
  * reviewed (see CLAUDE.md):
  * - every voice is consonant with the lowest one; between two upper voices a
- *   perfect fourth is also allowed (the lowest voice supports it);
+ *   fourth or a diminished fifth is also allowed: "the nature of the intervals is
+ *   to be determined by reckoning from the bass" (four voices, Mann p. 115);
  * - the harmony is the triad (third and fifth over the bass) "wherever nothing
- *   else prevents it" (p. 82): a chord without them is a suggestion;
+ *   else prevents it" (p. 82), or the sixth in place of the fifth: a chord without
+ *   them is a suggestion;
  * - parallel fifths/octaves are errors between any two voices; a fifth or octave
  *   reached by similar motion (hidden) is only a suggestion, because Fux allows
  *   it where it cannot be avoided (p. 87); in the last move, into a correct
@@ -67,13 +69,13 @@ function chordCount(exercise: Exercise): number {
 
 // ---------------------------------------------------------------- errors
 
-/** Every voice is consonant with the bass (the fourth is a dissonance); two upper voices may also form a perfect fourth. */
+/** Every voice is consonant with the bass (the fourth is a dissonance); two upper voices may also form a fourth or a diminished fifth (Fux's Dorian model with the cantus firmus in the bass, bars 5 and 10). */
 export const multiDissonance: Rule = (exercise) =>
   voicePairs(exercise).flatMap(([upper, lower]) =>
     harmonicPoints(exercise, upper, lower)
       .filter((point) => {
-        const perfectFourth = simpleNumber(point.interval) === 4 && point.interval.quality === 'perfect';
-        return !isConsonance(point.interval) && !(lower !== bassOf(exercise) && perfectFourth);
+        const supported = simpleNumber(point.interval) === 4 || simpleNumber(point.interval) === 5;
+        return !isConsonance(point.interval) && !(lower !== bassOf(exercise) && supported);
       })
       .map((point) =>
         violation('dissonance', 'error', pairRefs(point), {
@@ -83,21 +85,27 @@ export const multiDissonance: Rule = (exercise) =>
       ),
   );
 
-/** The outer voices start on a perfect consonance, not on a fifth when the bass is a counterpoint voice (as in two parts). */
+/** The first chord is the triad of the final or a part of it: the final in the bass, the other voices a unison, octave, third or fifth over it (Fux's models begin with the third in the soprano). */
 export const multiOpening: Rule = (exercise) => {
-  const [first] = harmonicPoints(exercise, 0, bassOf(exercise));
-  if (!first) return [];
-  const kind = perfectKind(first.interval);
-  const bassIsCounterpoint = exercise.voices[bassOf(exercise)]?.role === 'counterpoint';
-  if (kind === undefined) {
-    return [violation('openingInterval', 'error', pairRefs(first), { reason: 'notPerfect', ...intervalParams(first.interval) })];
+  const chord = chordAt(exercise, 0);
+  const bass = chord[bassOf(exercise)];
+  if (!bass) return [];
+  const tonic = tonicOf(exercise.tonality);
+  if (bass.pitch.step !== tonic.step || bass.pitch.alter !== tonic.alter) {
+    return [violation('openingInterval', 'error', chord.flatMap((entry) => (entry ? [entry.ref] : [])), { multi: 1 })];
   }
-  return kind === 'fifth' && bassIsCounterpoint ? [violation('openingInterval', 'error', pairRefs(first), { reason: 'fifthBelow' })] : [];
+  return chord.flatMap((entry, voiceIndex): Violation[] => {
+    if (!entry || voiceIndex === bassOf(exercise)) return [];
+    const simple = simpleNumber(intervalBetween(entry.pitch, bass.pitch));
+    return [1, 3, 5, 8].includes(simple) ? [] : [violation('openingInterval', 'error', [entry.ref, bass.ref], { multi: 1 })];
+  });
 };
 
 /**
  * The last chord is built on the final: the bass is on the tonic, the outer voices form an
- * octave or unison, and the other voices a unison, octave or fifth over the bass (the third is omitted).
+ * octave or unison, and the other voices a unison, octave or fifth over the bass. The third is better left out; a major third is
+ * only a suggestion (Fux uses it where the fifth would make parallels, Mann pp. 82, 88), a minor one an error ("not capable of giving
+ * a sense of conclusion", p. 80).
  */
 export const multiClosing: Rule = (exercise) => {
   const index = chordCount(exercise) - 1;
@@ -115,19 +123,19 @@ export const multiClosing: Rule = (exercise) => {
     const kind = perfectKind(interval);
     const outer = voiceIndex === 0;
     const ok = outer ? kind === 'unisonOrOctave' : kind !== undefined;
-    return ok ? [] : [violation('closingInterval', 'error', [entry.ref, bass.ref], { reason: 'notOctave', ...intervalParams(interval) })];
+    const majorThird = interval.quality === 'major' && simpleNumber(interval) === 3;
+    return ok ? [] : [violation('closingInterval', majorThird ? 'suggestion' : 'error', [entry.ref, bass.ref], { reason: 'notOctave', ...intervalParams(interval) })];
   });
 };
 
 /**
- * The cadence: the bass and at least one upper voice make a major sixth to an octave, or a
- * minor third to a unison, in contrary motion by step (the other voices complete the chord).
- * The outer voices are the one reported when no voice does it.
+ * The cadence: two of the voices make a major sixth to an octave, or a minor third to a unison, in contrary motion by step. They need
+ * not include the bass, which may go from the fifth degree to the final under them (Fux's models, Mann pp. 78-79).
+ * The outer voices are the ones reported when no pair does it.
  */
 export const multiCadence: Rule = (exercise) => {
-  const bass = bassOf(exercise);
-  const tries = Array.from({ length: bass }, (_v, upper) => cadenceBetween(exercise, upper, bass));
-  return tries.some((found) => found.length === 0) ? [] : (tries[0] ?? []);
+  if (voicePairs(exercise).some(([upper, lower]) => cadenceBetween(exercise, upper, lower).length === 0)) return [];
+  return cadenceBetween(exercise, 0, bassOf(exercise)).map((v) => ({ ...v, params: { ...v.params, multi: 1 } }));
 };
 
 /**
@@ -180,15 +188,15 @@ export const multiSpacing: Rule = (exercise) =>
       .map((point) => violation('voiceSpacing', 'suggestion', pairRefs(point), { limit: 12, ...intervalParams(point.interval) })),
   );
 
-/** A voice above one that should be higher. */
+/** A voice above one that should be higher: a remark, as with two voices (Mann, p. 36, note: "especially in three parts"). */
 export const multiCrossing: Rule = (exercise) =>
   exercise.voices.slice(1).flatMap((_voice, index) =>
     harmonicPoints(exercise, index, index + 1)
       .filter((point) => comparePitch(point.upper.note.pitch, point.lower.note.pitch) < 0)
-      .map((point) => violation('voiceCrossing', 'suggestion', pairRefs(point))),
+      .map((point) => violation('voiceCrossing', 'remark', pairRefs(point))),
   );
 
-/** The harmony is the triad: over the bass a third and a fifth, except in the first and last chord (p. 82). */
+/** The harmony is the triad: over the bass a third and a fifth, except in the first and last chord (p. 82); a sixth may stand for the fifth (Fux's models have two to four such chords each). */
 export const incompleteTriad: Rule = (exercise) => {
   const found: Violation[] = [];
   for (let index = 1; index < chordCount(exercise) - 1; index++) {
@@ -202,15 +210,24 @@ export const incompleteTriad: Rule = (exercise) => {
         return [simple === 8 ? 1 : simple];
       }),
     );
-    if (!numbers.has(3) || !numbers.has(5)) {
+    if (!numbers.has(3) || !(numbers.has(5) || numbers.has(6))) {
       found.push(violation('incompleteTriad', 'suggestion', chord.flatMap((entry) => (entry ? [entry.ref] : [])), { sixth: numbers.has(6) ? 1 : 0 }));
     }
   }
   return found;
 };
 
-/** Melodic rules for every counterpoint voice (first-species set; leap recovery in the opposite direction). */
-const melodic: readonly Rule[] = [forbiddenLeap, repeatedNote, leapNotRecovered, consecutiveLeaps, outlinedTritone, multipleClimax];
+/**
+ * The style of the line (repeated notes, leaps not recovered, leaps in a row, a second high point) is asked of the highest voice only:
+ * the bass and the inner voices carry the harmony, and Fux's repeat notes and leap in every model for more voices.
+ */
+const ofTopVoice =
+  (rule: Rule): Rule =>
+  (exercise) =>
+    rule(exercise).filter((v) => v.notes.every((n) => n.voiceIndex === 0));
+
+/** Melodic rules for the counterpoint voices (first-species set; leap recovery in the opposite direction). */
+const melodic: readonly Rule[] = [forbiddenLeap, ofTopVoice(repeatedNote), ofTopVoice(leapNotRecovered), ofTopVoice(consecutiveLeaps), outlinedTritone, ofTopVoice(multipleClimax)];
 
 /** All rules for three or four voices in first species, errors first. */
 export const multiVoiceRules: readonly Rule[] = [

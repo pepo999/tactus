@@ -49,7 +49,7 @@ function eighths(text: string): string {
     .split(/\s+/)
     .filter((t) => t !== '|')
     .map((t) => {
-      const [, name, units, tie] = /^(\S+?)_(\d)(~?)$/.exec(t) ?? [];
+      const [, name, units, tie] = /^(\S+?)_(\d+)(~?)$/.exec(t) ?? [];
       if (name === undefined) throw new RangeError(`Bad species 5 token: ${t}`);
       return `${name}:${Number(units)}/8${tie}`;
     })
@@ -619,4 +619,372 @@ export const FOUR_SPECIES2: readonly DuboisChorale[] = [
     'E4 G4 E4 G4 C4 G4 F4 A4 F4 E4 F4 C4 E4 C4',
     'C4 B3 G3 E3 E4 D4 C4 D4 A3 C4 A3 E4 B3 E3',
     'R A2 B2 G2 C3 B2 C3 D3 C3 C4 B3 G3 A3 G3 F3 E3 F3 D3 C3 A2 F3 G3 A3 A2~ A2 G#2 A2!'] },
+];
+
+/** Third species, four voices (pp. 48-49, PDF 52-53): "some combinations", seven examples. */
+export const FOUR_SPECIES3: readonly DuboisChorale[] = [
+  { name: 'C minor, crotchets in the soprano, cantus firmus in the bass', tonic: 'C', mode: 'minor', cantus: 3, species: [3, 1, 1, 1], voices: [
+    'R C5 D5 C5 B4 C5 D5 Eb5 F5 F4 F5 Eb5 D5 Eb5 D5 C5 D5 C5 Bb4 Ab4 G4 F4 G4 Eb4 Eb5 D5 C5 Bb4 Ab4 G4 Ab4 F4 G4 Ab4 G4 G5 F5 Eb5 F5 D5 Eb5!',
+    'G4 G4 F4 Ab4 F4 Eb4 G4 F4 C5 D5 G4',
+    'Eb4 D4 C4 F4 D4 Bb3 C4 C4 G3 B3 C4',
+    'C3 G2 Ab2 F2 Bb2 Eb3 C3 F3 Eb3 D3 C3'] },
+  { name: 'D minor, crotchets in the alto, cantus firmus in the bass', tonic: 'D', mode: 'minor', cantus: 3, species: [1, 3, 1, 1], voices: [
+    'A4 C#5 D5 D5 C5 A4 F5 E5 A4 C#5 D5',
+    'R D4 C#4 D4 E4 F4 G4 A4 D4 C4 D4 Bb3 Bb4 A4 G4 F4 E4 F4 E4 D4 C4 C5 D5 C5 Bb4 F4 Bb4 A4 G4 A4 Bb4 C5 D5 D4 C#4 D4 G4 F4 G4 E4 F4!',
+    'F3 A3 F3 G3 G3 A3 D4 Bb3 A3 G3 A3',
+    'D3 A2 Bb2 G2 C3 F3 D3 G3 F3 E3 D3'] },
+  { name: 'D minor, crotchets in the tenor, cantus firmus in the bass', tonic: 'D', mode: 'minor', cantus: 3, species: [1, 1, 3, 1], voices: [
+    'D5 C#5 D5 D5 C5 C5 Bb4 Bb4 D5 E5 F5',
+    'F4 E4 D4 G4 E4 C4 D4 E4 F4 G4 F4',
+    'R A3 F3 G3 A3 Bb3 A3 G3 F3 D3 D4 C4 Bb3 C4 Bb3 A3 G3 A3 Bb3 C4 A3 G3 A3 C4 F4 F3 G3 A3 Bb3 A3 Bb3 G3 A3 Bb3 A3 D4 G3 A3 B3 C#4 D4!',
+    'D3 A2 Bb2 G2 C3 F3 D3 G3 F3 E3 D3'] },
+  { name: 'B flat major, crotchets in the soprano, cantus firmus in the bass', tonic: 'Bb', mode: 'major', cantus: 3, species: [3, 1, 1, 1], voices: [
+    'R Bb4 C5 D5 Eb5 F5 G5 Eb5 F5 G5 F5 Eb5 D5 C5 Bb4 G4 A4 Bb4 C5 A4 G4 F4 Eb4 D4 Eb4 F4 G4 A4 Bb4 C5 D5 F5 Eb5 D5 Eb5 C5 D5!',
+    'F4 Bb4 F4 G4 F4 C5 C4 Bb3 C4 F4',
+    'F4 Eb4 C4 D4 C4 C4 G3 F3 A3 Bb3',
+    'Bb3 G3 A3 Bb3 F3 Eb3 C3 D3 C3 Bb2'] },
+  { name: 'F major, crotchets in the alto, cantus firmus in the tenor', tonic: 'F', mode: 'major', cantus: 2, species: [1, 3, 1, 1], voices: [
+    'F5 G5 A5 F5 G5 D5 E5 F5 G5 C5',
+    'R C5 Bb4 A4 G4 F4 E4 D4 C4 Bb3 A3 G3 A3 Bb3 C4 D4 E4 F4 G4 A4 Bb4 A4 G4 A4 Bb4 C5 Bb4 G4 F4 E4 D4 D5 C5 G4 C5 Bb4 A4!',
+    'F4 D4 E4 F4 C4 Bb3 G3 A3 G3 F3',
+    'F3 Bb2 C3 F3 E3 G3 G2 D3 E3 F3'] },
+  { name: 'B flat major, crotchets in the tenor, cantus firmus in the alto', tonic: 'Bb', mode: 'major', cantus: 1, species: [1, 1, 3, 1], voices: [
+    'Bb4 D5 C5 F5 A4 Bb4 C5 Bb4 F4 D4',
+    'Bb4 G4 A4 Bb4 F4 Eb4 C4 D4 C4 Bb3',
+    'R F3 G3 A3 Bb3 C4 D4 Eb4 F4 G4 F4 Eb4 D4 C4 Bb3 C4 D4 F4 D4 C4 Bb3 A3 G3 F3 Eb3 F3 G3 A3 Bb3 D4 C4 Bb3 A3 Bb3 A3 G3 F3!',
+    'Bb2 Bb2 A2 D3 F3 G3 G3 G2 A2 Bb2'] },
+  { name: 'F major, crotchets in the bass, cantus firmus in the soprano', tonic: 'F', mode: 'major', cantus: 0, species: [1, 1, 1, 3], voices: [
+    'F5 D5 E5 F5 C5 Bb4 G4 A4 G4 F4',
+    'F4 F4 Bb3 Bb4 A4 G4 G3 C4 E4 C4',
+    'F4 A4 G4 F4 E4 D4 C4 E4 C4 A3',
+    'R F3 A3 G3 F3 E3 F3 D3 G3 G2 A2 G2 D3 C3 D3 Bb2 C3 D3 E3 F3 G3 A3 G3 F3 E3 D3 C3 Bb2 A2 G2 A2 Bb2 C3 D3 E3 C3 F3!'] },
+];
+
+/**
+ * Fourth species, four voices (pp. 50-52, PDF 54-56): "some combinations", eight of the ten examples. The other two let a voice in
+ * semibreves write two minims in a bar (rule 2, "in difficult cases"), which the app does not write (their notes are in rule-check.md).
+ */
+export const FOUR_SPECIES4: readonly DuboisChorale[] = [
+  { name: 'G major, syncopes in the soprano, cantus firmus in the tenor', tonic: 'G', mode: 'major', cantus: 2, species: [4, 1, 1, 1], voices: [
+    'R B4~ B4 A4~ A4 A5~ A5 G5~ G5 D5~ D5 C5~ C5 B4~ B4 A4~ A4 A5~ A5 G5~ G5 E5~ E5 D5~ D5 B4~ B4 A4~ A4 G4~ G4 F#4 G4!',
+    'G4 E4 D4 B3 D4 G3 G4 E4 F#4 E4 E4 F#4 G4 E4 D4 D4 B3',
+    'G3 C4 A3 D4 B3 E4 D4 C#4 D4 B3 C4 A3 B3 C4 B3 A3 G3',
+    'G3 A3 F#3 G3 G3 E3 G3 A3 D3 E3 C3 D3 G3 C3 D3 D3 G2'] },
+  { name: 'D major, syncopes in the soprano, cantus firmus in the bass', tonic: 'D', mode: 'major', cantus: 3, species: [4, 1, 1, 1], voices: [
+    'R F#5~ F#5 E5~ E5 D5~ D5 A5~ A5 G5~ G5 B4~ B4 A4~ A4 D5~ D5 C#5 D5!',
+    'A4 G4 B4 A4 B4 B3 E4 F#4 G4 F#4',
+    'A3 C#4 B3 F#4 D4 E4 C#4 D4 E4 A3',
+    'D3 E3 G3 F#3 B3 G3 A3 F#3 E3 D3'] },
+  { name: 'A major, syncopes in the alto, cantus firmus in the tenor', tonic: 'A', mode: 'major', cantus: 2, species: [1, 4, 1, 1], voices: [
+    'A4 E5 F#5 A5 F#5 G#5 E5 F#5 B4 C#5',
+    'R E4~ E4 B4~ B4 A4~ A4 C#5~ C#5 B4~ B4 G#4~ G#4 A4~ A4 F#4~ F#4 E4 C#4!',
+    'A3 B3 D4 C#4 F#4 D4 E4 C#4 B3 A3',
+    'A2 G#2 F#2 F#3 D3 B2 C#3 F#2 G#2 A2'] },
+  { name: 'D major, syncopes in the tenor, cantus firmus in the alto', tonic: 'D', mode: 'major', cantus: 1, species: [1, 1, 4, 1], voices: [
+    'A4 A5 C#5 F#5 F#4 D5 D5 C#5 E5 F#5',
+    'D4 E4 G4 F#4 B4 G4 A4 F#4 E4 D4',
+    'R D4~ D4 C#4~ C#4 E4~ E4 D4~ D4 D3~ D3 G3~ G3 F#3~ F#3 A3~ A3 B3 A3!',
+    'D3 A2 E3 B2 B3 B2 D3 A2 C#3 D3'] },
+  { name: 'A major, syncopes in the bass, cantus firmus in the soprano', tonic: 'A', mode: 'major', cantus: 0, species: [1, 1, 1, 4], voices: [
+    'A4 B4 D5 C#5 F#5 D5 E5 C#5 B4 A4',
+    'E4 E4 A4 G#4 F#4 B4 E4 F#4 B3 E4',
+    'C#4 B3 A3 C#4 A3 B3 C#4 A3 D4 C#4',
+    'R A3~ A3 G#3~ G#3 F#3~ F#3 E3~ E3 D3~ D3 B2~ B2 A2~ A2 A3~ A3 G#3 A3!'] },
+  { name: 'D minor, syncopes in the soprano, cantus firmus in the bass', tonic: 'D', mode: 'minor', cantus: 3, species: [4, 1, 1, 1], voices: [
+    'R A4~ A4 F4~ F4 E4~ E4 E5~ E5 D5~ D5 A5~ A5 G5~ G5 F5~ F5 E5 D5!',
+    'D4 F4 Bb4 G4 A4 F4 E4 A4 A3 F4',
+    'D4 C4 Bb3 C4 A3 D4 C#4 D4 A4 A3',
+    'D3 A3 G3 E3 F3 D3 E3 D3 C#3 D3'] },
+  { name: 'C minor, syncopes in the alto, cantus firmus in the tenor', tonic: 'C', mode: 'minor', cantus: 2, species: [1, 4, 1, 1], voices: [
+    'G5 Eb5 C5 B4 C5 F4 G4 G4 D5 C5',
+    'R C5~ C5 Bb4~ Bb4 Ab4~ Ab4 G4~ G4 Ab4~ Ab4 C5~ C5 B4 C5 G4~ G4 F4 Eb4!',
+    'C4 G4 F4 D4 Eb4 C4 D4 C4 B3 C4',
+    'C3 Eb3 F3 G3 C3 Ab3 G3 Eb3 G2 C3'] },
+  { name: 'D minor, syncopes in the tenor, cantus firmus in the alto', tonic: 'D', mode: 'minor', cantus: 1, species: [1, 1, 4, 1], voices: [
+    'F5 D5 G5 C5 A4 G4 A4 D5 A4 F4',
+    'D4 A4 G4 E4 F4 D4 E4 D4 C#4 D4',
+    'R A3~ A3 D4~ D4 Bb3~ Bb3 A3~ A3 D3~ D3 D4 C4 A3~ A3 F3~ F3 E3 D3!',
+    'D3 F3 Bb2 C3 F3 Bb2 C3 F2 A2 D3'] },
+];
+
+/**
+ * Mixtures in four voices (p. 54, PDF 58): semibreves, minims, crotchets and syncopes, one part each.
+ */
+export const FOUR_MIXED: readonly DuboisChorale[] = [
+  { name: 'Combination, C major, syncopes on top, cantus firmus in the bass', tonic: 'C', mode: 'major', cantus: 3, species: [4, 3, 2, 1], voices: [
+    'R G5~ G5 E5~ E5 D5~ D5 G5~ G5 G4~ G4 F#4 G4 G5~ G5 C5~ C5 D5~ D5 C5~ C5 B4 C5!',
+    'R G4 E4 G4 C5 D5 C5 B4 A4 G4 F4 E4 D4 D5 C5 B4 C5 G4 C5 B4 A4 B4 C5 A4 B4 C5 D5 B4 G4 F4 E4 G4 A4 B4 A4 D4 E4 F4 G4 C4 F4 G4 F4 D4 E4!',
+    'R R R G3 A3 D4 B3 D4 G4 E4 C4 A3 D4 B3 C4 G4 F4 D4 G4 G3 A3 D4 G3!',
+    'C3 E3 F3 G3 E3 A3 G3 E3 F3 E3 D3 C3'] },
+  { name: 'E flat minor, crotchets on top, cantus firmus in the bass', tonic: 'Eb', mode: 'minor', cantus: 3, species: [3, 4, 2, 1], voices: [
+    'R Eb5 Db5 Cb5 Bb4 Ab4 Gb4 F4 Eb4 Gb4 Ab4 Gb4 F4 Gb4 Ab4 F4 Bb4 Cb5 Db5 Eb5 Db5 Eb5 F5 Gb5 Ab5 Eb5 F5 Eb5 D5 C5 Db5 F5 Gb5!',
+    'R Bb3~ Bb3 Bb4~ Bb4 Ab4~ Ab4 F4~ F4 Bb4~ Bb4 Gb4~ Gb4 F4~ F4 Ab4 Gb4!',
+    'R R R Bb3 Cb4 Eb4 Ab3 Db4 Db3 F3 Gb3 Db4 Eb4 Cb4 Ab3 F3 Bb3!',
+    'Eb3 Db3 Cb3 Db3 Bb2 Bb3 Ab3 F3 Eb3'] },
+  { name: 'B flat minor, syncopes on top, cantus firmus in the tenor', tonic: 'Bb', mode: 'minor', cantus: 2, species: [4, 3, 1, 2], voices: [
+    'R R R C5~ C5 Eb5~ Eb5 C5~ C5 F5~ F5 Bb4~ Bb4 Gb5~ Gb5 F5 Db5!',
+    'R Bb3 Db4 Bb3 C4 F4 Eb4 Db4 C4 C5 Bb4 C5 Ab4 Bb4 Ab4 Gb4 Ab4 Ab3 Bb3 C4 Db4 Eb4 F4 Bb4 Gb4 F4 Gb4 Bb4 A4 Bb4 C5 C4 F4!',
+    'Bb3 Ab3 Gb3 Ab3 F3 F4 Eb4 C4 Bb3',
+    'R Bb2 F2 F3 Eb3 Db3 C3 Ab2 Ab3 Gb3 F3 Db3 Gb3 Eb3 F3 A2 Bb2!'] },
+  { name: 'E flat minor, minims on top, cantus firmus in the alto', tonic: 'Eb', mode: 'minor', cantus: 1, species: [2, 1, 3, 4], voices: [
+    'R Bb4 F4 Gb4 Eb4 Ab4 Bb4 Db5 Gb4 F4 Eb4 Bb4 Eb5 Eb4 Ab4 Bb4 Gb4!',
+    'Eb4 Db4 Cb4 Db4 Bb3 Bb4 Ab4 F4 Eb4',
+    'R Eb3 Gb3 Ab3 Bb3 Cb4 Bb3 Ab3 Gb3 Eb3 F3 Eb3 Db3 Db4 Bb3 Cb4 Db4 Eb4 Db4 Cb4 Bb3 Gb3 F3 Gb3 Ab3 Bb3 Cb4 Eb4 D4 Eb4 Db4 C4 Bb3!',
+    'R R R Bb2~ Bb2 Ab2~ Ab2 Gb2~ Gb2 Gb3~ Gb3 Db3~ Db3 Cb3~ Cb3 Bb2 Eb3!'] },
+  { name: 'C minor, cantus firmus on top, crotchets in the bass', tonic: 'C', mode: 'minor', cantus: 0, species: [1, 2, 4, 3], voices: [
+    'C5 Bb4 Ab4 Bb4 G4 G5 F5 D5 C5',
+    'R R R G4 C4 F4 Bb3 F4 Eb4 G4 Eb4 D4 C4 C5 Ab4 G4 Eb4!',
+    'R G3~ G3 Eb4~ Eb4 D4~ D4 Bb3~ Bb3 C4~ C4 D4 F4 C4~ C4 B3 C4!',
+    'R C3 Eb3 D3 Eb3 F3 G3 Eb3 F3 G3 F3 Eb3 D3 C3 D3 Bb3 Eb3 F3 Eb3 D3 C3 C4 Bb3 G3 Ab3 Bb3 Ab3 G3 F3 D3 G3 G2 C3!'] },
+];
+
+/**
+ * Fifth species, four voices (pp. 55-58, PDF 59-62): one florid part, two, and three (the complete examples).
+ */
+export const FOUR_SPECIES5: readonly DuboisChorale[] = [
+  { name: 'One florid part, A major, on top, cantus firmus in the bass', tonic: 'A', mode: 'major', cantus: 3, species: [5, 1, 1, 1], voices: [
+    'R_4 E5_4~ | E5_4 B4_4 | C#5_4 D5_2 E5_2 | F#5_4 D5_4~ | D5_4 C#5_2 B4_2 | A4_2 B4_2 A4_2 G#4_2 | F#4_4 G#4_4 | A4_4 E5_4 | D5_2 C#5_2 D5_2 B4_2 | C#5_8',
+    'A4 B4 E4 D4 E4 E4 D4 E4 G#4 A4',
+    'C#4 E4 A4 A3 G#3 A3 B3 C#4 D4 E4',
+    'A3 G#3 A3 F#3 E3 C#3 D3 C#3 B2 A2'] },
+  { name: 'One florid part, F major, in the bass, cantus firmus in the tenor', tonic: 'F', mode: 'major', cantus: 2, species: [1, 1, 1, 5], voices: [
+    'A5 G5 F5 F5 F4 C5 D5 C5 C5 A4',
+    'C5 C5 A4 Bb4 C5 C4 F4 F4 G4 C4',
+    'F4 E4 F4 D4 C4 A3 Bb3 A3 G3 F3',
+    'R_2 F3_2 A3_2 F3_2 | C4_4 C3_4 | D3_2 F3_2 D3_2 C3_2 | Bb2_4 Bb3_4 | A3_2 G3_2 F3_4~ | F3_4 E3_4 | D3_2 C3_2 D3_2 E3_2 | F3_2 C3_2 F3_4~ | F3_4 E3_4 | F3_8'] },
+  { name: 'One florid part, B flat major, in the tenor, cantus firmus in the alto', tonic: 'Bb', mode: 'major', cantus: 1, species: [1, 1, 5, 1], voices: [
+    'D5 C5 F5 Eb5 C5 Bb4 C5 G4 F4 D4',
+    'Bb4 A4 Bb4 G4 F4 D4 Eb4 D4 C4 Bb3',
+    'R_4 F4_4 | Eb4_4 D4_2 C4_2 | Bb3_2 F3_2 Bb3_4~ | Bb3_4 C4_4 | A3_4 G3_2 A3_2 | Bb3_2 C4_2 Bb3_2 A3_2 | G3_4 F3_4 | G3_2 A3_2 Bb3_4~ | Bb3_4 A3_4 | Bb3_8',
+    'Bb2 C3 D3 Eb3 F3 G3 C3 Bb2 F3 Bb2'] },
+  { name: 'One florid part, E flat major, in the alto, cantus firmus on top', tonic: 'Eb', mode: 'major', cantus: 0, species: [1, 5, 1, 1], voices: [
+    'Eb5 D5 Eb5 C5 Bb4 G4 Ab4 G4 F4 Eb4',
+    'R_4 Bb4_4~ | Bb4_2 C5_2 Bb4_2 Ab4_2 | G4_2 F4_2 Eb4_4~ | Eb4_4 F4_2 Eb4_2 | D4_2 C4_2 D4_2 Bb3_2 | C4_4 G4_4~ | G4_4 F4_4~ | F4_2 G4_2 Eb4_4~ | Eb4_2 D4_1 C4_1 D4_4 | Eb4_8',
+    'Eb4 F4 Eb4 Ab3 Bb3 Eb4 C4 Bb3 F3 G3',
+    'Eb3 Bb2 C3 F3 G3 Eb3 F3 Bb2 Bb2 Eb3'] },
+  { name: 'Two florid parts, F major, soprano and tenor, cantus firmus in the bass', tonic: 'F', mode: 'major', cantus: 3, species: [5, 1, 5, 1], voices: [
+    'R_8 | R_4 Bb4_4~ | Bb4_4 A4_2 G4_2 | A4_4 Bb4_4 | C5_2 D5_2 C5_2 Bb4_2 | A4_6 Bb4_2 | C5_4 F5_4~ | F5_2 E5_1 D5_1 E5_4 | F5_8',
+    'F4 D4 F4 F4 E4 C4 C4 G4 A4',
+    'R_2 F3_2 G3_2 A3_2 | Bb3_6 G3_2 | C4_4 D4_4~ | D4_2 C4_2 Bb3_2 D4_2 | G3_4 G4_4~ | G4_4 F4_4~ | F4_2 E4_2 D4_2 C4_2 | Bb3_6 G3_2 | C4_8',
+    'F3 G3 F3 D3 C3 F3 A3 G3 F3'] },
+  { name: 'Two florid parts, C major, alto and bass, cantus firmus in the tenor', tonic: 'C', mode: 'major', cantus: 2, species: [1, 5, 1, 5], voices: [
+    'C5 G4 C5 F5 E5 C5 C5 D5 E5',
+    'R_8 | R_2 D4_2 G4_2 F4_2 | E4_6 D4_2 | C4_4 C5_4~ | C5_4 B4_2 A4_2 | G4_4 A4_4~ | A4_4 C5_4~ | C5_4 B4_4 | C5_8',
+    'C4 D4 C4 A3 G3 C4 E4 D4 C4',
+    'R_4 C3_4~ | C3_4 B2_4~ | B2_2 C3_2 A2_4~ | A2_2 G2_2 A2_2 B2_2 | C3_4 D3_4 | E3_2 D3_2 C3_2 B2_2 | A2_4 A3_2 G3_2 | F3_2 D3_2 G3_2 G2_2 | C3_8'] },
+  { name: 'Two florid parts, G major, soprano and tenor, cantus firmus in the alto', tonic: 'G', mode: 'major', cantus: 1, species: [5, 1, 5, 1], voices: [
+    'R_2 D5_2 G5_4~ | G5_4 F#5_4 | G5_4 G4_4~ | G4_4 A4_2 G4_2 | F#4_2 D4_2 D5_4~ | D5_2 E5_2 F#5_2 G5_2 | E5_8~ | E5_2 A4_2 D5_2 C5_2 | B4_8',
+    'G4 A4 G4 E4 D4 G4 B4 A4 G4',
+    'R_8 | R_2 D3_2 D4_2 C4_2 | B3_2 G3_2 C4_4~ | C4_2 D4_2 C4_2 B3_2 | A3_4 B3_4~ | B3_2 C4_2 D4_4 | E4_2 F#4_2 G4_4~ | G4_4 F#4_4 | G4_8',
+    'G3 D3 E3 C3 D3 B2 G2 D3 G3'] },
+  { name: 'Two florid parts, D major, alto and bass, cantus firmus on top', tonic: 'D', mode: 'major', cantus: 0, species: [1, 5, 1, 5], voices: [
+    'D5 E5 D5 B4 A4 D5 F#5 E5 D5',
+    'R_4 D4_4 | A4_6 G4_2 | F#4_4 B3_4~ | B3_2 A3_2 B3_2 C#4_2 | D4_4 E4_4 | F#4_6 D4_2 | D5_2 C#5_2 B4_2 A4_2 | G4_2 B4_2 A4_2 G4_2 | F#4_8',
+    'D4 C#4 D4 G3 A3 A3 B3 E4 A3',
+    'R_8 | R_4 A2_4 | B2_4 C#3_2 D3_2 | E3_4 G3_4~ | G3_4 F#3_2 E3_2 | D3_4 C#3_4 | B2_4 D3_4~ | D3_4 C#3_4 | D3_8'] },
+  { name: 'Three florid parts, C major, cantus firmus in the bass', tonic: 'C', mode: 'major', cantus: 3, species: [5, 5, 5, 1], voices: [
+    'R_8 | R_4 A4_4~ | A4_2 B4_1 C5_1 D5_2 C5_2 | B4_4 G5_4~ | G5_2 E5_2 F5_4 | E5_4 B4_4~ | B4_4 A4_4 | R_2 G4_2 G5_4~ | G5_4 F5_4~ | F5_4 E5_4~ | E5_2 F5_2 D5_2 C5_2 | B4_2 C5_2 D5_4~ | D5_2 E5_2 C5_4~ | C5_4 B4_4 | C5_8',
+    'R_4 E4_4~ | E4_2 C4_2 D4_2 E4_2 | F4_4 A4_4 | G4_2 A4_2 B4_4 | C5_8 | B4_4 E4_4 | F4_8~ | F4_4 E4_4 | R_2 D4_2 D5_4~ | D5_2 G4_2 C5_2 B4_2 | A4_8~ | A4_4 G4_2 D4_2 | G4_6 A4_1 G4_1 | F4_2 E4_2 F4_2 D4_2 | E4_8',
+    'R_2 G3_2 C4_2 B3_2 | A3_8~ | A3_4 F4_4~ | F4_4 E4_2 D4_2 | C4_6 D4_2 | E4_2 F4_2 G4_2 B3_2 | C4_2 D4_2 C4_4~ | C4_4 B3_2 C4_2 | A3_4 B3_2 A3_2 | G3_4 G4_4~ | G4_4 F4_2 E4_2 | D4_2 C4_2 B3_4~ | B3_4 C4_4 | D4_4 D3_4 | G3_8',
+    'C3 F3 D3 G3 A3 G3 F3 C3 D3 E3 F3 G3 E3 D3 C3'] },
+  { name: 'Three florid parts, G major, cantus firmus in the tenor', tonic: 'G', mode: 'major', cantus: 2, species: [5, 5, 1, 5], voices: [
+    'R_8 | R_8 | R_4 D5_4~ | D5_2 E5_2 D5_2 B4_2 | C5_8~ | C5_4 B4_4~ | B4_2 E4_2 A4_4 | G4_6 F#4_2 | E4_4 A4_4 | G4_8 | C5_4 G5_4~ | G5_4 F#5_4~ | F#5_2 G5_2 E5_4~ | E5_4 D5_2 C5_2 | B4_8',
+    'R_4 G4_4~ | G4_2 E4_2 A4_2 G4_2 | F#4_8~ | F#4_4 G4_4~ | G4_4 A4_4~ | A4_2 D4_2 G4_2 F#4_2 | E4_8~ | E4_4 B3_4 | C4_4 D4_2 E4_2 | D4_4 G4_4~ | G4_2 F#4_2 G4_2 A4_2 | B4_6 A4_2 | G4_8~ | G4_4 F#4_4 | G4_8',
+    'G3 C4 A3 D4 E4 D4 C4 G3 A3 B3 C4 D4 B3 A3 G3',
+    'R_8 | R_4 A2_4 | D3_6 C3_2 | B2_4 B3_4~ | B3_4 A3_2 G3_2 | F#3_4 G3_4 | C3_6 D3_2 | E3_4 G3_4~ | G3_4 F#3_4~ | F#3_4 E3_2 D3_2 | E3_8 | B2_2 C3_2 D3_4 | E3_6 D3_2 | C3_4 D3_4 | G2_8'] },
+  { name: 'Three florid parts, D major, cantus firmus in the alto', tonic: 'D', mode: 'major', cantus: 1, species: [5, 1, 5, 5], voices: [
+    'R_4 D5_4~ | D5_4 C#5_2 D5_2 | E5_2 F#5_2 G5_4 | F#5_6 E5_2 | D5_8~ | D5_4 A4_4 | B4_4 C#5_4~ | C#5_2 D5_2 B4_4~ | B4_2 E5_2 C#5_2 B4_2 | A4_4 A5_4 | G5_6 F#5_2 | E5_4 A4_4~ | A4_4 B4_4 | G4_6 A4_1 G4_1 | F#4_8',
+    'D4 G4 E4 A4 B4 A4 G4 D4 E4 F#4 G4 A4 F#4 E4 D4',
+    'R_8 | R_4 E4_4 | B3_6 C#4_2 | D4_4 E4_4 | F#4_4 F#3_2 G3_2 | A3_6 B3_1 C#4_1 | D4_4 C#4_2 B3_2 | A3_4 G3_4~ | G3_4 E3_4 | A3_8 | D4_4 B3_4 | E4_8~ | E4_4 D4_2 C#4_2 | B3_4 E3_4 | A3_8',
+    'R_2 D3_2 F#3_2 D3_2 | E3_6 F#3_2 | G3_4 G2_4 | D3_2 E3_2 D3_2 C#3_2 | B2_8 | F#2_4 F#3_4~ | F#3_4 E3_4 | F#3_4 G3_2 F#3_2 | E3_8~ | E3_4 D3_2 C#3_2 | B2_8 | C#3_6 B2_1 C#3_1 | D3_2 A2_2 D3_4~ | D3_4 C#3_4 | D3_8'] },
+  { name: 'Three florid parts, A major, cantus firmus on top', tonic: 'A', mode: 'major', cantus: 0, species: [1, 5, 5, 5], voices: [
+    'A4 D5 B4 E5 F#5 E5 D5 A4 B4 C#5 D5 E5 C#5 B4 A4',
+    'R_4 E4_4 | A4_8~ | A4_4 G#4_4~ | G#4_2 F#4_1 E4_1 A4_2 B4_2 | C#5_4 B4_2 A4_2 | G#4_4 A4_4 | A3_4 B3_4 | E4_4 D4_4~ | D4_4 B3_4 | E4_6 F#4_1 G#4_1 | A4_4 G#4_4 | C#4_4 C#5_2 B4_2 | A4_6 G#4_2 | F#4_4 E4_2 D4_2 | C#4_8',
+    'R_8 | R_4 A3_4 | B3_4 E3_4~ | E3_4 E4_2 D4_2 | C#4_4 D4_4 | B3_4 C#4_2 D4_1 E4_1 | F#4_4 F#3_2 G#3_2 | A3_6 F#3_2 | G#3_2 A3_2 G#3_4~ | G#3_4 C#4_4 | F#3_4 G#3_2 F#3_2 | E3_8 | F#3_2 G#3_2 A3_4~ | A3_4 G#3_4 | A3_8',
+    'R_2 A2_2 A3_2 G#3_2 | F#3_6 E3_2 | D3_4 E3_2 D3_2 | C#3_2 D3_2 C#3_2 B2_2 | A2_4 D3_4~ | D3_4 C#3_4~ | C#3_2 D3_2 B2_4 | C#3_4 F#3_4~ | F#3_4 E3_2 D3_2 | C#3_8~ | C#3_4 B2_4~ | B2_2 C#3_2 A2_2 G#2_2 | A2_6 B2_1 C#3_1 | D3_4 E3_4 | A2_8'] },
+];
+
+/** An imitation (canon) of Dubois, second part of the treatise. Every bar here is a semibreve: his 4/2 bars are written as two. */
+export interface DuboisCanon {
+  readonly name: string;
+  readonly tonic: string;
+  readonly mode: 'major' | 'minor';
+  /** The voices, the highest staff first, in the species 5 notation. */
+  readonly voices: readonly string[];
+  /** The interval of each answer in steps (one per follower); absent where the imitation is contrary, retrograde, interrupted or periodic. */
+  readonly answers?: readonly number[];
+  /** The voice with the given melody. */
+  readonly cantus?: number;
+  /** Absent: bars of a semibreve. */
+  readonly metre?: '3/2' | '3/4';
+}
+
+export function duboisCanon(example: DuboisCanon): Exercise {
+  const [interval = 0, ...others] = example.answers ?? [];
+  return {
+    tonality: key(parsePitchClass(example.tonic), example.mode),
+    voices: example.voices.map((text, i) => (i === example.cantus ? cantusFirmus(parseEvents(eighths(text))) : counterpoint(5, parseEvents(eighths(text))))),
+    source: { kind: 'generated', seed: 0 },
+    // only a mark that this is a canon: his examples do not have the layout the app asks for
+    canon: {
+      interval, transposition: 'tonal', scale: 1, delay: 8, bars: 10, coda: 1, modulate: true,
+      ...(others.length > 0 ? { more: others.map((answer, i) => ({ interval: answer, delay: 16 + 8 * i })) } : {}),
+      ...(example.cantus === undefined ? {} : { cantus: 'bass' as const }),
+      ...(example.metre ? { metre: example.metre } : {}),
+    },
+  };
+}
+
+/** Two voices (pp. 74-80, PDF 78-84). The examples in 3/2 are in `CANON_TRIPLE`. */
+export const CANON_TWO: readonly DuboisCanon[] = [
+  { name: 'Unison, G major (1)', tonic: 'G', mode: 'major', answers: [0], voices: [
+    'R_8 | R_8 | G4_4 D5_4~ | D5_2 E5_2 D5_2 C5_2 | B4_6 A4_1 G4_1 | F#4_8 | G4_2 F#4_2 E4_4~ | E4_4 D#4_4 | E4_4 C5_2 B4_2 | A4_2 G4_2 F#4_2 E4_1 F#4_1 | G4_4 E4_4 | C5_6 C5_2 | B4_2 C5_1 D5_1 E5_4~ | E5_4 D5_2 C5_2 | B4_8 | A4_8 | G4_8',
+    'G4_4 D5_4~ | D5_2 E5_2 D5_2 C5_2 | B4_6 A4_1 G4_1 | F#4_8 | G4_2 F#4_2 E4_4~ | E4_4 D#4_4 | E4_4 C5_2 B4_2 | A4_2 G4_2 F#4_2 E4_1 F#4_1 | G4_4 E4_4 | C5_6 C5_2 | B4_2 C5_1 D5_1 E5_4~ | E5_4 D5_4~ | D5_4 C5_2 B4_2 | A4_2 G4_2 F#4_4 | G4_2 D4_2 G4_4~ | G4_4 F#4_4 | G4_8'] },
+  { name: 'Unison, A minor (2)', tonic: 'A', mode: 'minor', answers: [0], voices: [
+    'R_4 A4_4 | E5_4 D5_4 | C5_8~ | C5_4 B4_4~ | B4_4 E4_4 | A4_4 B4_2 A4_2 | G#4_4 R_2 E4_2 | F4_8 | E4_4 E5_4 | A4_2 G4_2 A4_2 B4_2 | C5_4 G5_4~ | G5_4 F5_4 | E5_6 C5_2 | A4_4 B4_4 | C5_6 D5_2 | B4_8 | A4_8',
+    'R_8 | R_8 | R_4 A4_4 | E5_4 D5_4 | C5_8~ | C5_4 B4_4~ | B4_4 E4_4 | A4_4 B4_2 A4_2 | G#4_4 R_2 E4_2 | F4_8 | E4_4 E5_4 | A4_2 G4_2 A4_2 B4_2 | C5_4 G5_4~ | G5_4 F5_4 | E5_4 A4_4~ | A4_4 G#4_4 | A4_8'] },
+  { name: 'Second above, G major', tonic: 'G', mode: 'major', answers: [1], voices: [
+    'R_8 | R_8 | R_4 A4_4 | C5_4 E5_4~ | E5_4 D5_2 C5_2 | B4_4 A4_4 | G4_8 | A4_4 D5_4 | C5_4 A4_4~ | A4_4 G4_2 A4_2 | B4_2 C5_2 D5_2 E5_2 | F#5_2 G5_2 A5_4~ | A5_2 D5_2 G5_4~ | G5_4 F#5_4 | G5_8',
+    'R_4 G4_4 | B4_4 D5_4~ | D5_4 C5_2 B4_2 | A4_4 G4_4 | F#4_8 | G4_4 C5_4 | B4_4 G4_4~ | G4_4 F#4_2 G4_2 | A4_2 B4_2 C5_2 D5_2 | E5_2 F#5_2 G5_4~ | G5_4 F#5_2 E5_2 | D5_2 E5_2 D5_2 C5_2 | B4_8 | A4_8 | G4_8'] },
+  { name: 'Third above, A major', tonic: 'A', mode: 'major', answers: [2], voices: [
+    'R_8 | R_8 | R_4 C#5_4 | B4_4 C#5_4 | A4_4 G#4_2 A4_2 | B4_4 G#4_4 | A4_4 G#4_4 | F#4_4 G#4_4 | E4_8 | F#4_4 D4_4 | E4_2 F#4_2 E4_2 D4_2 | C#4_8',
+    'R_4 A4_4 | G#4_4 A4_4 | F#4_4 E4_2 F#4_2 | G#4_4 E4_4 | F#4_4 E4_4 | D4_4 E4_4 | C#4_8 | D4_4 B3_4 | C#4_2 D4_2 C#4_2 B3_2 | A3_4 B3_4 | G#3_8 | A3_8'] },
+  { name: 'Third below, E flat major', tonic: 'Eb', mode: 'major', answers: [-2], voices: [
+    'R_2 Eb4_2 F4_2 G4_2 | Ab4_4 Bb4_4 | Ab4_4 Eb5_4 | R_2 F5_2 Eb5_2 D5_1 C5_1 | Bb4_4 Eb5_4~ | Eb5_2 D5_2 Eb5_2 C5_2 | D5_8 | Eb5_8',
+    'R_8 | R_2 C4_2 D4_2 Eb4_2 | F4_4 G4_4 | F4_4 C5_4 | R_2 D5_2 C5_2 Bb4_1 Ab4_1 | G4_4 C5_4~ | C5_2 F4_2 Bb4_2 Ab4_2 | G4_2 F4_2 Eb4_4'] },
+  { name: 'Fourth above, G major', tonic: 'G', mode: 'major', answers: [3], voices: [
+    'R_8 | R_8 | R_4 C5_4 | G4_4 F#4_2 G4_2 | A4_8~ | A4_4 G4_4 | F#4_4 D4_2 E4_2 | F#4_4 A4_4 | G4_8~ | G4_4 F#4_4 | E4_2 D4_2 E4_2 C4_2 | C5_8~ | C5_8 | A4_4 B4_2 C5_2 | D5_2 D4_2 D5_4~ | D5_4 C5_4 | B4_8',
+    'R_4 G4_4 | D4_4 C4_2 D4_2 | E4_8~ | E4_4 D4_4 | C4_4 A3_2 B3_2 | C4_4 E4_4 | D4_8~ | D4_4 C4_4 | B3_2 A3_2 B3_2 G3_2 | G4_8~ | G4_8 | E4_4 F#4_2 G4_2 | A4_2 A3_2 A4_4~ | A4_4 G4_4 | F#4_8 | D4_8 | G4_8'] },
+  { name: 'Fifth above, C major', tonic: 'C', mode: 'major', answers: [4], voices: [
+    'R_8 | R_4 G4_4 | A4_4 B4_4 | C5_2 B4_2 A4_4 | B4_4 C5_2 E5_2 | D5_2 C5_2 B4_2 G4_2 | A4_4 D5_4~ | D5_4 C5_4 | B4_8 | C5_8',
+    'R_4 C4_4 | D4_4 E4_4 | F4_2 E4_2 D4_4 | E4_4 F4_2 A4_2 | G4_2 F4_2 E4_2 C4_2 | D4_4 G4_4~ | G4_4 F4_4 | E4_4 A4_4~ | A4_4 G4_4 | C4_8'] },
+  { name: 'Fifth below, F sharp major', tonic: 'F#', mode: 'major', answers: [-4], voices: [
+    'C#5_8 | A#4_4 F#4_4 | F#5_6 E#5_2 | D#5_4 F#5_4 | E#5_4 D#5_4 | C#5_8~ | C#5_4 A#4_4 | D#5_6 C#5_2 | B4_4 A#4_2 B4_2 | C#5_4 B4_4 | A#4_4 C#5_4 | F#5_6 E#5_2 | D#5_4 F#5_4~ | F#5_4 E#5_4 | F#5_8',
+    'R_8 | F#4_8 | D#4_4 B3_4 | B4_6 A#4_2 | G#4_4 B4_4 | A#4_4 G#4_4 | F#4_8~ | F#4_4 D#4_4 | G#4_6 F#4_2 | E#4_4 D#4_2 E#4_2 | F#4_4 E#4_4 | D#4_4 F#4_4 | B4_6 A#4_2 | G#4_4 C#5_4 | F#4_8'] },
+  { name: 'Sixth below, C major', tonic: 'C', mode: 'major', answers: [-5], voices: [
+    'C5_4 F5_4 | E5_4 D5_4~ | D5_4 C5_4 | B4_4 D5_4 | G4_6 G5_2 | F5_2 G5_2 A5_4~ | A5_4 G5_4 | F5_4 E5_4 | D5_8 | R_2 C5_2 E5_4~ | E5_4 D5_4 | C5_4 B4_4 | A4_6 B4_2 | C5_2 B4_2 C5_2 D5_2 | E5_4 E4_4 | R_8 | R_2 E5_2 D5_2 E5_2 | F5_2 E5_2 D5_2 C5_2 | B4_4 D5_4 | C5_8 | R_4 D5_4 | G4_2 A4_1 B4_1 C5_4~ | C5_4 B4_4 | C5_8',
+    'R_8 | R_8 | E4_4 A4_4 | G4_4 F4_4~ | F4_4 E4_4 | D4_4 F4_4 | B3_6 B4_2 | A4_2 B4_2 C5_4~ | C5_4 B4_4 | A4_4 G4_4 | F4_8 | R_2 E4_2 G4_4~ | G4_4 F4_4 | E4_4 D4_4 | C4_6 D4_2 | E4_2 D4_2 E4_2 F4_2 | G4_4 G3_4 | R_8 | R_2 G4_2 F4_2 G4_2 | A4_2 G4_2 F4_2 E4_2 | D4_4 F4_4~ | F4_4 E4_4 | D4_8 | C4_8'] },
+  { name: 'Seventh above, E major', tonic: 'E', mode: 'major', answers: [6], voices: [
+    'R_8 | R_8 | R_4 D#5_4 | C#5_4 D#5_4 | E5_8~ | E5_4 A4_4 | B4_4 A4_2 G#4_2 | F#4_4 E4_4 | F#4_8 | G#4_4 B4_4 | A4_4 B4_2 C#5_2 | B4_4 A4_4 | G#4_8',
+    'R_4 E4_4 | D#4_4 E4_4 | F#4_8~ | F#4_4 B3_4 | C#4_4 B3_2 A3_2 | G#3_4 F#3_4 | G#3_8 | A3_4 C#4_4 | B3_4 C#4_2 D#4_2 | E4_4 D#4_4 | C#4_8 | D#4_8 | E4_8'] },
+  { name: 'Seventh below, A major', tonic: 'A', mode: 'major', answers: [-6], voices: [
+    'E5_2 D5_2 C#5_2 B4_2 | A4_8 | D5_2 C#5_2 B4_2 A4_2 | G#4_2 B4_2 E5_4~ | E5_4 D5_2 C#5_2 | B4_2 A4_2 G#4_4 | A4_8~ | A4_4 G#4_2 F#4_2 | G#4_2 A4_1 B4_1 C#5_4~ | C#5_4 B4_2 C#5_1 D5_1 | E5_8 | D5_2 C#5_2 B4_2 A4_2 | G#4_4 A4_4~ | A4_4 G#4_4 | A4_8',
+    'R_8 | F#4_2 E4_2 D4_2 C#4_2 | B3_8 | E4_2 D4_2 C#4_2 B3_2 | A3_2 C#4_2 F#4_4~ | F#4_4 E4_2 D4_2 | C#4_2 B3_2 A3_4 | B3_8~ | B3_4 A3_2 G#3_2 | A3_2 B3_1 C#4_1 D4_4~ | D4_4 C#4_2 D4_1 E4_1 | F#4_8 | E4_2 D4_2 C#4_2 A3_2 | B3_8 | A3_8'] },
+  { name: 'Octave below (printed in C sharp, here in C major)', tonic: 'C', mode: 'major', answers: [-7], voices: [
+    'C5_4 G5_4 | E5_6 D5_2 | C5_4 G4_4 | A4_4 B4_2 D5_2 | C5_2 B4_1 A4_1 G4_2 F4_2 | E4_4 G4_4~ | G4_2 C4_2 C5_4~ | C5_4 B4_4 | C5_8',
+    'R_8 | C4_4 G4_4 | E4_6 D4_2 | C4_4 G3_4 | A3_4 B3_2 D4_2 | C4_2 B3_1 A3_1 G3_2 F3_2 | E3_8 | C3_4 G3_4 | C3_8'] },
+  { name: 'Contrary motion, C major', tonic: 'C', mode: 'major', voices: [
+    'E5_4 C5_4 | B4_4 A4_2 B4_2 | C5_8 | D5_2 C5_2 B4_2 A4_2 | G4_4 G5_4 | F5_4 D5_4 | C5_4 F5_2 E5_2 | D5_2 C5_2 B4_2 D5_2 | G4_8 | F4_2 G4_2 A4_2 B4_2 | C5_2 D5_2 E5_2 F5_2 | G5_8~ | G5_4 C5_4~ | C5_4 B4_4 | C5_8',
+    'R_8 | R_8 | C4_4 E4_4 | F4_4 G4_2 F4_2 | E4_8 | D4_2 E4_2 F4_2 G4_2 | A4_4 A3_4 | B3_4 D4_4 | E4_4 B3_2 C4_2 | D4_2 E4_2 F4_2 D4_2 | A4_8 | B4_2 A4_2 G4_2 F4_2 | E4_8 | D4_8 | C4_8'] },
+  { name: 'Contrary motion, A minor', tonic: 'A', mode: 'minor', voices: [
+    'R_4 A4_4 | E5_4 D5_4 | C5_4 B4_2 C5_1 D5_1 | E5_2 C5_2 B4_2 A4_2 | G4_4 A4_2 B4_2 | C5_4 D5_2 E5_2 | F5_4 G5_4 | R_2 C5_2 B4_2 C5_2 | D5_4 C5_2 A4_2 | G#4_8~ | G#4_2 E4_2 A4_4~ | A4_4 G#4_4 | A4_8',
+    'R_8 | R_8 | R_4 G4_4 | C4_4 D4_4 | E4_4 F4_2 E4_1 D4_1 | C4_2 E4_2 F4_2 G4_2 | A4_4 G4_2 F4_2 | E4_4 D4_2 C4_2 | B3_4 A3_4 | R_2 E4_2 F4_2 E4_2 | D4_4 C4_4 | B3_8 | A3_8'] },
+  { name: 'Contrary motion, C major (irregular, 1)', tonic: 'C', mode: 'major', voices: [
+    'R_4 C5_4~ | C5_4 D5_4 | E5_2 D5_2 E5_2 F5_2 | G5_6 G4_2 | C5_6 B4_2 | A4_2 G4_2 F4_4 | E4_4 E5_2 D5_2 | C5_4 R_2 B4_2 | C5_6 D5_2 | E5_2 C5_2 B4_2 A4_2 | G4_2 A4_1 B4_1 C5_4~ | C5_4 B4_4 | C5_8',
+    'R_8 | R_8 | R_4 C4_4~ | C4_4 B3_4 | A3_2 B3_2 A3_2 G3_2 | F3_6 F4_2 | C4_6 D4_2 | E4_2 F4_2 G4_4 | A4_4 A3_2 B3_2 | C4_4 R_2 D4_2 | E4_8 | D4_8 | C4_8'] },
+  { name: 'Contrary motion, C major (irregular, 3)', tonic: 'C', mode: 'major', voices: [
+    'R_4 G4_4 | C5_4 B4_4 | C5_4 E4_4 | G4_4 F#4_4 | G4_4 R_2 G4_2 | A4_4 B4_2 C5_1 D5_1 | E5_4 A4_4 | B4_4 C5_4 | G4_4 R_2 G4_2 | F4_4 G4_2 F4_2 | E4_2 F4_2 G4_2 A4_2 | B4_4 C5_4~ | C5_2 G4_2 C5_4~ | C5_4 B4_4 | C5_8',
+    'R_8 | R_8 | R_4 C4_4 | G3_4 A3_4 | G3_4 E4_4 | C4_4 D4_4 | C4_4 R_2 C4_2 | B3_4 A3_2 G3_1 F3_1 | E3_4 B3_4 | A3_4 G3_4 | C4_4 R_2 C4_2 | D4_4 C4_2 D4_2 | E4_8 | D4_8 | C4_8'] },
+  { name: 'Contrary motion, B minor (irregular, 4)', tonic: 'B', mode: 'minor', voices: [
+    'R_4 B4_4 | C#5_4 D5_4 | C#5_8~ | C#5_4 F#4_4 | G4_2 F#4_2 G4_2 A4_2 | B4_8 | C#5_8 | D5_4 E5_2 F#5_2 | G5_4 G4_2 A4_2 | B4_8 | C#5_8 | F#5_8 | B4_8',
+    'R_8 | R_8 | R_4 F#4_4 | E4_4 D4_4 | E4_8~ | E4_4 B4_4 | A4_2 B4_2 A4_2 G4_2 | F#4_8 | E4_8 | D4_4 C#4_2 B3_2 | A#3_4 A#4_4~ | A#4_2 G#4_2 A#4_4 | B4_8'] },
+  { name: 'Retrograde contrary motion, bar by bar, C major', tonic: 'C', mode: 'major', voices: [
+    'C5_4 B4_2 C5_2 | D5_4 E5_4 | A4_4 F5_2 D5_2 | C5_4 G4_4 | C5_8 | D5_4 B4_4 | D5_2 E5_2 F5_2 D5_2 | G5_4 C5_4~ | C5_4 B4_4 | C5_8',
+    'R_8 | R_8 | C4_4 D4_4 | E4_2 F4_2 E4_4 | A4_4 E4_4 | D4_2 B3_2 G4_4 | F4_4 D4_4 | E4_8 | D4_8 | C4_8'] },
+  { name: 'Retrograde contrary motion, bar by bar, B flat major', tonic: 'Bb', mode: 'major', voices: [
+    'Bb4_8 | C5_4 D5_4 | F5_8 | A4_4 G4_2 A4_2 | Bb4_4 Eb5_4 | D5_2 C5_2 Bb4_4 | A4_4 G4_4 | A4_8 | Bb4_4 C5_2 D5_2 | C5_4 Eb5_4~ | Eb5_4 G5_4~ | G5_4 C5_4 | F5_4 Bb4_4~ | Bb4_4 A4_4 | Bb4_8',
+    'R_8 | R_8 | D4_4 Eb4_4 | F4_8 | G4_2 A4_2 G4_4 | Bb3_8 | F4_4 Eb4_2 D4_2 | C4_4 F4_4 | G4_8 | A4_4 G4_4 | C4_4 Eb4_2 D4_2 | Eb4_4 F4_4 | D4_8 | C4_8 | Bb3_8'] },
+  { name: 'Retrograde contrary motion, by periods (regular)', tonic: 'C', mode: 'major', voices: [
+    'R_4 G4_4~ | G4_4 C5_4 | B4_2 C5_2 D5_2 E5_2 | F5_4 D5_4 | G5_4 B4_4 | C5_4 G4_4 | A4_2 C5_2 F5_4~ | F5_2 D5_2 G5_2 F5_2 | E5_2 D5_2 C5_4~ | C5_2 G4_2 C5_2 D5_1 C5_1 | B4_8 | C5_2 B4_2 C5_2 C4_2 | D4_4 G4_2 F4_2 | E4_8',
+    'R_8 | R_8 | R_8 | R_8 | R_8 | R_4 E4_4 | F4_4 A3_4 | D4_4 B3_4 | C4_2 D4_2 E4_2 F4_2 | E4_4 A4_4~ | A4_4 G4_2 F4_2 | E4_4 C4_4~ | C4_4 B3_4 | C4_8'] },
+  { name: 'Retrograde contrary motion, by periods (irregular)', tonic: 'C', mode: 'major', voices: [
+    'C5_8 | D5_2 E5_2 F5_4 | E5_2 D5_2 C5_2 B4_2 | A4_4 B4_4 | C5_4 A4_4 | G4_2 F4_2 E4_2 E5_2 | D5_2 B4_2 C5_2 D5_1 E5_1 | F5_8~ | F5_2 G5_2 F5_2 D5_2 | E5_4 C5_4 | D5_8 | C5_8',
+    'R_8 | R_8 | R_8 | R_8 | R_8 | E4_4 C4_4 | D4_4 E4_4 | D4_2 C4_2 B3_2 A3_2 | G3_4 A3_2 B3_2 | C4_8~ | C4_4 B3_4 | C4_8'] },
+  { name: 'Augmentation, C major', tonic: 'C', mode: 'major', answers: [-7], voices: [
+    'C5_4 D5_2 C5_2 | B4_2 A4_2 G4_4 | G5_6 F5_2 | E5_4 D5_2 C5_2 | B4_4 C5_4 | D5_2 G5_4 F#5_2 | G5_4 G4_2 A4_2 | B4_2 C5_2 B4_2 A4_1 G4_1 | A4_4 D5_4~ | D5_2 G4_2 C5_4~ | C5_4 B4_4 | C5_8',
+    'R_8 | R_8 | R_8 | C4_8 | D4_4 C4_4 | B3_4 A3_4 | G3_8 | G4_8~ | G4_4 F4_4 | E4_8 | D4_8 | C4_8'] },
+  { name: 'Diminution, C major', tonic: 'C', mode: 'major', answers: [4], voices: [
+    'R_8 | R_8 | R_8 | R_8 | R_8 | R_8 | R_8 | R_8 | G4_4 B4_4 | A4_4 D5_2 C5_2 | B4_4 A4_4 | G4_8 | C5_8 | D5_8 | E5_8~ | E5_8 | A4_8 | B4_8 | C5_8 | B4_4 C5_4 | D5_8~ | D5_4 C5_4 | F5_4 E5_4 | D5_4 C5_4 | B4_4 G4_4 | C5_8~ | C5_8 | B4_8 | C5_8',
+    'C4_8 | E4_8 | D4_8 | G4_4 F4_4 | E4_8 | D4_8 | C4_8~ | C4_8 | B3_8 | F#3_8 | G3_8 | G4_4 F4_4 | E4_4 C4_4~ | C4_4 B3_4 | C4_4 D4_4 | E4_4 D4_2 C4_2 | F4_8~ | F4_4 G4_2 F4_2 | E4_8 | R_8 | F4_4 G4_4 | A4_8 | D4_4 E4_4 | F4_4 E4_2 F4_2 | G4_6 F4_2 | E4_4 C4_4 | D4_8~ | D4_8 | C4_8'] },
+  { name: 'Counter-time, C major (1)', tonic: 'C', mode: 'major', answers: [-4], voices: [
+    'C5_4 D5_4 | B4_4 C5_4 | A4_4 B4_4 | C5_2 E5_2 D5_2 C5_2 | B4_4 C5_4 | A4_4 D5_4 | B4_4 E5_4 | C5_4 D5_2 E5_1 F5_1 | G5_4 C5_4~ | C5_4 B4_4 | C5_8',
+    'R_4 F4_4 | G4_4 E4_4 | F4_4 D4_4 | E4_4 F4_2 A4_2 | G4_2 F4_2 E4_4 | F4_4 D4_4 | G4_4 E4_4 | A4_4 F4_4~ | F4_4 E4_4 | D4_8 | C4_8'] },
+  { name: 'Counter-time, C major (2)', tonic: 'C', mode: 'major', answers: [-11], voices: [
+    'G4_4 A4_2 B4_2 | C5_4 B4_4 | A4_4 B4_2 C5_2 | D5_4 C5_4 | B4_4 C5_2 D5_2 | E5_4 D5_4 | C5_8 | D5_2 E5_2 D5_2 C5_2 | B4_4 D5_4 | G5_6 F5_2 | E5_8 | D5_8 | C5_8',
+    'R_8 | C3_4 D3_2 E3_2 | F3_4 E3_4 | D3_4 E3_2 F3_2 | G3_4 F3_4 | E3_4 F3_2 G3_2 | A3_4 G3_4 | F3_8 | G3_2 A3_2 G3_2 F3_2 | E3_4 G3_4 | C4_4 C3_4~ | C3_4 B2_4 | C3_8'] },
+  { name: 'Interrupted imitation, C major', tonic: 'C', mode: 'major', voices: [
+    'C5_4 E5_4 | F5_4 G5_4 | A5_4 A4_4 | D5_4 B4_4 | C5_4 F5_2 E5_2 | D5_4 C5_4 | D5_2 E5_2 F5_2 D5_2 | G5_4 D5_4 | E5_6 C5_2 | D5_8 | C5_8',
+    'R_4 C4_4 | R_4 E4_4 | R_4 F4_4 | R_4 G4_4 | R_4 A4_4 | R_4 A3_4 | R_4 D4_4 | R_4 B3_4 | R_4 C4_4~ | C4_4 B3_4 | C4_8'] },
+  { name: 'Periodic imitation, Cherubini (1)', tonic: 'C', mode: 'major', voices: [
+    'R_4 C5_4 | B4_2 G4_2 A4_4 | C5_4 B4_4 | A4_2 B4_1 C5_1 D5_2 C5_2 | B4_4 D5_4 | B4_2 G4_2 C5_4 | A4_4 F5_2 E5_2 | D5_4 E5_4 | D5_8 | C5_8',
+    'R_8 | R_4 F4_4 | E4_2 C4_2 G4_4~ | G4_4 F#4_4 | G4_8 | R_4 A4_4 | F4_2 D4_2 A4_4 | B4_2 G4_2 C5_4~ | C5_4 B4_4 | C5_8'] },
+  { name: 'Periodic imitation, Cherubini (2)', tonic: 'C', mode: 'major', voices: [
+    'R_4 C5_4 | B4_2 G4_2 A4_2 B4_2 | C5_6 B4_2 | A4_2 B4_1 C5_1 D5_2 E5_2 | F5_4 D5_4~ | D5_2 G4_2 C5_4 | B4_8 | A4_8 | B4_8 | R_4 G5_4 | E5_2 D5_2 C5_2 E5_2 | F5_6 E5_2 | D5_4 C5_4~ | C5_4 B4_4 | C5_8',
+    'R_8 | R_4 F4_4 | E4_2 C4_2 D4_2 E4_2 | F4_6 E4_2 | D4_2 E4_1 F4_1 G4_2 F4_2 | E4_4 A4_4~ | A4_2 D4_2 G4_4~ | G4_4 F#4_4 | G4_4 D5_4 | B4_2 A4_2 G4_2 B4_2 | C5_2 B4_2 A4_2 G4_2 | F4_2 E4_2 D4_2 E4_1 F4_1 | G4_4 A4_4 | D4_4 G4_4 | C4_8'] },
+  { name: 'Infinite canon, C major', tonic: 'C', mode: 'major', answers: [-4], voices: [
+    'R_4 G4_4 | C5_4 E5_4 | D5_4 C5_4 | B4_2 C5_2 D5_2 E5_1 F5_1 | G5_6 F5_2 | E5_2 F5_1 G5_1 A5_2 G5_2 | F5_6 E5_2 | D5_2 E5_2 D5_2 C5_2 | B4_6 A4_2 | G4_2 R_2 G4_4 | C5_4 E5_4',
+    'R_8 | R_4 C4_4 | F4_4 A4_4 | G4_4 F4_4 | E4_2 F4_2 G4_2 A4_1 B4_1 | C5_6 B4_2 | A4_2 B4_1 C5_1 D5_2 C5_2 | B4_6 A4_2 | G4_2 A4_2 G4_2 F4_2 | E4_6 D4_2 | C4_2 R_2 C4_4'] },
+];
+
+/** Three and four voices (pp. 81-84, PDF 85-88). The first three-voice canon (3/2) and the four-voice one (3/4) are in `CANON_TRIPLE`. */
+export const CANON_MORE: readonly DuboisCanon[] = [
+  { name: 'Two at the unison over the second theme', tonic: 'C', mode: 'major', answers: [0], cantus: 2, voices: [
+    'R_8 | R_8 | R_8 | R_8 | C5_2 B4_2 C5_2 D5_2 | E5_4 F5_4 | G5_8 | D5_8 | E5_6 D5_2 | C5_8~ | C5_4 B4_4~ | B4_2 C5_2 B4_2 A4_2 | G4_2 A4_2 G4_2 F4_2 | E4_4 E5_4~ | E5_4 D5_2 E5_2 | D5_6 C5_2 | B4_8~ | B4_4 C5_2 B4_2 | A4_8~ | A4_4 G4_4 | F4_2 G4_2 F4_2 E4_2 | F4_4 F5_4~ | F5_4 D5_4 | G5_4 F5_4 | E5_8',
+    'C5_2 B4_2 C5_2 D5_2 | E5_4 F5_4 | G5_8 | D5_8 | E5_6 D5_2 | C5_8~ | C5_4 B4_4~ | B4_2 C5_2 B4_2 A4_2 | G4_2 A4_2 G4_2 F4_2 | E4_4 E5_4~ | E5_4 D5_2 E5_2 | D5_6 C5_2 | B4_8~ | B4_4 C5_2 B4_2 | A4_8~ | A4_4 G4_4 | F4_2 G4_2 F4_2 E4_2 | F4_8 | E4_4 E5_2 D5_2 | C5_8~ | C5_8 | F5_2 E5_2 D5_2 C5_2 | B4_8~ | B4_8 | C5_8',
+    'C4_8~ | C4_8 | B3_8~ | B3_8 | A3_8~ | A3_8 | G3_8~ | G3_8 | C3_8~ | C3_8 | D3_8~ | D3_8 | E3_8~ | E3_8 | F3_8~ | F3_8 | D3_8~ | D3_8 | C3_8~ | C3_8 | A2_8~ | A2_8 | G2_8~ | G2_8 | C3_8'] },
+  { name: 'Two at the sixth below over the first theme', tonic: 'C', mode: 'major', answers: [-5], cantus: 2, voices: [
+    'R_4 E5_4~ | E5_2 D5_2 C5_4~ | C5_4 B4_2 C5_2 | B4_4 A4_4 | G4_4 R_4 | C5_6 B4_2 | A4_8~ | A4_4 A5_4~ | A5_4 G5_4~ | G5_2 A5_2 G5_2 F5_2 | E5_2 D5_2 C5_2 B4_2 | C5_2 D5_2 E5_2 F5_2 | G5_8 | D5_8 | E5_8',
+    'R_8 | R_8 | R_8 | R_8 | R_4 G4_4~ | G4_2 F4_2 E4_4~ | E4_4 D4_2 E4_2 | D4_4 C4_4 | B3_4 R_4 | E4_6 D4_2 | C4_8~ | C4_4 C5_4~ | C5_4 B4_4~ | B4_2 C5_2 B4_2 A4_2 | G4_8',
+    'C3_8~ | C3_8 | D3_8~ | D3_8 | E3_8~ | E3_8 | F3_8~ | F3_8 | G3_8~ | G3_8 | A3_8~ | A3_8 | G3_8~ | G3_8 | C3_8'] },
+  { name: 'Two at the seventh below over the first theme', tonic: 'C', mode: 'major', answers: [-6], cantus: 2, voices: [
+    'R_4 E5_2 F5_2 | E5_2 D5_2 C5_4~ | C5_4 A4_4 | B4_4 D5_4 | G5_8~ | G5_8~ | G5_2 C5_2 F5_2 E5_2 | D5_4 C5_4 | B4_8 | E5_8~ | E5_4 D5_4 | C5_4 B4_2 A4_2 | B4_8~ | B4_8 | C5_8',
+    'R_8 | R_8 | R_4 F4_2 G4_2 | F4_2 E4_2 D4_4~ | D4_4 B3_4 | C4_4 E4_4 | A4_8~ | A4_8~ | A4_2 D4_2 G4_2 F4_2 | E4_4 D4_4 | C4_8 | F4_8~ | F4_4 E4_4 | D4_4 G4_2 F4_2 | E4_8',
+    'C3_8~ | C3_8 | D3_8~ | D3_8 | E3_8~ | E3_8 | F3_8~ | F3_8 | G3_8~ | G3_8 | A3_8~ | A3_8 | G3_8~ | G3_8 | C3_8'] },
+  { name: 'Two at the seventh above over the second theme', tonic: 'C', mode: 'major', answers: [6], cantus: 2, voices: [
+    'R_8 | R_8 | R_4 D5_2 E5_2 | D5_4 G5_4~ | G5_4 C5_4 | F5_2 E5_2 D5_2 C5_2 | B4_4 R_4 | R_2 B4_2 A4_2 B4_2 | C5_2 B4_2 A4_2 B4_2 | C5_4 R_4 | R_4 B4_4~ | B4_2 C5_2 B4_2 A4_2 | G4_2 F4_2 E4_4 | E5_4 R_4 | R_8 | R_8 | D5_2 E5_2 F5_4~ | F5_2 D5_2 E5_2 F5_2 | G5_4 G4_4 | G5_8~ | G5_2 F5_2 E5_2 D5_2 | C5_2 A4_2 B4_2 C5_2 | C5_8 | B4_8 | C5_8',
+    'R_4 E4_2 F4_2 | E4_4 A4_4~ | A4_4 D4_4 | G4_2 F4_2 E4_2 D4_2 | C4_4 R_4 | R_2 C4_2 B3_2 C4_2 | D4_2 C4_2 B3_2 C4_2 | D4_4 R_4 | R_4 C4_4~ | C4_2 D4_2 C4_2 B3_2 | A3_2 G3_2 F3_4 | F4_4 R_4 | E4_2 F4_2 G4_4~ | G4_2 E4_2 F4_2 G4_2 | A4_4 A3_4 | A4_8~ | A4_2 G4_2 F4_2 E4_2 | D4_2 B3_2 C4_2 D4_2 | E4_8~ | E4_2 F4_2 E4_2 D4_2 | C4_8~ | C4_8 | D4_4 G4_2 A4_2 | G4_4 F4_4 | E4_8',
+    'C4_8~ | C4_8 | B3_8~ | B3_8 | A3_8~ | A3_8 | G3_8~ | G3_8 | C3_8~ | C3_8 | D3_8~ | D3_8 | E3_8~ | E3_8 | F3_8~ | F3_8 | D3_8~ | D3_8 | C3_8~ | C3_8 | A2_8~ | A2_8 | G2_8~ | G2_8 | C3_8'] },
+  { name: 'Three-voice canon, C minor', tonic: 'C', mode: 'minor', answers: [-7, -14], voices: [
+    'R_4 G4_4 | G5_4 Eb5_4 | C5_4 B4_2 A4_2 | B4_4 C5_2 D5_2 | Eb5_2 F5_2 G5_4~ | G5_4 G4_4 | R_8 | R_2 D5_2 Eb5_2 D5_2 | C5_4 B4_2 A4_2 | B4_4 C5_2 D5_2 | Eb5_2 C5_2 D5_4~ | D5_4 G4_4 | Ab4_4 G4_4~ | G4_2 F4_2 Eb4_4 | D4_8 | E4_8',
+    'R_8 | R_8 | R_4 G3_4 | G4_4 Eb4_4 | C4_4 B3_2 A3_2 | B3_4 C4_2 D4_2 | Eb4_2 F4_2 G4_4~ | G4_4 G3_4 | R_8 | R_2 D4_2 Eb4_2 D4_2 | C4_4 B3_2 A3_2 | B3_4 C4_2 D4_2 | Eb4_2 C4_2 D4_4~ | D4_4 C4_4~ | C4_4 B3_4 | C4_8',
+    'R_8 | R_8 | R_8 | R_8 | R_4 G2_4 | G3_4 Eb3_4 | C3_4 B2_2 A2_2 | B2_4 C3_2 D3_2 | Eb3_2 F3_2 G3_4~ | G3_4 G2_4 | R_8 | R_2 D3_2 Eb3_2 D3_2 | C3_4 B2_2 A2_2 | B2_4 C3_2 Eb3_2 | F3_4 G3_4 | C3_8'] },
+  { name: 'Two at the second above and a free part over the first theme', tonic: 'C', mode: 'major', answers: [1], cantus: 3, voices: [
+    'R_8 | R_8 | F5_6 E5_2 | D5_8~ | D5_4 C5_4~ | C5_2 D5_2 C5_2 B4_2 | A4_8 | A5_8~ | A5_4 D5_4 | G5_2 F5_2 E5_2 D5_2 | C5_8~ | C5_8~ | C5_4 B4_2 A4_2 | B4_8 | C5_8',
+    'E5_6 D5_2 | C5_8~ | C5_4 B4_4~ | B4_2 C5_2 B4_2 A4_2 | G4_8 | G5_8~ | G5_4 C5_4 | F5_2 E5_2 D5_2 C5_2 | B4_8~ | B4_8~ | B4_4 A4_2 G4_2 | F4_4 C4_4 | D4_8 | G4_4 F4_4 | E4_8',
+    'R_4 C4_4~ | C4_2 B3_2 A3_2 G3_2 | F3_8~ | F3_8 | G3_4 E4_2 D4_2 | C4_8~ | C4_4 A3_4 | D4_8~ | D4_4 B3_4 | E4_8~ | E4_4 C4_4 | F4_4 E4_2 F4_2 | G4_8~ | G4_8 | G3_8',
+    'C3_8~ | C3_8 | D3_8~ | D3_8 | E3_8~ | E3_8 | F3_8~ | F3_8 | G3_8~ | G3_8 | A3_8~ | A3_8 | G3_8~ | G3_8 | C3_8'] },
+  { name: 'Two at the third above and a free part over the first theme', tonic: 'C', mode: 'major', answers: [2], cantus: 3, voices: [
+    'R_8 | R_8 | R_8 | R_8 | R_4 G5_2 F5_2 | G5_4 E5_4~ | E5_4 C5_4 | D5_2 E5_2 D5_2 C5_2 | B4_8~ | B4_8 | C5_8~ | C5_8~ | C5_4 B4_2 A4_2 | B4_8 | C5_8',
+    'R_4 E5_2 D5_2 | E5_4 C5_4~ | C5_4 A4_4 | B4_2 C5_2 B4_2 A4_2 | G4_8~ | G4_8 | A4_8~ | A4_8~ | A4_4 D4_4 | G4_2 A4_2 G4_2 F4_2 | E4_4 D4_2 E4_2 | F4_4 E4_2 F4_2 | G4_4 D4_4 | G4_4 F4_4 | E4_8',
+    'R_8 | R_8 | R_4 F4_2 E4_2 | F4_4 D4_4~ | D4_4 C4_4~ | C4_2 D4_2 C4_2 B3_2 | A3_8 | F4_6 E4_2 | D4_8 | E4_6 D4_2 | C4_8~ | C4_8 | D4_8~ | D4_8 | C4_8',
+    'C3_8~ | C3_8 | D3_8~ | D3_8 | E3_8~ | E3_8 | F3_8~ | F3_8 | G3_8~ | G3_8 | A3_8~ | A3_8 | G3_8~ | G3_8 | C3_8'] },
+  { name: 'Three in imitation over the first theme', tonic: 'C', mode: 'major', answers: [2, -6], cantus: 3, voices: [
+    'R_8 | R_8 | R_8 | R_8 | R_4 G4_2 F4_2 | G4_4 E4_4 | A4_2 B4_2 C5_4~ | C5_4 D5_4~ | D5_4 G4_4 | G5_4 R_4 | R_4 C5_2 B4_2 | C5_8~ | C5_8 | B4_8 | C5_8',
+    'R_4 E4_2 D4_2 | E4_4 C4_4 | F4_2 G4_2 A4_4~ | A4_4 B4_4~ | B4_4 E4_4 | E5_4 R_4 | R_4 A4_2 G4_2 | A4_8 | B4_2 C5_2 D5_4~ | D5_2 C5_2 D5_2 E5_2 | F5_4 E5_2 D5_2 | C5_4 C4_4 | D4_4 E4_4 | D4_4 G4_2 F4_2 | E4_8',
+    'R_8 | R_8 | R_4 F3_2 E3_2 | F3_4 D3_4 | G3_2 A3_2 B3_4~ | B3_4 C4_4~ | C4_4 F3_4 | F4_4 R_4 | R_4 B3_2 A3_2 | B3_8 | C4_2 D4_2 E4_4~ | E4_2 D4_2 E4_2 F4_2 | G4_8~ | G4_8 | G3_8',
+    'C3_8~ | C3_8 | D3_8~ | D3_8 | E3_8~ | E3_8 | F3_8~ | F3_8 | G3_8~ | G3_8 | A3_8~ | A3_8 | G3_8~ | G3_8 | C3_8'] },
+  { name: 'Three in imitation over the second theme, D major', tonic: 'D', mode: 'major', answers: [0, -3], cantus: 3, voices: [
+    'R_8 | R_8 | R_8 | R_8 | R_4 D5_4 | C#5_4 D5_4 | E5_8~ | E5_4 E4_4 | F#4_8 | E4_4 D4_4 | R_8 | R_8 | R_4 C#5_4 | D5_4 C#5_4~ | C#5_4 B4_2 A4_2 | B4_6 D5_2 | G4_8~ | G4_2 F#4_2 G4_2 E4_2 | A4_8~ | A4_4 R_4 | R_8 | D5_8~ | D5_4 E5_4 | C#5_8 | D5_8',
+    'R_4 D5_4 | C#5_4 D5_4 | E5_8~ | E5_4 E4_4 | F#4_8 | E4_4 D4_4 | R_4 C#5_4 | D5_4 C#5_4~ | C#5_4 B4_2 A4_2 | B4_6 D5_2 | G4_8~ | G4_2 F#4_2 G4_2 E4_2 | A4_8~ | A4_4 R_4 | R_8 | D5_8~ | D5_4 E5_4 | C#5_8 | F#5_4 F#4_2 G4_2 | F#4_4 E4_4 | D4_8~ | D4_8 | E4_8 | A4_4 G4_4 | F#4_8',
+    'R_8 | R_8 | R_4 A4_4 | G4_4 A4_4 | B4_8~ | B4_4 B3_4 | C#4_8 | B3_4 A3_4 | R_8 | R_8 | R_4 G4_4 | A4_4 G4_4~ | G4_4 F#4_2 E4_2 | F#4_6 A4_2 | D4_8~ | D4_2 C#4_2 D4_2 B3_2 | E4_8~ | E4_4 R_4 | R_8 | A4_8~ | A4_4 B4_4 | G4_4 F#4_2 G4_2 | A4_8~ | A4_8 | A3_8',
+    'D4_8~ | D4_8 | C#4_8~ | C#4_8 | B3_8~ | B3_8 | A3_8~ | A3_8 | D3_8~ | D3_8 | E3_8~ | E3_8 | F#3_8~ | F#3_8 | G3_8~ | G3_8 | E3_8~ | E3_8 | D3_8~ | D3_8 | B2_8~ | B2_8 | A2_8~ | A2_8 | D3_8'] },
+];
+
+/** His canons in three (PDF 81, 82, 87, 88). The last one breaks off with an "etc." */
+export const CANON_TRIPLE: readonly DuboisCanon[] = [
+  { name: 'Contrary motion in 3/2, F minor', tonic: 'F', mode: 'minor', metre: '3/2', voices: [
+    'R_4 F5_4 C5_4 | Db5_6 C5_2 Db5_2 Eb5_2 | F5_4 G5_4 Ab5_4 | Ab4_2 Bb4_2 C5_4 Db5_2 Eb5_2 | F5_4 G5_4 C5_4~ | C5_4 Eb5_4 Db5_4 | C5_6 Bb4_2 Ab4_4 | G4_12 | F4_12',
+    'R_12 | R_4 F4_4 Bb4_4 | Ab4_6 Bb4_2 Ab4_2 G4_2 | F4_4 Eb4_4 Db4_4 | Db5_2 C5_2 Bb4_4 Ab4_2 G4_2 | F4_4 Eb4_4 Bb4_4~ | Bb4_4 Ab4_4 F4_4~ | F4_4 E4_2 D4_2 E4_4 | F4_12'] },
+  { name: 'Retrograde by bar in 3/2, C major', tonic: 'C', mode: 'major', metre: '3/2', voices: [
+    'C5_4 E5_4 D5_4 | C5_2 B4_2 A4_2 G4_2 A4_2 B4_2 | C5_4 F5_4 E5_2 D5_2 | C5_4 B4_4 D5_4 | C5_8 B4_2 A4_2 | G4_4 F4_2 G4_2 A4_2 B4_2 | C5_8 B4_4 | C5_12',
+    'R_12 | E4_4 F4_4 D4_4 | C4_2 B3_2 A3_2 B3_2 C4_2 D4_2 | E4_2 F4_2 G4_4 D4_4 | E4_4 C4_4 D4_4 | B3_2 C4_2 D4_8 | E4_4 D4_8 | C4_12'] },
+  { name: 'Three voices in 3/2, C major', tonic: 'C', mode: 'major', metre: '3/2', answers: [7, 14], voices: [
+    'R_12 | R_12 | R_4 C5_4 G5_4 | E5_6 F5_2 E5_2 D5_2 | C5_2 B4_2 A4_4 G4_4 | A4_2 B4_2 C5_2 D5_2 E5_4 | F5_8 E5_4~ | E5_4 D5_4 C5_4~ | C5_4 B4_2 A4_2 B4_4 | C5_12',
+    'R_12 | R_4 C4_4 G4_4 | E4_6 F4_2 E4_2 D4_2 | C4_2 B3_2 A3_4 G3_4 | A3_2 B3_2 C4_2 D4_2 E4_4 | F4_8 E4_4~ | E4_4 D4_4 C4_2 B3_2 | A3_4 B3_4 C4_4 | D4_12 | E4_12',
+    'R_4 C3_4 G3_4 | E3_6 F3_2 E3_2 D3_2 | C3_2 B2_2 A2_4 G2_4 | A2_2 B2_2 C3_2 D3_2 E3_4 | F3_8 E3_4~ | E3_4 D3_4 C3_2 B2_2 | A2_4 B2_4 C3_4 | F2_4 R_2 F3_2 E3_4 | F3_4 G3_8 | C3_12'] },
+  { name: 'Four voices in 3/4, G major', tonic: 'G', mode: 'major', metre: '3/4', answers: [-4, -7, -11], voices: [
+    'D5_2 B4_2 C5_1 D5_1 | E5_4 D5_2 | C5_1 B4_1 C5_1 A4_1 B4_1 C5_1 | D5_4 R_2 | B4_2 E5_4~ | E5_3 C5_1 D5_1 E5_1 | A4_2 D5_2 R_2 | R_2 B4_1 E5_2 D5_1 | C5_6',
+    'R_6 | G4_2 E4_2 F#4_1 G4_1 | A4_4 G4_2 | F#4_1 E4_1 F#4_1 D4_1 E4_1 F#4_1 | G4_4 R_2 | E4_2 A4_4~ | A4_3 F#4_1 G4_1 A4_1 | D4_2 G4_2 R_2 | R_2 E4_1 A4_2 G4_1',
+    'R_6 | R_6 | R_6 | D4_2 B3_2 C4_1 D4_1 | E4_4 D4_2 | C4_1 B3_1 C4_1 A3_1 B3_1 C4_1 | D4_4 R_2 | B3_2 E4_4~ | E4_3 C4_1 D4_1 E4_1',
+    'R_6 | R_6 | R_6 | R_6 | G3_2 E3_2 F#3_1 G3_1 | A3_4 G3_2 | F#3_1 E3_1 F#3_1 D3_1 E3_1 F#3_1 | G3_4 R_2 | E3_2 A3_4'] },
 ];

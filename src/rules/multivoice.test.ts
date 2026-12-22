@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { cantusFirmus, counterpoint, exercise, modal, parseEvents, type Exercise } from '../core';
 import { checkExercise, hasErrors } from './check';
 import { semibreves } from './fixtures/fux';
-import { incompleteTriad, multiCadence, multiDissonance, multiOpening, multiParallels } from './multivoice';
+import { incompleteTriad, multiCadence, multiClosing, multiCrossing, multiDissonance, multiOpening, multiParallels } from './multivoice';
 import { scoreExercise } from './score';
 import type { Rule, Violation } from './types';
 
@@ -64,8 +64,28 @@ describe('three voices, note against note', () => {
     expect(run(multiCadence, three('D5 C5 E5 D5', 'A4 A4 B4 D5', 'D3 F3 E3 D3'))).toEqual(['cadence/error']);
   });
 
-  it('opens with a perfect interval between the outer voices', () => {
-    expect(run(multiOpening, three('F5 C5 E5 D5', 'A4 A4 C#5 D5', 'D3 F3 E3 D3'))).toEqual(['openingInterval/error']);
+  it('opens on the triad of the final, with the final in the bass', () => {
+    expect(run(multiOpening, three('F5 C5 E5 D5', 'A4 A4 C#5 D5', 'D3 F3 E3 D3'))).toEqual([]);
+    expect(run(multiOpening, three('B4 C5 E5 D5', 'F4 A4 C#5 D5', 'D3 F3 E3 D3'))).toEqual(['openingInterval/error']);
+    expect(run(multiOpening, three('C5 C5 E5 D5', 'A4 A4 C#5 D5', 'F3 F3 E3 D3'))).toEqual(['openingInterval/error']);
+  });
+
+  it('accepts a sixth in place of the fifth, a diminished fifth between the upper voices and a cadence without the bass', () => {
+    expect(run(incompleteTriad, three('D5 D5 C#5 D5', 'A4 A4 G4 A4', 'D3 F3 E3 D3'))).toEqual([]);
+    expect(run(multiDissonance, three('D5 F5 E5 D5', 'A4 B4 C#5 D5', 'D3 D3 E3 D3'))).toEqual([]);
+    expect(run(multiCadence, three('D5 C5 E5 D5', 'A4 A4 C#5 D5', 'D3 F3 A3 D3'))).toEqual([]);
+  });
+
+  it('advises against a major third in the last chord and refuses a minor one', () => {
+    expect(run(multiClosing, three('D5 C5 C#5 D5', 'A4 A4 E4 F#4', 'D3 F3 A3 D3'))).toEqual(['closingInterval/suggestion']);
+    expect(run(multiClosing, three('D5 C5 C#5 D5', 'A4 A4 E4 F4', 'D3 F3 A3 D3'))).toEqual(['closingInterval/error']);
+  });
+
+  it('only remarks on crossing voices, and asks for a fine line of the top voice alone', () => {
+    expect(run(multiCrossing, three('D5 A4 E5 D5', 'A4 C5 C#5 D5', 'D3 F3 E3 D3'))).toEqual(['voiceCrossing/remark']);
+    const repeats = (ex: Exercise) => checkExercise(ex).filter((v) => v.ruleId === 'repeatedNote').length;
+    expect(repeats(three('D5 C5 E5 D5', 'A4 A4 C#5 D5', 'D3 F3 E3 D3'))).toBe(0);
+    expect(repeats(three('C5 C5 E5 D5', 'A4 F4 C#5 D5', 'D3 F3 E3 D3'))).toBe(1);
   });
 
   it('checks four voices too', () => {

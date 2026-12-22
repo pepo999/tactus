@@ -5,6 +5,7 @@ import { fuxSpecies2, semibreves } from './fixtures/fux';
 import { scoreExercise } from './score';
 import {
   downbeatDissonance,
+  hiddenPerfectsOnDownbeats,
   leapNotRecoveredSpecies2,
   penultimateBar,
   perfectsOnDownbeats,
@@ -229,5 +230,19 @@ describe('checkExercise for second species', () => {
     const withoutRemarks = violations.filter((v) => v.severity !== 'remark');
     expect(scoreExercise(phrygian, violations).score).toBe(scoreExercise(phrygian, withoutRemarks).score);
     expect(scoreExercise(phrygian, violations).breakdown.remarks).toBe(2);
+  });
+});
+
+describe('hiddenPerfectsOnDownbeats', () => {
+  const found = (cp: string, cf: string) => hiddenPerfectsOnDownbeats(ex2(cp, cf)).map((v) => `${v.ruleId}/${v.severity}`);
+  it('flags a fifth reached by similar motion from downbeat to downbeat, whatever the weak beat does', () => {
+    // sixth (B4 over D4) to fifth (C5 over F4), with D5 between
+    expect(found('B4:1/2 D5:1/2 C5:1', 'D4 F4')).toEqual(['hiddenFifths/error']);
+  });
+  it('is saved by a leap of a fourth or more', () => {
+    expect(found('B4:1/2 F5:1/2 C5:1', 'D4 F4')).toEqual([]);
+  });
+  it('says nothing of contrary motion', () => {
+    expect(found('D5:1/2 E5:1/2 C5:1', 'D4 F4')).toEqual([]);
   });
 });

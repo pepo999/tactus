@@ -109,6 +109,10 @@ describe('the same figure again at once', () => {
     expect(run(repeatedFigure, 'F5 F6 E6 D6 C6 D6 C6 A5', 'A3 A2')).toEqual([]);
   });
 
+  it('three crotchets taken up again over the barline are not flagged (Dubois, four voices, PDF 53)', () => {
+    expect(run(repeatedFigure, 'E5 F5 G5 E5 F5 G5 F5 E5', 'C4 C4')).toEqual([]);
+  });
+
   it('a bar repeated in the next one is flagged', () => {
     expect(run(repeatedFigure, 'C5 D5 E5 D5 C5 D5 E5 D5', 'C4 C4')).toEqual(['repeatedFigure:suggestion']);
   });

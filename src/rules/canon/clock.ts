@@ -2,19 +2,20 @@
  * The clock of a canon: where a note starts, in eighths of a semibreve, and which points are downbeats. In the species the
  * downbeat is where the cantus firmus note begins; a canon has no cantus firmus, so the downbeat comes from the bar.
  */
-import { intervalBetween, type Exercise, type VoiceEvent } from '../../core';
+import { barLength, intervalBetween, type Exercise, type VoiceEvent } from '../../core';
 import type { HarmonicPoint, PlacedNote } from '../analysis';
 import type { PairClock } from '../tonal/species5';
 
-export const BAR = 8;
+/** A semibreve, in eighths. */
+const SEMIBREVE = 8;
 
-export const barOf = (time: number): number => Math.floor(time / BAR);
-export const positionInBar = (time: number): number => ((time % BAR) + BAR) % BAR;
-export const isDownbeatTime = (time: number): boolean => positionInBar(time) === 0;
+/** The bar of a canon, in eighths: a semibreve, or three beats (`CanonSpec.metre`). */
+export const barOfCanon = (exercise: Exercise): number => barLength(exercise.canon);
+export const isDownbeatTime = (exercise: Exercise, time: number): boolean => time % barOfCanon(exercise) === 0;
 
 /** The length of an event in eighths (not an integer when the event is off the eighth grid). */
 export function lengthOf(event: VoiceEvent): number {
-  return (event.duration.numerator * BAR) / event.duration.denominator;
+  return (event.duration.numerator * SEMIBREVE) / event.duration.denominator;
 }
 
 const STARTS = new WeakMap<readonly VoiceEvent[], number[]>();
@@ -60,6 +61,6 @@ function struckByLeap(exercise: Exercise, placed: PlacedNote, startsHere: boolea
 
 /** The clock of a canon for the perfect-interval rules: the bar decides the downbeat, either voice may be emphasised by a leap. */
 export const CANON_CLOCK: PairClock = {
-  downbeat: (exercise, point) => isDownbeatTime(pointTime(exercise, point)),
+  downbeat: (exercise, point) => isDownbeatTime(exercise, pointTime(exercise, point)),
   leap: (exercise, point) => struckByLeap(exercise, point.upper, point.upperStartsHere) || struckByLeap(exercise, point.lower, point.lowerStartsHere),
 };

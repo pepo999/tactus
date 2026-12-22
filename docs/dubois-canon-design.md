@@ -1,6 +1,6 @@
 # Canon after Dubois: design
 
-Status: stages A, B and C built (2026-12-14); stage D not built. Replaces the scope of `canon-design.md` and `canon-multivoice-design.md`; their editor, save
+Status: all stages built (A, B and C 2026-12-14, D 2026-12-15); rules checked on his examples 2026-12-22 (`rule-check.md`). Replaces the scope of `canon-design.md` and `canon-multivoice-design.md`; their editor, save
 format and live follower stay. Source: Dubois, part two, pp. 73-84 (private copy, nothing is copied into the app).
 
 ## 1. The exercises, in Dubois' order of difficulty
@@ -22,10 +22,16 @@ The setup gets one "Type" choice listing these, then only the settings that type
 | 11 | Canon in four voices | 4 | built (semibreves) | florid |
 
 Later, not now: interrupted imitation (every note followed by an equal rest), periodic imitation (voices swap roles), the
-infinite canon.
+the double canon.
 
 ## 2. Rules of the game
 
+- **Rests (2026-12-22).** Allowed in the leader and the free parts (crotchet, minim, whole bar); the answer repeats the leader's.
+  Limits in `rules/canon/rests.ts` and `cadenceRest` in `structure.ts`.
+- **Infinite canon (2026-12-22, PDF 84).** Two to four voices, similar or contrary motion, no cantus firmus: no close, no free bars; the end
+  of the leader is its beginning again. `rules/canon/infinite.ts`.
+- **In three (2026-12-22).** A 3/4 canon for every type and number of voices, without a cantus firmus. Judged in doubled values, as the
+  3/2 he writes. `rules/canon/triple.ts`, `figures.ts`.
 - **Florid only.** The semibreve level goes (your decision), and with it the whole-piece crab canon.
 - The user writes the leader; the followers are derived live; **Correggi only**.
 - "Real" answer = Dubois' regular imitation (same intervals exactly); "tonal" answer = irregular (within the key). As now.

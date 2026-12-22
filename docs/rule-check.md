@@ -34,11 +34,20 @@ Only what the books cannot settle goes here (owner, 2026-12-17).
 - **Which mixtures the app offers (2026-12-18).** The mixed-species setup offers only two moving voices with at least one florid
   (`isDuboisMixture`), because the solver could not complete the others. Dubois also describes minims with crotchets (PDF 34-36),
   minims with syncopes (PDF 40-41) and crotchets with syncopes (PDF 42-43), and the rules now accept his examples of all three. Offering
-  them needs the solver to complete them (with Correggi only, as for the canon, they could be offered without a solution). For the owner.
+  them needs the solver to complete them. Settled by the owner (2026-12-22): offered, because every canto fermo given has a solution
+  (measured again after the licences of the mixtures were added: all 390 arrangements can be completed; `generator/mixedBank.ts`).
 
 - **Crotchet rests inside a florid line (2026-12-19).** Dubois writes a crotchet rest between two notes on the first or third crotchet
   in his three-voice fifth species (PDF 45 and 47); the rules accept it with three or four voices, but the editor lets a rest stand only
   as the very first event, so the user cannot write one. Settled by the owner (2026-12-19): allowed; the editor writes it (`midRest`).
+
+- **Rests inside a canon (2026-12-22).** Dubois' imitations use rests all the time: the leader begins on a rest ("always preferable",
+  PDF 85), stops for a bar, enters again. Our structure rule allows no rest in the leader and the editor writes none. The rules
+  already judge lines with rests (his examples have them); the structure rule, the editor and the follower's derivation would have to
+  accept them. A new feature: for the owner. Settled by the owner (2026-12-22): built. A crotchet, a minim or a bar, in the leader (the
+  answer repeats it) and in the free parts. Errors (`canonRest`, `canonStructure` reason `cadenceRest`), limits taken from what his 38
+  examples do, not from a sentence of his: every voice sounds at the end of the penultimate bar; the voices are never all silent once
+  the canon has begun; the leader's opening rest is at most a bar; a silence inside a line is at most two and a half bars (his longest).
 
 ## Severity audit (2026-12-19)
 
@@ -78,10 +87,10 @@ other: every point where a note starts (none of his species 2 and 3 examples bre
 thirds in a row on every note, so in the fifth species it is a suggestion.
 
 ### Implementation (2026-12-19, owner approved: "for the other points yes you can implement them")
-- `crossedPerfects` E (three and four voices; the canon keeps S until its chapter, `rules/canon/chords.ts`).
+- `crossedPerfects` E (three and four voices; in the canon E when nothing is struck between the two chords, free otherwise).
 - `consecutiveImperfect` E: two voices species 1 (`tonalConsecutiveImperfect`), species 2 and 3 on every point
   (`tonalConsecutiveImperfectPoints`), species 5 S on every point; species 4 free; three voices outer voices E, four voices R.
-- `unisonByClash` E. `doubleRepetition` E, `parallelImperfects` E (three and four voices; canon `doubleRepetition` S as above).
+- `unisonByClash` E. `doubleRepetition` E, `parallelImperfects` E (three and four voices; the canon has no `doubleRepetition`, see its chapter).
 - `noFinalSuspension` E only where the cantus firmus allows it: its penultimate note is the 2nd degree AND the tonic, on the
   counterpoint's side, is consonant with the cantus note before it (it can be prepared). With the cantus ending 7-2-1 and the
   counterpoint above, the tonic over the leading tone is a ninth: nothing is asked. The species 4 and 5 solvers now write the
@@ -103,7 +112,7 @@ thirds in a row on every note, so in the fifth species it is a suggestion.
 - General 18: a 6/4 sense "si deve evitare qualunque combinazione" stays S for the implied 6/4: his two-voice species 2 example C has it.
 - General 22 and the monotony rules: S, his examples have them (5 and 2). General 11, 21, 23 ("per quanto possibile", "in generale"): S.
 - General 2, major sixth: E in the species. The canon: Dubois writes the imitations "nello stile del Contrappunto a due cori" (PDF 77),
-  where the major sixth (rule 2) and sequences (rule 9) are allowed: checked with the canon chapter.
+  where the major sixth (rule 2) and sequences (rule 9) are allowed, "with the greatest sobriety": a suggestion in the canon (settled with its chapter, 2026-12-22).
 - Species 4 rule 5: fifths on weak halves "vietate" E; octaves on strong halves "meno buone" R; contrary fifths "tollerate" R; the 6-5
   chain above "bisogna evitare" is caught as weak-half fifths (E); unison on a strong beat "vietato" E. Rule 6: S (owner, "raramente").
 - Species 5 rules 2, 6, 7: match (quavers by step E, at most two "per quanto possibile" S, limping crotchets "grande riserbo" S,
@@ -342,7 +351,7 @@ thirds in a row on every note, so in the fifth species it is a suggestion.
 | # | Topic | In our code | Status |
 |---|---|---|---|
 | 1 | Three manners: one florid part over two semibreves; semibreves, minims and a florid part; one semibreve part and two florid | `SPECIES5_KIT` (one moving voice), `tonalMixedRules` (two) | verified (his examples of all three) |
-| 2 | No more than three thirds or three sixths in a row between the two semibreve parts (first manner), or between the two florid parts | `semibreveThirds` (now species 5, thirds and sixths) | added for the semibreve parts; between two florid parts not built (no clear unit to count on) |
+| 2 | No more than three thirds or three sixths in a row between the two semibreve parts (first manner), or between the two florid parts | `semibreveThirds` (now species 5, thirds and sixths) | added for the semibreve parts; between two florid parts `floridImperfects`, counted wherever one of them strikes a note (reread, 2026-12-22): E, a remark with four voices |
 | 3 | A dot after a minim (second and third manner) | `DOTTED_PATTERNS` | verified |
 | 4 | Few quavers, at most two in a bar in one part, on the second half of the beat | tonal florid patterns | verified |
 | 5 | Two florid parts may both enter in the first bar or one after the other; the later one is free in its opening degree | `lateEntry`, `openingOf` | added: a part entering after a whole bar of rest is not held to the opening rule (his F major example of PDF 45) |
@@ -362,7 +371,91 @@ thirds in a row on every note, so in the fifth species it is a suggestion.
 | 1 | The three-voice principles stay in force; the tenor-bass unison "with reserve" | `tonalMultiRules`, `tonalMultiUnison` (S between tenor and bass) | verified on his 2 examples |
 | 2 | Second species: the three-voice rules; more than three thirds "can sometimes be softened" | `tonalMultiSpeciesRules`; four-voice thirds a remark | verified on his 12 examples (see "Corrections") |
 
-Then: four voices species 3 (PDF 52-53), 4 (54-56), mixtures (57-58), 5 (59-62), the canon; Fux.
+### Dubois, four voices, mixtures and fifth species (p. 53-58, PDF 57-62)
+| # | Topic | In our code | Status |
+|---|---|---|---|
+| 1 | Crotchets and minims with syncopes often allow two chords in a bar | `chordsInBar`, `mixtureLicence` | verified |
+| 2 | Fifths and octaves separated by a foreign chord are no faults | `changeOfChord`, `fourVoiceLicence` | added for those of the syncopes |
+| 3 | Two or three crotchets save fifths and octaves, the second never on the first crotchet of the bar | `crotchetsApart` | added (mixtures and fifth species) |
+| 4 | The parts enter in succession, as far as possible | `lateEntry` | added: as many bars of rest as other moving parts have entered; not required ("as far as possible") |
+| 5 | Note (1), PDF 58: doubling the resolution of a dissonance by similar motion becomes possible | no rule forbids it by name | nothing to do |
+| 6 | Fifth species: the semibreve rather often when at least two parts are florid | `floridSemibreves`; the editor offers it with two florid voices | added |
+| 7 | Two moving parts may meet in dissonance if both move by step | `canonDissonance`, `mixtureLicence` | verified |
+| 8 | Mixtures with florid parts (PDF 62): no new rule, no example | `tonalMixedRules` | nothing to check against |
+| Ex. | His five mixtures (PDF 58) and twelve florid examples (one, two and three florid parts) | whole rule book | no errors but the F sharp of a passing modulation; all pass (scores 61-100) |
+
+### Dubois, imitations and canons (p. 73-85, PDF 77-89)
+Checked 2026-12-22 on 38 examples (`CANON_TWO`, 29 in two voices; `CANON_MORE`, 9 in three and four), tests in `rules/canon/licences.test.ts`.
+The four examples in three are in `CANON_TRIPLE` (below). His 4/2 bars are written as two of ours, so every other downbeat of
+ours is a secondary beat of his. The licences are in `rules/canon/licences.ts` and apply to the canon only.
+
+| Topic | Dubois | Our canon |
+|---|---|---|
+| Suspension | resolved after other notes, usually a minim later; sometimes a whole semibreve | free within the half bar, later a remark; never resolved: E |
+| 4-5 suspension below | in most of his canons | remark (was S) |
+| Repeating the note that forms the suspension (PDF 86 note) | allowed, "excellent effect" | remark; other repeated notes S; free after a rest |
+| Dissonance struck together | by contrary motion, the faster voice (both, if equal) by step, off the downbeat | free there, otherwise E; a tritone resolved by step in both voices S |
+| Two passing quavers in a row | used | free |
+| Cadence, two voices | also V-I and V6-I with the leading tone, the 2nd or the 4th degree above | accepted when it resolves; no dominant: E |
+| Cadence, more voices | with the seventh, or passing notes | accepted; dominant in the bass a remark, as before |
+| Last interval | a third over the tonic in five examples | remark |
+| Last chord in minor | raised third | accepted |
+| Fifths, octaves a whole bar apart | used; the double-choir rule on changes of position | free |
+| Fifths "across a suspension" | between upper voices | free unless the bass takes part |
+| Direct octave of the last chord | tolerated | free with three voices or more |
+| Unison in the middle | often | S on the downbeat, remark elsewhere |
+| Tritone relation | five of 25 | S |
+| Same figure or value three bars running | often | S |
+| Two voices keeping their notes from one bar to the next | in all the imitations over a theme | `doubleRepetition` removed |
+| Major sixth | three times | S, as before |
+| Diminished leap made by the tonal answer | used | S in a follower, E in the leader |
+| Thirds or sixths in a row, three and four voices | between inner voices | as in the species: outer voices only, a remark with four |
+
+Known exceptions (errors we keep, listed in the test): Unison G major bar 12 (a repeated C against D), Unison A minor bar 15 (an escape
+note), Contrary A minor bar 11 (a held leading tone), Third below (the bass goes on in the last bar), Infinite canon (no close), and the
+four-voice imitation in D major (four dissonances counted by the breve; also the only one below the pass mark). All others pass
+without errors.
+
+**In three** (`CANON_TRIPLE`, tests in `rules/canon/triple.test.ts`): contrary motion in 3/2 (PDF 81), retrograde by bar in 3/2 (82), three
+voices in 3/2 (87), four voices in 3/4 (88). In his 3/4 the quavers do what the crotchets do in 3/2, so our 3/4 is judged in doubled values,
+with only the first beat strong. He writes two crotchets and a longer note without a tie in nearly all of them: the "limping" suggestion is
+left out in three. All pass; exceptions: three voices bar 8 (a voice enters on a tritone, which resolves), four voices (it breaks off with
+"etc.", so no close and an open dissonance in bar 9; fifths between the outer voices a beat apart in bar 6).
+
+(The reread of Dubois' written rules, PDF 7-62, was done 2026-12-22, see Corrections.)
+
+### Fux, the modal setting (Mann's edition, printed pages; 2026-12-22)
+Checked on his text and on 51 of his examples: 28 in two voices (species 1-5) and 23 in three and four (Mann's figures 101, 104-106, 121-123, 130-133,
+141, 154, 155; four voices 160, 173-177, 180, 200, 201). Before the check many of them had errors; now none has, but for the semibreve
+of figures 173 and 174 (below). Scores: 72-100 in two voices, 74-96 in more.
+E = error, S = suggestion, R = remark. The tonal setting and the canon do not use these rules.
+
+| Topic | Fux | Our modal rule |
+|---|---|---|
+| Descending minor sixth | used, rarely | R `minorSixthDown` (was E; still E in a cantus firmus) |
+| Crossing | recommended where it helps the line (p. 36 and note) | R in every species and number of voices (was S); our solutions still avoid it if they can |
+| Fifth or octave from downbeat to downbeat by similar motion, second species | contrary motion required (p. 44); every such move of his leaps a fourth or more | E `hiddenPerfectsOnDownbeats`, saved by such a leap (new; two voices) |
+| Lower neighbour note, third species and florid crotchets | not named, written three times | S; upper neighbours stay E |
+| Octaves and unisons across a dissonant tie | forbidden (p. 57) | E |
+| Fifths across a tie; octaves across a consonant one | accepted (p. 57 note, 95-97) and written | R `perfectsAcrossLigature` (was E) |
+| Suspension into the cadence | required in the fourth species (p. 60); shown in all the florid examples | E in species 4 where the cantus firmus allows it, S in species 5 (new) |
+| Ornamented ligatures | figures 79-80 (p. 62-63) | accepted: a crotchet between, the resolution announced and struck again, a lower neighbour quaver |
+| Minim tied to a crotchet | in nearly every florid example | allowed, also by the editor |
+| Fifths or octaves on downbeats, the second one tied in | written | nothing (was E) |
+| Opening, more voices | triad of the final over the final | the final in the bass, the others a unison, third, fifth or octave (was: outer voices perfect) |
+| Last chord, more voices | the third better left out, the minor one unfit (p. 80-82, 88) | major third S, minor third E |
+| Cadence, more voices | made by any two voices, the bass may go V-I (p. 78-79) | the same (was: only with the bass) |
+| Upper voices among themselves | intervals counted from the bass (about p. 115) | any fourth or a diminished fifth allowed |
+| Complete triad | wherever nothing prevents it (p. 71-72); with ligatures imperfect harmony is excused (p. 102) | S; a sixth may stand for the fifth; all the notes of the moving voice count; R in species 4 |
+| Repetitions, leaps, second high point, more voices | in every model, in the lower voices | asked of the top voice only |
+| Ligature over a held bass | p. 98 | accepted |
+
+Kept although Fux does not ask for them (owner's suggestions): leap recovery, consecutive leaps, repeated notes, more than three thirds
+or sixths, one high point, spacing, outlined tritone. No rule made: sequences ("monotonia", p. 54 note), ternary time against one
+note (p. 49), a whole bar of rest at the start of the fourth species with more voices (p. 100), a semibreve divided in the fourth and
+fifth species with four voices (nearly all his four-voice examples of the fourth species do it, p. 129-134, so they were not read); a
+semibreve in the penultimate bar of the second species with more voices (figures 134, 173, 174, p. 118: two minims are sometimes impossible
+there): the editor always writes two minims, so no user meets the error; crotchets mixed with minims (figure 134), not offered.
 ## Verified
 - **Rule 1, triads (2026-12-17).** Source p. 3 (PDF 7). Code: `tonalMultiDissonance` (`src/rules/tonal/multivoice.ts`): every
   voice consonant with the bass (fourth dissonant), upper voices consonant, a perfect fourth, or a tritone only in the diminished
@@ -708,6 +801,27 @@ to verify there, with his examples.
   notes. Test in `src/rules/dubois.test.ts` ("mixtures of the fifth species"): all 22 have no errors. They are not required to pass (one is
   at 56): a florid line of one value all along draws the florid suggestions, which is right.
 ## Corrections
+- **Reread of the written rules, PDF 7-62 (2026-12-22).** The text of every finished chapter compared again with this log and the code.
+  Missing or wrong: (1) the opening of the species voice (three voices, second species, rules 5 and 6: "the part that characterises the
+  species, or in this case the part in minims") was asked only of the minims; the crotchets and the florid part obey it in all his
+  examples, and only the syncopes are freed (PDF 38, rule 9): `speciesStart` now covers species 3 and 5 (E). His one exception, a third
+  in the crotchets against syncopes (PDF 42, note 1, "quite exceptionally"), is a remark. (2) No more than three thirds or sixths
+  between two florid parts (PDF 44, rule 2): `floridImperfects`, E; a remark from four voices (PDF 49, note 1). No example has more than
+  three. (3) The octave leap in crotchets and back, "only with much discretion" (PDF 25, note 1): new `octaveReturn`, S; his examples
+  have two. (4) A diminished fifth, then a perfect one on a first beat, was an error in minims too; the first-beat ban belongs to the
+  third species (`separatedPerfects`). Left out on purpose: interrupting the syncopes with a half-bar rest (PDF 21, rule 6; he prefers the
+  minim) and two minims in a semibreve part (PDF 54, rule 2; the owner agreed). Everything else matches.
+- **Four voices, mixtures and fifth species (2026-12-22).** Fixtures `FOUR_MIXED` (PDF 58) and `FOUR_SPECIES5` (PDF 59-62). What his examples
+  asked for, all with four voices only (`src/rules/tonal/multiSpecies.ts`): (1) `crotchetsApart`, his rule 3, read as at least two crotchets
+  between the two intervals; (2) fifths and octaves around a suspension are free when the chord changes between them; (3) `heldIntoPerfect`:
+  a tied florid note struck against another interval does not make a fifth on the next first beat (not between the outer voices);
+  (4) `bassTouchesFifth`: the bass touching the fifth of its chord on an off-beat crotchet and coming back is no 6/4; (5) `floridSixFour`:
+  the cadential 6/4 of the fourth species in a florid line; (6) `diminishedTritone`: the diminished 6 chord of the first beat lasts
+  through the bar, a syncope falling a step left out; (7) the seventh chord on a first beat with a held note falling a step; (8) no
+  direct motion into a note after a rest; (9) the tolerated final octave and the tied syncope into the penultimate bar reach the florid
+  mixtures; (10) a unison of two moving voices off the first beat is a suggestion up to a minim; (11) the suggestions on leaps are remarks
+  for every moving voice but the soprano, as already for the semibreve voices. Rhythm: `floridSemibreves` (three florid parts: not all at
+  once, never twice running in one part; it may be tied onward), `lateEntry` over two bars. Limits tested in `dubois.test.ts`.
 - **Owner's decisions after phone tests (2026-12-19).** (1) Fourth species (tonal, two and more voices): every interrupted syncopation is a
   suggestion (it was a remark), and missing more than half of the possible ties is the error `unsyncopatedShare` (it was a suggestion above a
   sixth): an exercise of untied minims scored 96 as a fourth species. Dubois (PDF 21, rule 6): interrupt "raramente", after "aver esauriti
@@ -726,6 +840,37 @@ to verify there, with his examples.
 - **Syncope bars in `valueRun` (owner, 2026-12-20).** A bar of minims that begins with a tied note is a kind of its own (fourth
   species), so it does not add to a run of struck minims; a run of such bars is still charged. Our reading of rule 1, not stated
   by Dubois for this case.
+- **Four voices, fourth species (2026-12-22).** Ten examples (PDF 54-56), eight in `FOUR_SPECIES4`: no errors, scores 62-92. Rules of the
+  chapter: 1 (complete the chords, incomplete only to avoid a serious error): incomplete chords are suggestions, in the cadence as in three
+  voices; 3 (the diminished triad from a syncope in the bass): already `syncopeLicence`; 4 (the other rules stay). Rule 2 ("in difficult
+  cases" a voice in semibreves may write two minims in a bar) is **not built**: the exercise model and the editor give a semibreve voice
+  one note per bar, and the solver offers no cantus firmus that needs it. The two examples that use it, for later: PDF 54, B flat major,
+  tenor cantus: S `D5 D5 G5 F5 G5 Eb5 D5 G5 C5 D5 F5 F4`, A `F4 G4 G4 A4 Bb4 Bb4 (A4 Bb4) G4 (G4 C5) Bb4 F4 D4`, T `Bb3 D4 Eb4 F4 D4 G4
+  F4 D4 Eb4 D4 C4 Bb3`, B `R Bb3~ Bb3 G3~ G3 Eb3~ Eb3 D3 G2 G3~ G3 C3~ C3 Bb2~ Bb2 Bb3~ Bb3 A3 Bb3 Bb2~ Bb2 A2 Bb2`; PDF 56, C minor,
+  soprano cantus: S `C5 G5 F5 D5 Eb5 C5 D5 C5 B4 C5`, A `G4 Eb4 F4 Bb4 C5 Ab4 G4 C4 D4 Eb4`, T `Eb4 G3 Bb3 D4 C4 Eb4 D4 Eb4 (F4 G4) G3`,
+  B `R C3~ C3 Eb3~ Eb3 D3 Bb2 Bb3~ Bb3 Ab3~ Ab3 C4~ C4 Bb3~ Bb3 Ab3~ Ab3 G3 C3`. Corrections: (1) the same two notes with an octave leap in
+  both voices (B2-F sharp 5, then B3-F sharp 4, D major, bars 4-5) are no second fifth (`antiparallelPerfects`, every species). (2) The
+  last minim of the penultimate bar after a consonant tie may be a dissonant passing or neighbour note (G held, F, E flat over G B D; A
+  held, B, A over C sharp E): four voices, that bar only (`afterConsonantTie`). (3) A tied note an augmented fifth from another upper voice,
+  a sixth over the bass, falling a step (F under C sharp over A, then E; D minor). (4) Two voices repeating their note under the cadential
+  six-four (D and D under G-F sharp, G major). (3) and (4) with four voices only. (5) Found by a probe, not by an example: where the
+  syncopation is interrupted the second minim may pass by step (theory page, and the second species), but with three and four voices the
+  chord rule called it a dissonance (`passingWhereInterrupted`). (6) Found by a test, in species 2-5 and the mixtures: a note repeated
+  by two semibreve voices was not reported when the moving voice's chord note repeated too, because the whole finding was dropped
+  (`withoutOwnLines`); it is an error now, as the rule says.
+- **Four voices, third species (2026-12-22).** Seven examples (PDF 52-53, `FOUR_SPECIES3`; the chapter has no rule of its own: "the rules of
+  the same species in three parts stay in force"). Four passed at once (scores 68-87); five errors in the other three, now gone (final
+  scores 68-95). (1) V to ii 6 is no V-IV: B flat major, bars 5-6, A over F, then G and C over E flat. `tritoneRelation` asks that no other
+  voice has the second degree (`secondDegreeWith`), in every species with three or four voices; settled for two voices already (B-D over
+  G-F). (2) An octave leap on a held note after the octave was reached properly is not a second octave: F major, bars 7-8, G over G, D4 by
+  contrary motion, then D5 over the same D3 (`separatedPerfects`, not on a first beat). (3) Fifths by contrary motion with crotchets
+  between, also on a first beat and on two third crotchets: B flat major with the tenor in crotchets, bars 3-5, soprano and tenor three
+  times. Accepted with four voices, crotchets, not between the outer voices (`contraryCrotchets`); his mixture rule (PDF 34) says the same.
+  Three voices keep the two-voice rule. (4) `repeatedFigure` in crotchets: two or three notes taken up again over the barline are free, as
+  rule 22 says ("from one bar to the next the monotony disappears") and as he writes (E F G E | F G, bars 2-3); a whole bar repeated stays
+  a suggestion (his monotonous example repeats bar-long figures). In minims the general ban stays, also for syncopes: none of his fourth-
+  and fifth-species examples in two voices repeats a figure at once. Theory: the line on repeated figures reworded, and removed from the two
+  first-species pages (the rule never applied to semibreves, S1-4).
 - **Four voices, first and second species (2026-12-19).** (1) A dissonance "with the bass" is judged against the lowest sounding note:
   in PDF 51 (A minor, cantus firmus on top, bar 9) the tenor F lies under the bass A, and the soprano's D is a sixth over it, not a fourth
   (`againstBass` in `multivoice.ts`, `crossedBelow` in `multiSpecies.ts` for the pair rules). (2) The tolerated final octave between the
@@ -969,6 +1114,30 @@ to verify there, with his examples.
   crotchets (`upperDissonanceAccepted`, reason `thirdBeat`; his F major mixture of PDF 35, B flat between A and C over the cantus firmus G).
   (3) The mixed-species page said that a dissonance struck by both moving voices is an error; it now gives rule 4 (not a second; contrary
   motion with the faster voice by step, or two passing notes), and lists the syncope licences.
+- **Fux, modal setting (2026-12-22).** The table "Fux, the modal setting" under Status lists every change. The strict round of the solvers
+  still refuses a crossing (`voiceCrossing`, only a remark now), so "Mostra soluzione" does not cross voices without need.
+
+### Final comparison: book, code, "?" page, message (2026-12-22)
+
+Every rule was compared across the four places, modal and tonal, in both languages. The classes (error, suggestion, remark) of the code
+and of the "?" lists agree. What had drifted was mostly the text of the messages, corrected in `messages.it.ts` and `messages.en.ts`:
+
+- modal: two upper voices may be any fourth or a diminished fifth apart; a florid minim may be tied to a crotchet; the descending minor
+  sixth is no longer listed among the forbidden leaps; the cambiata is named (species 3 and 5); two fifths or octaves saved by a leap of a
+  third with more voices (`params.third`, Fux p. 94) no longer read "a fourth or more";
+- tonal: the florid figures and quavers as the rules have them now; a florid minim may be a passing or neighbour note; the cadence with the
+  lower voice leaping from the dominant (it was described the wrong way round);
+- bans are worded as bans (`sequence`, `arpeggio`, `unisonOctaveExchange`, `compoundOutline`), advice as advice (`unisonInMiddle`, `eighthStep`).
+- English "?" pages: the modal upper-voice fourth and diminished fifth; the canon page (spacing is a seventeenth, not a tenth; two
+  missing notes added; same order as the Italian).
+
+Rule ids that no rule emits any more, kept with their texts because saved progress may name them: `eighthLeapIn`, `simultaneousLeaps`,
+`sixthLeaps`, `tendencyToneLeap`, `restOpening`, `incompleteChords`, `middleVoiceLow`, `downbeatPerfects`, `ottavaBattuta`, `quintaBattuta`,
+`neighborOnThirdBeat`, `skippedPassingTone`, `perfectDownbeatRun`, `unbalancedLeap`, `climaxBeat`, `fifthLeaps`, `noSubsidiaryClimax`,
+`suspensionRun`, `perfectsByLeap`.
+
+Not checked against a book yet: Armonia (with and without decorations) and the cantus firmus rules.
+
 ## Doubts settled by the sources (2026-12-17)
 
 The owner intervenes only in extreme cases (owner, 2026-12-17); doubts are settled by the method in "Sources and method".
@@ -1002,7 +1171,7 @@ G4. **Rule 3, raised and natural 6th/7th in minor.** D's examples: natural 7th r
   raising the note would make a chromatic clash.
 
 G5. **Rule 2, major sixth leap.** D rules p. 3-8: only with 7-8 parts. K p. 9: the minor sixth is the only sixth. F p. 37: forbidden.
-  L I: allowed. **Settled: E in the species; the canon (now S) waits for D's canon chapter.**
+  L I: allowed. **Settled: E in the species, S in the canon (chapter checked 2026-12-22).**
 
 G6. **Rule 22, a figure that returns.** D rules p. 3-8: his "bad" example. K p. 10, 25-26: no repeated figure; inside a bar bad, across a
   barline acceptable. L II: frequent repetition not good. **Settled: S** when the same figure (intervals and rhythm) comes

@@ -4,7 +4,7 @@
  * writes the free bars of both voices and presses "Correggi". The editor logic is `editor/canon.ts` (pure) and the choices of
  * the setup are `editor/canonChoices.ts`; this file connects them to the page, like `harmony.ts` and `exercise.ts`.
  */
-import { canonKind, hashText, key, midi, playbackEvents, toSeconds, type CantusPart, type PitchClass, type Tonality } from '../../core';
+import { barLength, canonKind, duration, hashText, key, midi, playbackEvents, toSeconds, type CantusPart, type PitchClass, type Tonality } from '../../core';
 import { checkExercise, scoreExercise, SCORING, type Severity, type Violation } from '../../rules';
 import { playNotes, stopPlayback } from '../audio';
 import { errorRules, recordFirstCheck, suggestionCount } from '../progressStore';
@@ -32,9 +32,12 @@ import {
   nextEmptyCell,
   placeNote,
   playbackVoices,
+  repeatedBars,
+  endlessVoices,
   refOfEventIndex,
   setAccidental,
   setSpec,
+  setRest,
   setValue,
   shiftNote,
   staffOfVoice,
@@ -47,6 +50,7 @@ import {
   type CanonCellRef,
   type CanonEditorState,
   type CanonVoice,
+  restLength,
 } from '../editor/canon';
 import { applyChoice, DEFAULT_CANON_SPEC, DEFAULT_CANON3_SPEC, DEFAULT_CANON4_SPEC, offeredValues, typeOf, valueOf, type CanonType, type ChoiceField, type ChoiceValue } from '../editor/canonChoices';
 import { locateCell } from '../editor/hit';
@@ -80,13 +84,13 @@ function tonicName(tonic: PitchClass): string {
   return `${it.exercise.tonicLetters[tonic.step]}${tonic.alter === 1 ? '♯' : tonic.alter === -1 ? '♭' : ''}`;
 }
 
-/** "after 1½ bars": the delay (in eighths of a bar of eight) as words. */
-export function delayLabel(eighths: number): string {
-  const bars = Math.floor(eighths / 8);
-  const half = eighths % 8 === 4;
+/** "after 1½ bars": the delay (in eighths; `bar` is the length of a bar) as words. */
+export function delayLabel(eighths: number, bar = 8): string {
+  const bars = Math.floor(eighths / bar);
+  const half = bar === 8 && eighths % bar === 4;
   const text = it.canon;
-  // counter-time: an odd number of crotchets
-  if (eighths % 4 === 2) return (eighths === 2 ? text.delayCrotchet : text.delayCrotchets).replace('{n}', String(eighths / 2));
+  // counter-time: a number of crotchets
+  if (eighths % bar !== 0 && !half) return (eighths === 2 ? text.delayCrotchet : text.delayCrotchets).replace('{n}', String(eighths / 2));
   if (bars === 0) return text.delayHalf;
   if (half) return (bars === 1 ? text.delayOneAndHalf : text.delayBarsAndHalf).replace('{n}', String(bars));
   return (bars === 1 ? text.delayOne : text.delayBars).replace('{n}', String(bars));
@@ -99,6 +103,9 @@ export function intervalLabel(steps: number): string {
 }
 
 const sortedValues = (values: ChoiceValue[]): ChoiceValue[] => [...values].sort((a, b) => (typeof a === 'number' && typeof b === 'number' ? a - b : String(a).localeCompare(String(b))));
+
+/** How many times an infinite canon goes round after the sheet, unless it is stopped. */
+const ROUNDS = 8;
 
 /**
  * The canon screen for two, three or four voices; each has its own saved slot and setup. With three or four voices a setting
@@ -115,7 +122,7 @@ export const canonScreenWith = (voices: number): Screen => (context) => {
   const focus = createFocusMemory<CanonEditorState, CanonCellRef>();
   let findings: { violations: Violation[]; score: number; passed: boolean; lost: string[] } | undefined;
   let playing = false;
-  /** The value (in eighths: 8, 4, 2, 1) of the next note written in the florid level. */
+  /** The value (in eighths) of the next note written. */
   let noteValue = 4;
 
   const view = createNotationView(() => updateOverlay(), () => context.settings().sheetView);
@@ -184,7 +191,8 @@ export const canonScreenWith = (voices: number): Screen => (context) => {
   function redraw(): void {
     if (selected && !cellAt(state, selected)) selected = undefined;
     saveCanonWork(localStorage, state);
-    view.show(buildNotation(sources(), state.tonality, { numberMeasures: true }), marks());
+    const repeat = repeatedBars(state);
+    view.show(buildNotation(sources(), state.tonality, { numberMeasures: true, ...(state.spec.metre ? { measureLength: duration(3, 4), timeSignature: '3/4' } : {}), ...(repeat ? { repeat } : {}) }), marks());
     updateOverlay();
     updateControls();
     renderResult();
@@ -217,7 +225,7 @@ export const canonScreenWith = (voices: number): Screen => (context) => {
       if (!place) return;
       overlay.append(h('div', { class: 'canon-mark', title: label, style: `left:${place.x - 14}px;top:${place.topLineY - place.lineSpacing}px;height:${6 * place.lineSpacing}px` }));
     };
-    drawMark('leader', marksOf.leaderEnd.cell, it.canon.marks.leaderEnd);
+    drawMark('leader', marksOf.leaderEnd.cell, state.spec.infinite ? it.canon.marks.returns : it.canon.marks.leaderEnd);
     drawMark('follower', marksOf.followerStart.cell, it.canon.marks.followerStart);
     drawMark('follower', marksOf.followerEnd.cell, it.canon.marks.followerEnd);
     for (const extra of marksOf.more) {
@@ -242,6 +250,7 @@ export const canonScreenWith = (voices: number): Screen => (context) => {
   const sharp = iconTool('sharp', it.exercise.tools.sharp, edit((ref) => setAccidental(state, ref, 'sharp')));
   const natural = iconTool('natural', it.exercise.tools.natural, edit((ref) => setAccidental(state, ref, 'natural')));
   const flat = iconTool('flat', it.exercise.tools.flat, edit((ref) => setAccidental(state, ref, 'flat')));
+  const restButton = iconTool('restMinim', it.exercise.tools.rest, () => selected && commit(setRest(state, selected, noteValue)));
   const tieButton = iconTool('tie', it.exercise.tools.tie, () => selected && commit(toggleTie(state, selected)));
   const clearButton = iconTool('clear', it.exercise.tools.clear, () => selected && erase(selected));
   /** Deletes the cell and moves the focus to the note before it, so that the canon can be deleted going backwards. */
@@ -274,9 +283,10 @@ export const canonScreenWith = (voices: number): Screen => (context) => {
   const undoButton = iconTool('undo', it.exercise.tools.undo, () => goTo(undo(history, state)));
   const redoButton = iconTool('redo', it.exercise.tools.redo, () => goTo(redo(history, state)));
 
-  /** The note values as notes, as in the species 5 editor (florid level only). */
-  const VALUE_ICONS: Readonly<Record<8 | 4 | 2 | 1, IconName>> = { 8: 'semibreve', 4: 'noteMinim', 2: 'noteCrotchet', 1: 'noteQuaver' };
-  const valueButtons = ([8, 4, 2, 1] as const).map((units) =>
+  /** The note values as notes, as in the species 5 editor; which ones are shown depends on the metre. */
+  const VALUES = [8, 6, 4, 3, 2, 1] as const;
+  const VALUE_ICONS: Readonly<Record<(typeof VALUES)[number], IconName>> = { 8: 'semibreve', 6: 'noteDottedMinim', 3: 'noteDottedCrotchet', 4: 'noteMinim', 2: 'noteCrotchet', 1: 'noteQuaver' };
+  const valueButtons = VALUES.map((units) =>
     h(
       'button',
       {
@@ -293,19 +303,27 @@ export const canonScreenWith = (voices: number): Screen => (context) => {
       icon(VALUE_ICONS[units]),
     ),
   );
-  const valueRow = h('div', { class: 'values', role: 'group', 'aria-label': it.exercise.value }, ...valueButtons);
+  const valueRow = h('div', { class: 'values five', role: 'group', 'aria-label': it.exercise.value }, ...valueButtons);
 
   function updateControls(): void {
     const bar = toolbarFor(state, selected);
     const note = selectedNote();
     for (const button of [up, down]) button.disabled = !bar.pitch;
     for (const button of [sharp, natural, flat]) button.disabled = !bar.accidental || !note;
+    const chosen = selected && cellAt(state, selected);
+    const wholeBar = barLength(state.spec);
+    // the value that only the other metre has
+    if (noteValue === (wholeBar === 6 ? 8 : 3)) noteValue = wholeBar === 6 ? 6 : 2;
+    const restUnits = restLength(state.spec, chosen && chosen.content.kind !== 'empty' ? unitsOfCell(chosen) : noteValue);
+    restButton.replaceChildren(icon(restUnits === wholeBar ? 'restSemibreve' : restUnits === 4 ? 'restMinim' : 'restCrotchet'));
+    restButton.disabled = !bar.rest;
     tieButton.disabled = !bar.tie;
     clearButton.disabled = !bar.clear;
     undoButton.disabled = !canUndo(history);
     redoButton.disabled = !canRedo(history);
-    ([8, 4, 2, 1] as const).forEach((units, index) => {
+    VALUES.forEach((units, index) => {
       const button = valueButtons[index] as HTMLButtonElement;
+      button.hidden = units === (wholeBar === 6 ? 8 : 3);
       button.classList.toggle('active', noteValue === units);
       button.disabled = selected ? !canSetValue(state, selected, units) : false;
     });
@@ -330,7 +348,11 @@ export const canonScreenWith = (voices: number): Screen => (context) => {
   function play(leaderOnly: boolean): void {
     const { voices, indexes } = playbackVoices(state, leaderOnly);
     const tempo = playbackTempo(context, 'canon');
-    player.play({ mode: leaderOnly ? 'leader' : 'all', notes: tempered(context, toSeconds(playbackEvents(voices, indexes), tempo), state.tonality), sequences: voices, tempo }, context.settings().sound);
+    // an infinite canon goes round several times (until stopped), the line going back with it
+    const repeat = repeatedBars(state);
+    const barSeconds = ((barLength(state.spec) / 2) * 60) / tempo;
+    const loop = repeat ? { loop: { from: repeat.from * barSeconds, to: repeat.to * barSeconds } } : {};
+    player.play({ mode: leaderOnly ? 'leader' : 'all', notes: tempered(context, toSeconds(playbackEvents(endlessVoices(state, voices, ROUNDS), indexes), tempo), state.tonality), sequences: voices, tempo, ...loop }, context.settings().sound);
   }
   const playAll = transportButton('play', it.exercise.play, () => play(false));
   const playLeader = transportButton('playPart', it.canon.playLeader, () => play(true));
@@ -352,7 +374,7 @@ export const canonScreenWith = (voices: number): Screen => (context) => {
         const parts = offeredValues(state.spec, 'cantus');
         const part = parts[Math.floor(Math.random() * parts.length)];
         const spec = part === undefined ? state.spec : (applyChoice(state.spec, 'cantus', part) ?? state.spec);
-        const moved = setSpec(state, { ...spec, inversion: spec.inversion, more: spec.more, retrograde: spec.retrograde, cantus: spec.cantus }, tonality);
+        const moved = setSpec(state, { ...spec, inversion: spec.inversion, more: spec.more, retrograde: spec.retrograde, cantus: spec.cantus, infinite: spec.infinite, metre: spec.metre }, tonality);
         commit(newCantusFirmus(moved ?? state, seed));
         syncSetup();
       },
@@ -466,6 +488,7 @@ export const canonScreenWith = (voices: number): Screen => (context) => {
       case 'type': return text.types[value as CanonType];
       case 'unit': return text.units[value as 1 | 2];
       case 'withCantus':
+      case 'infinite':
       case 'modulate':
       case 'free': return value === 'yes' ? text.yes : text.no;
       case 'cantus': return text.cantusParts[value as CantusPart];
@@ -475,7 +498,8 @@ export const canonScreenWith = (voices: number): Screen => (context) => {
       case 'axis3': return text.axes[value as 0 | 1 | 3 | 5];
       case 'delay':
       case 'delay2':
-      case 'delay3': return delayLabel(Number(value));
+      case 'delay3': return delayLabel(Number(value), barLength(state.spec));
+      case 'metre':
       case 'bars': return String(value);
       case 'coda': return text.codaBars[value as 1 | 2 | 3 | 4];
       // an interval, or for an inversion the side of the leader it answers on
@@ -493,7 +517,7 @@ export const canonScreenWith = (voices: number): Screen => (context) => {
         const raw = select.value;
         const value: ChoiceValue = typeof valueOf(state.spec, field) === 'string' ? raw : Number(raw);
         const spec = applyChoice(state.spec, field, value);
-        const changed = spec ? setSpec(state, { ...spec, inversion: spec.inversion, more: spec.more, retrograde: spec.retrograde, cantus: spec.cantus }) : undefined;
+        const changed = spec ? setSpec(state, { ...spec, inversion: spec.inversion, more: spec.more, retrograde: spec.retrograde, cantus: spec.cantus, infinite: spec.infinite, metre: spec.metre }) : undefined;
         if (!changed) say(it.canon.noLayout);
         else commit(changed);
         syncSetup();
@@ -529,7 +553,7 @@ export const canonScreenWith = (voices: number): Screen => (context) => {
     for (const [field, select] of fieldSelects) {
       const current = valueOf(state.spec, field);
       // the registers stay in their order, the highest first
-      const values = field === 'cantus' ? offeredValues(state.spec, field) : sortedValues(offeredValues(state.spec, field));
+      const values = field === 'cantus' || field === 'metre' ? offeredValues(state.spec, field) : sortedValues(offeredValues(state.spec, field));
       if (!values.includes(current)) values.push(current);
       select.replaceChildren(...values.map((value) => option(String(value), choiceLabel(field, value))));
       select.value = String(current);
@@ -556,6 +580,9 @@ export const canonScreenWith = (voices: number): Screen => (context) => {
     // the axis belongs to inversions; with more voices every answer may be one, and has its own selects
     shown('axis', several || type === 'contrary' || type === 'retrograde' || type === 'countertime');
     shown('unit', type === 'retrograde');
+    shown('infinite', offeredValues(state.spec, 'infinite').length > 0);
+    shown('metre', state.spec.cantus === undefined);
+    shown('coda', !state.spec.infinite);
     shown('withCantus', voices >= 3);
     shown('free', offeredValues(state.spec, 'free').length > 0);
     shown('cantus', state.spec.cantus !== undefined);
@@ -576,10 +603,12 @@ export const canonScreenWith = (voices: number): Screen => (context) => {
     // what is true of the whole exercise first, then one block for each answer
     row(it.canon.type, choiceSelect('type')),
     row(it.canon.unit, choiceSelect('unit')),
+    row(it.canon.infinite, choiceSelect('infinite')),
     row(transpositionLabel, choiceSelect('transposition')),
     row(it.canon.withCantus, choiceSelect('withCantus')),
     row(it.canon.freeVoice, choiceSelect('free')),
     row(it.canon.cantusPart, choiceSelect('cantus')),
+    row(it.canon.metre, choiceSelect('metre')),
     row(it.canon.bars, choiceSelect('bars')),
     row(it.canon.coda, choiceSelect('coda')),
     row(it.canon.tonality, h('span', { class: 'pair' }, scaleSelect, tonicSelect)),
@@ -604,7 +633,7 @@ export const canonScreenWith = (voices: number): Screen => (context) => {
   body.append(
     setupCard,
     h('section', { class: 'card' }, h('div', { class: 'sheet' }, view.mount(overlay, player.playhead))),
-    h('section', { class: 'card' }, h('div', { class: 'tools' }, up, down, sharp, natural, flat, tieButton, clearButton, clearAllButton, undoButton, redoButton), valueRow),
+    h('section', { class: 'card' }, h('div', { class: 'tools' }, up, down, sharp, natural, flat, restButton, tieButton, clearButton, clearAllButton, undoButton, redoButton), valueRow),
     issueLine,
     h('div', { class: 'play-row' }, h('div', { class: 'chips play' }, playAll, playLeader, pauseButton, stopButton), tempoControl(context, tempoAccess(context, () => 'canon'), false, tempoUnitAccess(context, () => 'canon'))),
     h('div', { class: 'actions' }, newCantusButton),

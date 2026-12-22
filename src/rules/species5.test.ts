@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { cantusFirmus, counterpoint, exercise, modal, parseEvents, type Exercise } from '../core';
 import { semibreves } from './fixtures/fux';
-import { FLORID_PATTERNS, limpingCrotchets, monotonousRhythm, species5Rhythm, weakPositionDissonance } from './species5';
+import { finalSuspensionAdvised, FLORID_PATTERNS, limpingCrotchets, monotonousRhythm, repeatedNoteSpecies5, species5Rhythm, weakPositionDissonance } from './species5';
 import type { Rule, Violation } from './types';
 
 /** "A4_4~ G4_2 R_4": note, underscore, length in eighths of a bar, "~" = tied. */
@@ -54,6 +54,9 @@ describe('species5Rhythm', () => {
   it('flags a note that crosses the barline', () => {
     expect(reasons(species5Rhythm, ex5('R_4 A4_2 D5_4 D5_2 C5_4 D5_8', 'D4 F4 D4'))).toEqual(['pattern']);
   });
+  it('accepts a minim tied to a crotchet', () => {
+    expect(run(species5Rhythm, ex5('R_4 A4_4~ A4_2 G4_2 C5_4 D5_8', 'D4 F4 D4'))).toEqual([]);
+  });
   it('flags a tie that does not start at the weak half', () => {
     expect(reasons(species5Rhythm, ex5('R_4 A4_4 A4_2~ A4_2 C5_4 D5_8', 'D4 F4 D4'))).toEqual(['tie']);
   });
@@ -70,8 +73,14 @@ describe('weakPositionDissonance', () => {
   it('accepts a passing note on the second crotchet', () => {
     expect(run(weakPositionDissonance, ex5(`${head} A4_2 G4_2 F4_4 C5_8 D5_8`))).toEqual([]);
   });
-  it('flags a neighbour note', () => {
-    expect(reasons(weakPositionDissonance, ex5(`${head} A4_2 G4_2 A4_4 C5_8 D5_8`))).toEqual(['neighbor']);
+  it('only advises against a lower neighbour crotchet, and flags an upper one', () => {
+    const lower = weakPositionDissonance(ex5(`${head} A4_2 G4_2 A4_4 C5_8 D5_8`));
+    expect(lower.map((v) => `${v.severity}/${v.params.reason}`)).toEqual(['suggestion/lowerNeighbor']);
+    const upper = weakPositionDissonance(ex5(`${head} F4_2 G4_2 F4_4 C5_8 D5_8`));
+    expect(upper.map((v) => `${v.severity}/${v.params.reason}`)).toEqual(['error/neighbor']);
+  });
+  it('accepts the lower neighbour as a second quaver', () => {
+    expect(run(weakPositionDissonance, ex5(`${head} C5_2 A4_1 G4_1 A4_4 C5_8 D5_8`))).toEqual([]);
   });
   it('flags a dissonance reached by leap', () => {
     expect(reasons(weakPositionDissonance, ex5(`${head} C5_2 G4_2 F4_4 C5_8 D5_8`))).toEqual(['leap']);
@@ -99,5 +108,22 @@ describe('suggestions of rhythm', () => {
     const cf = 'D4 F4 E4 D4 G4 F4 E4 D4';
     const bars = 'R_4 A4_4 A4_4 C5_4 C5_4 D5_4 D5_4 E5_4 E5_4 D5_4 C5_4 D5_4 C5_4 A4_4 D5_8'.replace(' D5_8', ' D5_8');
     expect(run(monotonousRhythm, ex5(bars, cf))).toEqual(['monotonousRhythm/suggestion@8']);
+  });
+});
+
+describe('repeatedNoteSpecies5', () => {
+  it('accepts the resolution of a ligature announced by a crotchet and struck again', () => {
+    expect(run(repeatedNoteSpecies5, ex5('R_4 C5_4~ C5_2 B4_2 B4_4 D5_8', 'D4 D4 D4'))).toEqual([]);
+  });
+  it('still reports the same repetition without a ligature', () => {
+    expect(run(repeatedNoteSpecies5, ex5('R_4 A4_4 C5_2 B4_2 B4_4 D5_8', 'D4 D4 D4'))).toEqual(['repeatedNote/suggestion@3,4']);
+  });
+});
+
+describe('finalSuspensionAdvised', () => {
+  it('advises the suspension into the cadence', () => {
+    expect(run(finalSuspensionAdvised, ex5('R_4 A4_4 A4_4 D5_4~ D5_4 C#5_4 D5_8'))).toEqual([]);
+    const without = finalSuspensionAdvised(ex5('R_4 A4_4 A4_4 D5_4 B4_4 C#5_4 D5_8'));
+    expect(without.map((v) => `${v.ruleId}/${v.severity}`)).toEqual(['noFinalSuspension/suggestion']);
   });
 });

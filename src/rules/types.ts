@@ -22,6 +22,7 @@ export type RuleId =
   | 'chordSuccession'
   | 'augmentedOutline'
   | 'arpeggio'
+  | 'octaveReturn'
   | 'lineRange'
   | 'repeatedFigure'
   | 'tritoneRelation'
@@ -62,6 +63,8 @@ export type RuleId =
   | 'species5Rhythm'
   // remarks (no score change)
   | 'perfectsSavedByLeap'
+  | 'perfectsAcrossLigature'
+  | 'minorSixthDown'
   | 'perfectsAcrossBar'
   | 'weakBeatUnison'
   // cantus firmus errors
@@ -188,6 +191,7 @@ export type RuleId =
   // canon
   | 'canonStructure'
   | 'canonLeaderStart'
+  | 'canonRest'
   | 'canonAlteration';
 
 /** A note in the exercise: the event at `eventIndex` in the voice at `voiceIndex`. */

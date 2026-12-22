@@ -1,12 +1,12 @@
 import type { Species } from '../../core';
 
 /**
- * The mixtures of species that Dubois describes for three and four parts: the voices that move are two, and at least one of
- * them is florid (fifth species); every other written voice is in semibreves (and so is the cantus firmus).
+ * The mixtures of species that Dubois describes for three and four parts: two voices move, in two different species, or both
+ * florid (fifth species); every other written voice is in semibreves (and so is the cantus firmus).
  */
 export function isDuboisMixture(places: readonly Species[]): boolean {
   const moving = places.filter((species) => species !== 1);
-  return moving.length === 2 && moving.includes(5);
+  return moving.length === 2 && (moving[0] !== moving[1] || moving[0] === 5);
 }
 
 /**
@@ -27,7 +27,8 @@ export function normaliseMixed(places: readonly Species[], changed: number): Spe
     if (index < 0) break;
     next[index] = 5;
   }
-  if (!next.includes(5)) {
+  if (!isDuboisMixture(next)) {
+    // the same species twice: the other voice becomes florid
     const other = movers().find((index) => index !== changed) ?? movers()[0];
     if (other !== undefined) next[other] = 5;
   }

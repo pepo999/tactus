@@ -129,8 +129,8 @@ describe('tonal species 2, three and four voices: the rule book', () => {
 // Written by the solver (no errors): three voices with the cantus firmus in the bass and the active voice in the middle, and four voices.
 const SOL3_TOP = 'G4 B4 G4 F4 F4 E4 G4 D4 C4';
 const SOL3_BASS = 'C3 D3 B2 A2 F2 A2 G2 B2 C3';
-const SOL3 = 'E4 F4 G4 F4 D4 C4 B3 D4 E4 D4 B3 C4 D4 C4 F4 D4 C4 D4 C4 A3 C4 B3 C4 B3 G3 F3 E3 G3 A3 B3 G3';
-const SOL4_ROWS = ['G4 B4 G4 F4 F4 C4 E4 G4 G4', '', 'E4 D4 G3 A3 A3 F3 G3 G3 C4', 'C3 D3 B2 A2 F2 A2 G2 B2 C3'];
+const SOL3 = 'G4 F4 E4 F4 D4 C4 B3 D4 E4 D4 B3 C4 D4 C4 F4 D4 C4 D4 C4 A3 C4 B3 C4 B3 G3 F3 E3 G3 A3 B3 G3';
+const SOL4_ROWS = ['G4 B4 G4 F4 A4 A4 E4 G4 G4', '', 'E4 D4 G3 A3 A3 F3 G3 G3 C4', 'C3 D3 B2 A2 F2 A2 G2 B2 C3'];
 const SOL4 = 'E4 G4 E4 F4 G4 F4 E4 D4 C4 B3 D4 C4 D4 C4 D4 C4 D4 C4 D4 A3 G3 F3 A3 B3 C4 B3 A3 B3 C4 B3 D4';
 /** The crotchets after the opening rest, and the last semibreve. */
 const crotchets = (names: string, last: string): string => `R:1/4 ${names.split(' ').map((n) => `${n}:1/4`).join(' ')} ${last}:1`;
@@ -147,7 +147,7 @@ describe('tonal species 3, three and four voices: the rule book', () => {
   });
 
   it('the rhythm: four crotchets a bar, a longer note is an error', () => {
-    const longer = build([SOL3_TOP, '', SOL3_BASS], 1, crotchets(SOL3, 'E3').replace('E4:1/4 F4:1/4', 'E4:1/2'), 2, 3);
+    const longer = build([SOL3_TOP, '', SOL3_BASS], 1, crotchets(SOL3, 'E3').replace('G4:1/4 F4:1/4', 'G4:1/2'), 2, 3);
     expect(found(longer)).toContain('species3Rhythm:error');
     expect(found(three3())).not.toContain('species3Rhythm:error');
   });
@@ -158,7 +158,7 @@ describe('tonal species 3, three and four voices: the rule book', () => {
   });
 
   it('a passing dissonance is accepted', () => {
-    // F4 between E4 and G4 is a fourth over the bass
+    // F4 between G4 and E4 is a fourth over the bass
     expect(found(three3())).not.toContain('weakBeatDissonance:error');
   });
 

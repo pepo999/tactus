@@ -11,6 +11,7 @@ import {
   followerCount,
   isStretchEnd,
   layoutView,
+  unrollVoice,
   leaderNotes,
   tonicOf,
   type CanonLayout,
@@ -22,9 +23,10 @@ import {
   type VoiceEvent,
 } from '../../core';
 import { violation } from '../helpers';
-import { floridBarProblems, floridTieAllowed, type TimedEvent } from '../species5';
+import { floridBarProblems, type TimedEvent } from '../species5';
 import type { NoteRef, Rule, Violation } from '../types';
-import { BAR, eventStarts, lengthOf } from './clock';
+import { barOfCanon, eventStarts, lengthOf } from './clock';
+import { canonPatternsFor, canonRestFits, canonTieFits } from './figures';
 
 /** A note of a voice with its ties merged, and the event it starts at. */
 export interface MergedNote {
@@ -113,6 +115,7 @@ export function analyse(exercise: Exercise): Analysis {
 export const canonContext = (exercise: Exercise): CanonContext | undefined => analyse(exercise).context;
 
 function timedEvents(exercise: Exercise, voiceIndex: number): TimedEvent[] {
+  const BAR = barOfCanon(exercise);
   const starts = eventStarts(exercise, voiceIndex);
   return (exercise.voices[voiceIndex]?.events ?? []).map((event, index) => {
     const start = starts[index] as number;
@@ -121,6 +124,27 @@ function timedEvents(exercise: Exercise, voiceIndex: number): TimedEvent[] {
 }
 
 const HALF_BAR_PATTERNS = ['4', '2,2', '2,1,1'];
+
+/** The first event that breaks the rhythm of a voice in the bars from `fromBar` on (`bars`: the length that has a last bar at its end). */
+function rhythmProblem(exercise: Exercise, spec: CanonSpec, voiceIndex: number, fromBar: number, bars: number): number | undefined {
+  const voice = exercise.voices[voiceIndex];
+  if (!voice) return undefined;
+  const timed = timedEvents(exercise, voiceIndex);
+  if (spec.metre === undefined) return floridBarProblems(voice, voiceIndex, timed, bars, 'tonal', fromBar, spec.bars, true, false, true)[0]?.notes[0]?.eventIndex;
+  const BAR = barOfCanon(exercise);
+  for (const [index, event] of voice.events.entries()) {
+    const here = timed[index] as TimedEvent;
+    if (here.bar < fromBar) continue;
+    if (here.offset + here.units > BAR) return index;
+    if (event.kind === 'rest' && !canonRestFits(spec, here.bar, here.offset, here.units, bars)) return index;
+    if (event.kind === 'note' && event.tiedToNext && !canonTieFits(spec, here.bar, here.offset, here.units, timed[index + 1]?.units, bars)) return index;
+  }
+  for (let bar = fromBar; bar < spec.bars; bar++) {
+    const pattern = timed.filter((t) => t.bar === bar).map((t) => t.units).join(',');
+    if (!canonPatternsFor(spec, bar, bars).includes(pattern)) return timed.findIndex((t) => t.bar === bar);
+  }
+  return undefined;
+}
 
 function analyseUncached(exercise: Exercise): Analysis {
   const spec = exercise.canon;
@@ -133,6 +157,7 @@ function analyseUncached(exercise: Exercise): Analysis {
   if (!spec) return fail('layout', [{ voiceIndex: 0, eventIndex: 0 }]);
   const layoutN = canonLayoutN(spec);
   if (!layoutN) return fail('layout', [{ voiceIndex: 0, eventIndex: 0 }]);
+  const BAR = barOfCanon(exercise);
   const order = canonOrder(spec);
   const leaderIndex = order.leader;
   const leaderEvents = exercise.voices[leaderIndex]?.events ?? [];
@@ -149,14 +174,15 @@ function analyseUncached(exercise: Exercise): Analysis {
     if (total !== layoutN.total) return fail('rhythm', [{ voiceIndex, eventIndex: events.length - 1 }]);
   }
 
-  // the leader never rests
-  const rests = leaderEvents.flatMap((event, eventIndex) => (event.kind === 'rest' ? [{ voiceIndex: leaderIndex, eventIndex }] : []));
-  if (rests.length > 0) return failEach('leaderRest', rests);
+  if (!leaderEvents.some((event) => event.kind === 'note')) return fail('leaderRhythm', [{ voiceIndex: leaderIndex, eventIndex: 0 }]);
+
+  // an infinite canon has no last bar: every bar follows the florid figures
+  const rhythmBars = spec.infinite ? spec.bars + 1 : spec.bars;
 
   // the leader's rhythm, whole piece (the free tail included)
   const leaderStarts = eventStarts(exercise, leaderIndex);
-  const problems = floridBarProblems(leaderVoice, leaderIndex, timedEvents(exercise, leaderIndex), spec.bars, 'tonal');
-  if (problems.length > 0) return { problems: problems.map((p) => violation('canonStructure', 'error', p.notes, { reason: 'leaderRhythm' })) };
+  const wrong = rhythmProblem(exercise, spec, leaderIndex, 0, rhythmBars);
+  if (wrong !== undefined) return fail('leaderRhythm', [{ voiceIndex: leaderIndex, eventIndex: wrong }]);
 
   // the leader's canonic part ends at the boundary
   const leader = mergedNotes(exercise, leaderIndex);
@@ -185,12 +211,49 @@ function analyseUncached(exercise: Exercise): Analysis {
     if ('problems' in found) return found;
     followers.push(found);
   }
+  if (spec.infinite) {
+    const broken = brokenReturn(exercise, layoutN, leaderIndex, order.followers);
+    if (broken) return fail('return', [broken]);
+  }
+
+  // the penultimate bar is the cadence: every voice sounds at its end (a rest of the leader may come there through the answer)
+  const cadence = (spec.bars - 1) * BAR - 1;
+  const silent = [leaderIndex, ...order.followers].flatMap((voiceIndex) => {
+    const starts = eventStarts(exercise, voiceIndex);
+    const events = exercise.voices[voiceIndex]?.events ?? [];
+    const eventIndex = events.findIndex((event, i) => (starts[i] as number) <= cadence && cadence < (starts[i] as number) + lengthOf(event));
+    return events[eventIndex]?.kind === 'rest' ? [{ voiceIndex, eventIndex }] : [];
+  });
+  if (!spec.infinite && silent.length > 0) return failEach('cadenceRest', silent);
+
   const first = followers[0] as FollowerContext;
   return {
     problems: [],
     context: { spec, layout, layoutN, leaderIndex, followerIndex: first.voiceIndex, followers, leaderOf: first.leaderOf, followerCanonic: first.followerCanonic, alterations: first.alterations },
   };
 }
+
+/** The first event of an infinite canon where a voice, having finished its round, does not sing its beginning again. */
+function brokenReturn(exercise: Exercise, layoutN: CanonLayoutN, leaderIndex: number, followers: readonly number[]): NoteRef | undefined {
+  const entries = [{ voiceIndex: leaderIndex, entry: 0 }, ...followers.map((voiceIndex, k) => ({ voiceIndex, entry: layoutN.followers[k]?.start ?? 0 }))];
+  for (const { voiceIndex, entry } of entries) {
+    const events = exercise.voices[voiceIndex]?.events ?? [];
+    const sung = unrollVoice(events, entry, layoutN.leaderCanonic, layoutN.total).events;
+    const eventIndex = events.findIndex((event, i) => {
+      const want = sung[i];
+      if (!want || want.kind !== event.kind || lengthOf(want) !== lengthOf(event)) return true;
+      if (event.kind !== 'note' || want.kind !== 'note') return false;
+      return event.tiedToNext !== want.tiedToNext || event.pitch.step !== want.pitch.step || event.pitch.alter !== want.pitch.alter || event.pitch.octave !== want.pitch.octave;
+    });
+    if (eventIndex >= 0) return { voiceIndex, eventIndex };
+  }
+  return undefined;
+}
+
+/** Gives an exercise made from a canon (the same canon sung on, `infinite.ts`) its context, so that the rules read it like any other. */
+export const adoptContext = (exercise: Exercise, context: CanonContext): void => {
+  ANALYSES.set(exercise, { problems: [], context });
+};
 
 /** One follower: the exact answer (only the accidental may differ), nothing before its entry, its free stretch. */
 function analyseFollower(
@@ -266,7 +329,8 @@ function analyseFollower(
 /** The follower's own notes after its canonic part: florid bars, with a half bar first when it starts mid-bar. */
 function freeFollowerProblems(exercise: Exercise, spec: CanonSpec, layout: CanonLayout, voiceIndex: number): Violation[] {
   const voice = exercise.voices[voiceIndex];
-  if (!voice) return [];
+  if (!voice || spec.infinite) return []; // the return of the beginning, not free notes
+  const BAR = barOfCanon(exercise);
   const starts = eventStarts(exercise, voiceIndex);
   const timed = timedEvents(exercise, voiceIndex);
   const fail = (eventIndex: number): Violation[] => [violation('canonStructure', 'error', [{ voiceIndex, eventIndex }], { reason: 'freeRhythm' })];
@@ -279,12 +343,15 @@ function freeFollowerProblems(exercise: Exercise, spec: CanonSpec, layout: Canon
     if (!HALF_BAR_PATTERNS.includes(pattern) || halfPieces.length === 0) return fail((halfPieces[0] ?? inFree[0])?.index ?? voice.events.length - 1);
     for (const { event, index } of halfPieces) {
       const here = timed[index] as TimedEvent;
-      if (event.kind !== 'note') return fail(index);
-      if (event.tiedToNext && !floridTieAllowed(here.bar, here.offset, here.units, timed[index + 1]?.units, spec.bars, 'tonal')) return fail(index);
+      if (event.kind === 'rest') {
+        if (!canonRestFits(spec, here.bar, here.offset, here.units, spec.bars)) return fail(index);
+        continue;
+      }
+      if (event.tiedToNext && !canonTieFits(spec, here.bar, here.offset, here.units, timed[index + 1]?.units, spec.bars)) return fail(index);
     }
   }
-  const problems = floridBarProblems(voice, voiceIndex, timed, spec.bars, 'tonal', fullFrom, spec.bars);
-  return problems.map((p) => violation('canonStructure', 'error', p.notes, { reason: 'freeRhythm' }));
+  const wrong = rhythmProblem(exercise, spec, voiceIndex, fullFrom, spec.bars);
+  return wrong === undefined ? [] : fail(wrong);
 }
 
 export const canonStructure: Rule = (exercise) => analyse(exercise).problems;

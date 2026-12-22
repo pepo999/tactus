@@ -9,7 +9,7 @@
  * Which findings are errors, suggestions or remarks follows Fux's text; the
  * choices he leaves open are recorded in CLAUDE.md.
  */
-import { directionBetween, intervalBetween, simpleNumber, type Exercise } from '../core';
+import { directionBetween, durationEquals, intervalBetween, simpleNumber, type Exercise } from '../core';
 import { isConsonance, type HarmonicPoint } from './analysis';
 import { intervalParams, violation } from './helpers';
 import {
@@ -36,6 +36,7 @@ import {
   voiceCrossing,
   voiceSpacing,
 } from './species1';
+import { noFinalSuspension } from './tonal/dubois';
 import type { Rule, Violation } from './types';
 
 /**
@@ -63,6 +64,8 @@ function tiedIn(exercise: Exercise, point: HarmonicPoint): boolean {
  * - it is a second, fourth or seventh (with its octave compounds), p. 71;
  * - it is resolved by a step down (never up) onto a consonance: "dissonances
  *   are always resolved by descending to the next consonance", p. 70;
+ * - in florid counterpoint a syncope shortened to a crotchet may be "interrupted": a consonant crotchet between, then the step down
+ *   on the half bar (Mann, Figs. 79-80, and five of Fux's florid examples);
  * - with the counterpoint below the cantus firmus the seventh is a suggestion:
  *   Fux leaves it out on the authority of the classical composers, p. 72.
  * The preparation (the weak half before) is checked by `weakHalfDissonance`.
@@ -87,7 +90,19 @@ export const syncopation: Rule = (exercise) => {
       next?.kind === 'note' &&
       intervalBetween(note.pitch, next.pitch).number === 2 &&
       directionBetween(note.pitch, next.pitch) === 'descending';
-    if (!stepDown || !resolved || !isConsonance(resolved.interval)) {
+    const later = exercise.voices[ref.voiceIndex]?.events[ref.eventIndex + 2];
+    const laterPoint = all[index + 2];
+    const interrupted =
+      !stepDown &&
+      next?.kind === 'note' &&
+      later?.kind === 'note' &&
+      laterPoint !== undefined &&
+      !isDownbeat(exercise, laterPoint) &&
+      durationEquals(next.duration, note.duration) &&
+      intervalBetween(note.pitch, later.pitch).number === 2 &&
+      directionBetween(note.pitch, later.pitch) === 'descending' &&
+      isConsonance(laterPoint.interval);
+    if ((!stepDown && !interrupted) || !resolved || !isConsonance(resolved.interval)) {
       return [violation('syncopation', 'error', resolved ? refs(point, resolved) : refs(point), { reason: 'resolution', ...params })];
     }
     return side === 'lower' && simple === 7
@@ -126,12 +141,33 @@ export const weakHalfDissonance: Rule = weakHalfDissonanceWith({ neighbours: fal
 // ---------------------------------------------------------------- perfect intervals
 
 /**
+ * Perfect intervals across a syncope. "It is not permissible to proceed from the unison to the second or from the octave to the
+ * ninth" (p. 71): octaves and unisons with a dissonant tie between them are an error. Fifths are another matter: the syncope softens
+ * them ("the great masters" accept them, three voices, the ligature; Fux's own examples have them), and so are octaves whose tie is
+ * consonant (Phrygian and Lydian examples): a remark. Without a tie between them the weak halves are free, as in second species.
+ */
+export const acrossLigature = (base: Rule): Rule => (exercise) => {
+  const side = counterpointSide(exercise);
+  const other = side === 'upper' ? 'lower' : 'upper';
+  const downbeats = points(exercise).filter((point) => isDownbeat(exercise, point));
+  return base(exercise).flatMap((found): Violation[] => {
+    if (found.severity !== 'error') return [found];
+    const given = found.notes.filter((n) => n.voiceIndex !== downbeats[0]?.[side].ref.voiceIndex).map((n) => n.eventIndex);
+    const between = downbeats.find((point) => point[other].ref.eventIndex === Math.max(...given));
+    if (!between || !tiedIn(exercise, between)) return [];
+    const fifth = found.ruleId === 'parallelFifths';
+    if (!fifth && !isConsonance(between.interval)) return [found];
+    return [violation('perfectsAcrossLigature', 'remark', found.notes, { fifth: fifth ? 1 : 0 })];
+  });
+};
+
+/**
  * Taking the tie away, a fifth, octave or unison on one weak half followed by
  * the same on the next in similar motion is a parallel (p. 71: unison to second,
  * octave to ninth, "retardatione sublata"). Same treatment as second species
  * applies to the weak halves.
  */
-export const perfectsOnWeakHalves: Rule = perfectsOn((exercise, point) => !isDownbeat(exercise, point));
+export const perfectsOnWeakHalves: Rule = acrossLigature(perfectsOn((exercise, point) => !isDownbeat(exercise, point)));
 
 // ---------------------------------------------------------------- suggestions
 
@@ -178,4 +214,5 @@ export const species4Rules: readonly Rule[] = [
   voiceSpacing,
   voiceCrossing,
   missedLigature,
+  noFinalSuspension,
 ];

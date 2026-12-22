@@ -70,6 +70,9 @@ const MESSAGES: Record<RuleId, (violation: Violation) => string> = {
       ? 'In first species the counterpoint has one note for every note of the cantus firmus.'
       : 'In first species every note of the counterpoint has the same length as the note of the cantus firmus, with no rests or ties.',
   dissonance: (v) =>
+    v.params.reason === 'tritone'
+      ? `${capitalize(intervalOf(v))}: both voices strike a tritone together, which then resolves by step. Tolerated in imitation; a consonance is better.`
+      :
     v.params.reason === 'together'
       ? `${capitalize(intervalOf(v))}: both voices strike a dissonance together. When both move at the same moment the sound must be a consonance.`
       : v.params.reason === 'downbeat'
@@ -79,41 +82,60 @@ const MESSAGES: Record<RuleId, (violation: Violation) => string> = {
       : v.params.reason === 'upper'
       ? v.params.tonal === 1
         ? `${capitalize(intervalOf(v))} between two upper voices: consonances, the perfect fourth (a first-inversion chord) and, only in the diminished 6 chord, the tritone are allowed. Seconds and sevenths between upper voices are not.`
-        : `${capitalize(intervalOf(v))} between two upper voices: consonances and the perfect fourth (supported by the bass) are allowed.`
+        : `${capitalize(intervalOf(v))} between two upper voices: consonances, the fourth and the diminished fifth are allowed (the bass supports them). Seconds and sevenths are not.`
       : v.params.reason === 'notTied'
       ? v.params.species === 5
         ? `${capitalize(intervalOf(v))} on the strong beat: in fifth species a dissonance is allowed only on a note tied from the previous bar (a suspension), prepared by a consonance and then resolved.`
         : `${capitalize(intervalOf(v))} on the strong beat: in fourth species a dissonance is allowed only if the note is tied from the previous bar (syncopation) and then resolved.`
       : `${capitalize(intervalOf(v))}: this is a dissonance. In first species only consonances are allowed (unison, third, fifth, sixth, octave). In two voices the fourth is a dissonance.`,
   openingInterval: (v) =>
+    v.params.multi === 1
+      ? 'The first chord is on the finalis: the finalis in the bass, the other voices at the unison, octave, third or fifth.'
+      :
     v.params.reason === 'fifthBelow'
       ? 'With the counterpoint below the cantus firmus you begin on the unison or the octave, not on the fifth: a fifth below would suggest another mode.'
       : `You begin with a perfect consonance (unison, fifth or octave), not with ${articled(intervalOf(v))}.`,
   closingInterval: (v) =>
+    v.severity === 'suggestion' && v.params.number !== undefined && v.params.reason === 'notOctave'
+      ? 'A third in the last chord: the octave or the fifth is better. Fux accepts the major third where the fifth would make parallel fifths.'
+      :
+    v.params.reason === 'third'
+      ? 'The canon closes on a third above the tonic: tolerated; the unison and the octave are more conclusive.'
+      :
     v.params.reason === 'notTonic'
       ? 'Both voices must end on the finalis (the tonic).'
       : `You end on the unison or the octave, not on ${articled(intervalOf(v))}.`,
-  cadence: () =>
+  cadence: (v) =>
+    v.params.multi === 1
+      ? 'Cadence: in the last-but-one bar two voices must make a major sixth that opens to the octave, or a minor third that closes to the unison, by step in contrary motion (raised leading tone, except in the Phrygian mode); the bass may be one of them or go from the 5th degree to the finalis.'
+      :
     'Cadence: the last-but-one note must make a major sixth that opens to the octave, or a minor third that closes to the unison, with both voices moving by step in contrary motion (raised leading tone, except in the Phrygian mode).',
   parallelFifths: (v) =>
     v.severity === 'remark'
       ? 'Fifths on consecutive weak beats, but by contrary motion: tolerated. No penalty.'
       : 'Parallel fifths: two consecutive fifths in similar motion.',
   parallelOctaves: () => 'Parallel octaves: two consecutive octaves (or unisons) in similar motion.',
-  hiddenFifths: (v) => v.params.inner === 1 ? 'Hidden fifth with an inner voice: when a fifth is reached by similar motion, one of the two voices should move by step.' : 'Hidden fifth: you must not reach a fifth by similar motion, but by contrary or oblique motion.',
-  hiddenOctaves: (v) => v.params.inner === 1 ? 'Hidden octave with an inner voice: when an octave is reached by similar motion, one of the two voices should move by step.' : 'Hidden octave: you must not reach an octave by similar motion, but by contrary or oblique motion.',
+  hiddenFifths: (v) => v.params.downbeats === 1 ? 'Hidden fifth between two strong beats: the note on the weak beat is not enough to cover the similar motion, a leap of a fourth or more is needed.' : v.params.inner === 1 ? 'Hidden fifth with an inner voice: when a fifth is reached by similar motion, one of the two voices should move by step.' : 'Hidden fifth: you must not reach a fifth by similar motion, but by contrary or oblique motion.',
+  hiddenOctaves: (v) => v.params.downbeats === 1 ? 'Hidden octave between two strong beats: the note on the weak beat is not enough to cover the similar motion, a leap of a fourth or more is needed.' : v.params.inner === 1 ? 'Hidden octave with an inner voice: when an octave is reached by similar motion, one of the two voices should move by step.' : 'Hidden octave: you must not reach an octave by similar motion, but by contrary or oblique motion.',
   leapIntoOctave: () => 'You must not reach the octave by a leap from a wider consonance in contrary motion: the voices "fall" into it.',
   unisonByLeap: (v) =>
     v.params.reached === 1
       ? 'You must not reach the unison by a leap of the counterpoint: the unison is reached by step.'
       : 'You must not leave the unison by a leap of the counterpoint: it is left by step.',
-  unisonInMiddle: () => 'The unison is allowed only at the beginning and at the end.',
+  unisonInMiddle: (v) =>
+    v.params.canon === 1
+      ? 'A unison in the middle of the canon: tolerated off the first beat, better avoided on it.'
+      : v.severity === 'error'
+      ? 'A unison in the middle of the exercise: on the first beat it is allowed only at the beginning and at the end.'
+      : 'A unison in the middle of the exercise: better kept for the beginning and the end.',
   forbiddenLeap: (v) =>
     v.params.tonal === 1
       ? v.severity === 'error'
         ? `The leap of ${articled(intervalOf(v))} is not allowed. Only major and minor seconds and thirds, perfect fourth and fifth, minor sixth and octave are used; never augmented or diminished intervals.`
+        : v.params.quality === 'diminished'
+        ? `A leap of ${articled(intervalOf(v))} in the follower: it comes from the tonal answer. Better alter the note or change the leader.`
         : 'A major sixth: tolerated in imitation, but better avoided.'
-      : `${capitalize(intervalOf(v))} leap${v.params.direction === 'descending' ? ' downwards' : ''} not allowed. Forbidden are augmented and diminished leaps, sevenths, leaps larger than an octave, the major sixth and the descending minor sixth.`,
+      : `${capitalize(intervalOf(v))} leap${v.params.direction === 'descending' ? ' downwards' : ''} not allowed. Forbidden are augmented and diminished leaps, sevenths, leaps larger than an octave and the major sixth.`,
   species2Rhythm: () =>
     'In second species every note of the cantus firmus has two minims of counterpoint (the first may be a minim rest); the last bar has a semibreve. No ties.',
   species3Rhythm: () =>
@@ -124,20 +146,18 @@ const MESSAGES: Record<RuleId, (violation: Violation) => string> = {
     v.params.tonal === 1
       ? v.params.reason === 'tie'
         ? 'In fifth species only a minim on the weak half may be tied to the minim (or crotchet) that begins the next bar, or the fourth crotchet to the crotchet that begins the next bar; never in the last bar.'
-        : v.params.reason === 'halfTie'
-        ? 'Two crotchets followed by a minim are allowed only if the minim is tied over the barline.'
         : v.params.reason === 'quaver'
-        ? 'Only one pair of quavers per bar, in place of the second or the fourth crotchet.'
-        : 'In fifth species every bar but the last is two minims, a minim and two crotchets, two crotchets and a tied minim, or four crotchets (with one pair of quavers in place of the second or the fourth crotchet); a semibreve only in the last bar; the first bar may begin with a rest.'
+        ? 'The two quavers may only take the place of the second or the fourth crotchet of the bar.'
+        : 'In fifth species every bar but the last is two minims, a minim and two crotchets, two crotchets and a minim, or four crotchets (the second and the fourth may become two quavers); a semibreve only in the last bar (with three and four voices also elsewhere, if another voice moves); the first bar may begin with a rest.'
       : v.params.reason === 'tie'
-      ? 'In fifth species only a minim on the weak half of the bar may be tied to the minim that begins the next bar (never in the last bar).'
+      ? 'In fifth species only a minim on the weak half of the bar may be tied to the minim or crotchet that begins the next bar (never in the last bar).'
       : v.params.reason === 'quaver'
       ? 'The two quavers may replace only the second or the fourth crotchet of the bar.'
       : 'In fifth species every bar is a semibreve, two minims, a minim and two crotchets (in either order) or four crotchets (the second and the fourth may become two quavers); the first bar may begin with a rest; the last bar is a semibreve.',
   limpingCrotchets: () =>
     'Two crotchets at the start of a bar with no tie right after them make the line limp (Fux, p. 80, as advice): better to tie the following minim to the next bar, or to use two more crotchets.',
   eighthStep: (v) =>
-    v.params.reason === 'leave' ? 'After a quaver the line goes on by step: no leap from a quaver.' : 'The two quavers of a pair are reached by step.',
+    v.params.reason === 'leave' ? 'After a pair of quavers it is better to go on by step, without a leap.' : 'The two quavers of a pair must move by step.',
   eighthLeapIn: () => 'A leap into the first quaver of a pair is allowed only very occasionally: better to reach it by step.',
   lateResolution: (v) =>
     v.params.repeated
@@ -154,8 +174,11 @@ const MESSAGES: Record<RuleId, (violation: Violation) => string> = {
       ? 'The same rhythmic figure for more than two bars in a row: fifth species does not use the same figures for more than two bars.'
       : 'The same rhythmic figure for more than three bars in a row: fifth species lives on the variety of its figures (Fux, p. 76).',
   incompleteTriad: (v) =>
-    `A chord with no third or no fifth over the bass${v.params.sixth === 1 ? ' (there is a sixth)' : ''}: with more voices the full triad is used wherever nothing prevents it (Fux, p. 82). A sixth in place of the fifth is allowed to avoid parallel fifths or octaves.`,
+    `A chord with no third or no fifth over the bass: with more voices the full triad is used wherever nothing prevents it (Fux, p. 82). A sixth may stand in place of the fifth.`,
   syncopation: (v) =>
+    v.params.reason === 'decorated'
+      ? `Suspension (${intervalOf(v)}) resolved later, with other notes between: tolerated in imitation.`
+      :
     v.params.reason === 'type' && v.params.number === 2
       ? 'The 2-1 suspension is not used: above the cantus the good forms are 4-3, 7-6 and 9-8.'
       : v.params.canon === 1
@@ -182,13 +205,9 @@ const MESSAGES: Record<RuleId, (violation: Violation) => string> = {
         ? `Dissonance (${intervalOf(v)}) on a note tied to the next bar: the note that prepares a suspension is always consonant.`
         : v.params.reason === 'adjacent'
         ? `Dissonance (${intervalOf(v)}) next to another dissonance: a passing or neighbour note must stand between two consonances.`
-        : v.params.reason === 'neighbor'
-        ? `Dissonance (${intervalOf(v)}) of a minim on the weak half, reached and left in opposite directions: on a minim only the passing note is allowed.`
-        : v.params.reason === 'thirdBeat'
-        ? `Dissonance (${intervalOf(v)}) of a minim on the weak half: it must be a passing note between two consonances.`
-        : `Dissonance (${intervalOf(v)}) reached or left by a leap: quavers move by step; crotchets are allowed only as passing notes, neighbour notes, double neighbours or a cambiata; a minim on the weak half only as a passing note.`
-      : v.params.species === 3
-      ? `Dissonance (${intervalOf(v)}) on crotchet ${v.params.beat}: in third species it is allowed only between two consonances, as a passing note, a neighbour note (on the second or fourth crotchet), a double neighbour or a cambiata; it is not reached or left by a leap, except in the cambiata.`
+        : `Dissonance (${intervalOf(v)}) of a minim on the weak half: it must be a passing or neighbour note between two consonances.`
+      : v.params.reason === 'lowerNeighbor'
+      ? `Dissonance (${intervalOf(v)}) as a lower neighbour note: Fux writes it only rarely, a passing note is better.`
       : v.params.reason === 'ligature'
       ? `Dissonance (${intervalOf(v)}) on the weak beat of a bar with a tie: the minim that prepares or resolves a syncopation is always consonant.`
       : v.params.reason === 'thirdBeat'
@@ -199,28 +218,31 @@ const MESSAGES: Record<RuleId, (violation: Violation) => string> = {
         : `Dissonance (${intervalOf(v)}) on the weak beat reached and left by step in opposite directions (neighbour note): Fux allows only the passing note.`
       : v.params.tonal === 1
       ? `Dissonance (${intervalOf(v)}) on the weak beat: it is allowed only as a passing or neighbour note, reached and left by step. If it is reached or left by a leap, the note must be consonant.`
-      : `Dissonance (${intervalOf(v)}) on the weak beat: it is allowed only as a passing note, reached and left by step in the same direction. If it is reached by a leap, the note must be consonant.`,
+      : `Dissonance (${intervalOf(v)}) on the weak beat: it is allowed only as a passing note, reached and left by step in the same direction. If it is reached by a leap, the note must be consonant.${v.params.cambiata === 1 ? ' The cambiata is the exception: a step down to the dissonance, then a leap of a third down to a consonance.' : ''}`,
   penultimateBar: (v) =>
     v.params.diminishedFifth === 1
       ? 'In the last-but-one bar the fifth would be diminished (mi contra fa): a sixth is used in its place.'
       : 'The last-but-one bar begins with a fifth (then a major sixth with the counterpoint above, a minor third with the counterpoint below).',
   perfectsSavedByLeap: (v) =>
-    `Two ${v.params.fifth === 1 ? 'fifths' : 'octaves'} on consecutive ${v.params.weak === 1 ? 'weak' : 'strong'} beats, but the leap of a fourth or more on the weak beat makes the first one forgotten: Fux allows it (p. 58). No penalty.`,
+    `Two ${v.params.fifth === 1 ? 'fifths' : 'octaves'} on consecutive ${v.params.weak === 1 ? 'weak' : 'strong'} beats, but ${v.params.third === 1 ? 'the leap of a third between them separates them: with more voices Fux allows it (p. 94)' : 'the leap of a fourth or more on the weak beat makes the first one forgotten: Fux allows it (p. 58)'}. No penalty.`,
+  perfectsAcrossLigature: (v) =>
+    `Two ${v.params.fifth === 1 ? 'fifths' : 'octaves'} on consecutive weak beats with a syncopation between them: the tied note softens them, and Fux has them in the examples. No penalty.`,
+  minorSixthDown: () => 'A leap of a minor sixth down: it is usually avoided (the minor sixth is a leap to take upwards), but Fux uses it in the examples. No penalty.',
   perfectsAcrossBar: (v) =>
-    `Two ${v.params.fifth === 1 ? 'fifths' : 'octaves'} on consecutive bars, with at least three notes between them: Fux uses them in his third species examples (p. 66). No penalty.`,
+    `Two ${v.params.fifth === 1 ? 'fifths' : 'octaves'} on consecutive bars, with at least three notes between them: Fux uses them in the third species examples (p. 66). No penalty.`,
   weakBeatUnison: (v) =>
     v.params.tonal === 1
       ? 'Unison off the first beat in the middle of the exercise: tolerated. No penalty.'
-      : 'Unison on the weak beat in the middle of the exercise: it is not an error (Fux uses it in his examples), but the unison is more natural at the beginning and at the end. No penalty.',
+      : 'Unison on the weak beat in the middle of the exercise: it is not an error (Fux uses it in the examples), but the unison is more natural at the beginning and at the end. No penalty.',
   cantusStart: () => 'The cantus firmus begins on the finalis (the tonic).',
   cantusEnding: () => 'The cantus firmus ends on the finalis, reached by step from above (2-1) or with the leading tone from below (7-1, a semitone).',
   nonDiatonic: () => 'A note foreign to the mode or key: in the cantus firmus only the raised leading tone before the final note is allowed.',
   tonalOpening: () => 'Begin with a perfect consonance: a unison, fifth or octave.',
-  tonalCadence: () => 'Cadence: the next-to-last bar has the dominant harmony: leading tone and second degree, one in each voice, going to the tonic (or a fifth over the second degree, with the counterpoint above).',
+  tonalCadence: () => 'Cadence: the next-to-last bar has the dominant harmony: leading tone and second degree, one in each voice, both moving by step to the tonic (or the lower voice leaps from the dominant to the tonic, under the second degree falling to the tonic).',
   crossedPerfects: (v) =>
     `The voices cross and the outer notes give the impression of consecutive ${v.params.kind === 5 ? 'fifths' : 'octaves'}: the highest and the lowest notes heard make ${v.params.kind === 5 ? 'a fifth' : 'an octave'} twice in similar motion, even though they are not the same voices.`,
   antiparallelPerfects: () => "'Antiparallel' fifths, octaves or unisons: the same perfect interval by contrary motion in another size (for example a fifth then a twelfth) counts as parallel.",
-  unisonOctaveExchange: () => "A unison followed by an octave (or the reverse): it is like repeating the same interval, better avoided.",
+  unisonOctaveExchange: () => "A unison followed by an octave (or the reverse): it is like repeating the same interval, and is not allowed.",
   voiceOverlap: () => "A voice moves beyond the note the other voice has just left (overlap): the voices must stay distinct.",
   minorAlterations: (v) =>
     v.params.degree === 6
@@ -307,6 +329,11 @@ const MESSAGES: Record<RuleId, (violation: Violation) => string> = {
   cantusRange: () => 'The range of the cantus firmus is wider than an octave.',
   tooManyLeaps: () => 'Too many leaps: a cantus firmus moves mostly by step (no more than a third of the moves as leaps).',
   repeatedNote: (v) =>
+    v.params.canon === 1
+      ? v.severity === 'remark'
+        ? 'The note that forms the suspension is repeated instead of tied: allowed in imitation, to prolong the canon.'
+        : 'Repeated note: tolerated in imitation, but better avoided.'
+      :
     v.params.tonal === 1
       ? 'Repeated note: minims and crotchets are never repeated; a semibreve may be repeated only once.'
       : v.severity === 'error'
@@ -331,7 +358,7 @@ const MESSAGES: Record<RuleId, (violation: Violation) => string> = {
         : v.severity === 'remark'
         ? 'The voices cross briefly: this is tolerated. No penalty.'
         : 'The voices stay crossed for more than a bar: a crossing should be brief.'
-      : (v.severity === 'error' ? 'The voices must not cross.' : 'The voices cross: better to avoid it.'),
+      : (v.severity === 'error' ? 'The voices must not cross.' : v.severity === 'remark' ? 'The voices cross: Fux allows it, and recommends it when it helps the melody. No penalty.' : 'The voices cross: better to avoid it.'),
   // harmony
   unknownChord: (v) => `the notes do not make a chord of the key (the chords used are the main degrees and the dominant seventh).`,
   missingThird: (v) => `the chord has no third, which gives it its major or minor character.`,
@@ -382,14 +409,16 @@ const MESSAGES: Record<RuleId, (violation: Violation) => string> = {
   leadingToneTransferred: (v) => `the leading tone of ${voiceName(v.params.voice)} moves to another tone of the same chord before resolving: accepted, another voice carries the resolution.`,
   noOrnaments: () => 'No decorations used: the answer is correct as it is, the decorations level was not used.',
   canonStructure: (v) =>
-    v.params.reason === 'layout'
+    v.params.reason === 'return'
+      ? 'In an infinite canon every voice, its round finished, starts again from its beginning: here it does not.'
+      : v.params.reason === 'layout'
       ? 'The canon setup is not valid (bars, entry or coda).'
       : v.params.reason === 'rhythm'
       ? 'A voice is not on the eighth-note grid, or it is not as long as the piece.'
-      : v.params.reason === 'leaderRest'
-      ? 'The leader has no rests: the only rest of the canon is the wait for the follower.'
+      : v.params.reason === 'cadenceRest'
+      ? 'At the end of the penultimate bar, where the cadence is made, every voice must sing: here there is a rest (in the follower it comes from a rest of the leader).'
       : v.params.reason === 'leaderRhythm'
-      ? 'The leader’s rhythm does not fit the chosen level (semibreves, or the florid figures).'
+      ? 'The rhythm of this bar of the leader is not one of those allowed.'
       : v.params.reason === 'boundary'
       ? 'A leader note crosses the point where the imitated part ends: the note or tie must end there.'
       : v.params.reason === 'stretch'
@@ -400,7 +429,13 @@ const MESSAGES: Record<RuleId, (violation: Violation) => string> = {
       ? 'This note cannot be imitated at this interval (it would need a double sharp or flat).'
       : v.params.reason === 'follower'
       ? 'The follower is not a faithful copy of the leader (different pitch, length or place).'
-      : 'The rhythm of the free parts does not fit the chosen level.',
+      : 'The rhythm of this free bar is not one of those allowed.',
+  canonRest: (v) =>
+    v.params.reason === 'silence'
+      ? 'All the voices are silent together: once the canon has begun at least one voice must sing.'
+      : v.params.reason === 'opening'
+      ? 'The leader begins too late: its opening rest lasts at most a bar.'
+      : 'The rest is too long: a voice must not be silent for more than two and a half bars.',
   canonLeaderStart: () => 'The leader must begin on the 1st, 3rd or 5th degree of the scale.',
   canonAlteration: (v) => `The answer is altered here (${v.params.from} instead of ${v.params.to}): your own choice, no penalty.`,
   openingRest: () => 'The counterpoint opens with a rest (a minim or crotchet rest, by the species).',
@@ -415,7 +450,7 @@ const MESSAGES: Record<RuleId, (violation: Violation) => string> = {
     v.params.reason === 'fourthToThird'
       ? 'False tritone relation: as the bass falls from the 4th to the 3rd degree, the upper voice moves to the leading tone.'
       : 'False tritone relation: from V to IV (the bass falls from the 5th to the 4th degree) the leading tone in the upper voice must rise to the tonic.',
-  sequence: () => 'The same formula comes three times running, moved by the same interval each time: a sequence, to be avoided.',
+  sequence: () => 'The same formula comes three times running, moved by the same interval each time: a sequence, which is not allowed.',
   figureReturns: () => 'The same figure (the same moves and rhythm) comes three times in five bars: vary the line.',
   impliedSixFour: (v) =>
     `A sixth without its third on the ${v.params.degree === 2 ? '2nd' : '5th'} degree (${noteOf(v.params.low)}–${noteOf(v.params.high)}): the ${noteOf(v.params.carried)} heard just before stays in the ear and, with ${noteOf(v.params.low)} in the bass, makes it sound like a six-four chord.`,
@@ -425,9 +460,10 @@ const MESSAGES: Record<RuleId, (violation: Violation) => string> = {
     'A dotted minim inside the bar: not used in two parts, to be avoided over voices in semibreves; it is good when another voice moves.',
   penultimateTie: () =>
     'A tie into the penultimate bar: an exception Dubois allows with the cantus firmus in the bass. The suspension must be prepared by a consonance and resolve by a step down.',
-  compoundOutline: (v) => `Two leaps in the same direction outline a ${v.params.number === 7 ? 'seventh' : 'ninth'}: to be avoided, above all in short values.`,
+  compoundOutline: (v) => `Two leaps in the same direction outline a ${v.params.number === 7 ? 'seventh' : 'ninth'}: ${v.severity === 'error' ? 'not allowed' : 'tolerated in semibreves, but better avoided'}.`,
   augmentedOutline: (v) => `The line outlines an augmented ${v.params.number === 4 ? 'fourth' : 'fifth'} in one direction: better to avoid it, or to go on by step.`,
-  arpeggio: () => 'Four or more notes by successive leaps arpeggiate the same chord: arpeggiated figures must be avoided.',
+  octaveReturn: () => 'An octave leap in crotchets that comes straight back to the same note: use it very sparingly.',
+  arpeggio: () => 'Four or more notes by successive leaps arpeggiate the same chord: arpeggiated figures are not allowed.',
   lineRange: () => 'The line has a range of more than an eleventh.',
   repeatedFigure: () => 'The same small figure repeated at once: better to vary it.',
   minorSecondClash: () => 'A passing or neighbour minim a minor second from a note of another voice: a harsh clash, better avoided (a ninth apart is fine).',

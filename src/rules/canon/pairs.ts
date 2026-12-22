@@ -34,7 +34,7 @@ export function pairView(exercise: Exercise, a: number, b: number): Exercise {
   const key = `${a}:${b}`;
   let view = views.get(key);
   if (!view) {
-    view = { tonality: exercise.tonality, voices: [exercise.voices[a], exercise.voices[b]] as Exercise['voices'], source: exercise.source, canon: STUB };
+    view = { tonality: exercise.tonality, voices: [exercise.voices[a], exercise.voices[b]] as Exercise['voices'], source: exercise.source, canon: exercise.canon?.metre ? { ...STUB, metre: exercise.canon.metre } : STUB };
     views.set(key, view);
   }
   return view;

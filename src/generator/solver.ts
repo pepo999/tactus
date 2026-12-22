@@ -66,7 +66,7 @@ export interface Solution {
 
 /** How far the counterpoint may go from the cantus firmus, in diatonic steps (a twelfth). */
 const MAX_DISTANCE = 11;
-/** How far it may cross to the other side (a fifth): crossing is only a suggestion. */
+/** How far it may cross to the other side (a fifth): crossing is only a remark. */
 const MAX_CROSSING = 4;
 /** Budget of the strict search (no suggestions); the search without suggestions is exhaustive. */
 const STRICT_STEPS_PER_ATTEMPT = 300;
@@ -139,9 +139,9 @@ function search(
     const cf = cantusFirmus(cantusNotes.slice(0, pitches.length));
     return exercise({ tonality: cantus.tonality, voices: position === 'above' ? [cp, cf] : [cf, cp], source: cantus.source, ...(cantus.sections ? { sections: cantus.sections } : {}) });
   };
-  // Remarks never count: they are neither errors nor suggestions.
-  const acceptable = (violations: readonly { severity: string }[]) =>
-    violations.every((v) => v.severity === 'remark' || (!strict && v.severity === 'suggestion'));
+  // Remarks never count: they are neither errors nor suggestions. Only a modal crossing (a remark) is still avoided in the strict search.
+  const acceptable = (violations: readonly { severity: string; ruleId: string }[]) =>
+    violations.every((v) => (!strict && v.severity === 'suggestion') || (v.severity === 'remark' && !(strict && style === 'modal' && v.ruleId === 'voiceCrossing')));
 
   const prefixRules = style === 'tonal' ? tonalSpecies1Prefix : PREFIX_RULES;
   const candidates = cantusNotes.map((cf, index) => candidatePitches(cantus, cf.pitch, position, index === length - 2, style, index));

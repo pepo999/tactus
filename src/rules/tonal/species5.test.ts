@@ -188,6 +188,9 @@ describe('tonal species 5: perfect intervals and unisons', () => {
   it('two minims must lie between two octaves or two fifths', () => {
     expect(run(separatedPerfects, 'C5_4 G4_4 D5_4 E5_4 G4_4 A4_4 C5_8', 'C4 D4 E4 C4')).toEqual(['separatedOctaves:error']);
     expect(run(separatedPerfects, 'G4_4 E5_4 A4_4 B4_4 C5_8', 'C4 D4 C4')).toEqual(['separatedFifths:error']);
+    // a diminished fifth, then a perfect one: one minim between is enough (second species, rule 5), in crotchets not on a first beat
+    expect(run(separatedPerfects, 'F4_4 E4_4 G4_4 A4_4 C5_8', 'B3 C4 C4')).toEqual([]);
+    expect(run(separatedPerfects, 'F4_2 E4_2 D4_2 E4_2 G4_4 A4_4 C5_8', 'B3 C4 C4')).toEqual(['separatedFifths:error']);
   });
 
   it('a hidden fifth on a downbeat is an error', () => {

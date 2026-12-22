@@ -285,7 +285,6 @@ describe('forbiddenLeap', () => {
     ['augmented fourth', 'F4 B4'],
     ['diminished fifth', 'B4 F4'],
     ['ascending major sixth', 'D4 B4'],
-    ['descending minor sixth', 'C5 E4'],
     ['seventh', 'D4 C5'],
     ['larger than an octave', 'D4 E5'],
   ])('flags the %s', (_label, cp) => {
@@ -403,6 +402,12 @@ describe('voiceSpacing', () => {
 
 describe('voiceCrossing', () => {
   it('flags the upper voice going below the lower one', () => {
-    expect(run(voiceCrossing, ex('A4 C4', 'D4 E4'))).toEqual(['voiceCrossing/suggestion@1']);
+    expect(run(voiceCrossing, ex('A4 C4', 'D4 E4'))).toEqual(['voiceCrossing/remark@1']);
+  });
+});
+
+describe('descending minor sixth', () => {
+  it('is only a remark in the counterpoint', () => {
+    expect(run(forbiddenLeap, ex('C5 E4', 'D3 D3'))).toEqual(['minorSixthDown/remark@0,1']);
   });
 });

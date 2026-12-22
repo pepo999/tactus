@@ -38,19 +38,18 @@ function userWritten(exercise: Exercise, context: CanonContext): (voiceIndex: nu
   };
 }
 
-function lineRules(exercise: Exercise, context: CanonContext): readonly Rule[] {
+/** The rules that look at a few neighbouring notes. */
+function localRules(exercise: Exercise, context: CanonContext): readonly Rule[] {
   const written = userWritten(exercise, context);
-  return [
-    ...COMMON,
-    ...LINE,
-    tonalMultipleClimax3,
-    eighthMotionFor(written),
-    manyQuaversFor(written),
-    limpingCrotchetsFor(written, true),
-    valueRunFor(() => [context.leaderIndex]),
-    floridMonotonyFor(() => [context.leaderIndex]),
-  ];
+  // in three Dubois writes the two short notes and the long one in nearly every canon, untied
+  const limping = exercise.canon?.metre ? [] : [limpingCrotchetsFor(written, true)];
+  return [...COMMON, eighthMotionFor(written), manyQuaversFor(written), ...limping];
 }
+
+/** The rules that look at the whole line. */
+const wholeRules = (context: CanonContext): readonly Rule[] => [...LINE, tonalMultipleClimax3, valueRunFor(() => [context.leaderIndex]), floridMonotonyFor(() => [context.leaderIndex])];
+
+const lineRules = (exercise: Exercise, context: CanonContext): readonly Rule[] => [...localRules(exercise, context), ...wholeRules(context)];
 
 const sameNotes = (a: readonly number[], b: readonly number[]): boolean => a.length === b.length && a.every((value, index) => value === b[index]);
 const keyOf = (notes: readonly NoteRef[]): number[] => [...new Set(notes.map((n) => n.eventIndex))].sort((x, y) => x - y);
@@ -112,10 +111,14 @@ function withoutRelatedKeyNotes(findings: readonly Violation[], exercise: Exerci
   });
 }
 
-/** Every melodic rule, on all voices, with the echoes merged. */
+/** Every melodic rule, on all voices, with the echoes merged, given who leads and who follows. */
+export function canonLineFindings(exercise: Exercise, context: CanonContext, scope: 'all' | 'local' | 'whole' = 'all'): Violation[] {
+  const rules = scope === 'all' ? lineRules(exercise, context) : scope === 'local' ? localRules(exercise, context) : wholeRules(context);
+  const found = withoutRelatedKeyNotes(withoutDerivedAccidentals(rules.flatMap((rule) => rule(exercise)), context), exercise);
+  return mergeEchoes(found, context);
+}
+
 export const canonLines: Rule = (exercise) => {
   const context = canonContext(exercise);
-  if (!context) return [];
-  const found = withoutRelatedKeyNotes(withoutDerivedAccidentals(lineRules(exercise, context).flatMap((rule) => rule(exercise)), context), exercise);
-  return mergeEchoes(found, context);
+  return context ? canonLineFindings(exercise, context) : [];
 };

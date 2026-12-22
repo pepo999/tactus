@@ -119,10 +119,18 @@ describe('canonStructure', () => {
     expect(found).toHaveLength(1);
   });
 
-  it('reports a rest in the leader', () => {
-    const leader = goodLeader().filter((_, i) => i !== 3);
-    const ex = build(FIFTH, leader, line('C5', 8, 72));
-    expect(reasons(checkExercise(ex, 'tonal'))).toContain('leaderRest');
+  it('accepts a rest in the leader, answered by a rest', () => {
+    const notes = goodLeader();
+    const gone = notes.find((n) => n.start >= 16 && n.start % n.length === 0 && n.length >= 2) as TimedPitch;
+    const ex = build(FIFTH, notes.filter((n) => n !== gone), line('C5', 8, 72));
+    expect(reasons(checkExercise(ex, 'tonal'))).toEqual([]);
+    expect(ex.voices[1]?.events.some((e) => e.kind === 'rest')).toBe(true);
+  });
+
+  it('reports a rest at the end of the penultimate bar', () => {
+    const notes = goodLeader();
+    const ex = build(FIFTH, notes.filter((n) => n.start + n.length <= 68 || n.start >= 72), line('C5', 8, 72));
+    expect(reasons(checkExercise(ex, 'tonal'))).toEqual(['cadenceRest']);
   });
 
   it('reports a leader that does not follow the florid patterns (a semibreve before the last bar)', () => {
@@ -278,7 +286,7 @@ describe('what a canon adds', () => {
 
 describe('messages', () => {
   const base = { severity: 'error' as const, notes: [] };
-  const reasonList = ['layout', 'rhythm', 'leaderRest', 'leaderRhythm', 'boundary', 'stretch', 'quaverInDiminution', 'unrepresentable', 'follower', 'freeRhythm'];
+  const reasonList = ['layout', 'rhythm', 'cadenceRest', 'leaderRhythm', 'boundary', 'stretch', 'quaverInDiminution', 'unrepresentable', 'follower', 'freeRhythm'];
   it.each(reasonList)('canonStructure %s has a message in both languages', (reason) => {
     const v: Violation = { ...base, ruleId: 'canonStructure', params: { reason } };
     expect(messageIt(v).length).toBeGreaterThan(10);
@@ -287,6 +295,7 @@ describe('messages', () => {
   it('the other new texts exist', () => {
     const extra: Violation[] = [
       { ...base, ruleId: 'canonLeaderStart', params: {} },
+      ...['silence', 'opening', 'long'].map((reason) => ({ ...base, ruleId: 'canonRest' as const, params: { reason } })),
       { ...base, ruleId: 'canonAlteration', params: { from: 'F♯', to: 'F' } },
       { ...base, ruleId: 'dissonance', params: { reason: 'together', quality: 'major', number: 2 } },
       { ...base, ruleId: 'dissonance', params: { reason: 'downbeat', quality: 'major', number: 2 } },
@@ -296,6 +305,6 @@ describe('messages', () => {
       expect(messageIt(v).length).toBeGreaterThan(10);
       expect(messageEn(v).length).toBeGreaterThan(10);
     }
-    expect(messageIt(extra[1] as Violation)).toContain('F♯');
+    expect(messageIt(extra[4] as Violation)).toContain('F♯');
   });
 });

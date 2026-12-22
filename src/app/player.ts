@@ -21,6 +21,8 @@ export interface PlayRequest {
   readonly tempo: number;
   /** Seconds of music before the first event in `sequences`. */
   readonly lead?: number;
+  /** The notes go on after the sheet, back over this part of it again and again (seconds of the sheet). */
+  readonly loop?: { readonly from: number; readonly to: number };
 }
 
 export interface Player {
@@ -50,7 +52,13 @@ export function createPlayer(view: NotationView, onChange: () => void, playheadO
   let sounded = false;
   let started = 0;
 
-  const total = (): number => Math.max(0.001, track?.end ?? request?.notes.reduce((end, n) => Math.max(end, n.startSeconds + n.durationSeconds), 0) ?? 0.001);
+  const notesEnd = (): number => request?.notes.reduce((end, n) => Math.max(end, n.startSeconds + n.durationSeconds), 0) ?? 0.001;
+  const total = (): number => Math.max(0.001, request?.loop ? notesEnd() : (track?.end ?? notesEnd()));
+  /** Where on the sheet the music is: after its end it goes round the repeated part. */
+  const onSheet = (seconds: number): number => {
+    const loop = request?.loop;
+    return loop && seconds >= loop.to ? loop.from + ((seconds - loop.from) % (loop.to - loop.from)) : seconds;
+  };
 
   function set(next: PlayerState): void {
     state = next;
@@ -64,7 +72,7 @@ export function createPlayer(view: NotationView, onChange: () => void, playheadO
       track = buildTrack(geometry, request.sequences, request.tempo, request.lead ?? 0);
       trackGeometry = geometry;
     }
-    const where = positionAt(track as PlayheadTrack, seconds);
+    const where = positionAt(track as PlayheadTrack, onSheet(seconds));
     const box = where ? systemBox(geometry, where.systemIndex) : undefined;
     if (!where || !box) return;
     playhead.hidden = false;

@@ -35,6 +35,25 @@ describe('messageEn', () => {
     }
   });
 
+  it('words an error as a ban and a suggestion as advice, in both languages', () => {
+    const of = (ruleId: RuleId, severity: Violation['severity'], params: Violation['params'] = {}): Violation => ({ ruleId, severity, notes: [], params });
+    for (const ruleId of ['sequence', 'arpeggio', 'unisonOctaveExchange'] as const) {
+      expect(messageEn(of(ruleId, 'error'))).toContain('not allowed');
+      expect(messageIt(of(ruleId, 'error'))).toMatch(/non (è|sono) ammess/);
+    }
+    expect(messageEn(of('compoundOutline', 'error', { number: 7 }))).toContain('not allowed');
+    expect(messageEn(of('compoundOutline', 'suggestion', { number: 7 }))).toContain('better avoided');
+    expect(messageEn(of('unisonInMiddle', 'suggestion'))).toContain('better');
+    expect(messageIt(of('unisonInMiddle', 'suggestion'))).toContain('meglio');
+  });
+
+  it('names the leap that saves two fifths: a third with more voices, a fourth with two', () => {
+    const saved = (params: Violation['params']): Violation => ({ ruleId: 'perfectsSavedByLeap', severity: 'remark', notes: [], params });
+    expect(messageEn(saved({ fifth: 1, third: 1 }))).toContain('leap of a third');
+    expect(messageEn(saved({ fifth: 1 }))).toContain('leap of a fourth');
+    expect(messageIt(saved({ fifth: 1, third: 1 }))).toContain('salto di terza');
+  });
+
   it('works on real results', () => {
     const [first] = checkExercise(dorianSpecies1Above);
     expect(first && messageEn(first)).toBe('Repeated note: better to avoid it, the counterpoint loses movement.');

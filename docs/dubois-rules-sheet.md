@@ -35,7 +35,7 @@ text is the book page + 4 (in part one).
 | Contrary and oblique motion | preferred | score share |
 | Repeated minims or crotchets | forbidden; only semibreves repeat | E |
 | Note of a passing or neighbour minim a minor second from a real note | avoid | S |
-| The same figure again at once (same notes): crotchets, two notes twice in ONE bar (across bars allowed); minims, a third return; three or four notes repeated | avoid | S |
+| The same figure again at once (same notes): crotchets, two notes twice in ONE bar (across bars allowed); minims, a third return; three or four notes repeated in minims, a whole bar in crotchets | avoid | S |
 | Crotchets: a third over the barline that goes on in the same direction | avoid | S |
 | Penultimate bar | dominant harmony when the given melody is not in the bass | E |
 
@@ -108,14 +108,21 @@ text is the book page + 4 (in part one).
   licences of the earlier mixtures apply (held syncope's fifths, the direct fifth of the lower parts, two chords in the penultimate bar under a
   tied syncope, rule 4 for dissonances struck by both moving parts). Checked on his 22 mixtures read with a florid part: no errors.
 - Four voices: as three; tenor and bass may meet in unison, with reserve (S).
+- Reread of the written rules (2026-12-22): in the third and fifth species too the species voice begins on a unison, fifth or octave with
+  the bass (a third with four voices; if it is the bass, the voice above begins on the tonic); two florid parts make at most three thirds or
+  sixths in a row (E; R with four voices); an octave leap in crotchets and straight back is S.
+- Four voices, mixtures and fifth species (PDF 57-62): fifths and octaves are free when a foreign chord or at least two crotchets lie between
+  them, the second not on a first beat; the parts may enter one after the other, a bar apart; with two or more florid parts the semibreve is
+  used rather often (never twice running in one part, never in all the florid parts at once). Checked on his 17 examples.
 
 ## Imitation and canon (p. 73-84)
 Regular (exact intervals) or irregular (diatonic) answers, at any interval; by contrary motion; retrograde; augmentation;
 diminution; finite canon with a coda. The style is the freer one of his double-choir counterpoint, so in the canon the line may
 use a major sixth (S) and may repeat figures (sequences).
 
-In the app the canon is florid only: the semibreve level and the whole-piece crab canon are gone. Retrograde by bar or phrase
-and counter-time are not built yet (`dubois-canon-design.md`).
+In the app the canon is florid only: the semibreve level and the whole-piece crab canon are gone. All his types are built
+(`dubois-canon-design.md`). What he allows in imitations and not in the species is in `src/rules/canon/licences.ts`; the table, with the
+examples it comes from, is in `rule-check.md`, "Dubois, imitations and canons".
 
 ## Cantus firmus
 Dubois gives a list of given melodies, no rules for writing one. The cantus rules keep the earlier ones, except that the major
@@ -160,7 +167,7 @@ crotchets and a semibreve voice are free with two or three crotchets between the
 between the two lower parts is free.
 
 ## Not implemented (decided by Claude, to review)
-Modulation to related keys (the app stays in one key); seventh chords and their preparation; the unresolved seventh tied with the bass (p. 20, 7 bis); five to eight voices and double choir; the infinite canon.
+Modulation to related keys (the app stays in one key); seventh chords and their preparation; the unresolved seventh tied with the bass (p. 20, 7 bis); five to eight voices and double choir.
 
 ## Differences from Salzer & Schachter
 | Topic | S&S (before) | Dubois (now) |

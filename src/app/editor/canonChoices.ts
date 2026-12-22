@@ -3,7 +3,7 @@
  * exercise (docs/dubois-canon-design.md); every setup with a layout can be chosen. Picking one value may need others to move
  * with it (a diminution needs a late entry, the entries of three voices must follow each other), which `applyChoice` does.
  */
-import { CANTUS_PARTS, canonLayoutN, followerCount, isCounterTime, type CanonSpec, type FollowerSpec, type InversionAxis } from '../../core';
+import { barLength, CANTUS_PARTS, canonLayoutN, followerCount, isCounterTime, type CanonSpec, type FollowerSpec, type InversionAxis } from '../../core';
 
 /**
  * The kinds of two-voice canon. The number of voices is not a choice of the setup: it is picked on the counterpoint menu,
@@ -17,15 +17,18 @@ export const CANON_TYPES: readonly CanonType[] = ['similar', 'contrary', 'retrog
 const severalVoices = (spec: CanonSpec): boolean => (spec.more?.length ?? 0) > 0;
 
 /** The selects of the setup. `place` is the interval or, with an inversion, above / below. */
-export type ChoiceField = 'type' | 'withCantus' | 'free' | 'cantus' | 'unit' | 'place' | 'axis' | 'transposition' | 'delay' | 'place2' | 'axis2' | 'delay2' | 'place3' | 'axis3' | 'delay3' | 'bars' | 'coda' | 'modulate';
+export type ChoiceField = 'type' | 'metre' | 'infinite' | 'withCantus' | 'free' | 'cantus' | 'unit' | 'place' | 'axis' | 'transposition' | 'delay' | 'place2' | 'axis2' | 'delay2' | 'place3' | 'axis3' | 'delay3' | 'bars' | 'coda' | 'modulate';
 
 export type ChoiceValue = string | number;
 
-const BAR = 8;
 const INTERVALS = Array.from({ length: 15 }, (_, i) => i - 7);
 const DELAYS = Array.from({ length: 27 }, (_, i) => (i + 1) * 4);
 /** Counter-time: an odd number of crotchets. */
 const COUNTER_DELAYS = Array.from({ length: 27 }, (_, i) => i * 4 + 2);
+/** In three: whole bars, and for counter-time the other two beats. */
+const CROTCHETS = Array.from({ length: 41 }, (_, i) => (i + 1) * 2);
+const TRIPLE_DELAYS = CROTCHETS.filter((d) => d % 6 === 0);
+const TRIPLE_COUNTER_DELAYS = CROTCHETS.filter((d) => d % 6 !== 0);
 const UNITS = [1, 2] as const;
 const BARS = [8, 9, 10, 11, 12, 13, 14];
 const CODAS = [1, 2, 3, 4];
@@ -94,6 +97,8 @@ export function valueOf(spec: CanonSpec, field: ChoiceField): ChoiceValue {
   if (field === 'type') return typeOf(spec);
   if (field === 'transposition') return spec.transposition;
   if (field === 'modulate') return spec.modulate ? 'yes' : 'no';
+  if (field === 'infinite') return spec.infinite ? 'yes' : 'no';
+  if (field === 'metre') return spec.metre ?? '4/4';
   if (field === 'bars') return spec.bars;
   if (field === 'coda') return spec.coda;
   if (field === 'unit') return spec.retrograde ?? 0;
@@ -105,6 +110,25 @@ export function valueOf(spec: CanonSpec, field: ChoiceField): ChoiceValue {
   if (part === 'delay') return entry?.delay ?? 0;
   if (part === 'axis') return entry?.inversion?.axis ?? 0;
   return entry?.inversion ? entry.inversion.register : (entry?.interval ?? 0);
+}
+
+/** The setup without the return to the beginning: it ends again, with a free bar at least. */
+function ending(spec: CanonSpec): CanonSpec {
+  const { infinite, ...rest } = spec;
+  return infinite ? { ...rest, coda: Math.max(1, rest.coda) } : spec;
+}
+
+/** Whether this setup may go round for ever: similar or contrary motion, with no given cantus firmus. */
+const canBeInfinite = (spec: CanonSpec): boolean => !spec.cantus && (typeOf(spec) === 'similar' || typeOf(spec) === 'contrary');
+
+/** The setup in the other metre: every entry after as many bars as before (counter-time: on the last beat of its bar). */
+function inMetre(spec: CanonSpec, metre: '3/4' | '4/4'): CanonSpec {
+  if (metre === (spec.metre ?? '4/4')) return spec;
+  const { metre: _was, ...rest } = spec;
+  const next: CanonSpec = metre === '3/4' ? { ...rest, metre } : rest;
+  const [from, to] = [barLength(spec), barLength(next)];
+  const moved = (delay: number): number => (isCounterTime(spec) ? Math.floor(delay / from) * to + to - 2 : Math.max(1, Math.round(delay / from)) * to);
+  return withEntries(next, entriesOf(spec).map((entry) => (entry.free ? entry : { ...entry, delay: moved(entry.delay) })));
 }
 
 /** The voices of the exercise, the given cantus firmus included. */
@@ -125,10 +149,13 @@ function withCantus(spec: CanonSpec, on: boolean): CanonSpec | undefined {
   const entries = entriesOf(spec);
   if (on) {
     if (entries.length < 2) return undefined;
-    return repair({ ...withEntries(spec, entries.slice(0, -1)), cantus: 'bass' }, 'withCantus');
+    // the given melody is in semibreves
+    const inFour = inMetre(ending(spec), '4/4');
+    return repair({ ...withEntries(inFour, entriesOf(inFour).slice(0, -1)), cantus: 'bass' }, 'withCantus');
   }
   const last = entries[entries.length - 1] as Entry;
   const { cantus: _cantus, retrograde: _retrograde, ...rest } = spec;
+  const BAR = barLength(spec);
   const wholeBars = (delay: number): number => Math.max(BAR, delay - (delay % BAR));
   const first = entries.map((entry) => ({ ...entry, delay: wholeBars(entry.delay) }));
   return repair({ ...withEntries({ ...rest, scale: 1 }, [...first, { interval: 0, delay: wholeBars(last.delay) + BAR }]) }, 'withCantus');
@@ -146,6 +173,7 @@ function withFree(spec: CanonSpec, on: boolean): CanonSpec | undefined {
     return repair(withEntries(spec, [entries[0] as Entry, { interval: FREE_ABOVE, delay: 0, free: true }]), 'free');
   }
   const first = entries[0] as Entry;
+  const BAR = barLength(spec);
   const wholeBar = Math.max(BAR, first.delay - (first.delay % BAR)) + BAR;
   return repair(withEntries({ ...spec, scale: 1 }, [first, { interval: 0, delay: wholeBar }]), 'free');
 }
@@ -154,7 +182,7 @@ function withFree(spec: CanonSpec, on: boolean): CanonSpec | undefined {
 const near = (current: number, list: readonly number[]): number[] => [current, ...list.filter((v) => v !== current).sort((a, b) => Math.abs(a - current) - Math.abs(b - current) || a - b)];
 
 /** The delays to try, keeping the one of follower `fixed` (if any): the others as close to what they are as the order allows. */
-function delayChoices(delays: readonly number[], fixed: number | undefined, list: readonly number[]): number[][] {
+function delayChoices(delays: readonly number[], fixed: number | undefined, list: readonly number[], BAR: number): number[][] {
   if (delays.length === 1) return (fixed === 0 ? [delays[0] as number] : near(delays[0] as number, list)).map((delay) => [delay]);
   const anchor = fixed ?? 0;
   // one bar between entries that are out of order; then all one bar apart around the fixed one
@@ -167,7 +195,11 @@ function delayChoices(delays: readonly number[], fixed: number | undefined, list
 }
 
 /** The entries a two-voice setup of this kind can have. */
-const delaysFor = (spec: CanonSpec): readonly number[] => (typeOf(spec) === 'countertime' ? COUNTER_DELAYS : DELAYS);
+function delaysFor(spec: CanonSpec): readonly number[] {
+  if (spec.metre) return typeOf(spec) === 'countertime' ? TRIPLE_COUNTER_DELAYS : TRIPLE_DELAYS;
+  if (spec.infinite) return DELAYS.filter((d) => d % barLength(spec) === 0);
+  return typeOf(spec) === 'countertime' ? COUNTER_DELAYS : DELAYS;
+}
 
 /** The nearest setup with a layout: the field that was just chosen stays, the entries, the length and the free bars may move. */
 function repair(spec: CanonSpec, changed: ChoiceField): CanonSpec | undefined {
@@ -178,9 +210,10 @@ function repair(spec: CanonSpec, changed: ChoiceField): CanonSpec | undefined {
     entries.map((entry) => entry.delay),
     fixed,
     delaysFor(spec),
+    barLength(spec),
   );
   for (const bars of changed === 'bars' ? [spec.bars] : near(spec.bars, BARS))
-    for (const coda of changed === 'coda' ? [spec.coda] : near(spec.coda, CODAS))
+    for (const coda of changed === 'coda' ? [spec.coda] : spec.infinite ? [0] : near(spec.coda, CODAS))
       for (const choice of delays) {
         const candidate = { ...withEntries(spec, entries.map((entry, k) => ({ ...entry, delay: entry.free ? 0 : (choice[k] as number) }))), bars, coda };
         if (canonLayoutN(candidate)) return candidate;
@@ -190,15 +223,17 @@ function repair(spec: CanonSpec, changed: ChoiceField): CanonSpec | undefined {
 
 /** A change of type starts from that type's usual setup, keeping what still means the same (length, free bars, answers, interval). */
 function ofType(spec: CanonSpec, type: CanonType): CanonSpec {
-  const keep = { transposition: spec.transposition, bars: spec.bars, coda: spec.coda, ...(spec.cantus ? { cantus: spec.cantus } : {}) };
+  const infinite = spec.infinite && (type === 'similar' || type === 'contrary');
+  const bar = barLength(spec);
+  const keep = { ...(spec.metre ? { metre: spec.metre } : {}), transposition: spec.transposition, bars: spec.bars, coda: infinite ? 0 : ending(spec).coda, ...(infinite ? { infinite } : {}), ...(spec.cantus ? { cantus: spec.cantus } : {}) };
   const interval = spec.inversion ? -7 : spec.interval;
   const from = typeOf(spec);
-  const delay = from !== 'diminution' && from !== 'countertime' ? spec.delay : 8;
-  if (type === 'retrograde') return { ...keep, interval, scale: 1, delay: Math.max(8, delay - (delay % 8)), retrograde: 1 };
-  if (type === 'countertime') return { ...keep, interval, scale: 1, delay: 6 };
+  const delay = from !== 'diminution' && from !== 'countertime' ? spec.delay : bar;
+  if (type === 'retrograde') return { ...keep, interval, scale: 1, delay: Math.max(bar, delay - (delay % bar)), retrograde: 1 };
+  if (type === 'countertime') return { ...keep, interval, scale: 1, delay: bar - 2 };
   if (type === 'contrary') return { ...keep, interval: 0, inversion: { axis: 1, register: 'below' }, scale: 1, delay };
   if (type === 'augmentation') return { ...keep, interval, scale: 2, delay };
-  if (type === 'diminution') return { ...keep, interval, scale: 0.5, delay: 40 };
+  if (type === 'diminution') return { ...keep, interval, scale: 0.5, delay: 5 * bar };
   return { ...keep, interval, scale: 1, delay };
 }
 
@@ -216,6 +251,8 @@ export function applyChoice(spec: CanonSpec, field: ChoiceField, value: ChoiceVa
 
 function applyBase(spec: CanonSpec, field: ChoiceField, value: ChoiceValue): CanonSpec | undefined {
   if (field === 'type') return severalVoices(spec) ? undefined : repair(ofType(spec, value as CanonType), field);
+  if (field === 'infinite') return value === 'yes' ? (canBeInfinite(spec) ? repair({ ...spec, infinite: true, coda: 0 }, field) : undefined) : repair(ending(spec), field);
+  if (field === 'metre') return value === '3/4' && spec.cantus ? undefined : repair(inMetre(spec, value as '3/4' | '4/4'), field);
   if (field === 'transposition') return repair({ ...spec, transposition: value as CanonSpec['transposition'] }, field);
   if (field === 'bars') return repair({ ...spec, bars: value as number }, field);
   if (field === 'coda') return repair({ ...spec, coda: value as number }, field);
@@ -245,6 +282,9 @@ export function offeredValues(spec: CanonSpec, field: ChoiceField): ChoiceValue[
   if (field === 'type') return severalVoices(spec) ? [] : [...CANON_TYPES];
   if (field === 'transposition') return ['tonal', 'real'];
   if (field === 'modulate') return ['no', 'yes'];
+  if (field === 'metre') return spec.cantus ? [] : ['4/4', '3/4'];
+  if (field === 'infinite') return canBeInfinite(spec) ? ['no', 'yes'] : [];
+  if (field === 'coda' && spec.infinite) return [];
   if (field === 'withCantus') return totalVoices(spec) >= 3 ? ['no', 'yes'] : [];
   if (field === 'free') return spec.cantus && totalVoices(spec) === 4 ? ['no', 'yes'] : [];
   if (field === 'cantus') return spec.cantus ? [...CANTUS_PARTS] : [];
@@ -262,7 +302,7 @@ export function offeredValues(spec: CanonSpec, field: ChoiceField): ChoiceValue[
             ? [0, 1, 3, 5]
             : [1, 3, 5]
           : part === 'delay'
-            ? delaysFor(spec).filter((delay) => !several || delay % BAR === 0)
+            ? delaysFor(spec).filter((delay) => !(several || spec.infinite) || delay % barLength(spec) === 0)
             : typeof valueOf(spec, field) === 'string'
               ? ['above', 'below']
               : entriesOf(spec)[FOLLOWER_FIELD[field]?.[0] ?? 0]?.free

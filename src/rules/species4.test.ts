@@ -93,6 +93,13 @@ describe('perfectsOnWeakHalves', () => {
     // cantus D4 E4 D4 D4; counterpoint E5 (octave), held over D4 as a ninth, resolved to D5 (octave)
     expect(run(perfectsOnWeakHalves, ex4('R A4~ A4 E5~ E5 D5 D5:1', 'D4 E4 D4 D4'))).toEqual(['parallelOctaves/error@3,5']);
   });
+  it('only remarks on fifths softened by a tie', () => {
+    // A4 over D4, held over C4 as a sixth, down to G4: fifth to fifth
+    expect(run(perfectsOnWeakHalves, ex4('R A4~ A4 G4 D5:1', 'D4 C4 D4'))).toEqual(['perfectsAcrossLigature/remark@1,3']);
+  });
+  it('says nothing where no tie lies between', () => {
+    expect(run(perfectsOnWeakHalves, ex4('R A4 F4 G4 D5:1', 'D4 C4 D4'))).toEqual([]);
+  });
 });
 
 describe('missedLigature', () => {
