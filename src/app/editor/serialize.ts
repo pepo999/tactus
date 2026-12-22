@@ -212,8 +212,8 @@ export function parseEditorState(data: unknown): EditorState | undefined {
         return cells;
       });
     });
-    // a tie joins the last cell of a beat to a note of the same pitch at the start of the next beat, and only there
-    if (ornaments) {
+    // with real measures a tie joins the last cell of a beat to a note of the same pitch at the start of the next beat, and only there
+    if (ornaments || metre) {
       for (const track of tracks) {
         track.forEach((cells, barIndex) =>
           cells.forEach((cell, cellIndex) => {

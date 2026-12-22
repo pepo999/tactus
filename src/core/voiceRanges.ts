@@ -11,6 +11,14 @@ export const VOICE_RANGES: readonly (readonly [low: number, high: number])[] = [
   [40, 60],
 ];
 
+/** The ranges Dubois gives the four voices in the harmony treatise (paragraph 12): soprano C4-A5, alto G3-D5, tenor C3-A4, bass F2-D4. */
+export const HARMONY_RANGES: readonly (readonly [low: number, high: number])[] = [
+  [60, 81],
+  [55, 74],
+  [48, 69],
+  [41, 62],
+];
+
 /**
  * The range of voice number `voice` (0 = highest) in an exercise of `voices` voices: soprano, alto, tenor, bass for four; soprano,
  * alto and bass for three (so the middle voice sings the alto's range).

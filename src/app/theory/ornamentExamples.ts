@@ -19,22 +19,22 @@ const build = ([soprano, alto, tenor, bass]: Voices): Exercise =>
 const SOPRANO = 'E5:1/4 G5:1/4 F5:1/4 D5:1/4 C5:1';
 
 /** I - I6 - IV - V - I, one note per voice per beat. */
-export const ORNAMENT_PLAIN: Voices = [SOPRANO, 'G4:1/4 G4:1/4 A4:1/4 G4:1/4 E4:1', 'C4:1/4 C4:1/4 C4:1/4 B3:1/4 C4:1', 'C3:1/4 E3:1/4 F3:1/4 G3:1/4 C3:1'];
+export const ORNAMENT_PLAIN: Voices = [SOPRANO, 'C5:1/4 C5:1/4 C5:1/4 B4:1/4 C5:1', 'G4:1/4 G4:1/4 A4:1/4 G4:1/4 E4:1', 'C3:1/4 E3:1/4 F3:1/4 G3:1/4 C4:1'];
 
-/** The same with a passing tone (bass, beat 1), a tie (tenor, beats 2-3) and an anticipation of the last note (tenor, beat 4). */
+/** The same with a passing tone (bass, beat 1), a tie (alto, beats 2-3) and an anticipation of the last note (alto, beat 4). */
 export const ORNAMENT_DECORATED: Voices = [
   SOPRANO,
+  'C5:1/4 C5:1/4~ C5:1/4 B4:1/8 C5:1/8 C5:1',
   'G4:1/4 G4:1/4 A4:1/4 G4:1/4 E4:1',
-  'C4:1/4 C4:1/4~ C4:1/4 B3:1/8 C4:1/8 C4:1',
-  'C3:1/8 D3:1/8 E3:1/4 F3:1/4 G3:1/4 C3:1',
+  'C3:1/8 D3:1/8 E3:1/4 F3:1/4 G3:1/4 C4:1',
 ];
 
-/** The same with a wrong note: on the second quaver of beat 3 the alto leaves the chord by a leap and goes on by a leap, which is none of the decorations. */
+/** The same with a wrong note: on the second quaver of beat 3 the tenor leaves the chord by a leap and goes on by a leap, which is none of the decorations. */
 export const ORNAMENT_WRONG: Voices = [
   SOPRANO,
+  'C5:1/4 C5:1/4~ C5:1/4 B4:1/8 C5:1/8 C5:1',
   'G4:1/4 G4:1/4 A4:1/8 E4:1/8 G4:1/4 E4:1',
-  'C4:1/4 C4:1/4~ C4:1/4 B3:1/8 C4:1/8 C4:1',
-  'C3:1/8 D3:1/8 E3:1/4 F3:1/4 G3:1/4 C3:1',
+  'C3:1/8 D3:1/8 E3:1/4 F3:1/4 G3:1/4 C4:1',
 ];
 
 export interface OrnamentExamples {

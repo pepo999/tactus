@@ -33,6 +33,19 @@ export function accidentalPlaces(voices: readonly (readonly TimedItem[])[]): num
   return places.size;
 }
 
+/** The number of different moments of a bar at which some voice starts a note or a rest: with voices in different rhythms, more than any one of them has. */
+export function startPlaces(voices: readonly (readonly TimedItem[])[]): number {
+  const places = new Set<number>();
+  for (const items of voices) {
+    let at = 0;
+    for (const item of items) {
+      places.add(at);
+      at += (SIXTEENTHS[item.code] ?? 0) * (2 - 0.5 ** (item.dots ?? 0));
+    }
+  }
+  return places.size;
+}
+
 export interface SystemPlan {
   /** Indices of the measures on this system. */
   readonly measures: readonly number[];

@@ -47,6 +47,8 @@ export interface SlotPosition {
   readonly final: boolean;
   /** The slot belongs to the upbeat. */
   readonly upbeat: boolean;
+  /** The beats of a bar. */
+  readonly beats: BeatsPerBar;
 }
 
 /** Where slot `index` of `slots` falls in the bars. */
@@ -54,16 +56,27 @@ export function slotPosition(m: Metre, index: number, slots: number): SlotPositi
   const final = index === slots - 1;
   if (index < m.upbeat) {
     const beat = m.beats - m.upbeat + index + 1;
-    return { bar: 0, beat, strong: isStrongBeat(m, beat), final: false, upbeat: true };
+    return { bar: 0, beat, strong: isStrongBeat(m, beat), final: false, upbeat: true, beats: m.beats };
   }
   const inBars = index - m.upbeat;
   const bar = Math.floor(inBars / m.beats) + 1;
   const beat = (inBars % m.beats) + 1;
-  return { bar, beat, strong: final || isStrongBeat(m, beat), final, upbeat: false };
+  return { bar, beat, strong: final || isStrongBeat(m, beat), final, upbeat: false, beats: m.beats };
 }
 
 export function isStrongBeat(m: Metre, beat: number): boolean {
   return beat === 1 || (m.beats === 4 && beat === 3);
+}
+
+/**
+ * How many beats one written note can take from beat `beat0` (0-based) of a bar of `beats` when the same pitch is held for `run` beats: a
+ * minim on a strong beat (in 3/4 also on the second), a dotted minim or a semibreve from the first; otherwise it is written as tied notes.
+ */
+export function longestNoteFrom(beats: number, beat0: number, run: number): number {
+  for (let length = Math.min(run, beats - beat0, 4); length > 1; length--) {
+    if (length === 2 ? beat0 % 2 === 0 || beats === 3 : beat0 === 0) return length;
+  }
+  return 1;
 }
 
 /** The length of slot `index` of `slots`: a beat, or the whole bar for the last. */

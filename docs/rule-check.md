@@ -1136,7 +1136,56 @@ Rule ids that no rule emits any more, kept with their texts because saved progre
 `neighborOnThirdBeat`, `skippedPassingTone`, `perfectDownbeatRun`, `unbalancedLeap`, `climaxBeat`, `fifthLeaps`, `noSubsidiaryClimax`,
 `suspensionRun`, `perfectsByLeap`.
 
-Not checked against a book yet: Armonia (with and without decorations) and the cantus firmus rules.
+### Cantus firmus rules (2026-12-22)
+
+The user never writes a cantus firmus, so these rules only choose what the app generates; stricter than the book is safe, looser is not.
+
+- Modal: Fux's six cantus firmi have no errors (`cantusFirmus.test.ts`). Unchanged.
+- Tonal: Dubois gives no rules but the ending, "generally" second degree then tonic (PDF 8, rule 7). His 43 different given melodies (our
+  fixtures) were run through `tonalCantusRules`. Errors only for the notes of passing modulations (8), a repeated high point (6), two leaps
+  the same way (4), an unrecovered fifth (2) and a natural seventh rising to the tonic in the middle of a minor line (2). The limits he
+  passes often are those of taste (one note above a quarter of the line in 17, number of leaps in 13). All generated melodies lie inside
+  what he writes; two in three end 2-1. Unchanged. He leaps an octave far less often than we do (2 in 43 melodies against about one in three).
+
+### Armonia: Dubois' treatise on harmony (2026-12-22; § = his paragraphs, PDF page = printed page + 10)
+
+The old rules were "the common core of the textbooks". They now follow Dubois (`resources/dubois-traite-harmonie.txt`, private), who is stricter.
+Code: `rules/harmony.ts`, `rules/harmonyOrnaments.ts`; texts: `HARMONY_*` in both theory files.
+
+| Rule | Dubois | Class before -> now |
+|---|---|---|
+| Crossing; more than an octave between S-A or A-T | §20 | S -> E |
+| Voice ranges (`HARMONY_RANGES`) | §16 | S, his ranges |
+| Doubled major third | §§22, 51: good on I, IV, V, or soprano with an inner voice | S, with his exceptions |
+| Doubled fifth of ii° in minor | §22 | new S |
+| vii° in root position | §60 | S -> E |
+| Leaps: major sixth, augmented and diminished intervals | §17-18, with his tolerances | new E (R where he tolerates) |
+| Seventh or ninth in two leaps; augmented fourth in two moves | §§17, 18 | new E; new S |
+| Fifths and octaves in contrary motion | §24 | S -> E |
+| Fifth or octave by similar motion, every pair of voices | §§25-30, 48-50, 59 | S (outer only) -> E, R where he tolerates |
+| Perfect then diminished fifth | §§29, 51 | new E |
+| Leading tone | §§19, 30: always up when the next chord has the tonic | R in inner voices -> E; R only in V-VI major |
+| V-IV with the leading tone on top | §32 | new E |
+| Four voices in one direction | §36 | new S |
+| Unison | §20 | new S |
+| Chord struck on a weak beat and repeated on the strong one | §63 | S, only when the chord is new there |
+| iii in root position by step or after I; ii° not before V or IV | §§60-62 | new S |
+| Six-four: degree, preparation, resolution, bass, none in a row | §§53-59 | S -> E |
+| Seventh: approach, resolution, doubling of its resolution | §§81-82 | new E, R for V7 -> V |
+| Plagal ending after a perfect cadence | §64 | E -> accepted |
+| Overlap of neighbouring voices | not in Dubois | S -> R |
+| Suspension: preparation as long as it, strong beat, no direct perfect from it, not doubled near | §112 | S or none -> E |
+| Suspension resolved on another chord | §112, 5 | E -> accepted |
+| Suspension that sounds vague (no 2nd, 7th, 9th) | §112, 2 | new S |
+| Fifths hidden by a suspension; contrary perfects between two quavers | §§112, 45 | R |
+| Escape tone; non-chord tone against the third | §§127-144 | new S |
+
+- Settled by reading him: the ban on a suspension on a weak beat (§112, 3) is shown with one that resolves on a stronger beat; his eighth rule
+  lets the resolution fall on the weak part of a beat. So on a weak beat it is an error when it resolves on the next beat, a suggestion inside the beat.
+- His own realization of a bass (PDF 33) is a test: no errors, no suggestions.
+- Not built: passing notes struck with real notes by similar motion (§132), limping rhythms (§133), fifths across changes of position (§41), his
+  advice on how often to use the inversions.
+- The third example of the "?" page of the decorations was rewritten (its cadence made a tolerated octave).
 
 ## Doubts settled by the sources (2026-12-17)
 

@@ -363,9 +363,6 @@ input[type='range'] {
 .values.five {
   grid-template-columns: repeat(5, 1fr);
 }
-.values.two {
-  grid-template-columns: repeat(2, 1fr);
-}
 .tool.active {
   background: var(--accent);
   color: var(--accent-text);

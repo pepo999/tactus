@@ -9,6 +9,7 @@ import {
   barDuration,
   compareDurations,
   diatonicIndex,
+  longestNoteFrom,
   midi,
   scalePitchClasses,
   WHOLE,
@@ -206,7 +207,7 @@ export function buildNotation(
     voiceIndex,
     clef: source.clef ?? clefFor(source.events),
     measures: splitIntoMeasures(source.events, keyAlters, measureLength, firstMeasureLength).map((items, bar) =>
-      mergeTies ? mergeTiedCrotchets(items, bar === 0 ? beatsOf(measureLength) - beatsOf(firstMeasureLength) : 0) : items,
+      mergeTies ? mergeTiedCrotchets(items, beatsOf(measureLength), bar === 0 ? beatsOf(measureLength) - beatsOf(firstMeasureLength) : 0) : items,
     ),
   }));
   const count = Math.max(measureCount, ...voices.map((voice) => voice.measures.length));
@@ -229,11 +230,10 @@ const beatsOf = (duration: Duration): number => (duration.numerator * 4) / durat
 
 /**
  * A held note of the melody of a harmony exercise is several tied crotchets (every beat has a chord of its own); it is written as
- * the real note: a run of tied crotchets of the same pitch becomes a minim where it starts on beat 1 or 3 (the length divides the
- * place), a dotted minim or a semibreve from the first beat. `lead` is the
+ * the real note where `longestNoteFrom` allows one (a minim, a dotted minim, a semibreve). `beats` is the length of a full bar, `lead` the
  * beats missing before this bar's first beat (the upbeat bar is short). Ties across a barline stay as they are.
  */
-function mergeTiedCrotchets(items: readonly NotationItem[], lead: number): NotationItem[] {
+function mergeTiedCrotchets(items: readonly NotationItem[], beats: number, lead: number): NotationItem[] {
   const plain = (item: NotationItem | undefined): boolean => item?.kind === 'note' && item.code === 'q' && !item.dots;
   const samePitch = (a: NotationItem, b: NotationItem): boolean => a.pitch?.step === b.pitch?.step && a.pitch?.alter === b.pitch?.alter && a.pitch?.octave === b.pitch?.octave;
   const out: NotationItem[] = [];
@@ -249,14 +249,17 @@ function mergeTiedCrotchets(items: readonly NotationItem[], lead: number): Notat
     let run = 1;
     while (items[i + run - 1]?.tiedToNext && plain(items[i + run]) && samePitch(first, items[i + run] as NotationItem)) run++;
     // the longest note that starts here and fits the run
-    const allowed = (length: number): boolean => (length === 2 || length === 4 ? beat % length === 0 : length === 3 ? beat === 0 : false);
-    let length = Math.min(run, 4);
-    while (length > 1 && !allowed(length)) length--;
+    const length = longestNoteFrom(beats, beat, run);
     const last = items[i + length - 1] as NotationItem;
+    // a crotchet tied to the quaver that begins the next beat is a dotted crotchet
+    const quaver = items[i + 1] as NotationItem;
+    const dotted = length === 1 && first.tiedToNext && quaver?.kind === 'note' && quaver.code === '8' && !quaver.dots && samePitch(first, quaver);
     const parts = length === 1 ? { code: 'q', dots: 0 } : length === 2 ? { code: 'h', dots: 0 } : length === 3 ? { code: 'h', dots: 1 } : { code: 'w', dots: 0 };
     const { dots: _unused, ...rest } = first;
     out.push(
-      length === 1
+      dotted
+        ? { ...first, dots: 1, tiedToNext: quaver.tiedToNext, covers: [first.eventIndex, quaver.eventIndex] }
+        : length === 1
         ? first
         : {
             ...rest,
@@ -266,8 +269,8 @@ function mergeTiedCrotchets(items: readonly NotationItem[], lead: number): Notat
             covers: items.slice(i, i + length).map((item) => item.eventIndex),
           },
     );
-    beat += length;
-    i += length;
+    beat += dotted ? 1.5 : length;
+    i += dotted ? 2 : length;
   }
   return out;
 }

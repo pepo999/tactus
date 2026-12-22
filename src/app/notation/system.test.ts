@@ -1,5 +1,14 @@
 import { describe, expect, it } from 'vitest';
-import { ACCIDENTAL_WIDTH, accidentalPlaces, barWidth, planSystems } from './system';
+import { ACCIDENTAL_WIDTH, accidentalPlaces, barWidth, planSystems, startPlaces } from './system';
+
+describe('startPlaces', () => {
+  it('counts the moments of the whole bar, not the notes of one voice', () => {
+    const [q, e] = [{ code: 'q' }, { code: '8' }];
+    expect(startPlaces([[q, e, e], [e, e, q]])).toBe(4);
+    expect(startPlaces([[q, q], [q, q]])).toBe(2);
+    expect(startPlaces([[{ code: 'q', dots: 1 }, e], [q, q]])).toBe(3);
+  });
+});
 
 describe('barWidth', () => {
   it('grows with the number of notes, with a minimum', () => {

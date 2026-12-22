@@ -40,6 +40,29 @@ export function intervalNameIt(quality: Quality, number: number): string {
   return `${noun} ${number === 1 ? masculine : feminine}`;
 }
 
+/** The leaps of the Armonia rule `harmonyLeap`. */
+const HARMONY_LEAPS: Readonly<Record<string, string>> = {
+  wide: 'oltre l’ottava',
+  seventh: 'di settima',
+  majorSixth: 'di sesta maggiore',
+  tritone: 'di tritono',
+  diminishedFifth: 'di quinta diminuita',
+  diminishedFourth: 'di quarta diminuita',
+  augmentedFifth: 'di quinta aumentata',
+  augmentedSecond: 'di seconda aumentata',
+};
+
+/** What is wrong with a six-four chord (the Armonia rule `sixFour`). */
+const SIX_FOUR: Readonly<Record<string, (v: Violation) => string>> = {
+  degree: (v) => (v.severity === 'remark' ? 'quarta e sesta su un grado insolito, di passaggio su un movimento debole: qui è tollerata.' : 'l’accordo di quarta e sesta si usa solo sul I, IV e V grado.'),
+  series: () => 'due accordi di quarta e sesta di seguito non sono ammessi.',
+  preparation: () => 'la quarta della quarta e sesta non è preparata: una delle due note che la formano deve essere già nell’accordo precedente, nella stessa voce (non serve per la tonica in quarta e sesta su un movimento forte).',
+  bass: () => 'il basso della quarta e sesta deve arrivare e proseguire per grado, o restare fermo.',
+  direct: () => 'la quarta tra le voci estreme è raggiunta per moto retto.',
+  fall: () => 'nella cadenza la quarta sul basso deve scendere di grado sulla sensibile.',
+  resolution: () => 'la quarta della quarta e sesta non è risolta: una delle due note che la formano deve restare o muoversi di semitono.',
+};
+
 function intervalOf(violation: Violation): string {
   const { quality, number } = violation.params;
   return typeof quality === 'string' && typeof number === 'number'
@@ -361,50 +384,80 @@ const MESSAGES: Record<RuleId, (violation: Violation) => string> = {
   missingThird: (v) => `all’accordo manca la terza, che gli dà il carattere maggiore o minore.`,
   leadingToneDoubled: (v) => `la sensibile è raddoppiata; dovrebbe salire alla tonica in due voci, e si avrebbero ottave parallele.`,
   seventhDoubled: (v) => `la settima dell’accordo è raddoppiata; è una dissonanza e va usata una volta sola.`,
-  harmonyParallel: (v) => `${v.params.kind === 'fifth' ? 'quinte' : 'ottave'} parallele tra ${voiceName(v.params.voice)} e ${voiceName(v.params.voice2)}.`,
+  harmonyParallel: (v) =>
+    v.params.kind === 'diminishedFifth'
+      ? `tra ${voiceName(v.params.voice)} e ${voiceName(v.params.voice2)} una quinta giusta è seguita da una quinta diminuita: con due accordi consonanti è ammesso solo tra contralto e tenore, con un accordo di settima mai tra le voci estreme.`
+      : v.params.suspended === 1
+        ? `quinte tra ${voiceName(v.params.voice)} e ${voiceName(v.params.voice2)} separate da un ritardo: qui sono tollerate.`
+        : `${v.params.kind === 'fifth' ? 'quinte' : 'ottave'} parallele tra ${voiceName(v.params.voice)} e ${voiceName(v.params.voice2)}.`,
   harmonyLeap: (v) =>
-    `${voiceName(v.params.voice)} fa un salto non cantabile (${
-      v.params.reason === 'wide' ? 'oltre l’ottava' : v.params.reason === 'seventh' ? 'di settima' : v.params.reason === 'tritone' ? 'di tritono' : 'di seconda aumentata'
-    }).`,
-  leadingToneResolution: (v) => `la sensibile (${voiceName(v.params.voice)}) deve salire alla tonica nel passaggio dalla dominante alla tonica.`,
-  seventhResolution: (v) => `la settima (${voiceName(v.params.voice)}) deve scendere di grado nell’accordo seguente.`,
+    v.params.reason === 'twoLeaps'
+      ? `${voiceName(v.params.voice)} percorre una settima o una nona con due salti nella stessa direzione: uno dei due movimenti deve essere di grado, o la nota di mezzo più lunga.`
+      : v.params.reason === 'tritoneInTwo'
+        ? `${voiceName(v.params.voice)} percorre una quarta aumentata in due movimenti: meglio continuare di grado nella stessa direzione.`
+        : `${voiceName(v.params.voice)} fa un salto ${HARMONY_LEAPS[String(v.params.reason)] ?? 'difficile'}${v.severity === 'remark' ? ': qui è tollerato.' : ', che non è ammesso.'}`,
+  leadingToneResolution: (v) => `la sensibile (${voiceName(v.params.voice)}) deve salire alla tonica quando l’accordo seguente contiene la tonica.`,
+  seventhResolution: (v) =>
+    v.params.reason === 'melts'
+      ? `la settima (${voiceName(v.params.voice)}) sparisce nell’accordo di quinta sullo stesso grado: è una licenza, tollerata.`
+      : v.params.reason === 'doubled'
+        ? `la nota su cui scende la settima (${voiceName(v.params.voice)}) è raggiunta anche da ${voiceName(v.params.voice2)} scendendo: non si raddoppia per moto retto.`
+        : `la settima (${voiceName(v.params.voice)}) deve scendere di grado nell’accordo seguente, o restare ferma se ne fa parte.`,
   harmonyCadence: (v) =>
     v.params.reason === 'final'
       ? 'L’esercizio deve finire sull’accordo di tonica.'
-      : 'L’accordo di tonica finale deve essere preceduto dalla dominante (V o V7): è la cadenza perfetta.',
-  leadingToneFrustrated: (v) => `la sensibile in una voce interna (${voiceName(v.params.voice)}) scende alla quinta della tonica: Bach lo fa spesso, qui è accettato.`,
-  contraryPerfect: (v) => `${v.params.kind === 'fifth' ? 'quinte' : 'ottave'} per moto contrario tra ${voiceName(v.params.voice)} e ${voiceName(v.params.voice2)}: alcuni trattati le vietano.`,
-  hiddenPerfect: (v) => `${v.params.kind === 'fifth' ? 'quinta' : 'ottava'} nascosta tra le voci esterne (moto retto con salto del soprano).`,
-  harmonyCrossing: (v) => `${voiceName(v.params.voice)} e ${voiceName(v.params.voice2)} si incrociano.`,
-  harmonyOverlap: (v) => `${voiceName(v.params.voice)} supera la nota precedente della voce vicina.`,
-  harmonySpacing: (v) => `${voiceName(v.params.voice)} e ${voiceName(v.params.voice2)} distano più di un’ottava.`,
+      : 'L’accordo di tonica finale deve essere preceduto dalla dominante (V o V7), oppure dal IV se la cadenza perfetta è già avvenuta (cadenza plagale).',
+  leadingToneFrustrated: (v) => `la sensibile in una voce interna (${voiceName(v.params.voice)}) non sale alla tonica, che è nella voce superiore: nella successione V-VI in maggiore è tollerato.`,
+  contraryPerfect: (v) =>
+    v.severity === 'remark'
+      ? `${v.params.kind === 'fifth' ? 'quinte' : 'ottave'} per moto contrario tra ${voiceName(v.params.voice)} e ${voiceName(v.params.voice2)}, separate da altre note: qui sono tollerate.`
+      : `${v.params.kind === 'fifth' ? 'quinte' : 'ottave'} consecutive per moto contrario tra ${voiceName(v.params.voice)} e ${voiceName(v.params.voice2)}: non sono ammesse.`,
+  hiddenPerfect: (v) => {
+    const name = v.params.kind === 'fifth' ? 'quinta' : 'ottava';
+    if (v.params.suspension === 1) return `la risoluzione del ritardo arriva a una ${name} per moto retto tra ${voiceName(v.params.voice)} e ${voiceName(v.params.voice2)}.`;
+    if (v.params.suspended === 1) return `${name} per moto retto tra ${voiceName(v.params.voice)} e ${voiceName(v.params.voice2)}, addolcita dal ritardo: qui è tollerata.`;
+    return `${name} raggiunta per moto retto tra ${voiceName(v.params.voice)} e ${voiceName(v.params.voice2)}${v.severity === 'remark' ? ': qui è tollerata.' : ': meglio il moto contrario, o la voce superiore per grado.'}`;
+  },
+  harmonyCrossing: (v) => `${voiceName(v.params.voice)} e ${voiceName(v.params.voice2)} si incrociano: ogni voce resta al suo posto.`,
+  harmonyOverlap: (v) => `una voce tra ${voiceName(v.params.voice)} e ${voiceName(v.params.voice2)} supera la nota che l’altra ha appena lasciato: nessuna penalità, ma la linea si segue meno bene.`,
+  harmonySpacing: (v) => `${voiceName(v.params.voice)} e ${voiceName(v.params.voice2)} distano più di un’ottava: è ammesso solo tra tenore e basso.`,
   outOfRange: (v) => `la nota ${ofVoice(v.params.voice)} è fuori dall’estensione della voce.`,
-  doubledThird: (v) => `la terza di un accordo maggiore è raddoppiata; meglio raddoppiare la fondamentale.`,
-  sixFour: (v) => `accordo di quarta e sesta fuori dalla cadenza (tonica di quarta e sesta prima della dominante).`,
-  diminishedRoot: (v) => `accordo diminuito in stato fondamentale; di solito si usa in primo rivolto.`,
+  doubledThird: (v) => `la terza di un accordo maggiore è raddoppiata: è buona se è un grado buono della scala (I, IV, V) o tra il soprano e una voce interna; altrimenti raddoppiare la fondamentale o la quinta.`,
+  sixFour: (v) => SIX_FOUR[String(v.params.reason)]?.(v) ?? 'accordo di quarta e sesta mal condotto.',
+  diminishedRoot: (v) => `l’accordo di settimo grado è in stato fondamentale: si usa solo in primo rivolto.`,
   innerLeap: (v) => `${voiceName(v.params.voice)} salta più di una quinta; le voci interne dovrebbero muoversi con dolcezza.`,
-  harmonyRepeatedOverBar: (v) => `lo stesso accordo sull’ultimo movimento e sul primo della battuta sembra un solo accordo tenuto oltre la stanghetta. Cambia accordo o posizione delle note.`,
+  harmonyRepeatedOverBar: (v) => `un accordo nuovo su un movimento debole è ripetuto sul movimento forte seguente: l’armonia sembra ferma. Cambiare accordo, o anticiparlo.`,
+  doubledDiminishedFifth: (v) => `la quinta diminuita dell’accordo sul secondo grado minore è raddoppiata: raddoppiare la fondamentale o la terza.`,
+  harmonyUnison: (v) => `${voiceName(v.params.voice)} e ${voiceName(v.params.voice2)} cantano la stessa nota: l’armonia si impoverisce. L’unisono è buono tra tenore e basso, o di passaggio su un movimento debole.`,
+  allSimilar: (v) => `le quattro voci si muovono tutte nella stessa direzione: far andare almeno una voce in senso contrario, o tenerla ferma.`,
+  falseTritone: (v) => `V-IV in stato fondamentale con la sensibile al soprano: tra le voci estreme si sente il tritono.`,
+  weakSuccession: (v) =>
+    v.params.reason === 'second'
+      ? `nel minore l’accordo di secondo grado in stato fondamentale va bene solo prima del V o del IV.`
+      : `il terzo grado in stato fondamentale è debole qui: meglio non raggiungerlo per grado al basso, né dopo la tonica su un movimento forte.`,
+  seventhApproach: (v) => `${voiceName(v.params.voice)} e ${voiceName(v.params.voice2)} arrivano alla settima della dominante per moto retto: una delle due note deve essere già presente, o arrivare per moto contrario.`,
+  suspensionWeakBeat: (v) => `il ritardo ${ofVoice(v.params.voice)} cade su un movimento debole: ${v.severity === 'error' ? 'deve' : 'è meglio farlo'} stare su un movimento forte (in 3/4 anche sul secondo).`,
+  suspensionVague: (v) => `il ritardo ${ofVoice(v.params.voice)} non fa seconda, settima o nona con nessuna nota dell’accordo: suona vago.`,
+  escapeTone: (v) => `scappata ${inVoice(v.params.voice)}: è una licenza, da usare con prudenza.`,
+  ornamentAgainstThird: (v) => `la nota estranea ${ofVoice(v.params.voice)} urta a distanza di semitono con la terza dell’accordo in un’altra voce.`,
   // harmony with decorations
   unexplainedNote: (v) =>
     v.params.reason === 'chromatic'
       ? `una nota ${ofVoice(v.params.voice)} è cromatica; in questo livello le note estranee all’accordo devono appartenere alla tonalità.`
-      : v.params.reason === 'delayed'
-      ? `il ritardo ${ofVoice(v.params.voice)} si risolve su un accordo diverso; deve risolversi sullo stesso accordo, nel movimento seguente.`
       : `una nota ${ofVoice(v.params.voice)} non è né una nota dell’accordo né una nota estranea ammessa (nota di passaggio, volta, ritardo, appoggiatura, anticipazione, scappata).`,
-  suspensionPreparation: (v) => `il ritardo ${ofVoice(v.params.voice)} non è preparato: la nota deve essere una nota dell’accordo precedente e poi legata.`,
+  suspensionPreparation: (v) => `il ritardo ${ofVoice(v.params.voice)} non è preparato: la nota deve appartenere all’accordo in cui comincia, e poi essere legata.`,
   suspensionResolution: (v) => `il ritardo ${ofVoice(v.params.voice)} deve risolversi scendendo di grado.`,
-  suspensionDoubledResolution: (v) => `la nota di risoluzione del ritardo ${ofVoice(v.params.voice)} suona già in un’altra voce; si evita di raddoppiarla (solo la nona sul basso fa eccezione).`,
-  suspensionShortPreparation: (v) => `la preparazione del ritardo ${ofVoice(v.params.voice)} è più breve della dissonanza; meglio che sia lunga almeno quanto essa.`,
-  accentedDoubledResolution: (v) => `la nota estranea ${ofVoice(v.params.voice)} si risolve su una nota che suona già in un’altra voce; meglio evitarlo.`,
+  suspensionDoubledResolution: (v) => `la nota su cui risolve il ritardo ${ofVoice(v.params.voice)} suona già in un’altra voce, troppo vicina o contro la terza maggiore dell’accordo: deve stare almeno un’ottava (nona) sotto.`,
+  suspensionShortPreparation: (v) => `la preparazione del ritardo ${ofVoice(v.params.voice)} è più breve del ritardo: deve durare almeno altrettanto.`,
+  accentedDoubledResolution: (v) => `la nota estranea ${ofVoice(v.params.voice)} risolve su una nota che suona già in un’altra voce, troppo vicina o contro la terza maggiore dell’accordo.`,
   retardation: (v) => `ritardo ascendente della sensibile ${inVoice(v.params.voice)} (sale alla tonica): accettato, ma meno comune del ritardo discendente.`,
-  appoggiatura: (v) => `appoggiatura ${inVoice(v.params.voice)}: accettata; alcuni trattati la evitano nelle esercitazioni a quattro voci.`,
+  appoggiatura: (v) => `appoggiatura ${inVoice(v.params.voice)}: è tollerata, ma non è preparata come un ritardo.`,
   anticipationByLeap: (v) => `anticipazione ${inVoice(v.params.voice)} raggiunta per salto; di solito si raggiunge per grado.`,
   unaccentedAppoggiatura: (v) => `appoggiatura non accentata ${inVoice(v.params.voice)} (salto verso la nota estranea, poi grado); meglio preferire note di passaggio o volte.`,
   minorPassingSpelling: (v) => `in minore la nota di passaggio sale con la sesta e la settima alzate e scende con quelle naturali.`,
   clashingOrnaments: (v) => `due note estranee insieme (${voiceName(v.params.voice)} e ${voiceName(v.params.voice2)}) formano una dissonanza tra loro; meglio muoverle a distanza di terza o di sesta.`,
   busyBeat: (v) => `tutte e tre le voci scritte hanno una croma sullo stesso movimento; meglio alternare le fioriture tra le voci.`,
   leadingToneTransferred: (v) => `la sensibile ${ofVoice(v.params.voice)} passa a un’altra nota dello stesso accordo prima di risolvere: accettato, la risoluzione è affidata a un’altra voce.`,
-  noOrnaments: () => 'Nessuna fioritura usata: la risposta è corretta così, il livello delle fioriture non è stato usato.',
   canonStructure: (v) =>
     v.params.reason === 'return'
       ? 'In un canone infinito, finito il giro ogni voce riprende dal suo inizio: qui non lo fa.'

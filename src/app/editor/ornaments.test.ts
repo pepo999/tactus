@@ -15,7 +15,6 @@ import {
   placeNote,
   placeNoteWithValue,
   setValue,
-  stripOrnaments,
   toExercise,
   toggleTie,
   withOrnaments,
@@ -115,31 +114,12 @@ describe('ties between beats', () => {
   });
 });
 
-describe('switching the decorations off', () => {
-  it('keeps the note on each beat, joins the beat, drops the ties', () => {
-    let state = placeNoteWithValue(base(true), ref(1), C4, 1);
-    state = placeNoteWithValue(state, ref(1, 1), C4 + 2, 1);
-    state = toggleTie(placeNote(state, ref(2), C4 + 4), ref(2));
-    const plain = withOrnaments(state, false);
-    expect(plain.ornaments).toBeUndefined();
-    expect(plain.tracks[2]?.[1]).toEqual([{ duration: expect.objectContaining({ numerator: 1, denominator: 4 }), content: { kind: 'note', pitch: { step: 0, alter: 0, octave: 4 }, tiedToNext: false } }]);
-    expect(cellAt(plain, ref(2))?.content).toMatchObject({ tiedToNext: false });
-    expect(cellAt(plain, ref(3))?.content).toMatchObject({ pitch: { step: 4 }, tiedToNext: false });
-    expect(counterpointVoices(plain).every((v) => plain.tracks.every((t) => t.every((cells, bar) => cells.length === 1 || bar < 0)))).toBe(true);
-  });
-
-  it('is undone by going back to the state before (the screen records it in the history)', () => {
-    const decorated = placeNoteWithValue(base(true), ref(1), C4, 1);
-    const plain = withOrnaments(decorated, false);
-    expect(decorated.tracks[2]?.[1]).toHaveLength(2); // the history keeps the state as it was
-    expect(plain).not.toBe(decorated);
-    expect(withOrnaments(plain, true).ornaments).toBe(true);
-    expect(withOrnaments(plain, true).tracks).toEqual(plain.tracks); // switching on changes nothing on the page
-  });
-
-  it('changes nothing without real measures', () => {
+describe('a save from before quavers were always offered', () => {
+  it('takes them, with what was written; one without real measures does not', () => {
+    const plain = placeNote(base(false), ref(1), C4);
+    expect(withOrnaments(plain)).toEqual({ ...plain, ornaments: true });
     const old = createEditor(melodyExercise(generateHarmonyMelody(tonality, 0, 5)!), 1, { voices: 4, cantusVoice: 0, keepRegister: true });
-    expect(withOrnaments(old, true)).toBe(old);
+    expect(withOrnaments(old)).toBe(old);
   });
 });
 
@@ -201,9 +181,4 @@ describe('saving the decorations', () => {
     expect(parseEditorState({ ...saved, voices: 3, cantusVoice: 0 })).toBeUndefined();
   });
 
-  it('stripOrnaments of a plain state is the same shape', () => {
-    const plain = base(false);
-    expect(stripOrnaments(plain).tracks).toEqual(plain.tracks);
-    expect(eventIndexOf(plain, ref(2))).toBe(2);
-  });
 });

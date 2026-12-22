@@ -10,6 +10,7 @@ export * from './multiSpecies';
 export * from './melodic';
 export * from './cantusFirmus';
 export * from './harmony';
+export { hasOrnaments } from './harmonyOrnaments';
 export * from './check';
 export * from './score';
 export * from './messages.it';

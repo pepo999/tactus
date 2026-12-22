@@ -19,7 +19,7 @@ import {
   Voice,
 } from 'vexflow/bravura';
 import { vexKey, type Clef, type NotationItem, type NotationModel } from './model';
-import { accidentalPlaces, barWidth, planSystems } from './system';
+import { accidentalPlaces, barWidth, planSystems, startPlaces } from './system';
 
 export interface NotationColors {
   /** Staves, notes, clefs: normally the text colour. */
@@ -100,10 +100,10 @@ export function renderNotation(container: HTMLElement, model: NotationModel, opt
   const scrolling = options.layout === 'scroll';
   const voiceCount = model.voices.length;
 
-  // Plan the systems from the widest voice of each bar.
+  // Plan the systems from the moments of each bar at which a voice starts a note.
   const naturalWidths = Array.from({ length: model.measureCount }, (_, measure) => {
     const contents = model.voices.map((voice) => voice.measures[measure] ?? []);
-    const natural = barWidth(Math.max(1, ...contents.map((items) => items.length)), accidentalPlaces(contents));
+    const natural = barWidth(Math.max(1, startPlaces(contents)), accidentalPlaces(contents));
     return scrolling ? Math.max(natural, SCROLL_MIN_BAR) : natural;
   });
   const keySize = KEY_ACCIDENTALS[model.keySignature] ?? 0;

@@ -12,10 +12,12 @@ import {
   diatonicIndex,
   duration,
   exercise,
+  longestNoteFrom,
   midi,
   note,
   placeCantus,
   rest,
+  slotPosition,
   type Alter,
   type Duration,
   type Exercise,
@@ -590,30 +592,164 @@ export function nextEmptyCell(state: EditorState, ref: CellRef): CellRef | undef
   return cells.slice(from + 1).find(({ cell }) => cell.content.kind === 'empty')?.ref;
 }
 
-// ---------------------------------------------------------------- the decorations switch (Armonia)
+// ---------------------------------------------------------------- long notes (Armonia with real measures)
 
-/**
- * Switching the decorations off: every written voice keeps one note per beat, the note that sounds on the beat (the first one
- * written in it), the length of the whole beat, and no ties. Mechanical, not analytic: the notes are not re-read as chords.
+/*
+ * A minim, a dotted minim or a semibreve of a written voice is one note held over several beats: every beat keeps its own cell (each has a
+ * chord), and the cells are tied; the notation draws them as one note (`longestNoteFrom`). A dotted crotchet is a beat tied to the first
+ * quaver of the next one. They stay inside the bar.
  */
-export function stripOrnaments(state: EditorState): EditorState {
-  const { ornaments: _on, ...rest } = state;
-  return {
-    ...rest,
-    tracks: state.tracks.map((track) =>
-      track.map((cells): Cell[] => {
-        const units = cells.reduce((sum, cell) => sum + unitsOfCell(cell), 0);
-        const first = cells.map((cell) => cell.content).find((content) => content.kind === 'note');
-        return [{ duration: duration(units, 8), content: first?.kind === 'note' ? { kind: 'note', pitch: first.pitch, tiedToNext: false } : { kind: 'empty' } }];
-      }),
-    ),
-  };
+
+const beatOf = (state: EditorState, slot: number) => (state.cantus.metre ? slotPosition(state.cantus.metre, slot, barCount(state)) : undefined);
+
+function sameWrittenBar(state: EditorState, a: number, b: number): boolean {
+  const [first, second] = [beatOf(state, a), beatOf(state, b)];
+  return b < barCount(state) && first !== undefined && second !== undefined && !first.final && !second.final && first.bar === second.bar;
 }
 
-/** The exercise with the decorations on (nothing on the page changes: a plain answer is a valid one) or off (see `stripOrnaments`). Unchanged without real measures. */
-export function withOrnaments(state: EditorState, on: boolean): EditorState {
-  if (on) return state.ornaments || !state.cantus.metre ? state : { ...state, ornaments: true };
-  return state.ornaments ? stripOrnaments(state) : state;
+/** Whether the only note of a beat is tied into the next beat. */
+function tiedInto(state: EditorState, ref: CellRef): boolean {
+  const content = cellAt(state, ref)?.content;
+  return content?.kind === 'note' && content.tiedToNext;
+}
+
+/**
+ * The cells of the written note this cell belongs to: one, the beats a minim, dotted minim or semibreve is held for, or the beat and the
+ * quaver of a dotted crotchet.
+ */
+export function heldCells(state: EditorState, ref: CellRef): CellRef[] {
+  const { metre } = state.cantus;
+  const whole = (slot: number): boolean => trackOf(state, ref)[slot]?.length === 1;
+  if (!metre) return [ref];
+  if (!whole(ref.bar)) {
+    // the first quaver of a beat may be the end of a dotted crotchet begun on the beat before
+    const before = cellOf(ref, ref.bar - 1, 0);
+    if (ref.cell !== 0 || !whole(before.bar) || !tiedInto(state, before)) return [ref];
+    const held = heldCells(state, before);
+    return held.some((link) => link.bar === ref.bar) ? held : [ref];
+  }
+  const run = chainOf(state, ref).filter((link) => link.bar === ref.bar || (whole(link.bar) && sameWrittenBar(state, Math.min(link.bar, ref.bar), Math.max(link.bar, ref.bar))));
+  // a quaver between two beats breaks the run
+  const first = run.findIndex((link) => link.bar === ref.bar);
+  let from = first;
+  while (from > 0 && (run[from - 1] as CellRef).bar === (run[from] as CellRef).bar - 1) from--;
+  let to = first;
+  while (to < run.length - 1 && (run[to + 1] as CellRef).bar === (run[to] as CellRef).bar + 1) to++;
+  let rest = run.slice(from, to + 1);
+  for (;;) {
+    const beat = (beatOf(state, (rest[0] as CellRef).bar)?.beat ?? 1) - 1;
+    const length = longestNoteFrom(metre.beats, beat, rest.length);
+    if (rest.slice(0, length).some((link) => link.bar === ref.bar)) {
+      const alone = rest[0] as CellRef;
+      const next = cellOf(ref, alone.bar + 1, 0);
+      const dotted = rest.length === 1 && trackOf(state, ref)[next.bar]?.length === 2 && sameWrittenBar(state, alone.bar, next.bar) && tiedInto(state, alone);
+      return dotted ? [alone, next] : rest.slice(0, length);
+    }
+    rest = rest.slice(length);
+  }
+}
+
+/** The length in eighths of the written note at a cell (4 for a minim held over two beats, 3 for a dotted crotchet). */
+export function writtenUnits(state: EditorState, ref: CellRef): number {
+  if (!cellAt(state, ref)) return 0;
+  return heldCells(state, ref).reduce((sum, link) => sum + unitsOfCell(cellAt(state, link) as Cell), 0);
+}
+
+/** Whether a note `beats` beats long (1 to 4) can start where the written note at `ref` starts. */
+export function canHold(state: EditorState, ref: CellRef, beats: number): boolean {
+  const { metre } = state.cantus;
+  const start = heldCells(state, ref)[0] as CellRef;
+  const position = beatOf(state, start.bar);
+  if (!metre || !position || position.final || start.cell !== 0) return false;
+  return beats === 1 || (position.beat - 1 + beats <= metre.beats && longestNoteFrom(metre.beats, position.beat - 1, beats) === beats);
+}
+
+/** Whether a dotted crotchet can start where the written note at `ref` starts: on a beat, with another beat after it in the bar. */
+function canDotCrotchet(state: EditorState, ref: CellRef): boolean {
+  const start = heldCells(state, ref)[0] as CellRef;
+  return state.ornaments === true && start.cell === 0 && sameWrittenBar(state, start.bar, start.bar + 1);
+}
+
+/**
+ * Gives the note at `ref` (or a new one, `pitch`) the length of `beats` beats (1.5 is a dotted crotchet): it covers what follows, a shorter
+ * length leaves empty beats.
+ */
+export function holdNote(state: EditorState, ref: CellRef, beats: number, pitch?: Pitch): EditorState {
+  const held = heldCells(state, ref);
+  const start = held[0] as CellRef;
+  const content = cellAt(state, start)?.content;
+  const sound = pitch ?? (content?.kind === 'note' ? content.pitch : undefined);
+  if (!sound || !(beats === 1.5 ? canDotCrotchet(state, ref) : canHold(state, ref, beats))) return state;
+  if (!pitch && writtenUnits(state, ref) === beats * 2) return state;
+  const empty = (units: number): Cell => ({ duration: duration(units, 8), content: { kind: 'empty' } });
+  return replaceTrack(state, ref, (track) =>
+    track.map((cells, slot): Cell[] => {
+      const at = slot - start.bar;
+      if (at < 0 || at >= Math.max(Math.ceil(beats), held.length)) return [...cells];
+      // the second quaver of the beat where a dotted crotchet ends is another note: it stays
+      const second = cells.length === 2 && cells[1]?.content.kind !== 'empty' ? cells[1] : undefined;
+      if (at + 0.5 === beats) return [{ duration: duration(1, 8), content: { kind: 'note', pitch: sound, tiedToNext: false } }, second ?? empty(1)];
+      if (at < beats) return [{ duration: duration(2, 8), content: { kind: 'note', pitch: sound, tiedToNext: at < beats - 1 } }];
+      return second ? [empty(1), second] : [empty(2)];
+    }),
+  );
+}
+
+/** Whether the written note (or the empty cell) at `ref` can last `units` eighths: 1, 2, 3 (dotted crotchet), 4, 6 or 8. */
+export function canWriteUnits(state: EditorState, ref: CellRef, units: number): boolean {
+  if (units === 3) return canDotCrotchet(state, ref);
+  if (units > 2) return canHold(state, ref, units / 2);
+  const held = heldCells(state, ref);
+  if (held.length > 1) return units === 2 || canSetValue(holdNote(state, ref, 1), held[0] as CellRef, units);
+  return units === writtenUnits(state, ref) || canSetValue(state, ref, units);
+}
+
+/** The exercise with the written note at `ref` lasting `units` eighths (see `canWriteUnits`). */
+export function withUnits(state: EditorState, ref: CellRef, units: number): EditorState {
+  if (units > 2) return holdNote(state, ref, units / 2);
+  const held = heldCells(state, ref);
+  const single = held.length > 1 ? holdNote(state, ref, 1) : state;
+  return writtenUnits(single, held[0] as CellRef) === units ? single : setValue(single, held[0] as CellRef, units);
+}
+
+/** Writes a note of `units` eighths in an empty cell of an Armonia voice, or of the longest value under it that fits there. */
+export function placeHeld(state: EditorState, ref: CellRef, diatonic: number, units: number): EditorState {
+  if (units === 3 && canDotCrotchet(state, ref)) return holdNote(state, ref, 1.5, spell(state, diatonic, ref.bar));
+  for (const beats of [4, 3, 2]) {
+    if (beats * 2 <= units && canHold(state, ref, beats)) return holdNote(state, ref, beats, spell(state, diatonic, ref.bar));
+  }
+  return state.ornaments ? placeNoteWithValue(state, ref, diatonic, Math.min(units, 2)) : placeNote(state, ref, diatonic);
+}
+
+/** Empties the written note at a cell, all the beats it is held for. */
+export function clearHeld(state: EditorState, ref: CellRef): EditorState {
+  return heldCells(state, ref).reduceRight((current, link) => clearCell(current, link), state);
+}
+
+/** Notes repeated inside a bar become one held note, as Dubois advises for a finished exercise (used for the solutions). */
+export function joinRepeated(state: EditorState): EditorState {
+  let current = state;
+  for (const voice of counterpointVoices(state)) {
+    for (let slot = 0; slot < barCount(state); ) {
+      const sound = (at: number): Pitch | undefined => {
+        const cells = trackOf(current, cellOf({ bar: at, cell: 0, voice }, at, 0))[at];
+        return cells?.length === 1 && cells[0]?.content.kind === 'note' ? cells[0].content.pitch : undefined;
+      };
+      const pitch = sound(slot);
+      let run = 1;
+      while (pitch && sameWrittenBar(current, slot, slot + run) && sound(slot + run) && sameSound(pitch, sound(slot + run) as Pitch)) run++;
+      const { metre } = current.cantus;
+      const beats = metre ? longestNoteFrom(metre.beats, (beatOf(current, slot)?.beat ?? 1) - 1, run) : 1;
+      if (pitch && beats > 1) current = holdNote(current, { bar: slot, cell: 0, voice }, beats, pitch);
+      slot += Math.max(1, beats);
+    }
+  }
+  return current;
+}
+
+/** An exercise with real measures saved before quavers and ties were always offered: it takes them now (what is written stays). */
+export function withOrnaments(state: EditorState): EditorState {
+  return state.ornaments || !state.cantus.metre ? state : { ...state, ornaments: true };
 }
 
 // ---------------------------------------------------------------- writing a whole voice

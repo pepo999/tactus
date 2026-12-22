@@ -824,112 +824,110 @@ export const THEORY_MULTI_SPECIES5_IT: SpeciesTheory = {
   ],
 };
 
-/** Harmony: four voices, one chord per bar. The rules are the usual textbook ones; those on which textbooks differ are suggestions. */
+/* The rules of Armonia (after Dubois' treatise on harmony), without the decorations. */
+const HARMONY_SHAPE: readonly string[] = [
+  'One voice (the melody) is given; you write the other three.',
+  'One chord is written for every beat: in 4/4 the first and third beats are strong, in 3/4 only the first.',
+  'A written note may last one or more beats of the bar: crotchet, minim, dotted minim and, in 4/4, semibreve. The chord may change while the note stays.',
+  'The exercise may begin with an upbeat: an incomplete bar, counted as 0; the first full bar is bar 1.',
+  'The melodies of chorales and songs are simplified: the note sounding on each beat is kept. If the melody is from a Bach chorale and is in the soprano, the solution shown is Bach’s own harmonization, which is freer than these rules.',
+  'The last bar is a single chord.',
+];
+const HARMONY_ERRORS: readonly { heading: string; items: readonly string[] }[] = [
+  {
+    heading: 'Chords',
+    items: [
+      'The notes of every beat must form a chord of the key: a triad of one of the degrees or the dominant seventh (V7). The minor key uses the raised sixth and seventh (V, vii°, IV).',
+      'The third of the chord must not be missing.',
+      'The leading tone must not be doubled (in the dominant chord and in vii°), and neither must the seventh of the chord.',
+      'The seventh-degree chord must not be in root position: only its first inversion is allowed.',
+      'The voices must not cross.',
+      'Soprano and alto, and alto and tenor, must not be more than an octave apart.',
+    ],
+  },
+  {
+    heading: 'Beginning, end and cadence',
+    items: [
+      'The last chord must be the tonic, preceded by the dominant; by IV only if the perfect cadence has already been made (plagal cadence).',
+    ],
+  },
+  {
+    heading: 'Motion between the voices',
+    items: [
+      'No two voices may move in consecutive fifths, octaves or unisons, neither in similar nor in contrary motion.',
+      'A perfect fifth must not be followed by a diminished one, except between alto and tenor; with a seventh chord other voices may do it too, never the outer ones.',
+      'A fifth must not be reached by similar motion. It is allowed if the upper voice moves by step (between the outer voices, by a semitone, or by a tone on I and V), if one of the two notes was already in the previous chord (not between the outer voices), or if the chord reached is a first inversion.',
+      'An octave between the outer voices must not be reached by similar motion, except when the soprano moves by a semitone on a good degree; between other voices it is allowed if the upper one moves by step.',
+      'The leading tone must rise to the tonic when the next chord contains the tonic.',
+      'The seventh of a chord must fall by step, or stay if it belongs to the next chord; the note on which it falls must not be doubled by similar motion.',
+      'The seventh of the dominant must not be reached by similar motion together with the root, if neither note was already there.',
+      'In the succession V-IV in root position the leading tone must not be in the soprano.',
+    ],
+  },
+  {
+    heading: 'Six-four chord',
+    items: [
+      'The six-four chord must be on degree I, IV or V.',
+      'The fourth must be prepared: one of the two notes that make it must already be in the previous chord, in the same voice. This is not needed for the tonic six-four on a strong beat.',
+      'The fourth must be resolved: one of the two notes must stay or move by a semitone; in the cadence it falls to the leading tone.',
+      'The bass must come and go by step, or stay (not needed at the attack of the cadence).',
+      'Two six-four chords must not follow each other.',
+    ],
+  },
+  {
+    heading: 'Melody',
+    items: [
+      'The written voices must not leap beyond the octave, by a seventh, a major sixth, a tritone, or an augmented or diminished interval.',
+      'Two leaps in the same direction must not add up to a seventh or a ninth, unless the middle note is longer.',
+    ],
+  },
+];
+const HARMONY_SUGGESTIONS: readonly string[] = [
+  'Do not double the third of a major chord, except when it is a good degree (I, IV, V) or between the soprano and an inner voice.',
+  'Do not double the fifth of the second-degree chord in the minor key, and use that chord in root position only before V or IV.',
+  'Avoid the third degree in root position reached by step in the bass, or after the tonic on a strong beat.',
+  'Avoid moving all four voices in the same direction.',
+  'Avoid a unison between voices, except between tenor and bass or in passing on a weak beat.',
+  'Do not repeat on a strong beat a chord that has just arrived on the weak beat before.',
+  'End with the tonic in root position.',
+  'Stay within the range of each voice: soprano C4–A5, alto G3–D5, tenor C3–A4, bass F2–D4.',
+  'Avoid leaps of more than a fifth in the alto and tenor.',
+  'After an augmented fourth covered in two moves, go on by step in the same direction.',
+];
+const HARMONY_REMARKS: readonly string[] = [
+  'It is tolerated, in the major V-VI, that the leading tone of an inner voice does not rise, if the tonic is in the voice above.',
+  'A leap of a diminished fifth down to the leading tone, or one that then closes by step, is tolerated; in the minor key, also a falling diminished fourth in the outer voices and a rising augmented second in the inner ones.',
+  'An octave reached by similar motion is tolerated in some cases: between the outer voices if the soprano falls by a tone, between others if the lower voice rises by step.',
+  'The seventh that disappears when V7 becomes V is tolerated.',
+  'A six-four on another degree is tolerated, in passing on a weak beat.',
+  'It is tolerated that a voice goes past the note the neighbouring voice has just left.',
+];
+const HARMONY_SCORE = 'As in counterpoint (error −38, suggestion −4); contrary motion between the outer voices below 40% costs up to −15. Imperfect consonances do not count.';
+
+/** Harmony: four voices, one chord per beat, with decorations inside the beats if the user writes them. */
 export const THEORY_HARMONY_IT: SpeciesTheory = {
   title: 'Four-voice harmony',
   summary:
-    'One voice (soprano, alto, tenor or bass) is given; you write the other three, with one chord for every beat of the bar, in 4/4 or 3/4. Every chord is a chord of the key (major or minor), recognised from the notes. The rules shared by all textbooks are errors; where textbooks differ, the rule is a suggestion or a remark.',
-  sections: [],
-  rules: [
-    {
-      heading: 'Shape of the exercise',
-      items: [
-        'One voice (the melody) is given; you write the other three.',
-        'One chord is written for every beat: in 4/4 the first and third beats are strong, in 3/4 only the first.',
-        'The exercise may begin with an upbeat: an incomplete bar, counted as 0; the first full bar is bar 1.',
-        'A long note of the melody lasts more than one beat: the chord may change while the note stays.',
-        'The melodies of chorales and songs are simplified: the note sounding on each beat is kept.',
-        'The last bar is a single chord.',
-      ],
-    },
-    {
-      heading: 'Errors',
-      items: [],
-      groups: [
-        {
-          heading: 'Chords',
-          items: [
-            'The notes of every beat must form a chord of the key: a triad of one of the degrees or the dominant seventh (V7). The minor key uses the raised sixth and seventh (V, vii°, IV).',
-            'The third of the chord must not be missing.',
-            'The leading tone must not be doubled (in the dominant chord and in vii°), and neither must the seventh of the chord.',
-          ],
-        },
-        {
-          heading: 'Beginning, end and cadence',
-          items: [
-            'The last chord must be the tonic, preceded by the dominant.',
-          ],
-        },
-        {
-          heading: 'Motion between the voices',
-          items: [
-            'No two voices may move in parallel fifths, octaves or unisons.',
-            'Going from V (or vii°) to I the leading tone must rise to the tonic.',
-            'The seventh of a chord must fall by step; it may stay only if the chord stays the same.',
-          ],
-        },
-        {
-          heading: 'Melody',
-          items: [
-            'The written voices must not leap beyond the octave, by a seventh, by a tritone, or by an augmented second (sixth–seventh in the minor).',
-          ],
-        },
-      ],
-    },
-    {
-      heading: 'Suggestions',
-      items: [
-        'Double the root rather than the third of a major chord.',
-        'Do not put the root of the diminished seventh-degree chord in the bass.',
-        'Use the 6/4 only as a cadential one (I 6/4 before V, on a strong beat) or, on a weak beat, as a passing or neighbour chord (the bass moves by step or stays).',
-        'End with the tonic in root position.',
-        'Do not repeat the same chord on the last beat of a bar and the first of the next (except after an upbeat and on the final chord).',
-        'Avoid two fifths or two octaves in contrary motion.',
-        'Avoid reaching a fifth or an octave between the outer voices by similar motion with a leap of the soprano.',
-        'Do not cross the voices.',
-        'Do not let a voice pass the note that the neighbouring voice has just left.',
-        'Keep soprano and alto, and alto and tenor, within an octave.',
-        'Stay within the range of each voice.',
-        'Do not let the alto or the tenor leap more than a fifth.',
-      ],
-    },
-    {
-      heading: 'Remarks',
-      items: [
-        'It is tolerated that the leading tone of an inner voice falls to the fifth.',
-      ],
-    },
-    {
-      heading: 'Score',
-      items: [
-        'As in counterpoint (error −38, suggestion −4); contrary motion between the outer voices below 40% costs up to −15. Imperfect consonances do not count.',
-      ],
-    },
-  ],
-};
-
-/** Harmony with decorations: what a voice may do inside a beat and how the checker reads it. */
-export const THEORY_HARMONY_ORNAMENTS_IT: SpeciesTheory = {
-  title: 'Harmony with decorations',
-  summary:
-    'With decorations the chord of every beat is still the skeleton of the exercise: quavers and ties embellish it and never change it. The checker reads the chords first, then judges every note that is not part of them.',
+    'One voice (soprano, alto, tenor or bass) is given; you write the other three, with one chord for every beat of the bar, in 4/4 or 3/4. Every chord is a chord of the key (major or minor), recognised from the notes. If you like, you can add decorations: passing tones, suspensions and so on. The rules are those of Théodore Dubois’ treatise on harmony.',
   sections: [
     {
-      heading: 'The idea',
+      heading: 'Decorations: the idea',
       items: [
-        'There is always one chord on every beat, as in plain harmony. Decorations are extra notes inside the beat: they are not chords and do not change their number.',
+        'Decorations are optional: one note per beat in every voice is already a complete answer.',
+        'There is always one chord on every beat. Decorations are non-chord tones that embellish it: they are not chords and do not change their number.',
+        'The correction recognises a decorated answer by itself: one that has quavers or suspensions. In an answer with neither, every note must belong to the chord.',
         'The second quaver is the “afterbeat” of the beat.',
       ],
     },
     {
-      heading: 'How the chord of a beat is read',
+      heading: 'Decorations: how the chord is read',
       items: [
         'The chord is the one formed by the notes sounding at the start of the beat.',
         'If one of those notes is a suspension or an appoggiatura (a non-chord tone on the beat), the note it resolves to is read in its place. The reading with the fewest replacements wins.',
       ],
     },
     {
-      heading: 'The decorations',
+      heading: 'Decorations: which they are',
       items: [
         'Passing tone: it joins by step, in the same direction, two notes a third apart. It may fall on the second quaver or on the beat.',
         'Neighbour tone: it leaves a chord note by step and comes back to the same note.',
@@ -944,13 +942,8 @@ export const THEORY_HARMONY_ORNAMENTS_IT: SpeciesTheory = {
     {
       heading: 'Shape of the exercise',
       items: [
-        'One voice (the melody) is given; you write the other three.',
-        'One chord is written for every beat: in 4/4 the first and third beats are strong, in 3/4 only the first.',
-        'The exercise may begin with an upbeat: an incomplete bar, counted as 0; the first full bar is bar 1.',
-        'A long note of the melody lasts more than one beat: the chord may change while the note stays.',
-        'The melodies of chorales and songs are simplified: the note sounding on each beat is kept.',
-        'The last bar is a single chord.',
-        'In every beat a written voice may hold a crotchet, split it into two quavers or tie its last note into the next beat. There are no rests and no semiquavers, and the last bar is not split.',
+        ...HARMONY_SHAPE,
+        'A written voice may also split a beat into two quavers, use a dotted crotchet followed by a quaver, and tie a note over the bar line. There are no rests and no semiquavers, and the last bar is not split.',
         'All three written voices may be decorated, the bass included; the given melody stays as it is.',
       ],
     },
@@ -958,42 +951,17 @@ export const THEORY_HARMONY_ORNAMENTS_IT: SpeciesTheory = {
       heading: 'Errors',
       items: [],
       groups: [
-        {
-          heading: 'Chords',
-          items: [
-            'The notes of every beat must form a chord of the key: a triad of one of the degrees or the dominant seventh (V7). The minor key uses the raised sixth and seventh (V, vii°, IV).',
-            'The third of the chord must not be missing.',
-            'The leading tone must not be doubled (in the dominant chord and in vii°), and neither must the seventh of the chord.',
-          ],
-        },
-        {
-          heading: 'Beginning, end and cadence',
-          items: [
-            'The last chord must be the tonic, preceded by the dominant.',
-          ],
-        },
-        {
-          heading: 'Motion between the voices',
-          items: [
-            'No two voices may move in parallel fifths, octaves or unisons.',
-            'Going from V (or vii°) to I the leading tone must rise to the tonic.',
-            'The seventh of a chord must fall by step; it may stay only if the chord stays the same.',
-          ],
-        },
-        {
-          heading: 'Melody',
-          items: [
-            'The written voices must not leap beyond the octave, by a seventh, by a tritone, or by an augmented second (sixth–seventh in the minor).',
-          ],
-        },
+        ...HARMONY_ERRORS,
         {
           heading: 'Decorations',
           items: [
-            'Every non-chord tone must be one of the decorations described above, and belong to the key.',
-            'A suspension must be prepared: the note must belong to the chord on which it begins.',
-            'A suspension must resolve by step, in the same voice, over the same chord.',
-            'The note of resolution must not sound in another voice together with the suspension (except a ninth over the bass).',
-            'Quavers must not create parallel fifths or octaves, and do not cure those from one beat to the next.',
+            'Every non-chord tone must be one of the decorations described on this page, and belong to the key.',
+            'A suspension must be prepared: the note must belong to the chord on which it begins, and last at least as long as the suspension.',
+            'A suspension that resolves on the next beat must fall on a strong beat (in 3/4 also on the second).',
+            'A suspension must resolve by step, in the same voice, over the same chord or another that contains the note of resolution.',
+            'The note on which a suspension or an appoggiatura resolves must not sound in another voice less than an octave (a ninth) below, nor against the major third of the chord.',
+            'The resolution of a suspension must not reach a fifth or an octave by similar motion.',
+            'Quavers must not create consecutive fifths or octaves, and do not cure those from one beat to the next.',
           ],
         },
       ],
@@ -1001,41 +969,30 @@ export const THEORY_HARMONY_ORNAMENTS_IT: SpeciesTheory = {
     {
       heading: 'Suggestions',
       items: [
-        'Double the root rather than the third of a major chord.',
-        'Do not put the root of the diminished seventh-degree chord in the bass.',
-        'Use the 6/4 only as a cadential one (I 6/4 before V, on a strong beat) or, on a weak beat, as a passing or neighbour chord (the bass moves by step or stays).',
-        'End with the tonic in root position.',
-        'Do not repeat the same chord on the last beat of a bar and the first of the next (except after an upbeat and on the final chord).',
-        'Avoid two fifths or two octaves in contrary motion.',
-        'Avoid reaching a fifth or an octave between the outer voices by similar motion with a leap of the soprano.',
-        'Do not cross the voices.',
-        'Do not let a voice pass the note that the neighbouring voice has just left.',
-        'Keep soprano and alto, and alto and tenor, within an octave.',
-        'Stay within the range of each voice.',
-        'Do not let the alto or the tenor leap more than a fifth.',
-        'Prepare a suspension with a note that is not too short.',
-        'Do not double in another voice the note on which an appoggiatura or an accented passing tone resolves.',
+        ...HARMONY_SUGGESTIONS,
+        'Choose suspensions that make a second, seventh or ninth with a note of the chord.',
+        'Prefer strong beats also for a suspension that resolves on the second quaver.',
         'Reach an anticipation by step.',
-        'Avoid an appoggiatura on the second quaver.',
+        'Avoid the escape tone, and the appoggiatura on the second quaver.',
         'In the minor key, pass through the raised sixth and seventh going up and the natural ones going down.',
-        'Avoid two non-chord tones that clash (a second, seventh, ninth or tritone).',
-        'Do not give all three written voices a quaver on the same beat.',
+        'Avoid two non-chord tones that clash (a second, seventh, ninth or tritone), and a non-chord tone a semitone from the third of the chord.',
+        'Avoid a quaver in all three written voices on the same beat.',
       ],
     },
     {
       heading: 'Remarks',
       items: [
-        'It is tolerated that the leading tone of an inner voice falls to the fifth.',
-        'The appoggiatura is tolerated, though some textbooks avoid it in four-part harmony.',
+        ...HARMONY_REMARKS,
+        'Two fifths separated by a suspension are tolerated, and two fifths or octaves in contrary motion if both voices have a quaver in between.',
+        'The appoggiatura is tolerated.',
         'The retardation of the leading tone, resolving up to the tonic, is tolerated.',
         'It is tolerated that the leading tone moves to another note of the same chord without resolving.',
-        'An answer with no decorations is tolerated: no points are lost.',
       ],
     },
     {
       heading: 'Score',
       items: [
-        'As in counterpoint (error −38, suggestion −4); contrary motion between the outer voices below 40% costs up to −15. Imperfect consonances do not count.',
+        HARMONY_SCORE,
         'Contrary motion is counted on the skeleton (one note per beat), so decorations neither help nor hurt it.',
       ],
     },

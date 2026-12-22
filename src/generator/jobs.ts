@@ -245,7 +245,7 @@ export function runJob(job: Job): JobResults[Job['kind']] {
       return newHarmonyMelody(job);
     case 'harmonySolution':
       // the first search (no suggestions if possible) may use up its time; the offer was made with the errors-only search (seed 0), so that is the last resort, with its own time
-      return solveHarmony({ melody: job.melody, seed: job.seed, deadline: Date.now() + 20_000 }) ?? solveHarmony({ melody: job.melody, errorsOnly: true, deadline: Date.now() + 20_000 });
+      return solveHarmony({ melody: job.melody, seed: job.seed, deadline: Date.now() + 8_000 }) ?? solveHarmony({ melody: job.melody, errorsOnly: true, deadline: Date.now() + 20_000 });
   }
 }
 

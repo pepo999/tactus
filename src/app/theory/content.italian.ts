@@ -850,112 +850,110 @@ export const THEORY_MULTI_SPECIES5_IT: SpeciesTheory = {
   ],
 };
 
-/** Harmony (Armonia): four voices, one chord per bar. The rules are the usual textbook ones; those on which textbooks differ are suggestions. */
+/* The rules of Armonia (after Dubois' treatise on harmony), without the decorations. */
+const HARMONY_SHAPE: readonly string[] = [
+  'Una voce (la melodia) è data; le altre tre si scrivono.',
+  'Si scrive un accordo per ogni movimento: in 4/4 il primo e il terzo tempo sono forti, in 3/4 solo il primo.',
+  'Una nota scritta può durare uno o più movimenti della battuta: semiminima, minima, minima puntata e, in 4/4, semibreve. L’accordo può cambiare mentre la nota resta ferma.',
+  'L’esercizio può cominciare con un levare: una battuta incompleta, che vale 0; la prima battuta intera è la 1.',
+  'Le melodie dei corali e dei lieder sono semplificate: si tiene la nota che suona su ogni movimento. Se la melodia è di un corale di Bach ed è al soprano, la soluzione mostrata è l’armonizzazione di Bach, che è più libera di queste regole.',
+  'L’ultima battuta è un solo accordo.',
+];
+const HARMONY_ERRORS: readonly { heading: string; items: readonly string[] }[] = [
+  {
+    heading: 'Accordi',
+    items: [
+      'Le note di ogni movimento devono formare un accordo della tonalità: una triade dei gradi o la settima di dominante (V7). Il minore usa la sesta e la settima alzate (V, vii°, IV).',
+      'La terza dell’accordo non deve mancare.',
+      'La sensibile non deve essere raddoppiata (nell’accordo di dominante e in vii°), e nemmeno la settima dell’accordo.',
+      'L’accordo di settimo grado non deve stare in stato fondamentale: è ammesso solo in primo rivolto.',
+      'Le voci non devono incrociarsi.',
+      'Soprano e contralto, e contralto e tenore, non devono distare più di un’ottava.',
+    ],
+  },
+  {
+    heading: 'Inizio, fine e cadenza',
+    items: [
+      'L’ultimo accordo deve essere la tonica, preceduto dalla dominante; dal IV solo se la cadenza perfetta è già avvenuta (cadenza plagale).',
+    ],
+  },
+  {
+    heading: 'Moto tra le voci',
+    items: [
+      'Due voci qualsiasi non devono procedere per quinte, ottave o unisoni consecutivi, né per moto retto né per moto contrario.',
+      'Una quinta giusta non deve essere seguita da una quinta diminuita, tranne tra contralto e tenore; con un accordo di settima è ammessa anche tra altre voci, mai tra le estreme.',
+      'Una quinta non deve essere raggiunta per moto retto. È ammesso se la voce superiore procede per grado (tra le voci estreme, di semitono, o di tono sul I e sul V), se una delle due note era già nell’accordo precedente (non tra le voci estreme), o se si arriva a un primo rivolto.',
+      'Un’ottava tra le voci estreme non deve essere raggiunta per moto retto, tranne quando il soprano sale o scende di semitono su un grado buono; tra le altre voci è ammesso se la voce superiore procede per grado.',
+      'La sensibile deve salire alla tonica quando l’accordo seguente contiene la tonica.',
+      'La settima di un accordo deve scendere di grado, o restare ferma se fa parte dell’accordo seguente; la nota su cui scende non deve essere raddoppiata per moto retto.',
+      'La settima della dominante non deve essere raggiunta per moto retto insieme alla fondamentale, se nessuna delle due note era già presente.',
+      'Nella successione V-IV in stato fondamentale la sensibile non deve essere al soprano.',
+    ],
+  },
+  {
+    heading: 'Quarta e sesta',
+    items: [
+      'L’accordo di quarta e sesta deve stare sul I, IV o V grado.',
+      'La quarta deve essere preparata: una delle due note che la formano deve essere già nell’accordo precedente, nella stessa voce. Non serve per la tonica in quarta e sesta su un movimento forte.',
+      'La quarta deve essere risolta: una delle due note deve restare o muoversi di semitono; nella cadenza scende sulla sensibile.',
+      'Il basso deve arrivare e proseguire per grado, o restare fermo (non serve all’attacco della cadenza).',
+      'Due accordi di quarta e sesta non devono seguirsi.',
+    ],
+  },
+  {
+    heading: 'Melodia',
+    items: [
+      'Le voci scritte non devono saltare oltre l’ottava, di settima, di sesta maggiore, di tritono, o di un intervallo aumentato o diminuito.',
+      'Due salti nella stessa direzione non devono formare una settima o una nona, a meno che la nota di mezzo sia più lunga.',
+    ],
+  },
+];
+const HARMONY_SUGGESTIONS: readonly string[] = [
+  'Non raddoppiare la terza di un accordo maggiore, tranne quando è un grado buono (I, IV, V) o tra il soprano e una voce interna.',
+  'Non raddoppiare la quinta dell’accordo di secondo grado nel minore, e usare questo accordo in stato fondamentale solo prima del V o del IV.',
+  'Evitare il terzo grado in stato fondamentale raggiunto per grado al basso, o dopo la tonica su un movimento forte.',
+  'Evitare di muovere tutte e quattro le voci nella stessa direzione.',
+  'Evitare l’unisono tra le voci, tranne tra tenore e basso o di passaggio su un movimento debole.',
+  'Non ripetere su un movimento forte un accordo appena arrivato sul movimento debole precedente.',
+  'Chiudere con la tonica in stato fondamentale.',
+  'Restare nell’estensione di ogni voce: soprano Do4–La5, contralto Sol3–Re5, tenore Do3–La4, basso Fa2–Re4.',
+  'Evitare di far saltare contralto e tenore oltre la quinta.',
+  'Dopo una quarta aumentata percorsa in due movimenti, continuare di grado nella stessa direzione.',
+];
+const HARMONY_REMARKS: readonly string[] = [
+  'È tollerata, in V-VI maggiore, la sensibile di una voce interna che non sale, se la tonica è nella voce superiore.',
+  'È tollerato il salto di quinta diminuita che scende sulla sensibile, o che poi si chiude per grado; nel minore, la quarta diminuita discendente nelle voci estreme e la seconda aumentata ascendente nelle voci interne.',
+  'È tollerata, in alcuni casi, l’ottava raggiunta per moto retto: tra le voci estreme se il soprano scende di tono, tra le altre se la voce inferiore procede per grado salendo.',
+  'È tollerata la settima che sparisce quando V7 diventa V.',
+  'È tollerata una quarta e sesta su un altro grado, di passaggio su un movimento debole.',
+  'È tollerato che una voce superi la nota che la voce vicina ha appena lasciato.',
+];
+const HARMONY_SCORE = 'Come nel contrappunto (errore −38, suggerimento −4); il moto contrario tra le voci estreme sotto il 40% costa fino a −15. Le consonanze imperfette non contano.';
+
+/** Armonia: four voices, one chord per beat, with decorations ("fioriture") inside the beats if the user writes them. */
 export const THEORY_HARMONY_IT: SpeciesTheory = {
   title: 'Armonia a quattro voci',
   summary:
-    'Una voce (soprano, contralto, tenore o basso) è data; le altre tre si scrivono, con un accordo per ogni movimento (tempo) della battuta, in 4/4 o in 3/4. Ogni accordo è un accordo della tonalità (maggiore o minore), riconosciuto dalle note. Le regole comuni a tutti i manuali sono errori; dove i manuali differiscono, la regola è un suggerimento o un’osservazione.',
-  sections: [],
-  rules: [
-    {
-      heading: 'Forma dell’esercizio',
-      items: [
-        'Una voce (la melodia) è data; le altre tre si scrivono.',
-        'Si scrive un accordo per ogni movimento: in 4/4 il primo e il terzo tempo sono forti, in 3/4 solo il primo.',
-        'L’esercizio può cominciare con un levare: una battuta incompleta, che vale 0; la prima battuta intera è la 1.',
-        'Una nota lunga della melodia vale più movimenti: l’accordo può cambiare mentre la nota resta ferma.',
-        'Le melodie dei corali e dei lieder sono semplificate: si tiene la nota che suona su ogni movimento.',
-        'L’ultima battuta è un solo accordo.',
-      ],
-    },
-    {
-      heading: 'Errori',
-      items: [],
-      groups: [
-        {
-          heading: 'Accordi',
-          items: [
-            'Le note di ogni movimento devono formare un accordo della tonalità: una triade dei gradi o la settima di dominante (V7). Il minore usa la sesta e la settima alzate (V, vii°, IV).',
-            'La terza dell’accordo non deve mancare.',
-            'La sensibile non deve essere raddoppiata (nell’accordo di dominante e in vii°), e nemmeno la settima dell’accordo.',
-          ],
-        },
-        {
-          heading: 'Inizio, fine e cadenza',
-          items: [
-            'L’ultimo accordo deve essere la tonica, preceduto dalla dominante.',
-          ],
-        },
-        {
-          heading: 'Moto tra le voci',
-          items: [
-            'Due voci qualsiasi non devono procedere per quinte, ottave o unisoni paralleli.',
-            'Passando da V (o vii°) a I la sensibile deve salire alla tonica.',
-            'La settima di un accordo deve scendere di grado; può restare ferma solo se l’accordo resta lo stesso.',
-          ],
-        },
-        {
-          heading: 'Melodia',
-          items: [
-            'Le voci scritte non devono saltare oltre l’ottava, di settima, di tritono, o di seconda aumentata (sesta–settima nel minore).',
-          ],
-        },
-      ],
-    },
-    {
-      heading: 'Suggerimenti',
-      items: [
-        'Raddoppiare di preferenza la fondamentale, non la terza di un accordo maggiore.',
-        'Non mettere al basso la fondamentale dell’accordo di settimo grado diminuito.',
-        'Usare il 6/4 solo come cadenzale (I 6/4 prima di V, su un tempo forte) o, su un tempo debole, di passaggio o di volta (il basso passa per grado o resta fermo).',
-        'Chiudere con la tonica in stato fondamentale.',
-        'Non ripetere lo stesso accordo sull’ultimo movimento di una battuta e sul primo della successiva (salvo dopo il levare e sull’accordo finale).',
-        'Evitare due quinte o due ottave per moto contrario.',
-        'Evitare di arrivare a una quinta o a un’ottava tra le voci estreme per moto retto con un salto del soprano.',
-        'Non incrociare le voci.',
-        'Non oltrepassare con una voce la nota che la voce vicina ha appena lasciato.',
-        'Non allontanare oltre un’ottava soprano e contralto, o contralto e tenore.',
-        'Restare nell’estensione di ogni voce.',
-        'Non far saltare contralto e tenore oltre la quinta.',
-      ],
-    },
-    {
-      heading: 'Osservazioni',
-      items: [
-        'È tollerata la sensibile di una voce interna che scende alla quinta.',
-      ],
-    },
-    {
-      heading: 'Punteggio',
-      items: [
-        'Come nel contrappunto (errore −38, suggerimento −4); il moto contrario tra le voci estreme sotto il 40% costa fino a −15. Le consonanze imperfette non contano.',
-      ],
-    },
-  ],
-};
-
-/** Armonia with decorations ("Fioriture"): what a voice may do inside a beat and how the checker reads it. */
-export const THEORY_HARMONY_ORNAMENTS_IT: SpeciesTheory = {
-  title: 'Armonia con fioriture',
-  summary:
-    'Con le fioriture l’accordo di ogni movimento resta lo scheletro dell’esercizio: le crome e le legature lo abbelliscono e non lo cambiano. Il controllo legge prima gli accordi, poi giudica ogni nota che non ne fa parte.',
+    'Una voce (soprano, contralto, tenore o basso) è data; le altre tre si scrivono, con un accordo per ogni movimento della battuta, in 4/4 o in 3/4. Ogni accordo è un accordo della tonalità (maggiore o minore), riconosciuto dalle note. Chi vuole può aggiungere le fioriture: note di passaggio, ritardi e simili. Le regole sono quelle del trattato di armonia di Théodore Dubois.',
   sections: [
     {
-      heading: 'L’idea',
+      heading: 'Le fioriture: l’idea',
       items: [
-        'Su ogni movimento c’è sempre un accordo, come nell’armonia semplice. Le fioriture sono note in più dentro il movimento: non sono accordi e non ne cambiano il numero.',
+        'Le fioriture sono facoltative: una nota per movimento in ogni voce è già una risposta completa.',
+        'Su ogni movimento c’è sempre un accordo. Le fioriture sono note estranee che lo abbelliscono: non sono accordi e non ne cambiano il numero.',
+        'La correzione riconosce da sola una risposta fiorita: quella che contiene crome o ritardi. In una risposta che non ne ha, ogni nota deve far parte dell’accordo.',
         'La seconda croma è il “levare” del movimento.',
       ],
     },
     {
-      heading: 'Come si legge l’accordo di un movimento',
+      heading: 'Le fioriture: come si legge l’accordo',
       items: [
         'L’accordo è quello formato dalle note che suonano all’inizio del movimento.',
         'Se una di quelle note è un ritardo o un’appoggiatura (una nota estranea sul tempo), si legge al suo posto la nota in cui si risolve. Si sceglie la lettura con meno sostituzioni.',
       ],
     },
     {
-      heading: 'Le fioriture',
+      heading: 'Le fioriture: quali sono',
       items: [
         'Nota di passaggio: collega per grado, nella stessa direzione, due note che distano una terza. Può cadere sulla seconda croma o sul tempo.',
         'Nota di volta: parte da una nota dell’accordo, sale o scende di grado e torna alla stessa nota.',
@@ -970,13 +968,8 @@ export const THEORY_HARMONY_ORNAMENTS_IT: SpeciesTheory = {
     {
       heading: 'Forma dell’esercizio',
       items: [
-        'Una voce (la melodia) è data; le altre tre si scrivono.',
-        'Si scrive un accordo per ogni movimento: in 4/4 il primo e il terzo tempo sono forti, in 3/4 solo il primo.',
-        'L’esercizio può cominciare con un levare: una battuta incompleta, che vale 0; la prima battuta intera è la 1.',
-        'Una nota lunga della melodia vale più movimenti: l’accordo può cambiare mentre la nota resta ferma.',
-        'Le melodie dei corali e dei lieder sono semplificate: si tiene la nota che suona su ogni movimento.',
-        'L’ultima battuta è un solo accordo.',
-        'In ogni movimento una voce scritta può tenere una semiminima, dividerla in due crome o legare l’ultima nota al movimento seguente. Non si scrivono pause né semicrome, e l’ultima battuta non si divide.',
+        ...HARMONY_SHAPE,
+        'Una voce scritta può anche dividere un movimento in due crome, usare la semiminima puntata seguita da una croma, e legare una nota oltre la stanghetta. Non si scrivono pause né semicrome, e l’ultima battuta non si divide.',
         'Tutte e tre le voci scritte possono fiorire, il basso compreso; la melodia data resta com’è.',
       ],
     },
@@ -984,42 +977,17 @@ export const THEORY_HARMONY_ORNAMENTS_IT: SpeciesTheory = {
       heading: 'Errori',
       items: [],
       groups: [
-        {
-          heading: 'Accordi',
-          items: [
-            'Le note di ogni movimento devono formare un accordo della tonalità: una triade dei gradi o la settima di dominante (V7). Il minore usa la sesta e la settima alzate (V, vii°, IV).',
-            'La terza dell’accordo non deve mancare.',
-            'La sensibile non deve essere raddoppiata (nell’accordo di dominante e in vii°), e nemmeno la settima dell’accordo.',
-          ],
-        },
-        {
-          heading: 'Inizio, fine e cadenza',
-          items: [
-            'L’ultimo accordo deve essere la tonica, preceduto dalla dominante.',
-          ],
-        },
-        {
-          heading: 'Moto tra le voci',
-          items: [
-            'Due voci qualsiasi non devono procedere per quinte, ottave o unisoni paralleli.',
-            'Passando da V (o vii°) a I la sensibile deve salire alla tonica.',
-            'La settima di un accordo deve scendere di grado; può restare ferma solo se l’accordo resta lo stesso.',
-          ],
-        },
-        {
-          heading: 'Melodia',
-          items: [
-            'Le voci scritte non devono saltare oltre l’ottava, di settima, di tritono, o di seconda aumentata (sesta–settima nel minore).',
-          ],
-        },
+        ...HARMONY_ERRORS,
         {
           heading: 'Fioriture',
           items: [
-            'Ogni nota estranea all’accordo deve essere una delle fioriture descritte qui sopra, e appartenere alla tonalità.',
-            'Il ritardo deve essere preparato: la nota deve appartenere all’accordo in cui comincia.',
-            'Il ritardo deve risolvere per grado, nella stessa voce, sullo stesso accordo.',
-            'La nota di risoluzione non deve suonare in un’altra voce insieme al ritardo (salvo la nona sul basso).',
-            'Le crome non devono creare quinte o ottave parallele, e non salvano quelle tra un movimento e l’altro.',
+            'Ogni nota estranea all’accordo deve essere una delle fioriture descritte in questa pagina, e appartenere alla tonalità.',
+            'Il ritardo deve essere preparato: la nota deve appartenere all’accordo in cui comincia, e durare almeno quanto il ritardo.',
+            'Il ritardo che risolve sul movimento seguente deve cadere su un movimento forte (in 3/4 anche sul secondo).',
+            'Il ritardo deve risolvere per grado, nella stessa voce, sullo stesso accordo o su un altro che contiene la nota di risoluzione.',
+            'La nota su cui risolve un ritardo o un’appoggiatura non deve suonare insieme in un’altra voce a meno di un’ottava (nona) sotto, né contro la terza maggiore dell’accordo.',
+            'La risoluzione di un ritardo non deve arrivare a una quinta o a un’ottava per moto retto.',
+            'Le crome non devono creare quinte o ottave consecutive, e non salvano quelle tra un movimento e l’altro.',
           ],
         },
       ],
@@ -1027,41 +995,30 @@ export const THEORY_HARMONY_ORNAMENTS_IT: SpeciesTheory = {
     {
       heading: 'Suggerimenti',
       items: [
-        'Raddoppiare di preferenza la fondamentale, non la terza di un accordo maggiore.',
-        'Non mettere al basso la fondamentale dell’accordo di settimo grado diminuito.',
-        'Usare il 6/4 solo come cadenzale (I 6/4 prima di V, su un tempo forte) o, su un tempo debole, di passaggio o di volta (il basso passa per grado o resta fermo).',
-        'Chiudere con la tonica in stato fondamentale.',
-        'Non ripetere lo stesso accordo sull’ultimo movimento di una battuta e sul primo della successiva (salvo dopo il levare e sull’accordo finale).',
-        'Evitare due quinte o due ottave per moto contrario.',
-        'Evitare di arrivare a una quinta o a un’ottava tra le voci estreme per moto retto con un salto del soprano.',
-        'Non incrociare le voci.',
-        'Non oltrepassare con una voce la nota che la voce vicina ha appena lasciato.',
-        'Non allontanare oltre un’ottava soprano e contralto, o contralto e tenore.',
-        'Restare nell’estensione di ogni voce.',
-        'Non far saltare contralto e tenore oltre la quinta.',
-        'Preparare il ritardo con una nota non troppo breve.',
-        'Non raddoppiare in un’altra voce la nota su cui risolve un’appoggiatura o una nota di passaggio sul tempo.',
+        ...HARMONY_SUGGESTIONS,
+        'Scegliere ritardi che facciano seconda, settima o nona con una nota dell’accordo.',
+        'Preferire i movimenti forti anche per il ritardo che risolve sulla seconda croma.',
         'Raggiungere l’anticipazione per grado.',
-        'Evitare un’appoggiatura sulla seconda croma.',
+        'Evitare la scappata e l’appoggiatura sulla seconda croma.',
         'Nel minore, passare per la sesta e la settima alzate salendo e per quelle naturali scendendo.',
-        'Evitare due note estranee insieme che si urtano (seconda, settima, nona, tritono).',
-        'Non dare una croma a tutte e tre le voci scritte sullo stesso movimento.',
+        'Evitare due note estranee insieme che si urtano (seconda, settima, nona, tritono), e una nota estranea a un semitono dalla terza dell’accordo.',
+        'Evitare una croma in tutte e tre le voci scritte sullo stesso movimento.',
       ],
     },
     {
       heading: 'Osservazioni',
       items: [
-        'È tollerata la sensibile di una voce interna che scende alla quinta.',
-        'È tollerata l’appoggiatura, che alcuni manuali evitano nell’armonia a quattro parti.',
+        ...HARMONY_REMARKS,
+        'Sono tollerate due quinte separate da un ritardo, e due quinte o ottave per moto contrario se entrambe le voci hanno una croma in mezzo.',
+        'È tollerata l’appoggiatura.',
         'È tollerato il ritardo di sensibile, che risolve salendo alla tonica.',
         'È tollerata la sensibile che passa a un’altra nota dello stesso accordo senza risolvere.',
-        'È tollerata una risposta senza fioriture: nessun punto in meno.',
       ],
     },
     {
       heading: 'Punteggio',
       items: [
-        'Come nel contrappunto (errore −38, suggerimento −4); il moto contrario tra le voci estreme sotto il 40% costa fino a −15. Le consonanze imperfette non contano.',
+        HARMONY_SCORE,
         'Il moto contrario si calcola sullo scheletro (una nota per movimento), quindi le fioriture non lo aiutano né lo peggiorano.',
       ],
     },

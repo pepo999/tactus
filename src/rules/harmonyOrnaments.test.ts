@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { cantusFirmus, counterpoint, exercise, key, parseEvents, parsePitchClass, type Exercise } from '../core';
 import { analysisLine, checkHarmony, scoreHarmony } from './harmony';
-import { classifyAfterbeat, readOrnaments, slotFrames, type AfterbeatType } from './harmonyOrnaments';
+import { classifyAfterbeat, hasOrnaments, readOrnaments, slotFrames, type AfterbeatType } from './harmonyOrnaments';
 import { messageEn } from './messages.en';
 import { messageIt } from './messages.it';
 import type { RuleId, Violation } from './types';
@@ -153,9 +153,9 @@ describe('suspensions', () => {
   const suspension = (alto: string, tenor = 'E4 E4 G4 G4 E4', bass = BASE_B, soprano = S) => ornamented([soprano, alto, tenor, bass]);
 
   it('accepts a prepared 4-3 resolved by step down over the same chord', () => {
-    const ex = suspension('C5 C5 C5~ C5/ B4/ G4');
-    const found = check(ex);
-    expect(found.filter((id) => /suspension|unexplained/.test(id))).toEqual([]);
+    // on beat 3 (strong) resolving on beat 4; on beat 4, resolved inside the beat, a strong beat would be better (Dubois, paragraph 112)
+    expect(check(ornamented(['E5 E5 D5 D5 C5', 'C5 C5~ C5 B4 C5', 'E4 E4 G4 G4 E4', 'C3 C3 G3 G3 C3'])).filter((id) => /suspension|unexplained/.test(id))).toEqual([]);
+    expect(check(suspension('C5 C5 C5~ C5/ B4/ G4')).filter((id) => /suspension|unexplained/.test(id))).toEqual(['suspensionWeakBeat/suggestion']);
   });
 
   it('accepts a suspension resolved on the next beat when the chord stays', () => {
@@ -166,10 +166,16 @@ describe('suspensions', () => {
     expect(readOrnaments(ex)!.readings[2]!.replacements[0]).toMatchObject({ at: 'next', kind: 'suspension', faults: [] });
   });
 
-  it('refuses a resolution on the next beat over another chord', () => {
+  it('accepts a resolution on the next beat over another chord that has the note (Dubois, paragraph 112, fifth rule)', () => {
     // V then iii: the chord changes while the note resolves
     const ex = ornamented(['E5 E5 D5 E5 C5', 'C5 C5~ C5 B4 G4', 'E4 E4 G4 G4 E4', 'C3 C3 G3 E3 C3']);
-    expect(check(ex)).toContain('unexplainedNote/error');
+    expect(check(ex).filter((id) => /suspension|unexplained/.test(id))).toEqual([]);
+  });
+
+  it('refuses a suspension on a weak beat that resolves on the next one', () => {
+    // V on beats 2 and 3: the C5 is held over beat 2
+    const ex = ornamented(['E5 D5 D5 D5 C5', 'C5~ C5 B4 B4 C5', 'E4 G4 G4 G4 E4', 'C3 G3 G3 G3 C3']);
+    expect(check(ex)).toContain('suspensionWeakBeat/error');
   });
 
   it('refuses a suspension that is not prepared by a tone of the chord', () => {
@@ -194,21 +200,21 @@ describe('suspensions', () => {
     expect(check(ninth).filter((id) => /suspension|unexplained/.test(id))).toEqual([]);
   });
 
-  it('suggests a longer preparation when a quaver prepares a dissonance of a crotchet', () => {
+  it('refuses a preparation that is too short when a quaver prepares a dissonance of a crotchet', () => {
     // the C5 begins as a quaver (a tone of the tonic chord) and is held over the dominant beat that follows
     const short = ornamented(['E5 E5 D5 D5 C5', 'C5 G4/ C5/~ C5 B4 G4', 'E4 E4 G4 G4 E4', 'C3 C3 G3 G3 C3']);
-    expect(check(short)).toContain('suspensionShortPreparation/suggestion');
+    expect(check(short)).toContain('suspensionShortPreparation/error');
     expect(check(short)).not.toContain('suspensionPreparation/error');
     // a whole crotchet of preparation is enough
     const long = ornamented(['E5 E5 D5 D5 C5', 'C5 C5~ C5 B4 G4', 'E4 E4 G4 G4 E4', 'C3 C3 G3 G3 C3']);
-    expect(check(long)).not.toContain('suspensionShortPreparation/suggestion');
+    expect(check(long)).not.toContain('suspensionShortPreparation/error');
   });
 
   it('reads a suspension in the bass', () => {
     // the bass keeps the C of the tonic chord over the dominant and resolves to the B (a 4-3 in the bass): the chord is V6
     const ex = ornamented(['E5 E5 E5 D5 C5', 'C5 C5 G4 G4 G4', 'E4 E4 C4 D4 E4', 'C3 C3 C3~ C3/ B2/ C3']);
     expect(chords(ex)).toBe('I – I – I – V6 – I');
-    expect(check(ex).filter((id) => /suspension|unexplained/.test(id))).toEqual([]);
+    expect(check(ex).filter((id) => /suspension|unexplained/.test(id))).toEqual(['suspensionWeakBeat/suggestion']);
     expect(readOrnaments(ex)!.readings[3]!.replacements[0]).toMatchObject({ voice: 3, kind: 'suspension' });
   });
 });
@@ -303,13 +309,23 @@ describe('parallels and leaps on the surface', () => {
 });
 
 describe('the plain answer', () => {
-  it('is correct and comes with a remark that says no decoration was used', () => {
+  it('is judged as at the plain level, and is told from a decorated one', () => {
     const plain = ornamented(['E5 E5 E5 D5 C5', 'C5 C5 C5 B4 G4', 'E4 E4 G4 G4 E4', 'C3 C3 G3 G3 C3']);
-    const found = checkHarmony(plain, { ornaments: true });
-    expect(found.filter((v) => v.ruleId === 'noOrnaments')).toHaveLength(1);
-    expect(found.filter((v) => v.ruleId === 'noOrnaments')[0]?.severity).toBe('remark');
+    expect(checkHarmony(plain, { ornaments: true })).toHaveLength(checkHarmony(plain).length);
+    expect(hasOrnaments(plain)).toBe(false);
     const decorated = base('E4 E4/ F4/ G4 G4 E4');
-    expect(checkHarmony(decorated, { ornaments: true }).some((v) => v.ruleId === 'noOrnaments')).toBe(false);
+    expect(hasOrnaments(decorated)).toBe(true);
+  });
+
+  it('a held suspension makes an answer decorated; a struck wrong note and a held chord note do not', () => {
+    // over the V of beat 3 the soprano-side voices are chord notes; the alto keeps C (4-3) or strikes it again
+    const others = ['E5 E5 D5 D5 C5', 'E4 E4 D4 D4 E4', 'C3 C3 G3 G3 C3'] as const;
+    const answer = (alto: string) => ornamented([others[0], alto, others[1], others[2]]);
+    const held = answer('G4 C5~ C5 B4 G4');
+    expect(hasOrnaments(held)).toBe(true);
+    expect(checkHarmony(held, { ornaments: true }).filter((v) => v.ruleId === 'unknownChord')).toEqual([]);
+    expect(hasOrnaments(answer('G4 C5 C5 B4 G4'))).toBe(false);
+    expect(hasOrnaments(answer('G4~ G4 B4 B4 G4'))).toBe(false);
   });
 
   it('leaves the score where the plain exercise has it', () => {
@@ -318,8 +334,7 @@ describe('the plain answer', () => {
     const ornamentScore = scoreHarmony(plain, checkHarmony(plain, { ornaments: true }), { ornaments: true });
     expect(ornamentScore.score).toBe(plainScore.score);
     expect(ornamentScore.passed).toBe(plainScore.passed);
-    // only the remark is new, and a remark costs nothing
-    expect(ornamentScore.breakdown).toEqual({ ...plainScore.breakdown, remarks: plainScore.breakdown.remarks + 1 });
+    expect(ornamentScore.breakdown).toEqual(plainScore.breakdown);
   });
 
   it('scores decorated exercises on their skeleton', () => {
@@ -335,9 +350,9 @@ describe('the leading tone with decorations', () => {
     const found = check(ex);
     expect(found).toContain('leadingToneTransferred/remark');
     expect(found).not.toContain('leadingToneResolution/error');
-    // without the decoration the inner voice goes straight to the fifth: the old remark about the leading tone
+    // without the decoration the inner voice goes straight to the fifth: an error for Dubois (it always rises when the next chord has the tonic)
     const plain = ornamented([S, 'C5 C5 C5 B4 G4', 'E4 E4 G4 G4 E4', BASE_B]);
-    expect(check(plain)).toContain('leadingToneFrustrated/remark');
+    expect(check(plain)).toContain('leadingToneResolution/error');
     expect(check(plain)).not.toContain('leadingToneTransferred/remark');
   });
 });
@@ -358,7 +373,6 @@ describe('messages of the decorations', () => {
     'clashingOrnaments',
     'busyBeat',
     'leadingToneTransferred',
-    'noOrnaments',
   ];
 
   it('every new rule has a message in both languages', () => {
@@ -370,10 +384,10 @@ describe('messages of the decorations', () => {
     }
   });
 
-  it('has three explanations of an unexplained note, with the article joined to the voice', () => {
+  it('has two explanations of an unexplained note, with the article joined to the voice', () => {
     const base: Violation = { ruleId: 'unexplainedNote', severity: 'error', notes: [], params: { bar: 2, beat: 3, half: 2, voice: 2 } };
     expect(messageIt(base)).toContain('del tenore');
-    for (const reason of ['chromatic', 'delayed', 'none']) {
+    for (const reason of ['chromatic', 'none']) {
       expect(messageIt({ ...base, params: { ...base.params, reason } })).not.toBe(messageIt({ ...base, params: { ...base.params, reason: reason === 'none' ? 'chromatic' : 'none' } }));
     }
   });

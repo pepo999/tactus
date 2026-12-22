@@ -18,6 +18,7 @@ import {
   scalePitchClasses,
   seededRandom,
   STEP_SEMITONES,
+  HARMONY_RANGES,
   VOICE_RANGES,
   type Alter,
   type Exercise,
@@ -29,7 +30,7 @@ import {
   type VoiceEvent,
 } from '../core';
 import { FAMOUS_MELODIES, famousMelody } from '../ear';
-import { analyseChord, cadenceFindings, chordTable, contextOf, harmonyScale, moveFindings, pitchClassOf, slotFindings, checkHarmony, type Bar, type Finding, type HarmonyContext } from '../rules';
+import { analyseChord, cadenceFindings, chordTable, contextOf, harmonyScale, moveFindings, pitchClassOf, seventhInTwoLeaps, slotFindings, checkHarmony, type Bar, type Finding, type HarmonyContext } from '../rules';
 
 /**
  * The given melody of an exercise, already in the register of its voice. Without a `metre` it is one note per bar (the first
@@ -108,7 +109,10 @@ function placeInVoice(notes: readonly number[], voice: number): number | undefin
 }
 
 function toMelody(tonality: Tonality, notes: readonly number[], voice: number, source: Source, measured?: { metre: Metre; held: readonly boolean[] }): HarmonyMelody | undefined {
-  const octaves = placeInVoice(notes, voice);
+  // a published melody in the soprano stays at its own height when it can (Bach's voices go under it)
+  const [low, high] = VOICE_RANGES[0] as readonly [number, number];
+  const asWritten = voice === 0 && source.kind === 'published' && notes.every((note) => note >= low && note <= high);
+  const octaves = asWritten ? 0 : placeInVoice(notes, voice);
   if (octaves === undefined) return undefined;
   const pitches: Pitch[] = [];
   for (const note of notes) {
@@ -324,7 +328,9 @@ function search(melody: HarmonyMelody, context: HarmonyContext, strict: boolean,
   const notes = melody.pitches.map(midi);
   const classes = new Set(context.table.flatMap((chord) => chord.tones));
   const pitchesOf = (voice: number): number[] => {
-    const [low, high] = VOICE_RANGES[voice] as readonly [number, number];
+    // comfortable notes only: inside the choir's usual range and the treatise's
+    const low = Math.max((VOICE_RANGES[voice] as readonly [number, number])[0], (HARMONY_RANGES[voice] as readonly [number, number])[0]);
+    const high = Math.min((VOICE_RANGES[voice] as readonly [number, number])[1], (HARMONY_RANGES[voice] as readonly [number, number])[1]);
     const out: number[] = [];
     for (let note = low; note <= high; note++) if (classes.has(pitchClassOf(note))) out.push(note);
     return out;
@@ -360,8 +366,12 @@ function search(melody: HarmonyMelody, context: HarmonyContext, strict: boolean,
   if (candidates.some((list) => list.length === 0)) return undefined;
 
   const path: Bar[] = [];
-  /** Chords from which the rest cannot be completed (the rest depends only on the chord), so they are never tried twice. */
+  /** Chords from which the rest cannot be completed, so they are never tried twice. The rest depends on the chord and, for the rule on two leaps in a row, on the leaps the written voices came by. */
   const dead = new Set<string>();
+  const leapsInto = (previous: Bar | undefined, bar: Bar): string => (previous ? free.map((voice) => (bar[voice] as number) - (previous[voice] as number)).map((move) => (Math.abs(move) <= 2 ? 0 : move)).join('/') : '');
+  const oneBeat = (note: number) => ({ note, length: 1 });
+  /** A written voice makes a seventh or a ninth in two leaps (`seventhInTwoLeaps`) with the two chords before. */
+  const twoLeaps = (first: Bar, second: Bar, third: Bar): boolean => free.some((voice) => seventhInTwoLeaps(oneBeat(first[voice] as number), oneBeat(second[voice] as number), oneBeat(third[voice] as number)));
   let nodes = 0;
   /** How little a chord is wanted (only the order the search tries chords in, never what is allowed): tonic, subdominant and dominant first, the weak degrees last, root position before inversions. */
   const taste = new Map<string, number>();
@@ -380,21 +390,23 @@ function search(melody: HarmonyMelody, context: HarmonyContext, strict: boolean,
   const cost = (from: Bar, to: Bar): number => free.reduce((sum, voice) => sum + Math.abs((to[voice] as number) - (from[voice] as number)), 0) + tasteOf(to) + random.next() * 4;
   const go = (index: number): boolean => {
     if (index === notes.length) return true;
-    if (++nodes > NODE_LIMIT || (deadline !== undefined && nodes % 256 === 0 && Date.now() > deadline)) return false;
+    if (++nodes > NODE_LIMIT || (deadline !== undefined && nodes % 16 === 0 && Date.now() > deadline)) return false;
     const previous = path[index - 1];
     let options = candidates[index] as Bar[];
     if (previous) {
       const here = position(index);
       const before = position(index - 1);
       const positions = here && before ? { from: before, to: here } : undefined;
-      options = options.filter((bar) => !bad(moveFindings(context, previous, bar, positions), strict));
+      options = options.filter((bar) => !bad(moveFindings(context, previous, bar, positions, path[index - 2]), strict));
+      const earlier = path[index - 2];
+      if (earlier) options = options.filter((bar) => !twoLeaps(earlier, previous, bar));
       if (index === notes.length - 1) options = options.filter((bar) => !bad(cadenceFindings(context, previous, bar), strict));
       options = options.map((bar) => ({ bar, key: cost(previous, bar) })).sort((x, y) => x.key - y.key).map((x) => x.bar);
     } else {
       options = options.map((bar) => ({ bar, key: tasteOf(bar) * 2 + random.next() * 6 })).sort((x, y) => x.key - y.key).map((x) => x.bar);
     }
     for (const bar of options) {
-      const id = `${index}:${bar.join(',')}`;
+      const id = `${index}:${bar.join(',')}:${leapsInto(previous, bar)}`;
       if (dead.has(id)) continue;
       path.push(bar);
       if (go(index + 1)) return true;
@@ -427,7 +439,9 @@ export function solveHarmony({ melody, seed = 0, deadline, errorsOnly = false }:
   for (const strict of errorsOnly ? [false] : [true, false]) {
     const bars = search(melody, context, strict, seed, deadline);
     const solution = bars && build(bars, strict);
-    if (solution && !checkHarmony(solution.exercise).some((v) => v.severity === 'error')) return solution;
+    if (!solution) continue;
+    const found = checkHarmony(solution.exercise);
+    if (!found.some((v) => v.severity === 'error')) return { ...solution, strict: !found.some((v) => v.severity === 'suggestion') };
   }
   return undefined;
 }

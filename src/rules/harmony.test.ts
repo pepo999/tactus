@@ -73,10 +73,12 @@ describe('four-part harmony', () => {
     expect(checkHarmony(noDominant).some((v) => v.ruleId === 'harmonyCadence')).toBe(true);
   });
 
-  it('lets an inner voice leading tone fall to the fifth as a remark', () => {
+  it('makes the leading tone rise, in an inner voice too, except in V - VI in major with the tonic above it (Dubois, paragraphs 19 and 30)', () => {
     // V (S D5 A G4 T B3 B G3) to I with the tenor B3 -> G3
     const ex = choir('D5 C5', 'G4 E4', 'B3 G3', 'G3 C3');
-    expect(ids(checkHarmony(ex))).toContain('leadingToneFrustrated/remark');
+    expect(ids(checkHarmony(ex))).toContain('leadingToneResolution/error');
+    const toSixth = choir('D5 C5 B4 C5', 'B4 A4 G4 G4', 'G4 E4 D4 E4', 'G3 A3 G3 C3');
+    expect(ids(checkHarmony(toSixth))).toContain('leadingToneFrustrated/remark');
   });
 
   it('does not judge a minor key with the raised leading tone as unknown (A minor: V = E G# B)', () => {
@@ -91,6 +93,13 @@ describe('four-part harmony', () => {
       source: { kind: 'generated', seed: 0 },
     });
     expect(checkHarmony(ex)).toEqual([]);
+  });
+});
+
+describe('Dubois’ own realization of a bass (first chapter, PDF page 33)', () => {
+  it('has no errors', () => {
+    const ex = choir('G4 A4 A4 B4 C5 B4 B4 C5 C5 D5 B4 C5', 'E4 F4 F4 G4 G4 G4 G4 A4 A4 A4 G4 G4', 'C4 C4 D4 D4 E4 D4 E4 E4 F4 F4 D4 E4', 'C3 F3 D3 G3 C3 G3 E3 A3 F3 D3 G3 C3');
+    expect(ids(checkHarmony(ex)).filter((id) => !id.endsWith('/remark'))).toEqual([]);
   });
 });
 
@@ -118,28 +127,24 @@ const I64 = 'C5 G4 E4 G3';
 const IV = 'C5 A4 F4 F3';
 
 describe('harmony with real measures', () => {
-  it('flags the same chord from the last beat into the next downbeat, but not after an upbeat nor into the last chord', () => {
-    const across = measured([I, I, I, I, I_OTHER, V, V, V, I]);
+  it('flags a chord that is new on a weak beat and stays on the next strong one, not after an upbeat nor into the last chord', () => {
+    const across = measured([I, I, I, V, V, V, V, V, I]);
     expect(ids(checkHarmony(across))).toContain('harmonyRepeatedOverBar/suggestion');
-    // the upbeat is one beat: the same chord on it and on the first downbeat is not flagged
-    const afterUpbeat = measured([I, I_OTHER, V, V, V, I], 4, 1);
-    expect(ids(checkHarmony(afterUpbeat))).not.toContain('harmonyRepeatedOverBar/suggestion');
-    // the last chord is not a repeat, whatever came before (the cadence rule has its say)
-    const intoLast = measured([I, I, I, I, V, V, V, V, I]);
-    expect(ids(checkHarmony(intoLast))).not.toContain('harmonyRepeatedOverBar/suggestion');
+    // a chord that was there before the weak beat just goes on
+    expect(ids(checkHarmony(measured([I, I, V, V, V, V, V, V, I])))).not.toContain('harmonyRepeatedOverBar/suggestion');
+    expect(ids(checkHarmony(measured([I, I, I, I, V, I], 4, 1)))).not.toContain('harmonyRepeatedOverBar/suggestion');
+    expect(ids(checkHarmony(measured([I, I, I, I, V, V, V, V, I])))).not.toContain('harmonyRepeatedOverBar/suggestion');
   });
 
-  it('accepts a six-four on a weak beat as a passing or neighbour chord, and on a strong beat as cadential', () => {
-    // the bass stays on G: V - I6/4 - V on beat 2 (a neighbour chord over a pedal)
-    const neighbour = measured([V, I64, V, V, I]);
-    expect(ids(checkHarmony(neighbour))).not.toContain('sixFour/suggestion');
-    // the same chord reached and left by leaps of the bass: not passing
-    const leaps = measured(['B4 G4 D4 D3', I64, V, V, I]);
-    expect(ids(checkHarmony(leaps))).toContain('sixFour/suggestion');
-    // the tonic six-four on beat 3, before the dominant: cadential
-    expect(ids(checkHarmony(measured([I, I, I64, V, I])))).not.toContain('sixFour/suggestion');
-    // on a strong beat and not before the dominant: not cadential
-    expect(ids(checkHarmony(measured([I, I, I64, IV, I])))).toContain('sixFour/suggestion');
+  it('prepares and resolves the fourth of a six-four, except at the attack of the cadence', () => {
+    // the bass stays on G: V - I6/4 - V
+    expect(ids(checkHarmony(measured([V, I64, V, V, I])))).not.toContain('sixFour/error');
+    // the tonic six-four on beat 3, before the dominant: the attack of the cadence needs no preparation
+    expect(ids(checkHarmony(measured([I, I, I64, V, I])))).not.toContain('sixFour/error');
+    // on the weak beat 2, with neither the fourth nor the bass there before
+    expect(ids(checkHarmony(measured(['A4 F4 D4 D3', I64, V, V, I])))).toContain('sixFour/error');
+    // followed by a chord that does not resolve it
+    expect(ids(checkHarmony(measured([I, I, I64, 'F4 D4 A3 D3', I])))).toContain('sixFour/error');
   });
 
   it('does not ask a held seventh to resolve while the same seventh chord goes on', () => {

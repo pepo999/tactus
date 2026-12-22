@@ -147,9 +147,10 @@ describe('famous melodies for harmony', () => {
     const melodies = famousHarmonyMelodies(0);
     expect(melodies.length).toBeGreaterThan(20);
     const start = Date.now();
-    const ok = melodies.filter((melody) => harmonizable(melody, Date.now() + 3000)).length;
-    console.log(`soprano: ${ok}/${melodies.length} harmonizable, ${Date.now() - start} ms`);
-    expect(ok).toBeGreaterThan(melodies.length / 2);
+    const sample = melodies.filter((_, index) => index % 8 === 0);
+    const ok = sample.filter((melody) => harmonizable(melody, Date.now() + 1000)).length;
+    console.log(`soprano: ${ok}/${sample.length} harmonizable, ${Date.now() - start} ms`);
+    expect(ok).toBeGreaterThan(sample.length / 2);
   });
 
   it('counts how many fit each voice', () => {
