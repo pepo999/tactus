@@ -19,6 +19,7 @@ import {
   Voice,
 } from 'vexflow/bravura';
 import { vexKey, type Clef, type NotationItem, type NotationModel } from './model';
+import { drawNumerals, numeralRoom } from './numerals';
 import { accidentalPlaces, barWidth, planSystems, startPlaces } from './system';
 
 export interface NotationColors {
@@ -101,9 +102,10 @@ export function renderNotation(container: HTMLElement, model: NotationModel, opt
   const voiceCount = model.voices.length;
 
   // Plan the systems from the moments of each bar at which a voice starts a note.
+  const extra = numeralRoom(model);
   const naturalWidths = Array.from({ length: model.measureCount }, (_, measure) => {
     const contents = model.voices.map((voice) => voice.measures[measure] ?? []);
-    const natural = barWidth(Math.max(1, startPlaces(contents)), accidentalPlaces(contents));
+    const natural = barWidth(Math.max(1, startPlaces(contents)), accidentalPlaces(contents)) + (extra[measure] ?? 0);
     return scrolling ? Math.max(natural, SCROLL_MIN_BAR) : natural;
   });
   const keySize = KEY_ACCIDENTALS[model.keySignature] ?? 0;
@@ -244,6 +246,7 @@ export function renderNotation(container: HTMLElement, model: NotationModel, opt
   });
 
   drawTies(context, drawn);
+  if (svg) drawNumerals(svg, model, { width, height, bars, notes: noteGeometry }, colors.ink);
   return { width, height, bars, notes: noteGeometry };
 }
 

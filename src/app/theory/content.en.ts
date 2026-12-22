@@ -830,7 +830,7 @@ const HARMONY_SHAPE: readonly string[] = [
   'One chord is written for every beat: in 4/4 the first and third beats are strong, in 3/4 only the first.',
   'A written note may last one or more beats of the bar: crotchet, minim, dotted minim and, in 4/4, semibreve. The chord may change while the note stays.',
   'The exercise may begin with an upbeat: an incomplete bar, counted as 0; the first full bar is bar 1.',
-  'The melodies of chorales and songs are simplified: the note sounding on each beat is kept. If the melody is from a Bach chorale and is in the soprano, the solution shown is Bach’s own harmonization, which is freer than these rules.',
+  'The melodies of chorales and songs are simplified: the note sounding on each beat is kept.',
   'The last bar is a single chord.',
 ];
 const HARMONY_ERRORS: readonly { heading: string; items: readonly string[] }[] = [
@@ -978,6 +978,7 @@ export const THEORY_HARMONY_IT: SpeciesTheory = {
         'Sevenths on the other degrees. In major: ii7, iii7, vi7, I7 and IV7. In minor: iiø7, iv7 and VI7. The most common is the one on the second degree, before the dominant.',
         'The major key may borrow the chords with the lowered sixth degree from the minor key of the same name: iiø7, vii°7 and V♭9. The minor key does not borrow from the major.',
         'Any chord may have a note other than the root in the bass (an inversion). The figures after the degree show it: 6 and 6/4 for triads; 7, 6/5, 4/3 and 4/2 for sevenths.',
+        'The roman numerals appear below the staff after “Check” and with the solution. The “I–V” button above the sheet shows them while you write too: a chord gets its numeral when all four voices are written. A capital means a major third, a small letter a minor third; “/V” means “in the key of the fifth degree”; “ped.” that the chord stands on a pedal; “?” that the four notes make no recognised chord. A numeral may change when you write the chords next to it, because they also tell the key.',
       ],
     },
     {

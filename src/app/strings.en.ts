@@ -368,7 +368,7 @@ export const english: Strings = {
       wrong: 'A wrong note (in red): the tenor quaver leaves the chord by leap and goes on by leap, and it is none of the decorations.',
     },
     playWritten: 'Listen to the written voices',
-    bachSolution: 'Bach’s own harmonization, with his decorations: it goes beyond the rules of this exercise. The sheet is locked: press Undo to go back to your work.',
+    numerals: 'Roman numerals of the chords while you write',
   },
   menu: {
     title: 'Counterpoint',

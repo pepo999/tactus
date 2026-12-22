@@ -856,7 +856,7 @@ const HARMONY_SHAPE: readonly string[] = [
   'Si scrive un accordo per ogni movimento: in 4/4 il primo e il terzo tempo sono forti, in 3/4 solo il primo.',
   'Una nota scritta può durare uno o più movimenti della battuta: semiminima, minima, minima puntata e, in 4/4, semibreve. L’accordo può cambiare mentre la nota resta ferma.',
   'L’esercizio può cominciare con un levare: una battuta incompleta, che vale 0; la prima battuta intera è la 1.',
-  'Le melodie dei corali e dei lieder sono semplificate: si tiene la nota che suona su ogni movimento. Se la melodia è di un corale di Bach ed è al soprano, la soluzione mostrata è l’armonizzazione di Bach, che è più libera di queste regole.',
+  'Le melodie dei corali e dei lieder sono semplificate: si tiene la nota che suona su ogni movimento.',
   'L’ultima battuta è un solo accordo.',
 ];
 const HARMONY_ERRORS: readonly { heading: string; items: readonly string[] }[] = [
@@ -1004,6 +1004,7 @@ export const THEORY_HARMONY_IT: SpeciesTheory = {
         'Settime sugli altri gradi. In maggiore: ii7, iii7, vi7, I7 e IV7. In minore: iiø7, iv7 e VI7. La più usata è quella del secondo grado, prima della dominante.',
         'Il maggiore può prendere in prestito dal minore dello stesso nome gli accordi con il sesto grado abbassato: iiø7, vii°7 e V♭9. Il minore non prende in prestito dal maggiore.',
         'Ogni accordo può avere al basso una nota diversa dalla fondamentale (rivolto). I numeri dopo il grado lo indicano: 6 e 6/4 per le triadi; 7, 6/5, 4/3 e 4/2 per le settime.',
+        'I numeri romani compaiono sotto il rigo dopo “Correggi” e con la soluzione. Il pulsante “I–V” sopra il foglio li mostra anche mentre scrivi: ogni accordo ha il suo numero quando tutte e quattro le voci sono scritte. Maiuscolo vuol dire terza maggiore, minuscolo terza minore; “/V” vuol dire “nel tono del V grado”; “ped.” che l’accordo sta su un pedale; “?” che le quattro note non formano un accordo riconosciuto. Il numero può cambiare quando scrivi gli accordi vicini, perché il tono si capisce anche da quelli.',
       ],
     },
     {

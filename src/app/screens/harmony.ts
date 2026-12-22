@@ -7,8 +7,8 @@
 import { createFocusMemory, previousUsable } from '../editor/focus';
 import { canRedo, canUndo, emptyHistory, record, redo, undo, type History } from '../editor/history';
 import { HARMONY_ORNAMENTS_SKILL, cantusFirmusOf, key, metre as makeMetre, midi, playbackEvents, toSeconds, type Metre, type Pitch, type PitchClass, type Voice } from '../../core';
-import { bachHarmony, generateHarmonyMelody, generateMeasuredMelody, melodyExercise, type HarmonyMelody } from '../../generator';
-import { analysisLine, checkHarmony, hasOrnaments, scoreHarmony, type Severity, type Violation } from '../../rules';
+import { generateHarmonyMelody, generateMeasuredMelody, melodyExercise, type HarmonyMelody } from '../../generator';
+import { analysisLine, checkHarmony, chordNumerals, hasOrnaments, scoreHarmony, type Severity, type Violation } from '../../rules';
 import { playNotes, stopPlayback } from '../audio';
 import { errorRules, fingerprintOf, recordFirstCheck, suggestionCount } from '../progressStore';
 import { createPlayer, transportButton } from '../player';
@@ -128,9 +128,8 @@ export const harmonyScreen: Screen = (context) => {
   /** The famous melody shown last, so it does not come twice in a row. */
   let lastFamous: string | undefined;
   const solutionOn = (): boolean => solutionDepth !== undefined && hist.past.length >= solutionDepth;
-  /** Bach's own four voices, shown as the solution of one of his chorale melodies (they are not in `state`: their notes are freer than the editor's). */
-  let original: readonly Voice[] | undefined;
-  const bach = (): readonly Voice[] | undefined => (solutionOn() ? original : undefined);
+  /** The roman numerals are on the sheet: always after the correction and with a solution, while writing only if the user wants them. */
+  const numeralsOn = (): boolean => findings !== undefined || solutionOn() || context.settings().harmonyNumerals;
 
   const view = createNotationView(() => updateOverlay(), () => context.settings().sheetView);
   const player = createPlayer(view, () => updateControls(), () => context.settings().playhead);
@@ -163,7 +162,6 @@ export const harmonyScreen: Screen = (context) => {
     view.scrollToStart();
     hist = emptyHistory();
     solutionDepth = undefined;
-    original = undefined;
     selected = undefined;
     findings = undefined;
     say();
@@ -254,7 +252,7 @@ export const harmonyScreen: Screen = (context) => {
   // ---- drawing
   function sources(): NotationSource[] {
     return voiceClefs(state).map((clef, index) => ({
-      events: bach()?.[index]?.events ?? (index === state.cantusVoice ? cantusFirmusOf(state.cantus).events : notationEvents(state, index)),
+      events: index === state.cantusVoice ? cantusFirmusOf(state.cantus).events : notationEvents(state, index),
       clef,
     }));
   }
@@ -263,7 +261,7 @@ export const harmonyScreen: Screen = (context) => {
     const map = new Map<string, string>();
     if (solutionOn()) {
       const color = solutionColor();
-      for (const voice of counterpointVoices(state)) (bach()?.[voice]?.events ?? notationEvents(state, voice)).forEach((event, index) => event.kind === 'note' && map.set(markKey(voice, index), color));
+      for (const voice of counterpointVoices(state)) notationEvents(state, voice).forEach((event, index) => event.kind === 'note' && map.set(markKey(voice, index), color));
       return map;
     }
     if (!findings) return map;
@@ -291,7 +289,8 @@ export const harmonyScreen: Screen = (context) => {
     if (selected && cellAt(state, selected)) selected = heldCells(state, selected)[0];
     // a solution on the page is not saved as the user's work: what was there before it is kept
     saveHarmonyWork(localStorage, solutionOn() ? (hist.past[(solutionDepth as number) - 1] ?? state) : state);
-    view.show(buildNotation(sources(), state.cantus.tonality, { ...notationOptionsOf(state), numberMeasures: true }), marks());
+    const numerals = numeralsOn() ? { numerals: chordNumerals({ ...state.cantus, voices: playbackVoices(state, true).voices }) } : {};
+    view.show(buildNotation(sources(), state.cantus.tonality, { ...notationOptionsOf(state), ...numerals, numberMeasures: true }), marks());
     const source = state.cantus.source;
     sourceLine.textContent =
       source.kind === 'generated' ? `${it.exercise.source}: ${it.exercise.generated}, ${it.exercise.seed} ${source.seed}` : `${it.exercise.source}: ${localAuthor(source.author)}, ${source.work}${source.location ? `, ${localLocation(source.location)}` : ''}`;
@@ -303,7 +302,7 @@ export const harmonyScreen: Screen = (context) => {
   function updateOverlay(): void {
     overlay.replaceChildren();
     const geometry = view.geometry();
-    if (!geometry || bach()) return;
+    if (!geometry) return;
     for (const written of counterpointVoices(state)) {
       const total = notationEvents(state, written).length;
       for (let eventIndex = 0; eventIndex < total; eventIndex++) {
@@ -365,7 +364,6 @@ export const harmonyScreen: Screen = (context) => {
     // undoing back past the solution ends it (and it cannot be redone: it would count as the user's work); otherwise the next edit would bring the history back to its length and the solution would be "on" again
     if (solutionDepth !== undefined && hist.past.length < solutionDepth) {
       solutionDepth = undefined;
-      original = undefined;
       hist = { past: hist.past, future: [] };
     }
     findings = undefined;
@@ -414,8 +412,18 @@ export const harmonyScreen: Screen = (context) => {
   } }, icon('dot'));
   const valueRow = h('div', { class: 'values', hidden: '', role: 'group', 'aria-label': it.exercise.value }, ...valueButtons, dotButton);
 
+  /** Shows or hides the numerals while writing; the choice is saved with the settings. */
+  const numeralsButton = h('button', { class: 'tool numerals-toggle', 'aria-label': it.harmony.numerals, title: it.harmony.numerals, onclick: () => {
+    context.update({ harmonyNumerals: !context.settings().harmonyNumerals });
+    redraw();
+  } }, 'I–V');
+
   function updateControls(): void {
     const note = selectedNote();
+    numeralsButton.classList.toggle('active', numeralsOn());
+    numeralsButton.setAttribute('aria-pressed', String(numeralsOn()));
+    // after the correction and with a solution they are always shown
+    numeralsButton.disabled = findings !== undefined || solutionOn();
     tieButton.hidden = !state.ornaments;
     valueRow.hidden = !state.cantus.metre;
     if (!valueOffered(noteValue)) noteValue = 2;
@@ -439,14 +447,13 @@ export const harmonyScreen: Screen = (context) => {
     redoButton.disabled = !canRedo(hist) || solutionOn();
     checkButton.disabled = !isComplete(state) || solutionOn();
     solutionNote.hidden = !solutionOn();
-    solutionNote.textContent = bach() ? it.harmony.bachSolution : it.exercise.solutionShown;
     veil.hidden = !solutionOn();
     solutionButton.textContent = solutionOn() ? it.exercise.hideSolution : it.exercise.solution;
     if (solutionOn()) for (const button of [up, down, sharp, natural, flat, clearButton, tieButton, ...valueButtons, dotButton]) button.disabled = true;
     const status = player.state();
     playing = status === 'playing';
     playAll.disabled = playing;
-    playWritten.disabled = playing || (!bach() && filledCount(state) === 0);
+    playWritten.disabled = playing || filledCount(state) === 0;
     pauseButton.disabled = !playing;
     stopButton.disabled = status === 'stopped';
   }
@@ -459,8 +466,7 @@ export const harmonyScreen: Screen = (context) => {
   }
 
   function play(withGiven: boolean): void {
-    const written = playbackVoices(state, withGiven);
-    const { voices, indexes } = { voices: [...(bach() ?? written.voices)], indexes: written.indexes };
+    const { voices, indexes } = playbackVoices(state, withGiven);
     const tempo = playbackTempo(context, 'harmony');
     player.play(
       { mode: withGiven ? 'all' : 'written', notes: tempered(context, toSeconds(playbackEvents(voices, indexes), tempo), state.cantus.tonality), sequences: voices, tempo },
@@ -476,44 +482,25 @@ export const harmonyScreen: Screen = (context) => {
   const solutionButton = h('button', { class: 'chip', onclick: () => (solutionOn() ? undoButton.click() : showSolution()) }, it.exercise.solution);
 
   // ---- a solution
-  /** Bach's own voices when the melody is one of his chorales in the soprano (the data is loaded only then); without them, the solver's solution. */
-  async function bachVoices(melody: HarmonyMelody): Promise<Voice[] | undefined> {
-    if (melody.voice !== 0 || melody.source.kind !== 'published' || !melody.source.author.includes('Bach')) return undefined;
-    try {
-      const { default: harmonies } = await import('../assets/choraleHarmonies.json');
-      return bachHarmony(melody, harmonies);
-    } catch (error) {
-      console.error(error); // offline, and the file was never loaded: the solver answers
-      return undefined;
-    }
-  }
   function showSolution(): void {
     stopPlayback();
     player.stop();
     const melody = melodyOf(state);
-    const show = (next: EditorState, voices?: readonly Voice[]): void => {
-      const before = selected;
-      selected = undefined;
-      commit(next, before);
-      solutionDepth = hist.past.length;
-      original = voices;
-      redraw();
-    };
     runSlow(
       it.harmony.solutionLoading,
-      async () => (await bachVoices(melody)) ?? runInWorker({ kind: 'harmonySolution', melody, seed: randomSeed() }),
+      () => runInWorker({ kind: 'harmonySolution', melody, seed: randomSeed() }),
       (solved) => {
-        if (Array.isArray(solved)) {
-          show({ ...state }, solved as Voice[]);
-          return;
-        }
         if (!solved) {
           say(it.harmony.noSolution);
           return;
         }
         let next = editorFor(melody);
         for (const written of counterpointVoices(next)) next = writeVoice(next, solved.exercise.voices[written] as Voice, written);
-        show(joinRepeated(next));
+        const before = selected;
+        selected = undefined;
+        commit(joinRepeated(next), before);
+        solutionDepth = hist.past.length;
+        redraw();
       },
     );
   }
@@ -669,7 +656,7 @@ export const harmonyScreen: Screen = (context) => {
   redraw();
   body.append(
     h('details', { class: 'card' }, h('summary', {}, it.harmony.setup), row(it.harmony.givenVoice, voiceSelect), row(it.harmony.scale, scaleSelect), row(it.exercise.tonic, tonicSelect), row(it.harmony.metre, metreSelect), row(it.harmony.upbeat, upbeatSelect)),
-    h('section', { class: 'card' }, sourceLine, h('div', { class: 'sheet' }, view.mount(overlay, player.playhead), veil)),
+    h('section', { class: 'card' }, h('div', { class: 'sheet-top' }, sourceLine, numeralsButton), h('div', { class: 'sheet' }, view.mount(overlay, player.playhead), veil)),
     h('section', { class: 'card' }, h('div', { class: 'tools' }, up, down, sharp, natural, flat, tieButton, clearButton, clearAllButton, undoButton, redoButton), valueRow),
     h('div', { class: 'play-row' }, h('div', { class: 'chips play' }, playAll, playWritten, pauseButton, stopButton), tempoControl(context, tempoAccess(context, () => 'harmony'), false, tempoUnitAccess(context, () => 'harmony'))),
     h('div', { class: 'actions' }, h('button', { class: 'chip', onclick: newRandomMelody }, it.harmony.newMelody), solutionButton),

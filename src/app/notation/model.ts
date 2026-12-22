@@ -50,6 +50,13 @@ export interface NotationVoice {
   readonly measures: readonly (readonly NotationItem[])[];
 }
 
+/** The roman numeral of a chord, written below the lowest staff. */
+export interface NotationNumeral {
+  readonly label: string;
+  /** The notes sounding when the chord starts, the preferred one to stand under first (a held note may not be drawn there). */
+  readonly notes: readonly { readonly voiceIndex: number; readonly eventIndex: number }[];
+}
+
 export interface NotationModel {
   /** A VexFlow key name: C, G, Bb... */
   readonly keySignature: string;
@@ -61,6 +68,8 @@ export interface NotationModel {
   readonly measureNumbers?: readonly (number | null)[];
   /** A short text to write above the bars where the key changes (modulation), by bar; `null` or absent: none. */
   readonly keyLabels?: readonly (string | null)[];
+  /** The chords of the exercise, one for each beat, in order; an empty label is a beat with nothing to write. */
+  readonly numerals?: readonly NotationNumeral[];
   /** Draw no bar lines (a free sheet whose bars are only used to lay out the notes). */
   readonly noBarlines?: boolean;
   /** A repeated section, in bars (0-based, `to` not included): repeat signs around it. */
@@ -101,6 +110,8 @@ export interface BuildOptions {
   readonly numberMeasures?: boolean;
   /** The names of the keys of a modulating exercise: from each bar (0-based) the text to show. */
   readonly keyChanges?: readonly { readonly bar: number; readonly label: string }[];
+  /** Roman numerals below the lowest staff. */
+  readonly numerals?: readonly NotationNumeral[];
   /** Hide the bar lines. */
   readonly noBarlines?: boolean;
   /** Repeat signs before bar `from` and after the bar before `to` (0-based). */
@@ -200,7 +211,7 @@ export function vexKey(pitch: Pitch): string {
 export function buildNotation(
   sources: readonly NotationSource[],
   tonality: Tonality,
-  { measureLength = WHOLE, measureCount = 0, firstMeasureLength = measureLength, timeSignature, mergeTies = false, numberMeasures = false, noBarlines = false, keyChanges, repeat }: BuildOptions = {},
+  { measureLength = WHOLE, measureCount = 0, firstMeasureLength = measureLength, timeSignature, mergeTies = false, numberMeasures = false, noBarlines = false, keyChanges, repeat, numerals }: BuildOptions = {},
 ): NotationModel {
   const keyAlters = keyAlterations(tonality);
   const voices = sources.map((source, voiceIndex) => ({
@@ -217,6 +228,7 @@ export function buildNotation(
     measureCount: count,
     ...(noBarlines ? { noBarlines } : {}),
     ...(repeat ? { repeat } : {}),
+    ...(numerals ? { numerals } : {}),
     ...(keyChanges && keyChanges.length > 0 ? { keyLabels: Array.from({ length: count }, (_, bar) => keyChanges.find((change) => change.bar === bar)?.label ?? null) } : {}),
     ...(numberMeasures ? { measureNumbers: measureNumbersFor(count, compareDurations(firstMeasureLength, measureLength) < 0) } : {}),
     voices: voices.map((voice) => ({

@@ -64,8 +64,11 @@ export interface SlotFrame {
 
 const eighthsOf = (d: Duration): number => (d.numerator * 8) / d.denominator;
 
-/** Walks a voice with a time cursor in eighths; undefined when an event is a rest, is off the grid or crosses a slot. */
-function measuredSlots(voice: Voice, count: number, metre: Metre): VoiceInSlot[] | undefined {
+/** The note of an event; a rest has none, or with `gaps` (an exercise still being written) it is a missing note, `NaN`, which belongs to no chord. */
+const noteOf = (event: VoiceEvent | undefined, gaps: boolean): number | undefined => (event?.kind === 'note' ? midi(event.pitch) : event && gaps ? NaN : undefined);
+
+/** Walks a voice with a time cursor in eighths; undefined when an event is a rest (unless `gaps`), is off the grid or crosses a slot. */
+function measuredSlots(voice: Voice, count: number, metre: Metre, gaps: boolean): VoiceInSlot[] | undefined {
   const finalStart = 2 * (count - 1);
   const slots: VoiceInSlot[] = [];
   let time = 0;
@@ -73,13 +76,13 @@ function measuredSlots(voice: Voice, count: number, metre: Metre): VoiceInSlot[]
   let previousTied = false;
   for (let index = 0; index < voice.events.length; index++) {
     const event = voice.events[index] as VoiceEvent;
-    if (event.kind !== 'note') return undefined;
+    const note = noteOf(event, gaps);
+    if (note === undefined) return undefined;
     const length = eighthsOf(event.duration);
     if (!Number.isInteger(length) || length < 1) return undefined;
     const slot = time >= finalStart ? count - 1 : Math.floor(time / 2);
     const limit = slot === count - 1 ? finalStart + 2 * metre.beats : 2 * slot + 2;
     if (time + length > limit) return undefined;
-    const note = midi(event.pitch);
     const tiedIn = index > 0 && previousTied;
     if (!tiedIn) since = time;
     if (time === (slot === count - 1 ? finalStart : 2 * slot)) {
@@ -91,7 +94,7 @@ function measuredSlots(voice: Voice, count: number, metre: Metre): VoiceInSlot[]
       slots[slot] = { ...entry, afterbeat: { midi: note, event: index }, last: note };
     }
     time += length;
-    previousTied = event.tiedToNext;
+    previousTied = event.kind === 'note' && event.tiedToNext;
   }
   return slots.length === count && slots.every((slot) => slot !== undefined) ? slots : undefined;
 }
@@ -100,8 +103,9 @@ function measuredSlots(voice: Voice, count: number, metre: Metre): VoiceInSlot[]
  * The slots of an exercise of four voices, or undefined when it has another shape (a rest, an event that crosses a slot, a note
  * that does not fit the grid of eighths). With a metre a slot is a beat, the last the whole final bar; without one (the old
  * exercises with one chord per bar) every event is a slot and nothing is decorated.
+ * With `gaps` a rest stands for a note not written yet (`NaN`).
  */
-export function slotFrames(exercise: Exercise): SlotFrame[] | undefined {
+export function slotFrames(exercise: Exercise, gaps = false): SlotFrame[] | undefined {
   if (exercise.voices.length !== 4) return undefined;
   const { metre } = exercise;
   if (!metre) {
@@ -110,9 +114,8 @@ export function slotFrames(exercise: Exercise): SlotFrame[] | undefined {
     for (let index = 0; index < length; index++) {
       const voices: VoiceInSlot[] = [];
       for (const voice of exercise.voices) {
-        const event = voice.events[index];
-        if (voice.events.length !== length || event?.kind !== 'note') return undefined;
-        const note = midi(event.pitch);
+        const note = noteOf(voice.events[index], gaps);
+        if (voice.events.length !== length || note === undefined) return undefined;
         voices.push({ onset: note, onsetEvent: index, struck: true, since: 2 * index, last: note });
       }
       frames.push({ index, voices });
@@ -125,7 +128,7 @@ export function slotFrames(exercise: Exercise): SlotFrame[] | undefined {
   if (!Number.isInteger(count) || count < 1 || barsOfSlots(metre, count) === undefined) return undefined;
   const perVoice: VoiceInSlot[][] = [];
   for (const voice of exercise.voices) {
-    const slots = measuredSlots(voice, count, metre);
+    const slots = measuredSlots(voice, count, metre, gaps);
     if (!slots) return undefined;
     perVoice.push(slots);
   }
@@ -303,9 +306,9 @@ export interface OrnamentReading {
 }
 
 /** The slots of an exercise and the chord of each (undefined when the exercise has not the shape of an Armonia exercise or its key has no harmony). */
-export function readOrnaments(exercise: Exercise): OrnamentReading | undefined {
+export function readOrnaments(exercise: Exercise, gaps = false): OrnamentReading | undefined {
   if (!harmonyScale(exercise.tonality)) return undefined;
-  const frames = slotFrames(exercise);
+  const frames = slotFrames(exercise, gaps);
   if (!frames) return undefined;
   const context = contextOf(exercise.tonality, givenVoiceOf(exercise));
   const locals = localKeys(exercise.tonality, context.given);
@@ -664,8 +667,11 @@ export function checkHarmonyOrnaments(exercise: Exercise): Violation[] {
  */
 export function hasOrnaments(exercise: Exercise): boolean {
   const read = readOrnaments(exercise);
-  if (!read) return false;
-  const { context, frames, readings } = read;
+  return read !== undefined && isDecorated(read);
+}
+
+/** `hasOrnaments` for an exercise already read. */
+export function isDecorated({ context, frames, readings }: OrnamentReading): boolean {
   return (
     frames.some((frame) => frame.voices.some((voice, index) => index !== context.given && voice.afterbeat !== undefined)) ||
     readings.some((reading) => reading.replacements.some((replacement) => replacement.kind !== 'accented'))
@@ -675,5 +681,7 @@ export function hasOrnaments(exercise: Exercise): boolean {
 /** The chords of the exercise as roman numerals as they were recognised ("I – V – I"), with decorations read. */
 export function ornamentAnalysisLine(exercise: Exercise): string {
   const read = readOrnaments(exercise);
-  return read ? read.readings.map((reading, slot) => labelIn(read.keys[slot] as LocalKey, reading.analysis)).join(' – ') : '';
+  return read ? ornamentLabels(read).join(' – ') : '';
 }
+
+export const ornamentLabels = (read: OrnamentReading): string[] => read.readings.map((reading, slot) => labelIn(read.keys[slot] as LocalKey, reading.analysis));

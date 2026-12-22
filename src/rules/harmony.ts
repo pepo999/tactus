@@ -1028,9 +1028,13 @@ export function scoreHarmony(exercise: Exercise, violations: readonly Violation[
 export function analysisLine(exercise: Exercise, options: HarmonyOptions = {}): string {
   if (options.ornaments) return ornamentAnalysisLine(exercise);
   const notes = barsOf(exercise);
-  if (!notes) return '';
+  return notes ? plainLabels(exercise, notes).join(' – ') : '';
+}
+
+/** The numeral of every beat of an exercise without decorations, from its notes (a beat with a missing note, `NaN`, is no chord: "?"). */
+export function plainLabels(exercise: Exercise, notes: readonly Bar[]): string[] {
   const locals = localKeys(exercise.tonality, givenVoiceOf(exercise));
   const bars = markPedals(notes, locals.map((local) => local.context));
   const keys = keysOfBars(locals, bars);
-  return bars.map((bar, index) => labelIn(keys[index] as LocalKey, analyse((keys[index] as LocalKey).context, bar))).join(' – ');
+  return bars.map((bar, index) => labelIn(keys[index] as LocalKey, analyse((keys[index] as LocalKey).context, bar)));
 }

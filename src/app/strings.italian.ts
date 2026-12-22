@@ -370,7 +370,7 @@ export const italian = {
       wrong: 'Una nota sbagliata (in rosso): la croma del tenore lascia l’accordo per salto e prosegue per salto, e non è nessuna delle fioriture.',
     },
     playWritten: 'Ascolta le voci scritte',
-    bachSolution: 'L’armonizzazione originale di Bach, con le sue fioriture: va oltre le regole di questo esercizio. Il foglio è bloccato: premi Annulla per tornare al tuo lavoro.',
+    numerals: 'Numeri romani degli accordi mentre scrivi',
   },
   menu: {
     title: 'Contrappunto',
