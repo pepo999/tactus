@@ -1669,6 +1669,8 @@ details[open] > summary {
 /* a little smaller than the buttons of the header (2.5rem) */
 .sheet-pdf.tool { display: inline-flex; align-items: center; justify-content: center; flex: none; width: 2.2rem; min-width: 0; height: 2.2rem; min-height: 0; padding: 0; }
 .sheet-pdf .icon { width: 1.25rem; height: 1.25rem; }
+/* as high as the PDF button beside it */
+.numerals-toggle.tool { height: 2.2rem; min-height: 0; padding-block: 0; }
 .sheet-bars .sheet-pdf { margin-right: auto; }
 
 /* ---- the bar of an exercise: listening on the left, "Correggi" on the right (it says why it is off) */
@@ -1694,3 +1696,16 @@ details[open] > summary {
 [data-theme='trippy'] .link-button { color: #fff; text-shadow: 0 1px 4px rgba(20, 5, 40, 0.8); }
 /* the cards of this theme let the background through, the bar must not (the page scrolls under it) */
 [data-theme='trippy'] .bottom-bar { background: #fbf2fb; }
+
+/* ---- Bach's chorales */
+.chorale-filters { margin-top: 0.75rem; }
+.chorale-filters .chip.active,
+.chorale-voices .chip.active { background: var(--accent); border-color: var(--accent); color: var(--accent-text); }
+.chorale-voices { justify-content: center; margin-bottom: 0.75rem; }
+.chorale-list { margin: 0.5rem 0 0; padding: 0; list-style: none; }
+/* only the entries in view are laid out: there are 369 */
+.chorale-list li { border-top: 1px solid var(--border); content-visibility: auto; contain-intrinsic-size: auto 3.6rem; }
+.chorale-entry { display: grid; grid-template-columns: 2.4rem 1fr; gap: 0.6rem; align-items: baseline; width: 100%; padding: 0.6rem 0.2rem; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.chorale-status { margin: 0; }
+.chorale-number { color: var(--muted); font-variant-numeric: tabular-nums; text-align: right; }
+.chorale-title { display: block; }

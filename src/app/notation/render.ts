@@ -6,11 +6,13 @@
  */
 import {
   Accidental,
+  Articulation,
   Barline,
   Dot,
   Beam,
   Formatter,
   GhostNote,
+  ModifierPosition,
   Renderer,
   Stave,
   StaveConnector,
@@ -105,7 +107,7 @@ export function renderNotation(container: HTMLElement, model: NotationModel, opt
   const extra = numeralRoom(model);
   const naturalWidths = Array.from({ length: model.measureCount }, (_, measure) => {
     const contents = model.voices.map((voice) => voice.measures[measure] ?? []);
-    const natural = barWidth(Math.max(1, startPlaces(contents)), accidentalPlaces(contents)) + (extra[measure] ?? 0);
+    const natural = barWidth(Math.max(1, startPlaces(contents)), accidentalPlaces(contents)) + (extra[measure] ?? 0) + (model.timeChanges?.has(measure) ? 24 : 0);
     return scrolling ? Math.max(natural, SCROLL_MIN_BAR) : natural;
   });
   const keySize = KEY_ACCIDENTALS[model.keySignature] ?? 0;
@@ -150,14 +152,17 @@ export function renderNotation(container: HTMLElement, model: NotationModel, opt
         if (isFirst) {
           stave.addClef(voice.clef);
           if (model.keySignature !== 'C') stave.addKeySignature(model.keySignature);
-          if (model.timeSignature) stave.addTimeSignature(model.timeSignature);
+          // only at the beginning, and where it changes
+          if (model.timeSignature && systemIndex === 0) stave.addTimeSignature(model.timeSignature);
         }
         if (model.noBarlines) {
           stave.setBegBarType(Barline.type.NONE);
           stave.setEndBarType(Barline.type.NONE);
         }
-        if (model.repeat?.from === measure) stave.setBegBarType(Barline.type.REPEAT_BEGIN);
-        if (model.repeat?.to === measure + 1) stave.setEndBarType(Barline.type.REPEAT_END);
+        const newTime = model.timeChanges?.get(measure);
+        if (newTime) stave.addTimeSignature(newTime);
+        if (model.repeats?.some((part) => part.from === measure)) stave.setBegBarType(Barline.type.REPEAT_BEGIN);
+        if (model.repeats?.some((part) => part.to === measure + 1)) stave.setEndBarType(Barline.type.REPEAT_END);
         stave.setContext(context).draw();
         return stave;
       });
@@ -267,6 +272,7 @@ function makeNote(item: NotationItem, clef: Clef, color: string | undefined, ink
       : new StaveNote({ keys: [vexKey(item.pitch as NonNullable<NotationItem['pitch']>)], duration: item.code, dots: item.dots ?? 0, clef });
   if (dots) Dot.buildAndAttach([note], { all: true });
   if (item.accidental) note.addModifier(new Accidental(item.accidental), 0);
+  if (item.fermata) note.addModifier(new Articulation('a@a').setPosition(ModifierPosition.ABOVE), 0);
   // everything of the note (head, stem, flag, ledger lines) is drawn in the ink colour, or the colour of its finding:
   // left alone VexFlow draws stems and ledger lines in black, which cannot be seen on a dark theme
   const paint = { fillStyle: color ?? ink, strokeStyle: color ?? ink };

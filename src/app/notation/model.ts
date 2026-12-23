@@ -7,6 +7,7 @@
 import {
   addDurations,
   barDuration,
+  BREVE,
   compareDurations,
   diatonicIndex,
   longestNoteFrom,
@@ -23,7 +24,8 @@ import {
 } from '../../core';
 
 export type Clef = 'treble' | 'bass';
-export type AccidentalSign = '#' | 'b' | 'n';
+/** The double ones only come from music we did not write (Bach's chorales). */
+export type AccidentalSign = '#' | 'b' | 'n' | '##' | 'bb';
 
 export interface NotationItem {
   /** Index of the event in the voice it comes from. */
@@ -31,7 +33,7 @@ export interface NotationItem {
   /** A ghost is an empty place that takes room but draws nothing (an unwritten cell of the editor). */
   readonly kind: 'note' | 'rest' | 'ghost';
   readonly pitch?: Pitch;
-  /** VexFlow duration code: w, h, q, 8, 16. */
+  /** VexFlow duration code: 1/2 (a breve), w, h, q, 8, 16, 32. */
   readonly code: string;
   /** Number of augmentation dots (0 or 1). */
   readonly dots?: number;
@@ -39,6 +41,8 @@ export interface NotationItem {
   readonly accidental?: AccidentalSign;
   readonly tiedToNext: boolean;
   readonly tiedFromPrevious: boolean;
+  /** A pause sign above the note. */
+  readonly fermata?: true;
   /** The indexes of the events a merged note stands for (see `mergeTies`), the first being `eventIndex`. */
   readonly covers?: readonly number[];
 }
@@ -53,8 +57,12 @@ export interface NotationVoice {
 /** The roman numeral of a chord, written below the lowest staff. */
 export interface NotationNumeral {
   readonly label: string;
+  /** The key written before the numeral, "G:", where it changes. */
+  readonly key?: string;
   /** The reading in the other key, on a line below. */
   readonly pivot?: string;
+  /** The key written before that second reading ("=" when there is none). */
+  readonly pivotKey?: string;
   /** The notes sounding when the chord starts, the preferred one to stand under first (a held note may not be drawn there). */
   readonly notes: readonly { readonly voiceIndex: number; readonly eventIndex: number }[];
 }
@@ -74,8 +82,15 @@ export interface NotationModel {
   readonly numerals?: readonly NotationNumeral[];
   /** Draw no bar lines (a free sheet whose bars are only used to lay out the notes). */
   readonly noBarlines?: boolean;
-  /** A repeated section, in bars (0-based, `to` not included): repeat signs around it. */
-  readonly repeat?: { readonly from: number; readonly to: number };
+  readonly repeats?: readonly RepeatedPart[];
+  /** Time signatures to draw later than the first bar, by bar. */
+  readonly timeChanges?: ReadonlyMap<number, string>;
+}
+
+/** A repeated part, in bars (0-based, `to` not included): repeat signs around it. With no `from` it goes back to the beginning. */
+export interface RepeatedPart {
+  readonly from?: number;
+  readonly to: number;
 }
 
 /** The numbers of `count` bars: from 1, or from 0 when the first bar is an upbeat (which is not numbered). */
@@ -104,20 +119,24 @@ export interface BuildOptions {
   readonly measureCount?: number;
   /** Length of the first bar when it is shorter (an upbeat). */
   readonly firstMeasureLength?: Duration;
+  /** The length of every bar, for music whose bars are not all alike (it replaces the two above). */
+  readonly measureLengths?: readonly Duration[];
   /** The time signature to draw. */
   readonly timeSignature?: string;
   /** Write a run of tied crotchets as the longer note (minim, dotted minim, semibreve) where it starts on a beat that allows it. */
   readonly mergeTies?: boolean;
-  /** Write the number of each bar above the staff (an upbeat bar has none, the first full bar is 1). */
-  readonly numberMeasures?: boolean;
+  /** Write the number of each bar above the staff (an upbeat bar has none, the first full bar is 1), or these numbers. */
+  readonly numberMeasures?: boolean | readonly (number | null)[];
   /** The names of the keys of a modulating exercise: from each bar (0-based) the text to show. */
   readonly keyChanges?: readonly { readonly bar: number; readonly label: string }[];
   /** Roman numerals below the lowest staff. */
   readonly numerals?: readonly NotationNumeral[];
   /** Hide the bar lines. */
   readonly noBarlines?: boolean;
-  /** Repeat signs before bar `from` and after the bar before `to` (0-based). */
-  readonly repeat?: { readonly from: number; readonly to: number };
+  readonly repeats?: readonly RepeatedPart[];
+  readonly timeChanges?: ReadonlyMap<number, string>;
+  /** The notes with a pause sign, as "voiceIndex:eventIndex". */
+  readonly fermatas?: ReadonlySet<string>;
 }
 
 /** The bar lengths and time signature of a harmony exercise with real measures (an upbeat makes the first bar shorter). */
@@ -181,11 +200,13 @@ export function keySignatureFor(tonality: Tonality): string {
 // ---------------------------------------------------------------- durations and pitches
 
 const CODES: readonly (readonly [Duration, string])[] = [
+  [BREVE, '1/2'],
   [WHOLE, 'w'],
   [{ numerator: 1, denominator: 2 }, 'h'],
   [{ numerator: 1, denominator: 4 }, 'q'],
   [{ numerator: 1, denominator: 8 }, '8'],
   [{ numerator: 1, denominator: 16 }, '16'],
+  [{ numerator: 1, denominator: 32 }, '32'],
 ];
 
 /** The VexFlow code of a duration, or undefined if it cannot be written as one plain note. */
@@ -213,13 +234,13 @@ export function vexKey(pitch: Pitch): string {
 export function buildNotation(
   sources: readonly NotationSource[],
   tonality: Tonality,
-  { measureLength = WHOLE, measureCount = 0, firstMeasureLength = measureLength, timeSignature, mergeTies = false, numberMeasures = false, noBarlines = false, keyChanges, repeat, numerals }: BuildOptions = {},
+  { measureLength = WHOLE, measureCount = 0, firstMeasureLength = measureLength, timeSignature, mergeTies = false, numberMeasures = false, noBarlines = false, keyChanges, repeats, numerals, measureLengths, timeChanges, fermatas }: BuildOptions = {},
 ): NotationModel {
   const keyAlters = keyAlterations(tonality);
   const voices = sources.map((source, voiceIndex) => ({
     voiceIndex,
     clef: source.clef ?? clefFor(source.events),
-    measures: splitIntoMeasures(source.events, keyAlters, measureLength, firstMeasureLength).map((items, bar) =>
+    measures: splitIntoMeasures(source.events, keyAlters, (bar) => measureLengths?.[bar] ?? (bar === 0 ? firstMeasureLength : measureLength), (event) => fermatas?.has(`${voiceIndex}:${event}`) === true).map((items, bar) =>
       mergeTies ? mergeTiedCrotchets(items, beatsOf(measureLength), bar === 0 ? beatsOf(measureLength) - beatsOf(firstMeasureLength) : 0) : items,
     ),
   }));
@@ -229,10 +250,11 @@ export function buildNotation(
     ...(timeSignature ? { timeSignature } : {}),
     measureCount: count,
     ...(noBarlines ? { noBarlines } : {}),
-    ...(repeat ? { repeat } : {}),
+    ...(repeats ? { repeats } : {}),
+    ...(timeChanges ? { timeChanges } : {}),
     ...(numerals ? { numerals } : {}),
     ...(keyChanges && keyChanges.length > 0 ? { keyLabels: Array.from({ length: count }, (_, bar) => keyChanges.find((change) => change.bar === bar)?.label ?? null) } : {}),
-    ...(numberMeasures ? { measureNumbers: measureNumbersFor(count, compareDurations(firstMeasureLength, measureLength) < 0) } : {}),
+    ...(numberMeasures ? { measureNumbers: numberMeasures === true ? measureNumbersFor(count, compareDurations(firstMeasureLength, measureLength) < 0) : numberMeasures } : {}),
     voices: voices.map((voice) => ({
       ...voice,
       measures: [...voice.measures, ...Array.from({ length: count - voice.measures.length }, () => [])],
@@ -292,13 +314,13 @@ function mergeTiedCrotchets(items: readonly NotationItem[], beats: number, lead:
 function splitIntoMeasures(
   events: readonly NotationEvent[],
   keyAlters: readonly Alter[],
-  fullLength: Duration,
-  firstLength: Duration,
+  lengthOf: (bar: number) => Duration,
+  hasFermata: (eventIndex: number) => boolean,
 ): NotationItem[][] {
   const measures: NotationItem[][] = [];
   let current: NotationItem[] = [];
   let offset: Duration = ZERO;
-  const lengthNow = (): Duration => (measures.length === 0 ? firstLength : fullLength);
+  const lengthNow = (): Duration => lengthOf(measures.length);
   let shown = new Map<string, Alter>(); // alteration in force, by letter and octave, within the bar
 
   events.forEach((event, eventIndex) => {
@@ -329,6 +351,7 @@ function splitIntoMeasures(
         ...(needed ? { accidental: signFor(event.pitch.alter) } : {}),
         tiedToNext: event.tiedToNext,
         tiedFromPrevious,
+        ...(hasFermata(eventIndex) ? { fermata: true as const } : {}),
       });
     }
 
@@ -344,7 +367,8 @@ function splitIntoMeasures(
   return measures;
 }
 
-function signFor(alter: Alter): AccidentalSign {
+function signFor(alter: number): AccidentalSign {
+  if (Math.abs(alter) === 2) return alter > 0 ? '##' : 'bb';
   return alter === 1 ? '#' : alter === -1 ? 'b' : 'n';
 }
 

@@ -3,7 +3,7 @@
  * One player per screen. The music itself is scheduled by `playNotes` (audio.ts); here are the state (stopped, playing,
  * paused), the place where a pause left off, and the line.
  */
-import type { TimedNote } from '../core';
+import { writtenTime, type PhraseBreath, type TimedNote } from '../core';
 import { playNotes, playbackPosition, stopPlayback } from './audio';
 import { h } from './dom';
 import { icon, type IconName } from './icons';
@@ -23,6 +23,8 @@ export interface PlayRequest {
   readonly lead?: number;
   /** The notes go on after the sheet, back over this part of it again and again (seconds of the sheet). */
   readonly loop?: { readonly from: number; readonly to: number };
+  /** Silences in the notes that the sheet does not have: the line waits there. */
+  readonly breaths?: readonly PhraseBreath[];
 }
 
 export interface Player {
@@ -53,11 +55,11 @@ export function createPlayer(view: NotationView, onChange: () => void, playheadO
   let started = 0;
 
   const notesEnd = (): number => request?.notes.reduce((end, n) => Math.max(end, n.startSeconds + n.durationSeconds), 0) ?? 0.001;
-  const total = (): number => Math.max(0.001, request?.loop ? notesEnd() : (track?.end ?? notesEnd()));
+  const total = (): number => Math.max(0.001, request?.loop || request?.breaths ? notesEnd() : (track?.end ?? notesEnd()));
   /** Where on the sheet the music is: after its end it goes round the repeated part. */
   const onSheet = (seconds: number): number => {
     const loop = request?.loop;
-    return loop && seconds >= loop.to ? loop.from + ((seconds - loop.from) % (loop.to - loop.from)) : seconds;
+    return loop && seconds >= loop.to ? loop.from + ((seconds - loop.from) % (loop.to - loop.from)) : writtenTime(seconds, request?.breaths ?? []);
   };
 
   function set(next: PlayerState): void {

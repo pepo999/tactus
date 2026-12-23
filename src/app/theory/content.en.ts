@@ -2408,6 +2408,8 @@ export const THEORY_CANON_FAMILIES: readonly string[] = [
   'By diminution (at the octave below)',
   'Counter-time (a fifth above, entering after three crotchets)',
   'Over a cantus firmus (the follower a fourth below, cantus firmus in the bass)',
+  'In three voices (the followers a fourth and an octave below, after one and three bars)',
+  'In four voices (all at the unison, a bar after each other)',
 ];
 
 /** Mixed species (tonal, three or four voices): text only, no solver examples. */

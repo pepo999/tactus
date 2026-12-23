@@ -96,6 +96,34 @@ export const CANON_EXAMPLES: readonly CanonExample[] = [
       'C3:8 D3:8 C3:8 B2:8 G3:8 F3:8 C4:8 B3:8 D4:8 C4:8',
     ],
   },
+  {
+    spec: { interval: -3, transposition: 'tonal', scale: 1, delay: 8, bars: 10, coda: 1, more: [{ interval: -7, delay: 24 }] },
+    correct: [
+      'C5:4 C6:4~ C6:2 B5:1 C6:1 B5:4~ B5:4 A5:4~ A5:4 G5:2 F5:2 E5:4 E5:4~ E5:2 D5:2 E5:2 F5:2 E5:2 C5:1 D5:1 E5:4~ E5:2 D5:1 C5:1 D5:4 C5:4 B4:2 D5:2 C5:8',
+      'R:8 G4:4 G5:4~ G5:2 F5:1 G5:1 F5:4~ F5:4 E5:4~ E5:4 D5:2 C5:2 B4:4 B4:4~ B4:2 A4:2 B4:2 C5:2 C4:2 D4:1 E4:1 F4:4 E4:4 D4:4 E4:8',
+      'R:8 R:8 R:8 C4:4 C5:4~ C5:2 B4:1 C5:1 B4:4~ B4:4 A4:4~ A4:4 G4:2 F4:2 E4:4 E4:4~ E4:2 D4:2 E4:2 F4:2 C4:8',
+    ],
+    wrong: [
+      'C5:4 C6:4~ C6:2 B5:1 C6:1 B5:4~ B5:4 A5:4~ A5:4 G5:2 E5:2 E5:4 E5:4~ E5:2 D5:2 E5:2 F5:2 E5:2 C5:1 D5:1 E5:4~ E5:2 D5:1 C5:1 D5:4 C5:4 B4:2 D5:2 C5:8',
+      'R:8 G4:4 G5:4~ G5:2 F5:1 G5:1 F5:4~ F5:4 E5:4~ E5:4 D5:2 B4:2 B4:4 B4:4~ B4:2 A4:2 B4:2 C5:2 C4:2 D4:1 E4:1 F4:4 E4:4 D4:4 E4:8',
+      'R:8 R:8 R:8 C4:4 C5:4~ C5:2 B4:1 C5:1 B4:4~ B4:4 A4:4~ A4:4 G4:2 E4:2 E4:4 E4:4~ E4:2 D4:2 E4:2 F4:2 C4:8',
+    ],
+  },
+  {
+    spec: { interval: 0, transposition: 'tonal', scale: 1, delay: 8, bars: 10, coda: 1, more: [{ interval: 0, delay: 16 }, { interval: 0, delay: 24 }] },
+    correct: [
+      'G5:4 G4:4~ G4:2 A4:2 B4:4 E4:6 G4:1 A4:1 B4:6 E4:2 G4:2 F4:2 G4:4~ G4:4 G4:4 D4:6 E4:1 D4:1 E4:4 B4:2 A4:2 B4:6 D5:2 C5:8',
+      'R:8 G5:4 G4:4~ G4:2 A4:2 B4:4 E4:4~ E4:2 G4:1 A4:1 B4:4~ B4:2 E4:2 G4:2 F4:2 G4:4~ G4:4 G4:4 B4:2 C5:2 B4:2 E4:1 F4:1 E4:4 D4:4 E4:8',
+      'R:8 R:8 G5:4 G4:4~ G4:2 A4:2 B4:4 E4:4~ E4:2 G4:1 A4:1 B4:4~ B4:2 E4:2 G4:2 F4:2 G4:4~ G4:4 G4:4 B3:2 A3:1 B3:1 A3:2 B3:2 C4:8',
+      'R:8 R:8 R:8 G5:4 G4:4~ G4:2 A4:2 B4:4 E4:4~ E4:2 G4:1 A4:1 B4:4~ B4:2 E4:2 G4:2 F4:2 G4:4~ G4:4 G4:4 C4:8',
+    ],
+    wrong: [
+      'G5:4 G4:4~ G4:2 A4:2 B4:4 E4:6 G4:1 A4:1 B4:6 E4:2 G4:2 A4:2 G4:4~ G4:4 G4:4 D4:6 E4:1 D4:1 E4:4 B4:2 A4:2 B4:6 D5:2 C5:8',
+      'R:8 G5:4 G4:4~ G4:2 A4:2 B4:4 E4:4~ E4:2 G4:1 A4:1 B4:4~ B4:2 E4:2 G4:2 A4:2 G4:4~ G4:4 G4:4 B4:2 C5:2 B4:2 E4:1 F4:1 E4:4 D4:4 E4:8',
+      'R:8 R:8 G5:4 G4:4~ G4:2 A4:2 B4:4 E4:4~ E4:2 G4:1 A4:1 B4:4~ B4:2 E4:2 G4:2 A4:2 G4:4~ G4:4 G4:4 B3:2 A3:1 B3:1 A3:2 B3:2 C4:8',
+      'R:8 R:8 R:8 G5:4 G4:4~ G4:2 A4:2 B4:4 E4:4~ E4:2 G4:1 A4:1 B4:4~ B4:2 E4:2 G4:2 A4:2 G4:4~ G4:4 G4:4 C4:8',
+    ],
+  },
 ];
 
 function eventsOf(line: string): VoiceEvent[] {

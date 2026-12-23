@@ -86,10 +86,11 @@ describe('canon over a given cantus firmus', () => {
       const length = duration(parseInt(value, 10), 8);
       return name === 'R' ? rest(length) : note(parsePitch(name), length, value.endsWith('~'));
     });
-    const [leader, follower] = CANON_EXAMPLES.at(-1)!.correct.map(events) as [VoiceEvent[], VoiceEvent[]];
+    const overCantus = CANON_EXAMPLES.find(({ spec }) => spec.cantus)!;
+    const [leader, follower] = overCantus.correct.map(events) as [VoiceEvent[], VoiceEvent[]];
     const upperDissonances = (penultimate: string) => {
       const cantus = events(`C3:8 D3:8 C3:8 B2:8 G3:8 F3:8 C4:8 B3:8 ${penultimate}:8 C4:8`);
-      const ex = canonExerciseN(CANON_EXAMPLES.at(-1)!.spec, C, leader, [follower], { kind: 'generated', seed: state.seed }, cantus);
+      const ex = canonExerciseN(overCantus.spec, C, leader, [follower], { kind: 'generated', seed: state.seed }, cantus);
       return checkExercise(ex, 'tonal').filter((v) => v.severity === 'error' && v.notes.every((n) => n.voiceIndex < 2) && /issonance/.test(v.ruleId));
     };
     expect(upperDissonances('D4')).toEqual([]);

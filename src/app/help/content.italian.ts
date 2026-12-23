@@ -9,7 +9,7 @@ export interface HelpSection {
   readonly heading: string;
   readonly items: readonly HelpItem[];
 }
-export type HelpId = 'exercise' | 'florid' | 'harmony' | 'canon' | 'dictation' | 'intervals' | 'solfeggio' | 'metronome' | 'tuner' | 'keyboard' | 'transcribe';
+export type HelpId = 'exercise' | 'florid' | 'harmony' | 'canon' | 'dictation' | 'intervals' | 'solfeggio' | 'metronome' | 'tuner' | 'keyboard' | 'transcribe' | 'chorales';
 
 export const HELP_LABELS = { help: 'Aiuto', close: 'Chiudi' };
 
@@ -241,6 +241,37 @@ export const HELP: Readonly<Record<HelpId, readonly HelpSection[]>> = {
         'Con − e + i tasti diventano più stretti o più larghi.',
         'Tocca il nome del suono per sceglierne un altro, oppure usa le due frecce per passare a quello prima o a quello dopo. Ci sono anche i suoni che hai salvato tu e quello che hai modificato (Personalizzato).',
         ['gear', 'Colori dei tasti, nomi delle note, temperamento e suono.'],
+      ],
+    },
+  ],
+  chorales: [
+    {
+      heading: 'Scegliere un corale',
+      items: [
+        'Sono 369, interi. Cerca per titolo (anche senza accenti), per numero BWV o per numero della raccolta.',
+        '“Maggiori” e “Minori” riducono la lista. “Un corale a caso” sceglie tra quelli che vedi.',
+      ],
+    },
+    {
+      heading: 'Leggere gli accordi',
+      items: [
+        'I numeri romani stanno sotto il basso. Il pulsante “I–V” li nasconde: prova a trovarli da solo, poi falli tornare.',
+        'Prima del numero c’è la tonalità, quando cambia: “Sol:” è Sol maggiore, “sol:” è Sol minore.',
+        'Un accordo può avere due nomi, uno sotto l’altro: il primo nella tonalità che finisce, il secondo in quella che comincia.',
+        '“V/V” è la dominante della dominante. “ø” è la settima semidiminuita, “°” l’accordo diminuito, “maj” la settima maggiore.',
+        'Dove i numeri mancano, l’accordo resta quello di prima.',
+        'È la lettura di chi li ha analizzati: a volte se ne può sostenere un’altra. Può essere diversa da quella che dà “Armonizzazione”, che segue Dubois.',
+        'Alcuni corali antichi hanno in chiave un bemolle in meno o un diesis in meno di quanto ti aspetti: Bach li scriveva così.',
+      ],
+    },
+    {
+      heading: 'Ascoltare',
+      items: [
+        ['play', 'Suona le voci accese. Toccane una per spegnerla o riaccenderla, anche mentre suona.'],
+        ['pause', 'Si ferma e riprende da lì. Il quadrato torna all’inizio.'],
+        'Alla fine di ogni frase, dove c’è la corona, le voci prendono un breve respiro che non è scritto. I ritornelli si sentono una volta sola.',
+        TEMPO,
+        PDF,
       ],
     },
   ],

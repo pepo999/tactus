@@ -7,7 +7,9 @@ import { dictationScreen } from './screens/dictation';
 import { earMenuScreen } from './screens/earMenu';
 import { canonScreen } from './screens/canon';
 import { transcribeScreen } from './screens/transcribe';
+import { choralesScreen } from './screens/chorales';
 import { harmonyScreen } from './screens/harmony';
+import { harmonyMenuScreen } from './screens/harmonyMenu';
 import { intervalsScreen } from './screens/intervals';
 import { metronomeScreen } from './screens/metronome';
 import { progressScreen } from './screens/progress';
@@ -124,7 +126,7 @@ applyTheme();
 navigation.start();
 context.open(homeScreen);
 // A link like index.html#counterpoint opens that screen straight away (handy for testing).
-const deepLinks: Record<string, Screen> = { counterpoint: counterpointMenuScreen, harmony: harmonyScreen, canon: canonScreen, exercise: exerciseScreen(), theory: theoryScreen(1), settings: settingsScreen, ear: earMenuScreen, dictation: dictationScreen, solfeggio: solfeggioScreen, metronome: metronomeScreen, progress: progressScreen, badges: badgesScreen, allbadges: badgeGalleryScreen, tuner: tunerScreen, keyboard: keyboardScreen, transcribe: transcribeScreen, tools: toolsMenuScreen, melodic: intervalsScreen('melodic'), harmonic: intervalsScreen('harmonic') };
+const deepLinks: Record<string, Screen> = { counterpoint: counterpointMenuScreen, harmony: harmonyScreen, harmonymenu: harmonyMenuScreen, chorales: choralesScreen, canon: canonScreen, exercise: exerciseScreen(), theory: theoryScreen(1), settings: settingsScreen, ear: earMenuScreen, dictation: dictationScreen, solfeggio: solfeggioScreen, metronome: metronomeScreen, progress: progressScreen, badges: badgesScreen, allbadges: badgeGalleryScreen, tuner: tunerScreen, keyboard: keyboardScreen, transcribe: transcribeScreen, tools: toolsMenuScreen, melodic: intervalsScreen('melodic'), harmonic: intervalsScreen('harmonic') };
 const linked = deepLinks[location.hash.slice(1).split('&')[0] ?? ''];
 if (linked) context.open(linked);
 

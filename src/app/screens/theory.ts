@@ -11,6 +11,7 @@ import type { TheorySection } from '../theory/content.it';
 import { h } from '../dom';
 import { icon } from '../icons';
 import { buildNotation, metreOptions } from '../notation/model';
+import { locateCell } from '../editor/hit';
 import { markKey } from '../notation/render';
 import { checkHarmony } from '../../rules';
 import { it } from '../strings.it';
@@ -131,10 +132,18 @@ export const canonTheoryScreen: Screen = (context) => {
   const errorColor = getComputedStyle(document.documentElement).getPropertyValue('--error').trim();
 
   function exampleCard(example: TheoryExample): HTMLElement {
-    const view = createNotationView(undefined, () => 'full');
+    // one long line, which opens at the first wrong note: wrapped, several staves would fill many screens
+    let shown = false;
+    const view = createNotationView((geometry) => {
+      const [voice, event] = (example.errors?.[0] ?? '').split(':').map(Number);
+      const place = !shown && voice !== undefined && event !== undefined ? locateCell(geometry, voice, event) : undefined;
+      if (place) view.reveal(place.x);
+      shown = true;
+    }, () => 'scroll');
+    const sheet = view.mount();
     const marks = example.errors ? new Map(example.errors.map((id) => [id, errorColor])) : undefined;
     view.show(buildNotation(example.exercise.voices, example.exercise.tonality), marks);
-    return h('section', { class: 'card' }, view.element, h('p', { class: 'muted small' }, captionOf(example)));
+    return h('section', { class: 'card' }, sheet, h('p', { class: 'muted small' }, captionOf(example)));
   }
 
   const families = CANON_EXAMPLES.map((_, family) => h('div', {}, h('h3', {}, THEORY_CANON_FAMILIES[family] ?? ''), ...canonExamplesFor(family).map(exampleCard)));

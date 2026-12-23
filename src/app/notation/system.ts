@@ -18,7 +18,7 @@ export interface TimedItem {
   readonly accidental?: string;
 }
 
-const SIXTEENTHS: Readonly<Record<string, number>> = { w: 16, h: 8, q: 4, '8': 2, '16': 1 };
+const SIXTEENTHS: Readonly<Record<string, number>> = { '1/2': 32, w: 16, h: 8, q: 4, '8': 2, '16': 1, '32': 0.5 };
 
 /** The number of different moments of a bar that have an accidental in some voice (accidentals sounding together share the room). */
 export function accidentalPlaces(voices: readonly (readonly TimedItem[])[]): number {

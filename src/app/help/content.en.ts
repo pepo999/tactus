@@ -234,6 +234,37 @@ export const HELP: Readonly<Record<HelpId, readonly HelpSection[]>> = {
       ],
     },
   ],
+  chorales: [
+    {
+      heading: 'Choosing a chorale',
+      items: [
+        'There are 369, all whole. Search by title (accents are not needed), by BWV number or by number in the collection.',
+        '“Major” and “Minor” shorten the list. “A random chorale” picks one of those you see.',
+      ],
+    },
+    {
+      heading: 'Reading the chords',
+      items: [
+        'The roman numerals are under the bass. The “I–V” button hides them: try to find them yourself, then bring them back.',
+        'The key is written before the numeral, where it changes: “G:” is G major, “g:” is G minor.',
+        'A chord can have two names, one below the other: the first in the key that ends, the second in the key that begins.',
+        '“V/V” is the dominant of the dominant. “ø” is the half-diminished seventh, “°” the diminished chord, “maj” the major seventh.',
+        'Where there is no numeral the chord is still the one before.',
+        'This is the reading of those who analysed them: sometimes another one can be defended. It may differ from what “Harmonization” says, which follows Dubois.',
+        'Some old chorales have one flat or one sharp less in the key signature than you would expect: Bach wrote them like that.',
+      ],
+    },
+    {
+      heading: 'Listening',
+      items: [
+        ['play', 'Plays the voices that are on. Tap one to turn it off or on, also while it plays.'],
+        ['pause', 'Stops and carries on from there. The square goes back to the start.'],
+        'At the end of each phrase, where the pause sign is, the voices take a short breath that is not written. Repeats are heard only once.',
+        TEMPO,
+        PDF,
+      ],
+    },
+  ],
   transcribe: [
     {
       heading: 'Recording a melody',

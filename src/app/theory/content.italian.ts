@@ -2434,6 +2434,8 @@ export const THEORY_CANON_FAMILIES: readonly string[] = [
   'Per diminuzione (all’ottava sotto)',
   'A contrattempo (alla quinta sopra, entrata dopo tre semiminime)',
   'Sul canto fermo (risposta alla quarta sotto, canto fermo al basso)',
+  'A tre voci (risposte alla quarta sotto e all’ottava sotto, dopo una e tre battute)',
+  'A quattro voci (tutte all’unisono, una battuta dopo l’altra)',
 ];
 
 /** Mixed species (tonal, three or four voices): text only, no solver examples. */

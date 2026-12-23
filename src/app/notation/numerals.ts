@@ -2,10 +2,12 @@
  * The roman numerals below the lowest staff. A label such as "V6/5/V (ped.)" is written as on paper: the degree, its figures small and one
  * above the other, the key it leans on, and "ped." on a line below. A chord that joins two keys has its second reading there ("= ii/V").
  */
-import type { NotationModel } from './model';
+import type { NotationModel, NotationNumeral } from './model';
 import type { NotationGeometry } from './render';
 
 export interface NumeralParts {
+  /** The name of the key, "Sol:", where it changes. */
+  readonly home?: string;
   /** The degree with its quality: "V", "vii°", "6+(5)". */
   readonly degree: string;
   /** The figures of the inversion, from the top. */
@@ -15,12 +17,12 @@ export interface NumeralParts {
   readonly pedal: boolean;
 }
 
-export function numeralParts(label: string): NumeralParts {
+export function numeralParts(label: string, home = ''): NumeralParts {
   const pedal = label.endsWith(' (ped.)');
   const text = pedal ? label.slice(0, -' (ped.)'.length) : label;
-  const match = /^(6\+(?:\([\d,]+\))?|[^\d/]+)(\d+(?:\/\d+)*)?(\/[ivIV]+)?$/.exec(text);
-  if (!match) return { degree: text, figures: [], key: '', pedal };
-  return { degree: match[1] as string, figures: match[2]?.split('/') ?? [], key: match[3] ?? '', pedal };
+  const match = /^(6\+(?:\([\d,]+\))?|[^\d/]+)(\d+(?:\/\d+)*)?((?:\/[ivIV]+)+)?$/.exec(text);
+  if (!match) return { degree: text, figures: [], key: '', pedal, ...(home ? { home } : {}) };
+  return { degree: match[1] as string, figures: match[2]?.split('/') ?? [], key: match[3] ?? '', pedal, ...(home ? { home } : {}) };
 }
 
 const FAMILY = "'Source Serif 4', serif";
@@ -30,6 +32,8 @@ const PEDAL_SIZE = 8.5;
 const PIVOT_SIZE = 10.5;
 /** From the baseline of a numeral to that of its second reading. */
 const PIVOT_BELOW = 16;
+/** Between the name of the key and the degree. */
+const HOME_GAP = 3;
 /** Free space between two numerals. */
 const GAP = 5;
 /** What a beat takes in a bar anyway (see `barWidth`). */
@@ -47,14 +51,21 @@ function widthOf(text: string, size: number): number {
   return ruler.measureText(text).width;
 }
 
-function measure(parts: NumeralParts, size = SIZE): { degree: number; figures: number; total: number } {
+function measure(parts: NumeralParts, size = SIZE): { home: number; degree: number; figures: number; total: number } {
+  const home = parts.home ? widthOf(parts.home, size) + HOME_GAP : 0;
   const degree = widthOf(parts.degree, size);
   const figures = Math.max(0, ...parts.figures.map((figure) => widthOf(figure, FIGURE_SIZE) + 1));
-  return { degree, figures, total: Math.max(degree + figures + widthOf(parts.key, size), parts.pedal ? widthOf('ped.', PEDAL_SIZE) : 0) };
+  return { home, degree, figures, total: home + Math.max(degree + figures + widthOf(parts.key, size), parts.pedal ? widthOf('ped.', PEDAL_SIZE) : 0) };
 }
 
+type Named = Omit<NotationNumeral, 'notes'>;
+
 /** The width of a chord's name, its second reading included. */
-const widthOfNumeral = (label: string, pivot?: string): number => Math.max(measure(numeralParts(label)).total, pivot ? widthOf('= ', PIVOT_SIZE) + measure(numeralParts(pivot), PIVOT_SIZE).total : 0);
+const widthOfNumeral = ({ label, key, pivot, pivotKey }: Named): number =>
+  Math.max(measure(numeralParts(label, key)).total, pivot ? equalsWidth(pivotKey) + measure(numeralParts(pivot, pivotKey), PIVOT_SIZE).total : 0);
+
+/** The "=" before a second reading; the name of its key says as much. */
+const equalsWidth = (pivotKey?: string): number => (pivotKey ? 0 : widthOf('= ', PIVOT_SIZE));
 
 /** Pixels each bar needs on top of its natural width, so that long numerals do not run into each other. */
 export function numeralRoom(model: NotationModel): number[] {
@@ -62,16 +73,15 @@ export function numeralRoom(model: NotationModel): number[] {
   if (!model.numerals) return room;
   const barOf = new Map<string, number>();
   for (const voice of model.voices) voice.measures.forEach((items, bar) => items.forEach((item) => (item.covers ?? [item.eventIndex]).forEach((event) => barOf.set(`${voice.voiceIndex}:${event}`, bar))));
-  for (const { label, pivot, notes } of model.numerals) {
+  for (const numeral of model.numerals) {
+    const { label, notes } = numeral;
     const bar = notes.map((note) => barOf.get(`${note.voiceIndex}:${note.eventIndex}`)).find((found) => found !== undefined);
-    if (label && bar !== undefined) room[bar] = (room[bar] as number) + Math.max(0, widthOfNumeral(label, pivot) + GAP - BEAT_WIDTH);
+    if (label && bar !== undefined) room[bar] = (room[bar] as number) + Math.max(0, widthOfNumeral(numeral) + GAP - BEAT_WIDTH);
   }
   return room;
 }
 
-interface PlacedNumeral {
-  readonly label: string;
-  readonly pivot?: string;
+interface PlacedNumeral extends Named {
   readonly x: number;
   readonly system: number;
 }
@@ -80,15 +90,15 @@ interface PlacedNumeral {
 function placeNumerals(model: NotationModel, geometry: NotationGeometry): PlacedNumeral[] {
   const systemOf = new Map(geometry.bars.map((bar) => [bar.measureIndex, bar.systemIndex]));
   const drawn = new Map(geometry.notes.map((note) => [`${note.voiceIndex}:${note.eventIndex}`, note]));
-  const places = (model.numerals ?? []).map(({ label, pivot, notes }) => {
+  const places = (model.numerals ?? []).map(({ notes, ...named }) => {
     const note = notes.map((ref) => drawn.get(`${ref.voiceIndex}:${ref.eventIndex}`)).find((found) => found !== undefined);
-    return { label, second: pivot ? { pivot } : {}, at: note && { x: note.x + HALF_HEAD, system: systemOf.get(note.measureIndex) ?? 0 } };
+    return { label: named.label, named, at: note && { x: note.x + HALF_HEAD, system: systemOf.get(note.measureIndex) ?? 0 } };
   });
   const result: PlacedNumeral[] = [];
-  places.forEach(({ label, second, at }, index) => {
+  places.forEach(({ label, named, at }, index) => {
     if (!label) return;
     if (at) {
-      result.push({ label, ...second, ...at });
+      result.push({ ...named, ...at });
       return;
     }
     let before = index - 1;
@@ -99,7 +109,7 @@ function placeNumerals(model: NotationModel, geometry: NotationGeometry): Placed
     while (after < places.length && !places[after]?.at) after++;
     const right = places[after]?.at;
     const step = right && right.system === left.system ? (right.x - left.x) / (after - before) : BEAT_WIDTH;
-    result.push({ label, ...second, x: left.x + step * (index - before), system: left.system });
+    result.push({ ...named, x: left.x + step * (index - before), system: left.system });
   });
   return result;
 }
@@ -123,19 +133,22 @@ export function drawNumerals(svg: SVGElement, model: NotationModel, geometry: No
   const lowest = model.voices.length - 1;
   const places = placeNumerals(model, geometry);
   /** The degree, its figures and its key, from `left` on the line `y`. */
-  const writeParts = (parent: Element, parts: NumeralParts, left: number, y: number, size: number): void => {
-    const { degree, figures } = measure(parts, size);
+  const writeParts = (parent: Element, parts: NumeralParts, start: number, y: number, size: number): void => {
+    const { home, degree, figures } = measure(parts, size);
+    if (parts.home) write(parent, parts.home, start, y, size);
+    const left = start + home;
     write(parent, parts.degree, left, y, size);
     // one figure is raised, two or three are centred on the height of the degree
     const top = parts.figures.length === 1 ? -5 : -(parts.figures.length - 1) * 3.6 - 1.5;
     parts.figures.forEach((figure, row) => write(parent, figure, left + degree + 1, y + top + row * 7.2, FIGURE_SIZE));
     write(parent, parts.key, left + degree + figures, y, size);
   };
-  places.forEach(({ label, pivot, x, system }, index) => {
+  places.forEach((place, index) => {
+    const { label, key, pivot, pivotKey, x, system } = place;
     const staff = geometry.bars.find((bar) => bar.voiceIndex === lowest && bar.systemIndex === system);
     if (!staff) return;
-    const parts = numeralParts(label);
-    const total = widthOfNumeral(label, pivot);
+    const parts = numeralParts(label, key);
+    const total = widthOfNumeral(place);
     const y = staff.topLineY + 4 * staff.lineSpacing + BELOW_STAFF;
     // squeezed when the notes are closer than the numeral is wide
     const next = places[index + 1];
@@ -147,10 +160,10 @@ export function drawNumerals(svg: SVGElement, model: NotationModel, geometry: No
     numeral.setAttribute('data-label', label);
     writeParts(numeral, parts, -measure({ ...parts, pedal: false }).total / 2, 0, SIZE);
     if (pivot) {
-      const second = numeralParts(pivot);
-      const equals = widthOf('= ', PIVOT_SIZE);
+      const second = numeralParts(pivot, pivotKey);
+      const equals = equalsWidth(pivotKey);
       const left = -(equals + measure(second, PIVOT_SIZE).total) / 2;
-      write(numeral, '=', left, PIVOT_BELOW, PIVOT_SIZE);
+      if (equals) write(numeral, '=', left, PIVOT_BELOW, PIVOT_SIZE);
       writeParts(numeral, second, left + equals, PIVOT_BELOW, PIVOT_SIZE);
     }
     if (parts.pedal) write(numeral, 'ped.', 0, 11, PEDAL_SIZE, 'middle');

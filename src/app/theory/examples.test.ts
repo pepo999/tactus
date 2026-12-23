@@ -62,7 +62,7 @@ describe('theory examples', () => {
 
   it('has a name and a setup with a layout for every canon family', () => {
     expect(THEORY_CANON_FAMILIES).toHaveLength(CANON_EXAMPLES.length);
-    expect(CANON_EXAMPLES.map(({ spec }) => canonKind(spec))).toEqual(['simple', 'inversion', 'retrograde', 'augmentation', 'diminution', 'countertime', 'simple']);
+    expect(CANON_EXAMPLES.map(({ spec }) => canonKind(spec))).toEqual(['simple', 'inversion', 'retrograde', 'augmentation', 'diminution', 'countertime', 'simple', 'simple', 'simple']);
     for (const { spec } of CANON_EXAMPLES) expect(canonLayout(spec)).toBeDefined();
   });
 

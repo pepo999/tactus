@@ -132,6 +132,36 @@ function mergeUnisons(notes: readonly TimedNote[]): TimedNote[] {
   return out.filter((note): note is TimedNote => note !== undefined);
 }
 
+/** A silence that is not in the score, as singers breathe at the end of a phrase: `at` is its place in the written music. Both in seconds. */
+export interface PhraseBreath {
+  readonly at: number;
+  readonly seconds: number;
+}
+
+/** Two times this close are the same one. */
+const SAME_TIME = 1e-4;
+
+/** The notes with the breaths put in: what begins at a breath or after it comes later, a note held across it lasts longer. */
+export function withBreaths(notes: readonly TimedNote[], breaths: readonly PhraseBreath[]): TimedNote[] {
+  const waited = (seconds: number, atIt: boolean): number =>
+    breaths.reduce((sum, { at, seconds: gap }) => sum + (seconds > at + SAME_TIME || (atIt && seconds > at - SAME_TIME) ? gap : 0), 0);
+  return notes.map((note) => {
+    const end = note.startSeconds + note.durationSeconds;
+    const startSeconds = note.startSeconds + waited(note.startSeconds, true);
+    return { ...note, startSeconds, durationSeconds: end + waited(end, false) - startSeconds };
+  });
+}
+
+/** The place in the written music at a moment of the playback; it waits during a breath. */
+export function writtenTime(seconds: number, breaths: readonly PhraseBreath[]): number {
+  let written = seconds;
+  for (const { at, seconds: gap } of [...breaths].sort((a, b) => a.at - b.at)) {
+    if (written <= at) break;
+    written = Math.max(at, written - gap);
+  }
+  return written;
+}
+
 /** The tempo of playback, in quarter notes per minute (bpm). */
 export const MIN_TEMPO = 30;
 export const MAX_TEMPO = 240;

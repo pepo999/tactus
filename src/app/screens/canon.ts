@@ -193,7 +193,7 @@ export const canonScreenWith = (voices: number): Screen => (context) => {
     if (selected && !cellAt(state, selected)) selected = undefined;
     saveCanonWork(localStorage, state);
     const repeat = repeatedBars(state);
-    view.show(buildNotation(sources(), state.tonality, { numberMeasures: true, ...(state.spec.metre ? { measureLength: duration(3, 4), timeSignature: '3/4' } : {}), ...(repeat ? { repeat } : {}) }), marks());
+    view.show(buildNotation(sources(), state.tonality, { numberMeasures: true, ...(state.spec.metre ? { measureLength: duration(3, 4), timeSignature: '3/4' } : {}), ...(repeat ? { repeats: [repeat] } : {}) }), marks());
     updateOverlay();
     updateControls();
     renderResult();

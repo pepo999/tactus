@@ -4,7 +4,7 @@ import { icon, withIcon } from '../icons';
 import { it } from '../strings.it';
 import { counterpointMenuScreen } from './counterpointMenu';
 import { earMenuScreen } from './earMenu';
-import { harmonyScreen } from './harmony';
+import { harmonyMenuScreen } from './harmonyMenu';
 import { badgesScreen } from './badges';
 import { progressScreen } from './progress';
 import { settingsScreen } from './settings';
@@ -20,7 +20,7 @@ export const homeScreen: Screen = (context: AppContext) =>
       'nav',
       { class: 'menu' },
       h('button', { class: 'menu-item', onclick: () => context.open(counterpointMenuScreen) }, withIcon('semibreve', it.home.counterpoint)),
-      h('button', { class: 'menu-item', onclick: () => context.open(harmonyScreen) }, withIcon('chord', it.home.harmony)),
+      h('button', { class: 'menu-item', onclick: () => context.open(harmonyMenuScreen) }, withIcon('chord', it.home.harmony)),
       h('button', { class: 'menu-item', onclick: () => context.open(earMenuScreen) }, withIcon('ear', it.home.ear)),
       h('button', { class: 'menu-item', onclick: () => context.open(solfeggioScreen) }, withIcon('snare', it.home.solfeggio)),
       h('button', { class: 'menu-item', onclick: () => context.open(toolsMenuScreen) }, withIcon('metronome', it.home.tools)),

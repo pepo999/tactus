@@ -1,9 +1,12 @@
 # Sources and licences of what the app contains
 
 - **Rules:** Johann Joseph Fux, *Gradus ad Parnassum* (1725), public domain.
-- **Bach chorale melodies and harmonizations** (`src/ear/chorales.ts`, `src/app/assets/choraleHarmonies.json`, generated): notes extracted from Craig Stuart Sapp's digital edition
+- **Bach chorale melodies and harmonizations** (`src/ear/chorales.ts`, `src/app/assets/choraleHarmonies.json`, `src/app/assets/bachChorales.json`, generated): notes extracted from Craig Stuart Sapp's digital edition
   (github.com/craigsapp/bach-370-chorales), licence CC BY-NC-SA 4.0. The tunes are public domain; the encoding is not,
   so this file is shared under the same licence: attribution, non-commercial, share-alike.
+- **Roman numerals of the Bach chorales** (the `chords` of `src/app/assets/bachChorales.json`, generated): analyses by Dmitri Tymoczko, Andrew Jones,
+  Hamish Robb and others, taken from the When in Rome corpus (github.com/MarkGotham/When-in-Rome; Gotham et al.). The corpus is CC BY-SA 4.0 for its
+  own content; for analyses that come from elsewhere, as these do, it refers to their authors, and we found no explicit licence.
 - **Songs** (`src/ear/lieder.ts`, generated): openings of vocal lines from the OpenScore Lieder corpus
   (github.com/OpenScore/Lieder), CC0 1.0.
 - **Metre statistics** (`src/core/transcribe/metreData.ts`, `metre.ts`): only counts and weights, no melodies. Counted from the two collections above,

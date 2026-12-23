@@ -869,8 +869,6 @@ generating cantus firmus.** Never duplicate rules between checker and generator.
 
 ## To do next (owner's reminder)
 - Add more melodies for the melodic dictation and for the Armonia (harmony) exercises.
-- A section on Bach's harmonized chorales, to study harmony (owner, 2026-12-22): his own four voices, with no score because our rules do not agree with them; Claude's idea: the
-  roman numerals underneath. The material is already in the project (`generator/bachHarmony.ts`, `app/assets/choraleHarmonies.json`). To be designed.
 
 ## Badge screen redesign (owner's request, built)
 - The badge screen is a plain grid of medals (4-5 per row), no groups, headers or captions; earned = coloured, not earned = darkened (`.medal-locked`). One cell per badge (not per tier): it shows the best tier earned (bronze, silver or gold metal, with 1-3 stars), or a dark bronze when none. Ad Parnassum is alone on the last row. Tapping a cell opens the sheet at the bottom: the title, one line per tier with its goal and the date earned (or "not earned yet" with the progress).
@@ -1364,3 +1362,16 @@ The mixed-species lists reuse the florid three/four-voice page. On every counter
 - The canon animals are silhouettes in one dark colour with a few lines cut out by a mask (owner: the coloured drawings looked like cartoons), on a plain coloured field (`plainField` in `medal.ts`).
 - `#allbadges` (`badgeGalleryScreen`): every badge of both styles in colour, to look at; linked from nowhere, saves nothing, works in the published app too. It replaces `#badges&preview`.
 - Canon animals, last drawing (owner): realistic silhouettes drawn by us point by point (the owner's photos were only examples, never traced): two ants from above, a bat upside down with no twig, a crab, a snail, a sitting hare, a frog from above, an ouroboros with a thick scaly body, the tail held in its jaws. Each is 48 units wide at scale 2 in `medal.ts`.
+
+## Bach chorales section (owner's request, built 2026-12-23; NOT tried on a phone; supersedes the TODO about it and "Entry Armonia on the home page")
+- Armonia on the home page opens a menu (`screens/harmonyMenu.ts`): "Armonizzazione" (the exercises; name chosen by Claude, to be confirmed) and "Corali di Bach" (`screens/chorales.ts`, `#chorales`). A place to study: no score, nothing recorded.
+- 369 whole chorales (no. 150 is only a "404" in the source edition): list with search, major / minor, "Un corale a caso"; four staves, numerals the user can hide (`AppSettings.choraleNumerals`), the voices to hear chosen one by one.
+- NOT now (owner): explaining a tapped beat, "Prova tu", a quiz on the numerals.
+- Data: `scripts/extractBachChorales.py` writes `src/app/assets/bachChorales.json` (generated, loaded only there); read by `app/bachChorales.ts` (pure, tested on every chorale).
+  Numerals of the When in Rome corpus (owner's choice, 2026-12-23: the app is free and for a few friends; no explicit licence was found, see `NOTICE.md`; credited on the page). Where an analysis counts the bars
+  in another way its place is given by hand (`PLACES`); 99% of the chords fit the notes. Its other readings ("m6var1") are left out.
+- At the end of each phrase (pause signs) and of each repeated part the voices breathe for a fixed 0.6 s (`BREATH_SECONDS`, owner's idea; `withBreaths` in `core/playback.ts`); the playback line waits. Repeats are heard once.
+- Notation: `buildNotation` takes bars of any length, several repeats, pause signs, changes of metre; the time signature is drawn only on the first system.
+- If the app is ever to be sold, the notes (CC BY-NC-SA) must change and the numerals need permission.
+
+- Canon theory page: examples for three and four voices too (`canonExamples.ts`); every example is one scrolling line that opens at the wrong note.
