@@ -3,6 +3,7 @@
  * the check cannot be made, the button itself says why.
  */
 import { h } from './dom';
+import type { OpenBars } from './editor/openBars';
 import { it } from './strings.it';
 
 /** "mancano 7 note"; `cells` where an empty place is not a note yet (the user chooses the values there). */
@@ -11,6 +12,14 @@ export function missingText(count: number, cells = false): string {
   if (count <= 0) return '';
   if (count === 1) return cells ? text.oneCell : text.oneNote;
   return (cells ? text.cells : text.notes).replace('{n}', String(count));
+}
+
+/** The same where the user chooses the note values: bars with nothing in them, then the ones not finished yet. */
+export function missingBarsText({ empty, unfinished }: OpenBars): string {
+  const text = it.exercise.missing;
+  if (empty > 0) return empty === 1 ? text.oneBar : text.bars.replace('{n}', String(empty));
+  if (unfinished > 0) return unfinished === 1 ? text.oneUnfinished : text.unfinished.replace('{n}', String(unfinished));
+  return '';
 }
 
 export interface CheckBar {

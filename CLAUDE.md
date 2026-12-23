@@ -1302,3 +1302,17 @@ The mixed-species lists reuse the florid three/four-voice page. On every counter
 - Settings in four groups: Generali, Esercizi, Suono, Avanzate (playback line, audio buffer, tap delay). In "Timbro" the preset comes first, oscillators and vibrato are closed under "Modifica il suono" (also in the keyboard's sheet).
 - "Accordatura" is now "Temperamento" (the tool "Accordatore" keeps its name). The counterpoint menu has a link that opens the settings to change the style. Generated exercises say only "generato", without the seed.
 - Put off by the owner: "Continua" and smaller secondary entries on the home page.
+
+### Trascrivi, after the owner's first tests (built 2026-12-23; NOT tried on a phone; supersedes the older notes on its settings, shift step and "Dettagli tecnici")
+- Nothing is set before a recording: it always finds tempo and key, with no measures. The settings card is there only when the melody has notes (closed; its title shows bpm and key) and changes the melody.
+- The value buttons and the dot act on the selected note (`chooseValue` in `screens/transcribe.ts`; `NoteValue`, `gridFor` in `core/transcribe/score.ts`): shorter leaves a rest, longer covers what follows.
+- Stray sounds (`straySpans` in `core/transcribe/notes.ts`): a note is dropped only if it is at most 0.25 s, 19+ semitones from the melody around it AND 12+ from both neighbours (`stray.test.ts`).
+- The dot in Armonia, canon and fifth species was checked, no fault found: `editor/dots.test.ts`.
+
+## Sound: harmonics, filter, LFO, new presets (owner's request, built 2026-12-23; NOT heard on a phone; supersedes the older notes on the instrument presets)
+- Each oscillator has `harmonics` 0..1 ("Armoniche", `partialsOf` in `core/soundSettings.ts`: a table of harmonics, no extra CPU) and two new waveforms, `organ` and `string`. The whole sound has `filter` (cutoff, resonance) and `lfo`
+  (on the volume or the cutoff); the vibrato stays the pitch one. They sit once on the mixed output (`applyEffects` in `app/audio.ts`), never per voice, and exist only while used.
+- 13 presets, at most three oscillators each, balanced by measurement and not by ear. Old saves load as before.
+- A new waveform builds a new synth (the old one finishes its notes: `retire`); only the envelope is `set`. `hush` takes back the notes already handed to the audio clock at a stop: they used to sound together with the next note.
+- The gain moved by the LFO starts at 0 (Tone adds the LFO to it; at 1 the sound was twice as loud for half a second).
+- Counterpoint menu: "Cambia stile" is in the line of the style and opens the settings at "Esercizi" (`settingsAtExercises`). Where the user chooses the note values (fifth species, mixed, canon) "Correggi" counts bars: "battute vuote", then "battute incomplete" (`editor/openBars.ts`).

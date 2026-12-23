@@ -22,12 +22,16 @@ import {
   type GridItem,
   type GuessedKey,
   type Melody,
+  type MetreUnit,
+  type NoteValue,
   type PerBeat,
   addBar,
   barCount,
   removeBar,
   MAX_BARS,
-  type MetreUnit,
+  gridFor,
+  stepsOfValue,
+  valueOfSteps,
 } from '../../core/transcribe';
 import { playNotes, resetAudio, stopPlayback } from '../audio';
 import type { Screen } from '../context';
@@ -100,15 +104,13 @@ export const transcribeScreen: Screen = (context) => {
   /** The start (in steps) of the selected note or rest. */
   let selectedStart: number | undefined;
   const focus = createFocusMemory<Melody, number>();
-  let guessed: { bpm: boolean; key: boolean; keyUnclear: boolean } | undefined;
+  /** The last recording gave no clear key. */
+  let keyUnclear = false;
   let notepad: NoteEntry[] = loadNotepad(localStorage);
   let armedDelete: string | undefined;
 
-  // what the user fixed before recording
-  const choice: { bpm: number | undefined; beats: number | undefined; unit: 2 | 4 | 8; free: boolean; key: 'auto' | 'none' | GuessedKey} = { bpm: undefined, beats: 4, unit: 4, free: true, key: 'auto' };
-  let noteIndex = 2; // the value of the next note written on a rest: index in `text.values`
-  let dotted = false;
-  let shiftSize: 'crotchet' | 'quaver' | 'semiquaver' = 'crotchet';
+  /** The value of the next note written on a rest; with a note selected, the value of that note (when it has one). */
+  let value: NoteValue = { index: 2, dotted: false };
   let removeBarButton: HTMLButtonElement | undefined;
   let addBarButton: HTMLButtonElement | undefined;
 
@@ -122,7 +124,6 @@ export const transcribeScreen: Screen = (context) => {
   };
 
   // ---------------------------------------------------------------- the melody
-  const stepsOf = (index: number, perBeat: PerBeat, dot: boolean): number => (4 * perBeat * (dot ? 1.5 : 1)) / 2 ** index;
   const itemIndex = (): number => (melody && selectedStart !== undefined ? melody.items.findIndex((item) => item.start === selectedStart) : -1);
 
   function commit(next: Melody | undefined, before: number | undefined = selectedStart): void {
@@ -132,6 +133,14 @@ export const transcribeScreen: Screen = (context) => {
     melody = next;
     say();
     redraw();
+  }
+  /** Changes the item at the cursor to something `steps` long, on a finer grid when the value needs one (a dotted crotchet needs quavers). */
+  function commitValue(index: number, next: NoteValue, change: (items: readonly GridItem[], steps: number) => GridItem[], before = selectedStart): void {
+    const grid = melody && gridFor(next, melody.perBeat);
+    if (!melody || !grid) return;
+    const items = change(grid === melody.perBeat ? melody.items : regrid(melody.items, melody.perBeat, grid), stepsOfValue(next, grid));
+    if (selectedStart !== undefined) selectedStart = items[index]?.start;
+    commit({ ...melody, items, perBeat: grid }, before);
   }
   const withItems = (items: readonly GridItem[]): Melody | undefined => (melody ? { ...melody, items } : undefined);
 
@@ -225,15 +234,6 @@ export const transcribeScreen: Screen = (context) => {
     player.stop();
     say();
     if (!resume) {
-      // a new recording over a melody starts from scratch: everything is guessed again (the choices only last until the first melody)
-      if (hasNotes(melody)) {
-        choice.bpm = undefined;
-        choice.beats = 4;
-        choice.unit = 4;
-        choice.free = true;
-        choice.key = 'auto';
-        updateSettings();
-      }
       frames = [];
       loudest = 0;
       lastVoiced = 0;
@@ -322,39 +322,26 @@ export const transcribeScreen: Screen = (context) => {
   }
 
   const sheetParts: HTMLElement[] = [];
-  const details = h('pre', { class: 'muted', style: 'white-space:pre-wrap;font-size:0.75rem;user-select:text' });
 
   function transcribe(): void {
-    const { notes, key: found } = hearNotes(frames, typeof choice.key === 'object' ? choice.key : undefined);
-    const pitched = frames.filter((frame) => heardIn(frame) !== undefined).length;
-    const doubts = frames.filter((frame) => heardIn(frame) !== undefined).map((frame) => Math.min(...frame.candidates.map((c) => c.doubt)));
-    const audio = `frames ${frames.length}: with a clear pitch ${pitched}; max level ${loudest.toFixed(4)}; mean doubt ${(doubts.reduce((a, b) => a + b, 0) / Math.max(1, doubts.length)).toFixed(3)}`;
+    const { notes, key } = hearNotes(frames);
     frames = [];
     if (notes.length === 0) {
       say(text.noNotes);
       return;
     }
-    const rhythm = transcribeRhythm(notes, { ...(choice.bpm ? { bpm: choice.bpm } : {}), beats: choice.beats ?? 4, unit: choice.unit });
-    const key = choice.key === 'none' ? undefined : found;
-    guessed = { bpm: rhythm.guessed.bpm, key: choice.key === 'auto', keyUnclear: choice.key === 'auto' && !found };
+    // tempo and key come from the performance and the sheet has no measures: everything can be changed afterwards, in the settings
+    const rhythm = transcribeRhythm(notes);
+    keyUnclear = !key;
     selectedStart = undefined;
-    details.textContent = [
-      audio,
-      `tempo ${rhythm.bpm} (${rhythm.guessed.bpm ? 'guessed' : 'fixed'}), ${rhythm.beats}/${rhythm.unit}, grid ${rhythm.perBeat}/beat`,
-      'raw pitch (semitones), start-end (s), level -> written note',
-      ...notes.map((n) => `${n.heard.toFixed(2)}  ${n.start.toFixed(2)}-${n.end.toFixed(2)}  ${n.level.toFixed(4)} -> ${n.midi}`),
-    ].join('\n');
-    commit({ items: rhythm.items, bpm: rhythm.bpm, beats: rhythm.beats, perBeat: rhythm.perBeat, ...(choice.unit !== 4 ? { unit: choice.unit } : {}), ...(choice.free ? { free: true as const } : {}), ...(key ? { key } : {}) });
+    commit({ items: rhythm.items, bpm: rhythm.bpm, beats: rhythm.beats, perBeat: rhythm.perBeat, free: true, ...(key ? { key } : {}) });
     view.scrollToStart();
   }
 
-  // ---------------------------------------------------------------- the setup before recording
-  /** The tempo shown: the melody's own after a recording (so it can be changed), else the choice made (empty = Auto). */
-  const shownTempo = (): number | undefined => (hasNotes(melody) && melody ? melody.bpm : choice.bpm);
-  const setTempo = (value: number | undefined): void => {
-    choice.bpm = value === undefined ? undefined : Math.min(200, Math.max(40, Math.round(value)));
-    if (choice.bpm !== undefined && hasNotes(melody) && melody) commit({ ...melody, bpm: choice.bpm });
-    else updateSettings();
+  // ---------------------------------------------------------------- the settings of the melody
+  const setTempo = (bpm: number): void => {
+    if (melody && Number.isFinite(bpm)) commit({ ...melody, bpm: Math.min(200, Math.max(40, Math.round(bpm))) });
+    updateSettings();
   };
   const tempoInput = h('input', {
     type: 'number',
@@ -362,11 +349,10 @@ export const transcribeScreen: Screen = (context) => {
     max: '200',
     inputmode: 'numeric',
     class: 'tempo-input',
-    placeholder: 'Auto',
     'aria-label': text.tempo,
-    onchange: () => setTempo(tempoInput.value === '' || !Number.isFinite(Number(tempoInput.value)) ? undefined : Number(tempoInput.value)),
+    onchange: () => setTempo(tempoInput.value === '' ? NaN : Number(tempoInput.value)),
   }) as HTMLInputElement;
-  const tempoStep = (delta: number) => () => setTempo((shownTempo() ?? 90) + delta);
+  const tempoStep = (delta: number) => () => setTempo((melody?.bpm ?? 90) + delta);
   const tempoControl = h(
     'div',
     { class: 'tempo' },
@@ -397,9 +383,6 @@ export const transcribeScreen: Screen = (context) => {
     return { element: h('div', { class: 'row wide', style: 'display:flex;flex-wrap:nowrap;align-items:center;gap:0.5rem;min-width:0' }, top, h('span', {}, '/'), bottom), show };
   }
   const setupMetre = metrePicker((pick) => {
-    choice.free = pick.free;
-    choice.beats = pick.beats;
-    choice.unit = pick.unit;
     if (!melody) return;
     const { free: _free, unit: _unit, ...rest } = melody;
     if (pick.free) return commit({ ...melody, free: true });
@@ -407,11 +390,10 @@ export const transcribeScreen: Screen = (context) => {
     const finer = pick.unit === 8 && melody.perBeat === 1;
     commit({ ...rest, ...(pick.unit !== 4 ? { unit: pick.unit as 2 | 8 } : {}), beats: pick.beats, ...(finer ? { items: regrid(melody.items, 1, 2), perBeat: 2 as const } : {}) });
   });
-  /** The tonality: a mode dropdown (Auto, no key signature, then the scales) and a tonic dropdown, enabled once a scale is chosen. */
+  /** The tonality: a mode dropdown (no key signature, then the scales) and a tonic dropdown, enabled once a scale is chosen. */
   const modeSelect = h(
     'select',
     { 'aria-label': text.key, onchange: () => pickKey() },
-    option('auto', text.auto),
     option('none', text.noKey),
     ...KEY_SCALES.map((scale) => option(scale, SCALE_NAMES[scale])),
   ) as HTMLSelectElement;
@@ -421,99 +403,58 @@ export const transcribeScreen: Screen = (context) => {
     ...[0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11].map((pc) => option(String(pc), tonicLabel(pc))),
   ) as HTMLSelectElement;
   function pickKey(): void {
-    const scale = modeSelect.value;
-    if (scale === 'auto' || scale === 'none') choice.key = scale;
-    else {
-      const tonic = Number(tonicSelect.value);
-      choice.key = { tonic, scale: scale as GuessedKey['scale'] };
-    }
-    if (!melody || choice.key === 'auto') return updateSettings();
+    if (!melody) return;
     const { key: _old, ...rest } = melody;
-    commit(choice.key === 'none' ? rest : { ...rest, key: choice.key });
+    keyUnclear = false;
+    commit(modeSelect.value === 'none' ? rest : { ...rest, key: { tonic: Number(tonicSelect.value), scale: modeSelect.value as GuessedKey['scale'] } });
   }
   const keyControl = h('div', { class: 'row wide', style: 'display:flex;flex-wrap:nowrap;align-items:center;gap:0.5rem;min-width:0' }, modeSelect, tonicSelect);
   modeSelect.style.cssText = tonicSelect.style.cssText = 'flex:1;min-width:0';
   const row = (label: string, control: HTMLElement) => h('label', { class: 'row wide stack' }, h('span', {}, label), control);
-  /** The bin: forgets the recording, the melody and the choices made before recording. */
+  /** The bin: an empty sheet, as when the page was new. */
   function resetAll(): void {
     stopPlayback();
     player.stop();
     frames = [];
-    guessed = undefined;
+    keyUnclear = false;
     selectedStart = undefined;
-    details.textContent = '';
-    choice.bpm = undefined;
-    choice.beats = 4;
-    choice.unit = 4;
-    choice.free = true;
-    choice.key = 'auto';
     commit(blankMelody());
-    updateSettings();
   }
   const recordCard = h('section', { class: 'card' }, h('div', { class: 'actions' }, recordButton), rollBox, timer);
 
-  // ---------------------------------------------------------------- the settings, before and after recording
-  const guessLine = h('p', { class: 'muted small', hidden: '' });
-  const shiftSelect = h(
-    'select',
-    { onchange: () => (shiftSize = shiftSelect.value as typeof shiftSize), 'aria-label': text.shiftStep },
-    option('crotchet', text.values[2] as string),
-    option('quaver', text.values[3] as string),
-    option('semiquaver', text.values[4] as string),
-  ) as HTMLSelectElement;
-  const shiftSteps = (): number | undefined => {
-    if (!melody) return undefined;
-    const steps = shiftSize === 'crotchet' ? melody.perBeat : shiftSize === 'quaver' ? melody.perBeat / 2 : melody.perBeat / 4;
-    return Number.isInteger(steps) && steps >= 1 ? steps : undefined;
-  };
+  /** What the user should know about what is on the sheet: uncertain notes, a key that could not be found. */
+  const remarkLine = h('p', { class: 'muted small', hidden: '' });
+  /** The arrows move the melody by a quaver: enough to bring any note to any beat. */
+  const shiftSteps = (perBeat: number): number => Math.max(1, perBeat / 2);
   const shift = (direction: 1 | -1) => () => {
-    const steps = shiftSteps();
-    if (!melody || steps === undefined) return;
+    if (!melody) return;
     selectedStart = undefined;
-    commit(withItems(shiftItems(melody.items, direction * steps, melody.beats, melody.perBeat, melody.unit ?? 4)));
+    commit(withItems(shiftItems(melody.items, direction * shiftSteps(melody.perBeat), melody.beats, melody.perBeat, melody.unit ?? 4)));
   };
   const shiftBack = h('button', { class: 'tool', 'aria-label': text.shiftBack, title: text.shiftBack, onclick: shift(-1) }, icon('arrowLeft'));
   const shiftForward = h('button', { class: 'tool', 'aria-label': text.shiftForward, title: text.shiftForward, onclick: shift(1) }, h('span', { style: 'display:inline-flex;transform:scaleX(-1)' }, icon('arrowLeft')));
-  const shiftRow = h('div', { class: 'row wide' }, h('span', {}, text.shiftStep), shiftSelect);
-  const settingsCard = h(
-    'details',
-    { class: 'card', open: '' },
-    h('summary', {}, text.setup),
-    row(text.tempo, tempoControl),
-    row(text.metre, setupMetre.element),
-    row(text.key, keyControl),
-    shiftRow,
-    guessLine,
-  );
+  const shiftTools = h('div', { class: 'tools shift-tools' }, shiftBack, shiftForward);
+  const settingsSummary = h('summary', {}, text.setup);
+  const settingsCard = h('details', { class: 'card' }, settingsSummary, row(text.tempo, tempoControl), row(text.metre, setupMetre.element), row(text.key, keyControl));
 
+  /** The settings are those of the melody on the sheet, so they appear with its first note; closed, they say what was found. */
   function updateSettings(): void {
     for (const part of sheetParts) part.hidden = !melody;
-    shiftRow.hidden = !melody;
-    // with a melody the card shows the melody's own values (and a re-recording keeps them); without one, the choices
-    const tempo = shownTempo();
-    tempoInput.value = tempo === undefined ? '' : String(tempo);
-    if (melody) setupMetre.show(melody.free === true, melody.beats, melody.unit ?? 4);
-    else setupMetre.show(choice.free, choice.beats ?? 4, choice.unit);
-    const withNotes = hasNotes(melody) && melody;
-    const shownKey = choice.key === 'auto' ? (withNotes ? withNotes.key : undefined) : choice.key === 'none' ? undefined : choice.key;
-    const autoOption = modeSelect.querySelector('option[value="auto"]') as HTMLOptionElement;
-    autoOption.textContent = withNotes && choice.key === 'auto' ? `${text.auto}${withNotes.key ? ` · ${keyLabel(withNotes.key)}` : ''}` : text.auto;
-    modeSelect.value = choice.key === 'auto' || choice.key === 'none' ? choice.key : choice.key.scale;
-    if (shownKey) tonicSelect.value = String(shownKey.tonic);
-    const scale = shownKey?.scale ?? (choice.key !== 'auto' && choice.key !== 'none' ? choice.key.scale : undefined);
-    Array.from(tonicSelect.options).forEach((o) => (o.disabled = scale !== undefined && !scaleFits(Number(o.value), scale)));
-    tonicSelect.disabled = choice.key === 'auto' || choice.key === 'none';
-    guessLine.hidden = true;
+    settingsCard.hidden = !hasNotes(melody);
+    remarkLine.hidden = true;
     if (!melody) return;
-    const names: string[] = [];
-    if (guessed?.bpm) names.push(text.guessedNames.bpm);
-    if (guessed?.key && !guessed.keyUnclear) names.push(text.guessedNames.key);
-    guessLine.textContent = [names.length > 0 ? `${text.guessed} ${names.join(', ')}.` : '', guessed?.keyUnclear ? text.keyUnclear : '', melody.items.some((item) => item.uncertain) ? text.uncertainLegend : '']
-      .filter(Boolean)
-      .join(' ');
-    guessLine.hidden = guessLine.textContent === '';
-    const steps = shiftSteps();
-    shiftBack.disabled = shiftForward.disabled = steps === undefined;
+    const { key } = melody;
+    settingsSummary.textContent = [text.setup, `${melody.bpm} bpm`, key ? keyLabel(key) : text.noKey].join(' · ');
+    tempoInput.value = String(melody.bpm);
+    setupMetre.show(melody.free === true, melody.beats, melody.unit ?? 4);
+    modeSelect.value = key?.scale ?? 'none';
+    if (key) tonicSelect.value = String(key.tonic);
+    Array.from(tonicSelect.options).forEach((o) => (o.disabled = key !== undefined && !scaleFits(Number(o.value), key.scale)));
+    tonicSelect.disabled = !key;
+    // without measures there is nothing to move the melody against
+    shiftTools.hidden = melody.free === true;
+    remarkLine.textContent = [melody.items.some((item) => item.uncertain) ? text.uncertainLegend : '', keyUnclear && !key ? text.keyUnclear : ''].filter(Boolean).join(' ');
+    remarkLine.hidden = remarkLine.textContent === '';
   }
 
   // ---------------------------------------------------------------- the tools
@@ -565,27 +506,17 @@ export const transcribeScreen: Screen = (context) => {
     say();
     redraw();
   }
-  const VALUE_ICONS: readonly IconName[] = ['semibreve', 'noteMinim', 'noteCrotchet', 'noteQuaver', 'noteQuaver'];
-  const valueButtons = text.values.map((name, index) =>
-    h(
-      'button',
-      {
-        class: 'tool value',
-        'aria-label': name,
-        title: name,
-        onclick: () => {
-          noteIndex = index;
-          const at = itemIndex();
-          const steps = melody ? stepsOf(index, melody.perBeat, dotted) : 0;
-          if (melody && at >= 0 && Number.isInteger(steps) && steps >= 1) commit(withItems(setLength(melody.items, at, steps)));
-          else updateControls();
-        },
-      },
-      icon(VALUE_ICONS[index] as IconName),
-    ),
-  );
-  const dotButton = h('button', { class: 'tool', 'aria-label': text.dot, title: text.dot, onclick: () => { dotted = !dotted; updateControls(); } }, '·');
-  const valueRow = h('div', { class: 'values', role: 'group', 'aria-label': it.exercise.value }, ...valueButtons, dotButton);
+  const VALUE_ICONS: readonly IconName[] = ['semibreve', 'noteMinim', 'noteCrotchet', 'noteQuaver', 'noteSemiquaver'];
+  /** Another value: the selected note takes it at once (shorter leaves a rest, longer covers what follows), else it is for the next note. */
+  function chooseValue(next: NoteValue): void {
+    const found = selectedNote();
+    value = next;
+    if (found && melody && found.item.length !== stepsOfValue(next, melody.perBeat)) commitValue(found.index, next, (items, steps) => setLength(items, found.index, steps));
+    updateControls();
+  }
+  const valueButtons = text.values.map((name, index) => h('button', { class: 'tool value', 'aria-label': name, title: name, onclick: () => chooseValue({ index, dotted: false }) }, icon(VALUE_ICONS[index] as IconName)));
+  const dotButton = h('button', { class: 'tool value', 'aria-label': text.dot, title: text.dot, onclick: () => chooseValue({ ...value, dotted: !value.dotted }) }, icon('dot'));
+  const valueRow = h('div', { class: 'values six', role: 'group', 'aria-label': it.exercise.value }, ...valueButtons, dotButton);
 
   function updateControls(): void {
     const has = hasNotes(melody);
@@ -594,12 +525,13 @@ export const transcribeScreen: Screen = (context) => {
     restButton.disabled = eraseButton.disabled = itemIndex() < 0;
     undoButton.disabled = !canUndo(history);
     redoButton.disabled = !canRedo(history);
-    dotButton.classList.toggle('active', dotted);
-    valueButtons.forEach((button, index) => {
-      const steps = melody ? stepsOf(index, melody.perBeat, dotted) : 0;
-      (button as HTMLButtonElement).disabled = melody === undefined || !Number.isInteger(steps) || steps < 1;
-      button.classList.toggle('active', noteIndex === index);
-    });
+    // the palette shows the selected note; a length that takes tied notes has no value of its own (then the dot has nothing to act on)
+    const own = note && melody ? valueOfSteps(note.item.length, melody.perBeat) : undefined;
+    if (own) value = own;
+    const known = !note || own !== undefined;
+    dotButton.classList.toggle('active', known && value.dotted);
+    dotButton.disabled = !known || (!value.dotted && gridFor({ ...value, dotted: true }, melody?.perBeat ?? 2) === undefined);
+    valueButtons.forEach((button, index) => button.classList.toggle('active', known && value.index === index));
     const status = player.state();
     playAll.disabled = !has || status === 'playing';
     pauseButton.disabled = status !== 'playing';
@@ -650,8 +582,7 @@ export const transcribeScreen: Screen = (context) => {
       return;
     }
     if (item.midi === undefined) {
-      const steps = stepsOf(noteIndex, melody.perBeat, dotted);
-      commit(withItems(writeNote(melody.items, index, tapped, Number.isInteger(steps) && steps >= 1 ? steps : melody.perBeat)), before);
+      commitValue(index, value, (items, steps) => writeNote(items, index, tapped, steps), before);
     } else commit(withItems(setPitch(melody.items, index, tapped)), before);
     preview(tapped);
   });
@@ -678,7 +609,7 @@ export const transcribeScreen: Screen = (context) => {
               'div',
               { class: 'row wide' },
               h('span', {}, `${entry.name} · ${new Date(entry.date).toLocaleDateString(language)}`),
-              h('button', { class: 'chip', onclick: () => { selectedStart = undefined; guessed = undefined; commit(entry.melody); view.scrollToStart(); } }, text.open),
+              h('button', { class: 'chip', onclick: () => { selectedStart = undefined; keyUnclear = false; commit(entry.melody); view.scrollToStart(); } }, text.open),
               h(
                 'button',
                 {
@@ -716,7 +647,7 @@ export const transcribeScreen: Screen = (context) => {
   removeBarButton = barButton(text.removeBar, '−', changeBars(removeBar)) as HTMLButtonElement;
   addBarButton = barButton(text.addBar, '+', changeBars(addBar)) as HTMLButtonElement;
   const sheetCard = h('section', { class: 'card' }, h('div', { class: 'sheet-bars' }, pdfButton(view.model, () => ({ title: text.title, lines: [] })), removeBarButton, addBarButton), sheet);
-  const toolsCard = h('section', { class: 'card' }, h('div', { class: 'tools' }, up, down, sharp, natural, flat, restButton, eraseButton, undoButton, redoButton), valueRow, h('div', { class: 'tools shift-tools' }, shiftBack, shiftForward));
+  const toolsCard = h('section', { class: 'card' }, h('div', { class: 'tools' }, up, down, sharp, natural, flat, restButton, eraseButton, undoButton, redoButton), valueRow, shiftTools);
   const playRow = h('div', { class: 'play-row' }, h('div', { class: 'chips play' }, playAll, pauseButton, stopButton));
   const saveCard = h('section', { class: 'card' }, h('div', { class: 'row wide', style: 'display:flex;gap:0.5rem;align-items:stretch' }, nameInput, saveButton));
   sheetParts.push(sheetCard, toolsCard, playRow, saveCard);
@@ -750,12 +681,12 @@ export const transcribeScreen: Screen = (context) => {
       { class: 'exercise-page' },
       h('div', { class: 'exercise-body' },
         h('p', { class: 'muted' }, text.hint),
-        settingsCard,
         recordCard,
         message,
-        h('details', { class: 'card' }, h('summary', {}, text.details), details),
+        settingsCard,
         sheetCard,
         toolsCard,
+        remarkLine,
         playRow,
         saveCard,
         h('section', { class: 'card' }, h('h2', {}, text.notepad), notepadList),

@@ -234,7 +234,8 @@ export const HELP: Readonly<Record<HelpId, readonly HelpSection[]>> = {
         'Press “Record” and sing, hum or play. One note at a time, no chords.',
         'While you record you see the notes the program hears go by.',
         'The recording stops after 3 seconds of silence, when you press “Stop”, or after a minute.',
-        'Tempo and key are estimated. If you know them you can choose them first, in the settings.',
+        'The program finds the tempo and the key. If they are not right you can change them afterwards, in the settings above the sheet.',
+        'At first there are no bar lines. If you want bars, choose the metre in the settings.',
         'The sound is not kept: only the notes are.',
       ],
     },
@@ -243,14 +244,16 @@ export const HELP: Readonly<Record<HelpId, readonly HelpSection[]>> = {
       items: [
         'You can also write everything by hand: tap a rest and it becomes a note of the chosen value.',
         ...TOOLS,
-        'The two arrows under the values move the whole melody, so that it starts at the right place in the bar.',
+        ['noteCrotchet', 'Gives the selected note another value. If it is shorter, the time left over becomes a rest.'],
+        ['dot', 'Adds the dot to the selected note, or takes it off.'],
+        'With bars, two arrows appear under the values: they move the whole melody by a quaver, so that it starts at the right place.',
         'The − and + buttons above the sheet remove or add a bar at the end.',
         'The coloured notes are uncertain: check them.',
       ],
     },
     {
       heading: 'Keeping it',
-      items: ['Write a name and press “Save”: the melody goes to your notes, at the bottom of the page.', PDF, ['trash', 'Empties the page and the settings. The saved melodies stay.']],
+      items: ['Write a name and press “Save”: the melody goes to your notes, at the bottom of the page.', PDF, ['trash', 'Empties the page. The saved melodies stay.']],
     },
   ],
 };

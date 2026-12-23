@@ -1,5 +1,15 @@
 import { describe, expect, it } from 'vitest';
 import {
+  CUTOFF_MAX,
+  CUTOFF_MIN,
+  cutoffAt,
+  cutoffPosition,
+  DEFAULT_FILTER,
+  DEFAULT_LFO,
+  LFO_MAX_RATE,
+  partialsOf,
+  RESONANCE_MAX,
+  usesFilter,
   DEFAULT_SOUND_SETTINGS,
   DEFAULT_EXTRA,
   HEADROOM_DB,
@@ -49,9 +59,11 @@ describe('validateSoundSettings', () => {
   it('accepts the limits of the ranges', () => {
     const edge: SoundSettings = {
       vibrato: { depthCents: VIBRATO_MAX_CENTS, rateHz: VIBRATO_MIN_RATE },
+      filter: { cutoff: CUTOFF_MIN, resonance: RESONANCE_MAX },
+      lfo: { target: 'cutoff', depth: 1, rateHz: LFO_MAX_RATE },
       oscillators: [
-        { on: true, waveform: 'sine', envelope: { attack: 0.001, decay: 2, sustain: 0, release: 5 }, semitones: MAX_SEMITONES, cents: 100, volume: 0 },
-        { on: true, waveform: 'pwm', envelope: { attack: 0.001, decay: 2, sustain: 1, release: 5 }, semitones: -MAX_SEMITONES, cents: -100, volume: 1 },
+        { on: true, waveform: 'sine', envelope: { attack: 0.001, decay: 2, sustain: 0, release: 5 }, semitones: MAX_SEMITONES, cents: 100, volume: 0, harmonics: 0 },
+        { on: true, waveform: 'pwm', envelope: { attack: 0.001, decay: 2, sustain: 1, release: 5 }, semitones: -MAX_SEMITONES, cents: -100, volume: 1, harmonics: 1 },
         DEFAULT_EXTRA,
         DEFAULT_EXTRA,
       ],
@@ -182,9 +194,9 @@ describe('HEADROOM_DB', () => {
 });
 
 describe('vibrato', () => {
-  it('is off by default and in every preset except the voice', () => {
+  it('is off by default, and only the sounds that sing have it', () => {
     expect(DEFAULT_SOUND_SETTINGS.vibrato.depthCents).toBe(0);
-    for (const preset of SOUND_PRESETS) expect(preset.settings.vibrato.depthCents > 0, preset.id).toBe(preset.id === 'voice');
+    expect(SOUND_PRESETS.filter((p) => p.settings.vibrato.depthCents > 0).map((p) => p.id)).toEqual(['strings', 'flute', 'voice']);
   });
   it('validates its ranges', () => {
     const with_ = (depthCents: number, rateHz: number): SoundSettings => ({ ...DEFAULT_SOUND_SETTINGS, vibrato: { depthCents, rateHz } });
@@ -240,5 +252,38 @@ describe('user preset names', () => {
     expect(read.map((p) => p.name)).toEqual(['A', 'B']);
     expect(sameSound(read[0]?.settings as typeof good, good)).toBe(true);
     expect(parseUserPresets('nope')).toEqual([]);
+  });
+});
+
+describe('harmonics, filter and LFO', () => {
+  it('keeps the browser waveform while all its harmonics are there, and darkens it step by step', () => {
+    expect(partialsOf('sawtooth', 1)).toBeUndefined();
+    expect(partialsOf('sine', 0.3)).toBeUndefined();
+    const upper = (harmonics: number): number => (partialsOf('sawtooth', harmonics) as number[]).slice(1).reduce((sum, x) => sum + Math.abs(x), 0);
+    expect(upper(0.9)).toBeGreaterThan(upper(0.6));
+    expect(upper(0.6)).toBeGreaterThan(upper(0.3));
+    expect(partialsOf('sawtooth', 0)).toEqual([1]);
+  });
+  it('always builds the organ pipe and the string, whose fundamental is there', () => {
+    for (const waveform of ['organ', 'string'] as const) for (const harmonics of [0, 0.5, 1]) expect(Math.abs((partialsOf(waveform, harmonics) as number[])[0] as number)).toBeGreaterThan(0.3);
+  });
+  it('reads a sound saved before they existed as the same sound', () => {
+    const { filter: _f, lfo: _l, oscillators, vibrato } = DEFAULT_SOUND_SETTINGS;
+    const old = { vibrato, oscillators: oscillators.map(({ harmonics: _h, ...o }) => o) };
+    const read = parseSoundSettings(old);
+    expect(sameSound(read, DEFAULT_SOUND_SETTINGS)).toBe(true);
+    expect(usesFilter(read)).toBe(false);
+  });
+  it('reads every preset back unchanged, and drops bad values', () => {
+    for (const { id, settings } of SOUND_PRESETS) expect(sameSound(parseSoundSettings(JSON.parse(JSON.stringify(settings))), settings), id).toBe(true);
+    const bad = parseSoundSettings({ ...DEFAULT_SOUND_SETTINGS, filter: { cutoff: 5, resonance: 'x' }, lfo: { target: 'pitch', depth: 3, rateHz: 0 } });
+    expect([bad.filter, bad.lfo]).toEqual([DEFAULT_FILTER, DEFAULT_LFO]);
+  });
+  it('gives the cutoff slider its whole range', () => {
+    expect([cutoffAt(0), cutoffAt(1)]).toEqual([CUTOFF_MIN, CUTOFF_MAX]);
+    expect(cutoffAt(cutoffPosition(1100))).toBe(1100);
+  });
+  it('keeps the presets light: at most three oscillators', () => {
+    for (const { id, settings } of SOUND_PRESETS) expect(settings.oscillators.filter((o) => o.on).length, id).toBeLessThanOrEqual(3);
   });
 });

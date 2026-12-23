@@ -4,7 +4,7 @@
  * Pure data: only applying them to the synth lives in `app/`.
  */
 
-export const WAVEFORMS = ['sine', 'triangle', 'square', 'sawtooth', 'pulse', 'pwm'] as const;
+export const WAVEFORMS = ['sine', 'triangle', 'square', 'sawtooth', 'pulse', 'pwm', 'organ', 'string'] as const;
 export type Waveform = (typeof WAVEFORMS)[number];
 
 /** Times are in seconds, sustain is a level from 0 to 1. */
@@ -26,6 +26,8 @@ export interface Oscillator {
   readonly cents: number;
   /** 0 (silent) to 1 (as loud as it can be before the headroom). */
   readonly volume: number;
+  /** How many of the waveform's harmonics are left: 1 = all of them, less = the upper ones fade, 0 = a pure tone (see `partialsOf`). */
+  readonly harmonics: number;
 }
 
 /** How many oscillators the sound has (the settings screen has one card for each). */
@@ -41,10 +43,104 @@ export interface Vibrato {
   readonly rateHz: number;
 }
 
+/**
+ * A low-pass filter and an LFO for the whole sound (owner's request). Like the vibrato they work on the mixed output of all the
+ * voices, so each costs one or two audio nodes however many notes sound, and nothing at all while it is not used.
+ */
+export interface Filter {
+  /** In Hz; `CUTOFF_MAX` = open, no filter. */
+  readonly cutoff: number;
+  /** The peak at the cutoff, in decibels. */
+  readonly resonance: number;
+}
+export const LFO_TARGETS = ['volume', 'cutoff'] as const;
+export type LfoTarget = (typeof LFO_TARGETS)[number];
+export interface Lfo {
+  readonly target: LfoTarget;
+  /** 0 = off. On the volume: how much of it goes away at the lowest point; on the cutoff: 1 = `LFO_CUTOFF_CENTS` either way. */
+  readonly depth: number;
+  readonly rateHz: number;
+}
+
 export interface SoundSettings {
   /** Always `OSCILLATOR_COUNT` of them, at least one on. */
   readonly oscillators: readonly Oscillator[];
   readonly vibrato: Vibrato;
+  readonly filter: Filter;
+  readonly lfo: Lfo;
+}
+
+export const CUTOFF_MIN = 100;
+export const CUTOFF_MAX = 20000;
+export const RESONANCE_MAX = 12;
+export const DEFAULT_FILTER: Filter = { cutoff: CUTOFF_MAX, resonance: 0 };
+export const LFO_MIN_RATE = 0.1;
+export const LFO_MAX_RATE = 12;
+/** Two octaves. */
+export const LFO_CUTOFF_CENTS = 2400;
+export const DEFAULT_LFO: Lfo = { target: 'volume', depth: 0, rateHz: 5 };
+
+/** Whether the sound needs the filter at all: it is closed a little, or the LFO moves it. */
+export function usesFilter({ filter, lfo }: SoundSettings): boolean {
+  return filter.cutoff < CUTOFF_MAX || filter.resonance > 0 || (lfo.target === 'cutoff' && lfo.depth > 0);
+}
+
+/** The cutoff slider goes 0..1 with the same distance for every octave. */
+export function cutoffAt(position: number): number {
+  return Math.round(CUTOFF_MIN * (CUTOFF_MAX / CUTOFF_MIN) ** Math.min(1, Math.max(0, position)));
+}
+export function cutoffPosition(cutoff: number): number {
+  return Math.log(cutoff / CUTOFF_MIN) / Math.log(CUTOFF_MAX / CUTOFF_MIN);
+}
+
+/** The harmonics of an organ pipe (a principal), the fundamental first. */
+const ORGAN_PIPE = [1, 0.6, 0.35, 0.22, 0.12, 0.1, 0.05, 0.06, 0.03, 0.02] as const;
+/** Where the string is plucked, as a share of its length: the harmonics with a still point there are missing. */
+const PLUCK_POINT = 0.13;
+const PULSE_WIDTH = 0.3;
+const MAX_PARTIALS = 64;
+
+/** The strength of harmonic `n` of a waveform (only the size matters to the ear). */
+function harmonicOf(waveform: Waveform, n: number): number {
+  switch (waveform) {
+    case 'sine':
+      return n === 1 ? 1 : 0;
+    case 'triangle':
+      return n % 2 === 0 ? 0 : (n % 4 === 1 ? 1 : -1) / (n * n);
+    case 'square':
+      return n % 2 === 0 ? 0 : 1 / n;
+    case 'sawtooth':
+    case 'pwm':
+      return 1 / n;
+    case 'pulse':
+      return Math.sin(Math.PI * n * PULSE_WIDTH) / n;
+    case 'organ':
+      return ORGAN_PIPE[n - 1] ?? 0;
+    case 'string':
+      return Math.sin(Math.PI * n * PLUCK_POINT) / n;
+  }
+}
+
+/** Waveforms with nothing for the harmonics slider to take away: a sine has one harmonic, a PWM keeps changing them. */
+export function hasHarmonics(waveform: Waveform): boolean {
+  return waveform !== 'sine' && waveform !== 'pwm';
+}
+
+/**
+ * The harmonics to build an oscillator from, or undefined where the browser's own waveform is used (all the harmonics of a common
+ * one). Each harmonic is weaker than its share by a constant factor per step, so the slider darkens the sound smoothly down to a
+ * pure tone. It costs the same as any other waveform: the oscillator reads one table.
+ */
+export function partialsOf(waveform: Waveform, harmonics: number): number[] | undefined {
+  const built = waveform === 'organ' || waveform === 'string';
+  if (!built && (harmonics >= 1 || !hasHarmonics(waveform))) return undefined;
+  // most of what the ear notices happens near the top, hence the square
+  const step = 1 - (1 - harmonics) ** 2;
+  const all = Array.from({ length: MAX_PARTIALS }, (_, i) => harmonicOf(waveform, i + 1) * step ** i);
+  const floor = 0.0005 * Math.abs(all[0] as number);
+  let count = all.length;
+  while (count > 1 && Math.abs(all[count - 1] as number) < floor) count--;
+  return all.slice(0, count);
 }
 
 /** The deepest vibrato (cents either way) and the range of its speed (Hz). At 2 Hz the deepest one still fits the delay line (`vibratoDepth` stays under 1). */
@@ -86,6 +182,9 @@ export const HEADROOM_DB: Readonly<Record<Waveform, number>> = {
   sawtooth: -15,
   pulse: -15,
   pwm: -15,
+  organ: -13,
+  // it dies away, so only its first moment is near this level
+  string: -10,
 };
 
 /** Attenuation of every oscillator when several are on (their levels add up): 0 dB for one, -6 for two, -9 for three or four. */
@@ -120,74 +219,96 @@ const SOFT_ENVELOPE: Envelope = { attack: 0.02, decay: 0.2, sustain: 0.6, releas
 const SECOND_VOLUME = 0.6;
 
 /** An oscillator that has never been used: off, a triangle on the written pitch. */
-export const DEFAULT_EXTRA: Oscillator = { on: false, waveform: 'triangle', envelope: SOFT_ENVELOPE, semitones: 0, cents: 0, volume: SECOND_VOLUME };
+export const DEFAULT_EXTRA: Oscillator = { on: false, waveform: 'triangle', envelope: SOFT_ENVELOPE, semitones: 0, cents: 0, volume: SECOND_VOLUME, harmonics: 1 };
 
 /** The oscillators of a preset: the first one as given, the others off. */
 function preset(waveform: Waveform, envelope: Envelope): SoundSettings {
-  const first: Oscillator = { on: true, waveform, envelope, semitones: 0, cents: 0, volume: 1 };
-  return { oscillators: [first, ...Array.from({ length: OSCILLATOR_COUNT - 1 }, () => DEFAULT_EXTRA)], vibrato: DEFAULT_VIBRATO };
+  const first: Oscillator = { on: true, waveform, envelope, semitones: 0, cents: 0, volume: 1, harmonics: 1 };
+  return sound([first]);
 }
 
-/** An oscillator of a built preset: a partial `semitones` above the written note, `volume` as loud as the first, with its own envelope. */
-function partial(waveform: Waveform, semitones: number, volume: number, envelope: Envelope, cents = 0): Oscillator {
-  return { on: true, waveform, envelope, semitones, cents, volume };
+/** A whole sound: the oscillators that are on (the others follow, off) and what it needs of the rest. */
+function sound(oscillators: readonly Oscillator[], rest: Partial<Omit<SoundSettings, 'oscillators'>> = {}): SoundSettings {
+  const all = Array.from({ length: OSCILLATOR_COUNT }, (_, i) => oscillators[i] ?? DEFAULT_EXTRA);
+  return { oscillators: all, vibrato: rest.vibrato ?? DEFAULT_VIBRATO, filter: rest.filter ?? DEFAULT_FILTER, lfo: rest.lfo ?? DEFAULT_LFO };
 }
 
-/**
- * Presets that imitate an instrument by additive synthesis: up to four oscillators, the upper ones being partials
- * (12 = the octave, 19 = the twelfth, 24 = two octaves) with their own, usually shorter, envelope, because the upper
- * partials of a struck or plucked string die away before the fundamental. No filter or noise is available, so these are
- * approximations by design; the numbers were chosen from the known spectra, not tuned by ear.
- */
-const PIANO = settingsOf(
-  partial('triangle', 0, 1, { attack: 0.003, decay: 2, sustain: 0.04, release: 0.35 }),
-  partial('sine', 12, 0.55, { attack: 0.003, decay: 1.1, sustain: 0.02, release: 0.3 }),
-  partial('sine', 19, 0.3, { attack: 0.002, decay: 0.55, sustain: 0, release: 0.25 }),
-  partial('sine', 24, 0.2, { attack: 0.002, decay: 0.3, sustain: 0, release: 0.2 }),
-);
-const ORGAN = settingsOf(
-  partial('sine', 0, 1, { attack: 0.012, decay: 0.05, sustain: 1, release: 0.08 }),
-  partial('sine', 12, 0.8, { attack: 0.012, decay: 0.05, sustain: 1, release: 0.08 }),
-  partial('sine', 19, 0.5, { attack: 0.015, decay: 0.05, sustain: 1, release: 0.08 }),
-  partial('sine', 24, 0.4, { attack: 0.015, decay: 0.05, sustain: 1, release: 0.08 }),
-);
-const GUITAR = settingsOf(
-  partial('triangle', 0, 1, { attack: 0.002, decay: 1, sustain: 0.06, release: 0.25 }),
-  partial('sawtooth', 0, 0.3, { attack: 0.002, decay: 0.45, sustain: 0.02, release: 0.15 }, 4),
-  partial('sine', 12, 0.5, { attack: 0.002, decay: 0.5, sustain: 0.04, release: 0.2 }),
-  partial('sine', 19, 0.25, { attack: 0.002, decay: 0.22, sustain: 0, release: 0.12 }),
-);
-function settingsOf(...oscillators: Oscillator[]): SoundSettings {
-  return { oscillators, vibrato: DEFAULT_VIBRATO };
+type Times = readonly [attack: number, decay: number, sustain: number, release: number];
+function osc(waveform: Waveform, volume: number, [attack, decay, sustain, release]: Times, extra: { semitones?: number; cents?: number; harmonics?: number } = {}): Oscillator {
+  return { on: true, waveform, envelope: { attack, decay, sustain, release }, semitones: extra.semitones ?? 0, cents: extra.cents ?? 0, volume, harmonics: extra.harmonics ?? 1 };
 }
 
 /**
- * A voice-like sound: a soft triangle with a little sawtooth for brightness and a quiet octave, a slow attack and a gentle
- * vibrato. An approximation (no filter or formants), to be tuned by ear.
+ * The instruments. The idea of each: a waveform with the right harmonics, two oscillators a few cents apart where the real thing
+ * is never quite in tune with itself (organ ranks, piano strings, a section of violins), a bright one that dies sooner than the
+ * dark one for struck and plucked strings, and the filter for the body. Three oscillators at most, to stay light on a phone.
+ * Struck and plucked sounds keep part of their level (real ones fade to nothing), or the long notes of an exercise would vanish.
+ * Chosen from what is known of the instruments and from measurements of the result, not by ear.
  */
-const VOICE: SoundSettings = {
-  ...settingsOf(
-    partial('triangle', 0, 1, { attack: 0.09, decay: 0.15, sustain: 0.9, release: 0.3 }),
-    partial('sawtooth', 0, 0.18, { attack: 0.12, decay: 0.15, sustain: 0.8, release: 0.3 }),
-    partial('sine', 12, 0.25, { attack: 0.12, decay: 0.2, sustain: 0.7, release: 0.3 }),
-    DEFAULT_EXTRA,
-  ),
-  vibrato: { depthCents: 22, rateHz: 5.5 },
-};
+const PIANO = sound(
+  [
+    osc('string', 1, [0.003, 2, 0.22, 0.3], { harmonics: 0.55 }),
+    osc('string', 0.55, [0.002, 0.7, 0.02, 0.2], { cents: 3 }),
+  ],
+  { filter: { cutoff: 5000, resonance: 0 } },
+);
+const ELECTRIC_PIANO = sound(
+  [osc('organ', 1, [0.003, 2, 0.3, 0.35], { harmonics: 0.3 }), osc('sine', 0.18, [0.001, 0.2, 0, 0.1], { semitones: 36 })],
+  { lfo: { target: 'volume', depth: 0.3, rateHz: 4.5 } },
+);
+const HARPSICHORD = sound(
+  [osc('string', 1, [0.001, 2, 0.2, 0.08]), osc('string', 0.5, [0.001, 1.6, 0.12, 0.06], { semitones: 12, cents: 2 })],
+  { filter: { cutoff: 9000, resonance: 0 } },
+);
+/** Three ranks of pipes: 8 foot, 4 foot and 2 foot, slightly apart, with a short tail like a room. */
+const ORGAN = sound(
+  [
+    osc('organ', 1, [0.03, 0.08, 0.92, 0.22]),
+    osc('organ', 0.5, [0.02, 0.05, 1, 0.2], { semitones: 12, cents: 3 }),
+    osc('organ', 0.22, [0.015, 0.05, 1, 0.18], { semitones: 24, cents: -4, harmonics: 0.7 }),
+  ],
+  { filter: { cutoff: 7000, resonance: 0 } },
+);
+const GUITAR = sound(
+  [osc('string', 1, [0.002, 2, 0.18, 0.25], { harmonics: 0.6 }), osc('string', 0.6, [0.001, 0.35, 0, 0.12], { cents: 4, harmonics: 0.85 })],
+  { filter: { cutoff: 3500, resonance: 2 } },
+);
+const STRINGS = sound(
+  [osc('sawtooth', 1, [0.12, 0.2, 0.9, 0.35], { cents: -5, harmonics: 0.8 }), osc('sawtooth', 0.9, [0.16, 0.2, 0.9, 0.4], { cents: 6, harmonics: 0.8 })],
+  { filter: { cutoff: 3200, resonance: 1 }, vibrato: { depthCents: 10, rateHz: 5.4 } },
+);
+const FLUTE = sound([osc('organ', 0.85, [0.06, 0.1, 0.9, 0.15], { harmonics: 0.25 })], { vibrato: { depthCents: 8, rateHz: 5 }, lfo: { target: 'volume', depth: 0.12, rateHz: 5 } });
+const CLARINET = sound([osc('square', 1, [0.04, 0.08, 0.9, 0.12], { harmonics: 0.68 }), osc('sawtooth', 0.15, [0.03, 0.1, 0.8, 0.12], { harmonics: 0.7 })], { filter: { cutoff: 3000, resonance: 1 } });
+/** The resonance of the filter stands for the mouth of a singer on an open vowel. */
+const VOICE = sound(
+  [osc('sawtooth', 1, [0.1, 0.15, 0.9, 0.3], { cents: -4, harmonics: 0.65 }), osc('sawtooth', 0.8, [0.13, 0.15, 0.9, 0.3], { cents: 5, harmonics: 0.65 })],
+  { filter: { cutoff: 1100, resonance: 6 }, vibrato: { depthCents: 20, rateHz: 5.5 } },
+);
+const PAD = sound(
+  [osc('sawtooth', 1, [0.4, 0.4, 0.8, 0.9], { cents: -7, harmonics: 0.8 }), osc('sawtooth', 0.9, [0.45, 0.4, 0.8, 0.9], { cents: 7, harmonics: 0.8 })],
+  { filter: { cutoff: 1400, resonance: 3 }, lfo: { target: 'cutoff', depth: 0.4, rateHz: 0.25 } },
+);
 
 export const SOUND_PRESETS: readonly SoundPreset[] = [
   { id: 'soft', settings: preset('triangle', SOFT_ENVELOPE) },
   { id: 'pluck', settings: preset('sawtooth', { attack: 0.005, decay: 0.3, sustain: 0.1, release: 0.3 }) },
   { id: 'pure', settings: preset('sine', { attack: 0.03, decay: 0.1, sustain: 0.8, release: 0.4 }) },
   { id: 'piano', settings: PIANO },
+  { id: 'electricPiano', settings: ELECTRIC_PIANO },
+  { id: 'harpsichord', settings: HARPSICHORD },
   { id: 'organ', settings: ORGAN },
   { id: 'guitar', settings: GUITAR },
+  { id: 'strings', settings: STRINGS },
+  { id: 'flute', settings: FLUTE },
+  { id: 'clarinet', settings: CLARINET },
   { id: 'voice', settings: VOICE },
+  { id: 'pad', settings: PAD },
 ];
 
 export const DEFAULT_SOUND_SETTINGS: SoundSettings = (SOUND_PRESETS[0] as SoundPreset).settings;
 
 const isNumber = (value: unknown): value is number => typeof value === 'number' && Number.isFinite(value);
+const inRange = (value: unknown, min: number, max: number): value is number => isNumber(value) && value >= min && value <= max;
 
 function envelopeProblems(envelope: Envelope, prefix: string): string[] {
   const problems: string[] = [];
@@ -206,6 +327,12 @@ export function validateSoundSettings(settings: SoundSettings): string[] {
   const { depthCents, rateHz } = settings.vibrato;
   if (!isNumber(depthCents) || depthCents < 0 || depthCents > VIBRATO_MAX_CENTS) problems.push(`vibrato.depthCents: must be between 0 and ${VIBRATO_MAX_CENTS}`);
   if (!isNumber(rateHz) || rateHz < VIBRATO_MIN_RATE || rateHz > VIBRATO_MAX_RATE) problems.push(`vibrato.rateHz: must be between ${VIBRATO_MIN_RATE} and ${VIBRATO_MAX_RATE}`);
+  const { filter, lfo } = settings;
+  if (!inRange(filter.cutoff, CUTOFF_MIN, CUTOFF_MAX)) problems.push(`filter.cutoff: must be between ${CUTOFF_MIN} and ${CUTOFF_MAX}`);
+  if (!inRange(filter.resonance, 0, RESONANCE_MAX)) problems.push(`filter.resonance: must be between 0 and ${RESONANCE_MAX}`);
+  if (!LFO_TARGETS.includes(lfo.target)) problems.push(`lfo.target: unknown "${String(lfo.target)}"`);
+  if (!inRange(lfo.depth, 0, 1)) problems.push('lfo.depth: must be between 0 and 1');
+  if (!inRange(lfo.rateHz, LFO_MIN_RATE, LFO_MAX_RATE)) problems.push(`lfo.rateHz: must be between ${LFO_MIN_RATE} and ${LFO_MAX_RATE}`);
   if (!settings.oscillators.some((o) => o.on)) problems.push('oscillators: at least one must be on');
   settings.oscillators.forEach((o, index) => {
     const prefix = `oscillators[${index}].`;
@@ -215,6 +342,7 @@ export function validateSoundSettings(settings: SoundSettings): string[] {
     if (!Number.isInteger(o.semitones) || Math.abs(o.semitones) > MAX_SEMITONES) problems.push(`${prefix}semitones: must be a whole number from -${MAX_SEMITONES} to ${MAX_SEMITONES}`);
     if (!Number.isInteger(o.cents) || Math.abs(o.cents) > MAX_CENTS) problems.push(`${prefix}cents: must be a whole number from -${MAX_CENTS} to ${MAX_CENTS}`);
     if (!isNumber(o.volume) || o.volume < 0 || o.volume > 1) problems.push(`${prefix}volume: must be between 0 and 1`);
+    if (!inRange(o.harmonics, 0, 1)) problems.push(`${prefix}harmonics: must be between 0 and 1`);
   });
   return problems;
 }
@@ -240,7 +368,7 @@ const asRecord = (value: unknown): Record<string, unknown> => (typeof value === 
 
 function parseOscillator(data: unknown, fallback: Oscillator): Oscillator {
   const stored = asRecord(data);
-  const { semitones, cents, volume } = stored;
+  const { semitones, cents, volume, harmonics } = stored;
   return {
     on: typeof stored.on === 'boolean' ? stored.on : fallback.on,
     waveform: parseWaveform(stored.waveform, fallback.waveform),
@@ -248,6 +376,8 @@ function parseOscillator(data: unknown, fallback: Oscillator): Oscillator {
     semitones: Number.isInteger(semitones) && Math.abs(semitones as number) <= MAX_SEMITONES ? (semitones as number) : fallback.semitones,
     cents: Number.isInteger(cents) && Math.abs(cents as number) <= MAX_CENTS ? (cents as number) : fallback.cents,
     volume: isNumber(volume) && volume >= 0 && volume <= 1 ? volume : fallback.volume,
+    // a sound saved before there were harmonics has all of them
+    harmonics: inRange(harmonics, 0, 1) ? harmonics : 1,
   };
 }
 
@@ -275,7 +405,11 @@ export function parseSoundSettings(data: unknown): SoundSettings {
     depthCents: isNumber(depthCents) && depthCents >= 0 && depthCents <= VIBRATO_MAX_CENTS ? depthCents : DEFAULT_VIBRATO.depthCents,
     rateHz: isNumber(rateHz) && rateHz >= VIBRATO_MIN_RATE && rateHz <= VIBRATO_MAX_RATE ? rateHz : DEFAULT_VIBRATO.rateHz,
   };
-  return { oscillators: list, vibrato };
+  const { cutoff, resonance } = asRecord(source.filter);
+  const { target, depth, rateHz: lfoRate } = asRecord(source.lfo);
+  const filter: Filter = { cutoff: inRange(cutoff, CUTOFF_MIN, CUTOFF_MAX) ? cutoff : DEFAULT_FILTER.cutoff, resonance: inRange(resonance, 0, RESONANCE_MAX) ? resonance : DEFAULT_FILTER.resonance };
+  const lfo: Lfo = { target: LFO_TARGETS.find((t) => t === target) ?? DEFAULT_LFO.target, depth: inRange(depth, 0, 1) ? depth : DEFAULT_LFO.depth, rateHz: inRange(lfoRate, LFO_MIN_RATE, LFO_MAX_RATE) ? lfoRate : DEFAULT_LFO.rateHz };
+  return { oscillators: list, vibrato, filter, lfo };
 }
 
 /** A sound the user saved under a name of their own. */

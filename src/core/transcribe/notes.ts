@@ -58,6 +58,15 @@ const FRAGMENT_GAP_SECONDS = 0.08;
 /** Notes shorter than this are not written. */
 const MIN_SECONDS = 0.07;
 const UNCERTAIN = 0.35;
+/**
+ * A stray sound (a knock, a squeak, the hiss of a consonant) heard as a note: short, and so far from the melody around it that nobody
+ * sings or plays it there. All three must hold, so a real leap stays: a short note, STRAY_SEMITONES from the pitch the melody has in
+ * the seconds around it, and at least an octave from the notes just before and after.
+ */
+const STRAY_SECONDS = 0.25;
+const STRAY_SEMITONES = 19;
+const STRAY_LEAP = 12;
+const STRAY_AROUND_SECONDS = 4;
 /** The drift of the singer is followed over about this many seconds. */
 const DRIFT_SECONDS = 3;
 
@@ -243,13 +252,46 @@ function joinFragments(spans: readonly Span[], loose: number): Span[] {
   return result;
 }
 
+/** The stray sounds among the notes read (see STRAY_SECONDS). */
+function straySpans(spans: readonly Span[]): Span[] {
+  const centre = (s: Span): number => (s.from + s.to) / 2;
+  const far = spans.map((span) => {
+    if (span.to - span.from > STRAY_SECONDS * FRAMES_PER_SECOND) return false;
+    // the middle pitch of the melody nearby, every note counting as long as it lasts: a few stray sounds cannot move it
+    const near = spans.filter((s) => s !== span && Math.abs(centre(s) - centre(span)) <= STRAY_AROUND_SECONDS * FRAMES_PER_SECOND).sort((a, b) => a.midi - b.midi);
+    const total = near.reduce((sum, s) => sum + s.to - s.from, 0);
+    let sum = 0;
+    const middle = near.find((s) => (sum += s.to - s.from) >= total / 2);
+    return middle !== undefined && Math.abs(span.midi - middle.midi) >= STRAY_SEMITONES;
+  });
+  return spans.filter((span, i) => {
+    if (!far[i]) return false;
+    const before = spans.slice(0, i).filter((_, k) => !far[k]).at(-1);
+    const after = spans.find((_, k) => k > i && !far[k]);
+    return [before, after].every((s) => s === undefined || Math.abs(span.midi - s.midi) >= STRAY_LEAP);
+  });
+}
+
 /** The notes of a recording. A key the user has fixed is taken as it is; otherwise it is guessed from the first reading. */
 export function hearNotes(frames: readonly Frame[], fixed?: GuessedKey): Hearing {
   const line = pitchLine(frames);
   const attack = attacks(frames);
   const seconds = (frame: number): number => (frames[Math.min(frame, frames.length - 1)] as Frame).time;
   const offset = tuningOffset(line);
-  let spans = readNotes(line, attack, new Float64Array(line.length).fill(offset), fixed, 0);
+  /** Reads the notes; the frames of a stray sound become silent and the notes are read again, so that a note it had cut is whole. */
+  const read = (offsets: Float64Array, key: GuessedKey | undefined, loose: number): Span[] => {
+    for (let round = 0; ; round++) {
+      const found = readNotes(line, attack, offsets, key, loose);
+      const stray = straySpans(found);
+      if (stray.length === 0) return found;
+      if (round === 3) return found.filter((span) => !stray.includes(span));
+      for (const span of stray) {
+        line.fill(undefined, span.from, span.to);
+        attack.fill(0, span.from, span.to);
+      }
+    }
+  };
+  let spans = read(new Float64Array(line.length).fill(offset), fixed, 0);
   const timed = (): { start: number; end: number; midi: number }[] => spans.map((s) => ({ start: seconds(s.from), end: seconds(s.to), midi: s.midi }));
   let key = fixed ?? guessKey(timed());
   let offsets = new Float64Array(line.length).fill(offset);
@@ -257,7 +299,7 @@ export function hearNotes(frames: readonly Frame[], fixed?: GuessedKey): Hearing
   for (let round = 0; round < 2 && spans.length > 0; round++) {
     offsets = Float64Array.from(drift(line, spans, offset));
     loose = looseness(line, spans, offsets);
-    spans = joinFragments(readNotes(line, attack, offsets, key, loose), loose);
+    spans = joinFragments(read(offsets, key, loose), loose);
     key = fixed ?? guessKey(timed());
   }
   const notes = spans

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { missingText } from '../checkBar';
+import { missingBarsText, missingText } from '../checkBar';
+import { openBars } from '../editor/openBars';
 import * as english from './content.en';
 import * as italian from './content.italian';
 import type { HelpId } from './content.italian';
@@ -18,5 +19,13 @@ describe('what the check button says', () => {
     expect(missingText(7)).toContain('7');
     expect(missingText(7)).not.toBe(missingText(7, true));
     expect(missingText(1)).toContain('1');
+  });
+  it('counts bars where the user chooses the values: the empty ones first, a bar once for all its voices', () => {
+    const cell = (voice: number, bar: number, isEmpty: boolean) => ({ voice, bar, isEmpty });
+    const bars = openBars([cell(0, 0, true), cell(1, 0, true), cell(0, 1, false), cell(0, 1, true), cell(0, 2, false)]);
+    expect(bars).toEqual({ empty: 1, unfinished: 1 });
+    expect(missingBarsText(bars)).not.toBe(missingBarsText({ empty: 0, unfinished: 1 }));
+    expect(missingBarsText({ empty: 4, unfinished: 1 })).toContain('4');
+    expect(missingBarsText({ empty: 0, unfinished: 0 })).toBe('');
   });
 });

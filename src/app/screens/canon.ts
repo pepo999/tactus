@@ -11,14 +11,14 @@ import { errorRules, recordFirstCheck, suggestionCount } from '../progressStore'
 import { createPlayer, transportButton } from '../player';
 import type { Screen } from '../context';
 import { h } from '../dom';
-import { createCheckBar, missingText, showResult } from '../checkBar';
+import { createCheckBar, missingBarsText, showResult } from '../checkBar';
 import { pageButtons, pdfButton } from '../pageButtons';
 import { icon, type IconName } from '../icons';
 import type { Clef } from '../notation/model';
 import {
   boundaryMarks,
   canCheck,
-  emptyCount,
+  barsToWrite,
   cantusEvents,
   newCantusFirmus,
   canonClefs,
@@ -328,7 +328,7 @@ export const canonScreenWith = (voices: number): Screen => (context) => {
       button.disabled = selected ? !canSetValue(state, selected, units) : false;
     });
     // a note without an answer (the line under the buttons says why), or places the user has still to fill
-    checkBar.show(canCheck(state) ? '' : state.issue ? it.exercise.missing.answer : missingText(Math.max(1, emptyCount(state)), true));
+    checkBar.show(canCheck(state) ? '' : state.issue ? it.exercise.missing.answer : missingBarsText(barsToWrite(state)));
     issueLine.textContent = state.issue ? it.canon.errors[state.issue.error] : '';
     issueLine.hidden = !state.issue;
     const status = player.state();

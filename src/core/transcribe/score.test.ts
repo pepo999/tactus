@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { key, parsePitchClass, formatPitch } from '..';
 import type { GridItem } from './rhythm';
-import { layoutBars, normalizeItems, setLength, setPitch, toRest, valuesFor, writeNote } from './score';
+import { gridFor, layoutBars, normalizeItems, setLength, setPitch, stepsOfValue, toRest, valueOfSteps, valuesFor, writeNote } from './score';
 import { signatureOf, spellMidi } from './spell';
 
 const note = (start: number, length: number, midi: number): GridItem => ({ start, length, midi });
@@ -110,5 +110,30 @@ describe('layoutBars', () => {
       for (const p of layoutBars(items, beats, perBeat)) expect(p.offset + p.length).toBeLessThanOrEqual(bar);
     }
     expect(C.kind).toBe('key');
+  });
+});
+
+describe('the value of a note and its dot', () => {
+  it('reads and writes every value on every grid', () => {
+    for (const perBeat of [1, 2, 4] as const) {
+      for (let index = 0; index <= 4; index++) {
+        for (const dotted of [false, true]) {
+          const steps = stepsOfValue({ index, dotted }, perBeat);
+          if (Number.isInteger(steps)) expect(valueOfSteps(steps, perBeat)).toEqual({ index, dotted });
+        }
+      }
+    }
+    expect(valueOfSteps(5, 2)).toBeUndefined(); // a minim tied to a quaver
+  });
+  it('takes the dot off a dotted minim: a minim and a crotchet rest', () => {
+    const items = [{ start: 0, length: 6, midi: 60 }, { start: 6, length: 2, midi: 62 }];
+    expect(valueOfSteps(6, 2)).toEqual({ index: 1, dotted: true });
+    expect(setLength(items, 0, stepsOfValue({ index: 1, dotted: false }, 2))).toEqual([{ start: 0, length: 4, midi: 60 }, { start: 4, length: 2 }, { start: 6, length: 2, midi: 62 }]);
+  });
+  it('uses a finer grid only when the dot needs it', () => {
+    expect(gridFor({ index: 2, dotted: true }, 1)).toBe(2);
+    expect(gridFor({ index: 2, dotted: true }, 2)).toBe(2);
+    expect(gridFor({ index: 3, dotted: true }, 2)).toBe(4);
+    expect(gridFor({ index: 4, dotted: true }, 2)).toBeUndefined();
   });
 });

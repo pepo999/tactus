@@ -16,15 +16,18 @@ import {
   DEFAULT_MASTER_VOLUME,
   VIBRATO_MAX_DELAY,
   vibratoDepth,
+  usesFilter,
+  partialsOf,
+  LFO_CUTOFF_CENTS,
   tickAt,
   type MetronomeSettings,
   type MetronomeVoice,
+  type LfoTarget,
   type Oscillator,
   type SoundSettings,
   type Tick,
   type TickKind,
   type TimedNote,
-  type Vibrato,
   type Waveform,
 } from '../core';
 import { LATENCY_HINTS, loadSettings } from './settings';
@@ -34,8 +37,8 @@ import { createRunGuard } from './runGuard';
 /** The oscillators: each a polyphonic synth with its own waveform and envelope, all going through the limiter. */
 interface Instrument {
   readonly synths: Tone.PolySynth[];
-  /** The waveform and envelope each synth was last given: `set` rebuilds the oscillators of every voice, even those still fading out, which is heard as a click. */
-  applied: string[];
+  /** The waveform and the envelope each synth was last given. */
+  applied: { wave: string; envelope: string }[];
   /** Whether each is on and its pitch offset, as last applied (read when a note is played). */
   offsets: { on: boolean; semitones: number; cents: number }[];
 }
@@ -67,6 +70,16 @@ const KEYS_LATENCY = 0.05;
 /** The keys are played directly on the audio clock, so almost nothing is scheduled ahead. */
 const KEYS_LOOK_AHEAD = 0.02;
 
+interface Effects {
+  vibrato?: Tone.Vibrato | undefined;
+  filter?: Tone.Filter | undefined;
+  /** The gain the LFO moves (a tremolo). */
+  tremolo?: Tone.Gain | undefined;
+  lfo?: Tone.LFO | undefined;
+  /** What the LFO is joined to. */
+  lfoTarget?: LfoTarget | undefined;
+}
+
 interface Engine {
   readonly kind: EngineKind;
   readonly context: Tone.Context;
@@ -74,8 +87,10 @@ interface Engine {
   limiter: Tone.Limiter | undefined;
   /** Every oscillator goes through this gain, which follows the number of voices of the music being played, and then through the limiter. */
   master: Tone.Gain | undefined;
-  /** The vibrato of the whole sound, between the master gain and the limiter; it exists only while the sound has one (depth above 0). */
-  vibrato: Tone.Vibrato | undefined;
+  /** Synths replaced by a change of the sound, still finishing their notes. */
+  readonly retired: Set<Tone.PolySynth>;
+  /** What the whole sound goes through between the master gain and the limiter; each exists only while the sound uses it. */
+  readonly effects: Effects;
   clickSynth: Tone.MembraneSynth | undefined;
   clickLimiter: Tone.Limiter | undefined;
   /** Where the click players and the rhythm clicks join, before `clickLimiter`: it carries the master volume. */
@@ -122,7 +137,7 @@ const engines: Partial<Record<EngineKind, Engine>> = {};
 function engine(kind: EngineKind): Engine {
   let found = engines[kind];
   if (!found) {
-    found = { kind, context: makeContext(kind), instrument: undefined, limiter: undefined, master: undefined, vibrato: undefined, clickSynth: undefined, clickLimiter: undefined, clickGain: undefined, clickPlayers: new Map(), keys: undefined, previews: undefined, scoreStart: undefined, metronomeOn: false, lastPlayTime: 0, gated: false, gateUntil: 0 };
+    found = { kind, context: makeContext(kind), instrument: undefined, limiter: undefined, master: undefined, retired: new Set(), effects: {}, clickSynth: undefined, clickLimiter: undefined, clickGain: undefined, clickPlayers: new Map(), keys: undefined, previews: undefined, scoreStart: undefined, metronomeOn: false, lastPlayTime: 0, gated: false, gateUntil: 0 };
     engines[kind] = found;
   }
   return found;
@@ -188,7 +203,13 @@ export function setTuning(hz: number): void {
 /** Safety net before the speakers: if the voices still add up too high, they are limited, not clipped. */
 const LIMITER_DB = -2;
 
-function oscillatorFor(waveform: Waveform): Tone.SynthOptions['oscillator'] {
+type Wave = Pick<Oscillator, 'waveform' | 'harmonics'>;
+/** What makes an oscillator what it is: a synth is built again when this changes, while a new envelope is only set. */
+const waveKey = ({ waveform, harmonics }: Wave): string => `${waveform} ${harmonics}`;
+
+function oscillatorFor({ waveform, harmonics }: Wave): Tone.SynthOptions['oscillator'] {
+  const partials = partialsOf(waveform, harmonics);
+  if (partials) return { type: 'custom', partials } as Tone.SynthOptions['oscillator'];
   switch (waveform) {
     case 'pulse':
       return { type: 'pulse', width: 0.3 } as Tone.SynthOptions['oscillator'];
@@ -235,13 +256,43 @@ function setLevelNow(synth: { readonly volume: Tone.Param<'decibels'>; readonly 
 function buildInstrument(settings: SoundSettings, e: Engine): Instrument {
   e.limiter ??= new Tone.Limiter(LIMITER_DB).toDestination();
   const master = (e.master ??= new Tone.Gain(masterLinear()).connect(e.limiter));
-  const synths = settings.oscillators.map((o) => {
-    const synth = new Tone.PolySynth(Tone.Synth, { oscillator: oscillatorFor(o.waveform), envelope: o.envelope });
-    synth.maxPolyphony = 16;
-    synth.connect(master);
-    return synth;
-  });
-  return { synths, offsets: [], applied: settings.oscillators.map((o) => JSON.stringify([o.waveform, o.envelope])) };
+  const synths = settings.oscillators.map((o) => buildSynth(o, master));
+  return { synths, offsets: [], applied: settings.oscillators.map((o) => ({ wave: waveKey(o), envelope: JSON.stringify(o.envelope) })) };
+}
+
+function buildSynth(o: Oscillator, master: Tone.Gain): Tone.PolySynth {
+  const synth = new Tone.PolySynth({ context: master.context, voice: Tone.Synth, options: { oscillator: oscillatorFor(o), envelope: o.envelope } });
+  synth.maxPolyphony = 16;
+  synth.connect(master);
+  return synth;
+}
+
+/** A synth replaced while music plays finishes the notes it has (some are already on the audio clock), then it is thrown away. */
+function retire(e: Engine, synth: Tone.PolySynth): void {
+  e.retired.add(synth);
+  let checks = 0;
+  const check = (): void => {
+    if (synth.disposed) return;
+    // idle for good, or a note longer than any we write
+    if (synth.activeVoices > 0 && ++checks < 30) {
+      window.setTimeout(check, 500);
+      return;
+    }
+    e.retired.delete(synth);
+    synth.dispose();
+  };
+  check();
+}
+
+/**
+ * Silences a synth at the audio clock's present time: the notes sounding are released, and the ones already handed out for the
+ * next moments (a playback is scheduled up to the look-ahead early) are taken back; `releaseAll` alone leaves those to start,
+ * and they were heard together with the next note.
+ */
+function hush(synth: Tone.PolySynth, now: number): void {
+  const { _activeVoices } = synth as unknown as { _activeVoices: { voice: Tone.Synth }[] };
+  for (const { voice } of _activeVoices) voice.envelope.cancel(now);
+  synth.releaseAll(now);
 }
 
 /** Sets the level for the number of voices of the music about to play (see `voiceDb`); `applySound` leaves it alone, so a change of settings during playback does not make the level jump. */
@@ -321,49 +372,81 @@ export function applySound(settings: SoundSettings): Sound {
 }
 
 /**
- * The vibrato (owner's request): one Tone.Vibrato (a delay line swung by an LFO) between the master gain and the limiter, so it costs
- * the same however many voices sound. Only built while the depth is above 0 (nothing in the signal path otherwise, as before);
- * switching it on or off re-joins the chain, which can click once, so it is done only when the settings change.
+ * The vibrato (a delay line swung by an LFO), the filter and the tremolo, in this order between the master gain and the limiter.
+ * They work on the mixed sound, so they cost the same however many voices play, and only the ones in use exist: with none the
+ * signal path is the plain one. The chain is joined again only when one comes or goes (which can click once, on a change of the
+ * settings); otherwise the values just move.
  */
-function applyVibrato(e: Engine, vibrato: Vibrato): void {
-  const master = e.master;
-  const limiter = e.limiter;
+function applyEffects(e: Engine, settings: SoundSettings): void {
+  const { master, limiter, effects } = e;
   if (!master || !limiter) return;
+  // made on the context of the nodes they join, which is not always the current one
+  const context = master.context;
+  const { vibrato, filter, lfo } = settings;
   const depth = vibratoDepth(vibrato.depthCents, vibrato.rateHz);
-  if (depth <= 0) {
-    if (e.vibrato) {
-      master.disconnect();
-      e.vibrato.dispose();
-      e.vibrato = undefined;
-      master.connect(limiter);
+  const target = lfo.depth > 0 ? lfo.target : undefined;
+  const wanted = { vibrato: depth > 0, filter: usesFilter(settings), tremolo: target === 'volume' };
+  const same = (['vibrato', 'filter', 'tremolo'] as const).every((name) => wanted[name] === (effects[name] !== undefined)) && effects.lfoTarget === target;
+  if (!same) {
+    master.disconnect();
+    disposeEffects(effects);
+    if (wanted.vibrato) effects.vibrato = new Tone.Vibrato({ context, frequency: vibrato.rateHz, depth, maxDelay: VIBRATO_MAX_DELAY });
+    if (wanted.filter) effects.filter = new Tone.Filter({ context, type: 'lowpass', frequency: filter.cutoff, Q: filter.resonance, rolloff: -12 });
+    if (wanted.tremolo) effects.tremolo = new Tone.Gain({ context, gain: 0 }); // the LFO is added to it, so it must start at 0
+    if (target) {
+      effects.lfoTarget = target;
+      effects.lfo = new Tone.LFO({ context, type: 'sine', frequency: lfo.rateHz, min: 0, max: 1 });
+      if (target === 'volume') effects.lfo.connect((effects.tremolo as Tone.Gain).gain);
+      else effects.lfo.connect((effects.filter as Tone.Filter).detune);
+      effects.lfo.start();
     }
-    return;
+    let last: Tone.ToneAudioNode = master;
+    for (const node of [effects.vibrato, effects.filter, effects.tremolo]) {
+      if (!node) continue;
+      last.connect(node);
+      last = node;
+    }
+    last.connect(limiter);
   }
-  if (e.vibrato) {
-    e.vibrato.frequency.value = vibrato.rateHz;
-    e.vibrato.depth.value = depth;
-    return;
+  if (effects.vibrato) {
+    effects.vibrato.frequency.value = vibrato.rateHz;
+    effects.vibrato.depth.value = depth;
   }
-  // made on the context of the nodes it joins (the master gain's), which is not always the engine's own: an engine that is not the current one gets its instrument built under the current context
-  e.vibrato = new Tone.Vibrato({ context: master.context, frequency: vibrato.rateHz, depth, maxDelay: VIBRATO_MAX_DELAY });
-  master.disconnect();
-  master.connect(e.vibrato);
-  e.vibrato.connect(limiter);
+  if (effects.filter) {
+    effects.filter.frequency.value = filter.cutoff;
+    effects.filter.Q.value = filter.resonance;
+  }
+  if (effects.lfo) {
+    const [min, max] = target === 'volume' ? [1 - lfo.depth, 1] : [-LFO_CUTOFF_CENTS * lfo.depth, LFO_CUTOFF_CENTS * lfo.depth];
+    if (effects.lfo.min !== min) effects.lfo.min = min;
+    if (effects.lfo.max !== max) effects.lfo.max = max;
+    effects.lfo.frequency.value = lfo.rateHz;
+  }
+}
+
+function disposeEffects(effects: Effects): void {
+  effects.lfo?.dispose();
+  effects.vibrato?.dispose();
+  effects.filter?.dispose();
+  effects.tremolo?.dispose();
+  effects.lfo = effects.vibrato = effects.filter = effects.tremolo = effects.lfoTarget = undefined;
 }
 
 function applyTo(e: Engine, settings: SoundSettings): Sound {
   e.instrument ??= buildInstrument(settings, e);
-  applyVibrato(e, settings.vibrato);
+  applyEffects(e, settings);
   openGate(e);
   const current = e.instrument;
   const onCount = settings.oscillators.filter((o) => o.on).length;
   settings.oscillators.forEach((o, index) => {
-    const synth = current.synths[index] as Tone.PolySynth;
-    const shape = JSON.stringify([o.waveform, o.envelope]);
-    if (current.applied[index] !== shape) {
-      synth.set({ oscillator: oscillatorFor(o.waveform), envelope: o.envelope });
-      current.applied[index] = shape;
-    }
+    let synth = current.synths[index] as Tone.PolySynth;
+    const known = current.applied[index];
+    const envelope = JSON.stringify(o.envelope);
+    if (known?.wave !== waveKey(o)) {
+      retire(e, synth);
+      synth = current.synths[index] = buildSynth(o, e.master as Tone.Gain);
+    } else if (known.envelope !== envelope) synth.set({ envelope: o.envelope });
+    current.applied[index] = { wave: waveKey(o), envelope };
     setLevelNow(synth, levelOf(o, onCount));
   });
   current.offsets = settings.oscillators.map((o) => ({ on: o.on, semitones: o.semitones, cents: o.cents }));
@@ -415,10 +498,12 @@ function refreshKeys(e: Engine, pool: KeyPool, settings: SoundSettings): void {
   const master = e.master as Tone.Gain;
   const onCount = settings.oscillators.filter((o) => o.on).length;
   settings.oscillators.forEach((o, index) => {
-    const shape = JSON.stringify([o.waveform, o.envelope]);
-    let row = pool.synths[index];
+    const wave = waveKey(o);
+    const shape = JSON.stringify([wave, o.envelope]);
+    const row = pool.synths[index];
     if (!row) return;
-    if (!o.on) {
+    // off, or another waveform: these voices go
+    if (!o.on || (row.length > 0 && !(pool.applied[index] ?? '').startsWith(JSON.stringify([wave]).slice(0, -1)))) {
       row.forEach((synth, voice) => {
         window.clearTimeout(pool.leaving[index]?.[voice]);
         synth.dispose();
@@ -427,11 +512,11 @@ function refreshKeys(e: Engine, pool: KeyPool, settings: SoundSettings): void {
       pool.joined[index] = [];
       pool.leaving[index] = [];
       pool.applied[index] = '';
-      return;
     }
+    if (!o.on) return;
     if (row.length === 0) {
       for (let i = 0; i < KEY_VOICES; i++) {
-        const synth = new Tone.Synth({ context: master.context, oscillator: oscillatorFor(o.waveform), envelope: o.envelope });
+        const synth = new Tone.Synth({ context: master.context, oscillator: oscillatorFor(o), envelope: o.envelope });
         // not joined to the master gain until a key uses it: a synth that is not joined costs nothing, and 12 per oscillator all joined was too much for the phone
         row.push(synth);
       }
@@ -439,7 +524,7 @@ function refreshKeys(e: Engine, pool: KeyPool, settings: SoundSettings): void {
       pool.leaving[index] = row.map(() => undefined);
       pool.applied[index] = shape;
     } else if (pool.applied[index] !== shape) {
-      for (const synth of row) synth.set({ oscillator: oscillatorFor(o.waveform), envelope: o.envelope });
+      for (const synth of row) synth.set({ envelope: o.envelope });
       pool.applied[index] = shape;
     }
     for (const synth of row) setLevelNow(synth, levelOf(o, onCount));
@@ -612,18 +697,19 @@ function refreshPreviews(e: Engine, pool: PreviewPool, settings: SoundSettings):
   const onCount = settings.oscillators.filter((o) => o.on).length;
   settings.oscillators.forEach((o, index) => {
     const row = pool.synths[index] as Tone.Synth[];
-    if (!o.on) {
+    const wave = waveKey(o);
+    if (!o.on || (row.length > 0 && !(pool.applied[index] ?? '').startsWith(JSON.stringify([wave]).slice(0, -1)))) {
       for (const synth of row) synth.dispose();
       row.length = 0;
       pool.applied[index] = '';
-      return;
     }
+    if (!o.on) return;
     const envelope = { ...o.envelope, attack: Math.max(MIN_ATTACK, o.envelope.attack), release: Math.max(MIN_RELEASE, o.envelope.release) };
-    const shape = JSON.stringify([o.waveform, envelope]);
+    const shape = JSON.stringify([wave, envelope]);
     if (row.length === 0) {
-      for (let i = 0; i < PREVIEW_VOICES; i++) row.push(new Tone.Synth({ context: master.context, oscillator: oscillatorFor(o.waveform), envelope }).connect(master));
+      for (let i = 0; i < PREVIEW_VOICES; i++) row.push(new Tone.Synth({ context: master.context, oscillator: oscillatorFor(o), envelope }).connect(master));
     } else if (pool.applied[index] !== shape) {
-      for (const synth of row) synth.set({ oscillator: oscillatorFor(o.waveform), envelope });
+      for (const synth of row) synth.set({ envelope });
     }
     pool.applied[index] = shape;
     for (const synth of row) setLevelNow(synth, levelOf(o, onCount));
@@ -907,10 +993,10 @@ async function rebuildAudio(): Promise<void> {
   stopPlayback();
   const old = everyEngine();
   for (const e of old) {
-    for (const synth of e.instrument?.synths ?? []) synth.dispose();
+    for (const synth of [...(e.instrument?.synths ?? []), ...e.retired]) synth.dispose();
     for (const row of e.keys?.synths ?? []) for (const synth of row) synth.dispose();
     for (const row of e.previews?.synths ?? []) for (const synth of row) synth.dispose();
-    e.vibrato?.dispose();
+    disposeEffects(e.effects);
     e.master?.dispose();
     e.limiter?.dispose();
     e.clickSynth?.dispose();
@@ -957,6 +1043,6 @@ function silence(): void {
     transport.cancel();
     transport.loop = false;
     // released at the context's own time, not at Tone's look-ahead `now()` (which is later than the notes already handed out)
-    e.instrument?.synths.forEach((synth) => synth.releaseAll(e.context.currentTime));
+    for (const synth of [...(e.instrument?.synths ?? []), ...e.retired]) hush(synth, e.context.currentTime);
   }
 }

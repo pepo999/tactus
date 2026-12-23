@@ -143,6 +143,7 @@ h3 {
 }
 .value {
   text-align: right;
+  white-space: nowrap;
   color: var(--muted);
   font-variant-numeric: tabular-nums;
 }
@@ -360,6 +361,9 @@ input[type='range'] {
 .values > span {
   grid-column: 1 / -1;
 }
+.values.six {
+  grid-template-columns: repeat(6, 1fr);
+}
 .values.five {
   grid-template-columns: repeat(5, 1fr);
 }
@@ -480,6 +484,7 @@ details[open] > summary {
 .bar:has(.bar-buttons) h1 {
   font-size: 1.25rem;
 }
+.exercises-heading { scroll-margin-top: 0.75rem; }
 .page-heading {
   margin: 1.5rem 0 0.75rem;
 }
@@ -1605,8 +1610,9 @@ details[open] > summary {
 .sheet-top.end { justify-content: flex-end; }
 .sheet-top p { margin: 0; }
 .sheet-buttons { display: flex; flex: none; gap: 0.4rem; }
-.sheet-pdf { display: inline-flex; align-items: center; justify-content: center; flex: none; min-width: 2.75rem; }
-.sheet-pdf .icon { width: 1.4rem; height: 1.4rem; }
+/* a little smaller than the buttons of the header (2.5rem) */
+.sheet-pdf.tool { display: inline-flex; align-items: center; justify-content: center; flex: none; width: 2.2rem; min-width: 0; height: 2.2rem; min-height: 0; padding: 0; }
+.sheet-pdf .icon { width: 1.25rem; height: 1.25rem; }
 .sheet-bars .sheet-pdf { margin-right: auto; }
 
 /* ---- the bar of an exercise: listening on the left, "Correggi" on the right (it says why it is off) */
@@ -1625,8 +1631,8 @@ details[open] > summary {
 .help-key { display: inline-flex; align-items: center; justify-content: center; height: 2.3rem; border: 1px solid var(--border); border-radius: var(--radius); }
 .help-key .icon { width: 1.3rem; height: 1.3rem; }
 
-/* a text that opens another page */
-.link-button { padding: 0.4rem 0; border: 0; background: none; color: var(--accent); font: inherit; text-decoration: underline; text-underline-offset: 0.2em; cursor: pointer; }
+/* a word in a line of text that opens another page: the line's own font, in the accent colour (the padding is only for the finger) */
+.link-button { margin: -0.6rem 0; padding: 0.6rem 0.2rem; border: 0; background: none; color: var(--accent); font: inherit; font-weight: 600; cursor: pointer; }
 .edit-sound { margin-top: 1rem; }
 [data-theme='trippy'] .page-heading,
 [data-theme='trippy'] .link-button { color: #fff; text-shadow: 0 1px 4px rgba(20, 5, 40, 0.8); }

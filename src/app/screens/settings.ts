@@ -11,6 +11,14 @@ import { AUDIO_BUFFERS, COUNTERPOINT_STYLE_CHANGED, SHEET_VIEWS, type OutputBuff
 import { LANGUAGES, type Language } from '../language';
 import { SELECTABLE_THEME_IDS, type ThemeId } from '../theme';
 
+/** The settings opened with the "Esercizi" group (the counterpoint style first) at the top of the screen. */
+export const settingsAtExercises: Screen = (context) => {
+  const page = settingsScreen(context);
+  // the app scrolls every new screen to its top: this comes after
+  requestAnimationFrame(() => page.querySelector('.exercises-heading')?.scrollIntoView({ block: 'start' }));
+  return page;
+};
+
 export const settingsScreen: Screen = (context: AppContext) => {
   const sounds = soundControls(context);
   /** Changing the language reloads the app (the texts are read once, when it starts), and comes back to this page. */
@@ -88,7 +96,7 @@ export const settingsScreen: Screen = (context: AppContext) => {
     h('h2', { class: 'page-heading' }, it.settings.groups.general),
     h('section', { class: 'card' }, h('h2', {}, it.settings.language), languageSelect),
     h('section', { class: 'card' }, h('h2', {}, it.settings.theme), themeSelect),
-    h('h2', { class: 'page-heading' }, it.settings.groups.exercises),
+    h('h2', { class: 'page-heading exercises-heading' }, it.settings.groups.exercises),
     h('section', { class: 'card' }, h('label', { class: 'row' }, h('span', {}, `${it.settings.style.label}:`), styleSelect), h('p', { class: 'muted small' }, it.settings.style.hint)),
     h('section', { class: 'card' }, h('label', { class: 'row' }, h('span', {}, `${it.settings.sheet.label}:`), sheetSelect), h('p', { class: 'muted small' }, it.settings.sheet.hint)),
     h('h2', { class: 'page-heading' }, it.settings.sound),

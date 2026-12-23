@@ -36,7 +36,7 @@ import { canRedo, canUndo, emptyHistory, record, redo, undo, type History } from
 import { createVeil, solutionColor } from '../solutionVeil';
 import type { Screen } from '../context';
 import { h } from '../dom';
-import { createCheckBar, missingText, showResult } from '../checkBar';
+import { createCheckBar, missingBarsText, missingText, showResult } from '../checkBar';
 import { pageButtons, pdfButton } from '../pageButtons';
 import { icon, type IconName } from '../icons';
 import {
@@ -51,6 +51,7 @@ import {
   counterpointVoices,
   createEditor,
   eventIndexOf,
+  barsToWrite,
   emptyCount,
   filledCount,
   isFixedRest,
@@ -525,7 +526,7 @@ export function exerciseScreen(initialSpecies: Species = 1, initialVoices: 2 | 3
     undoButton.disabled = !canUndo(hist);
     redoButton.disabled = !canRedo(hist) || solutionOn();
     restButton.replaceChildren(icon(restIcon()));
-    checkBar.show(solutionOn() ? it.exercise.missing.solution : missingText(emptyCount(state), isMixed || state.species === 5));
+    checkBar.show(solutionOn() ? it.exercise.missing.solution : isMixed || state.species === 5 ? missingBarsText(barsToWrite(state)) : missingText(emptyCount(state)));
     tempoBox?.dispatchEvent(new Event(TEMPO_UNIT_REFRESH));
     solutionNote.hidden = !solutionOn();
     const status = player.state();

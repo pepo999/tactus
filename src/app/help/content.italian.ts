@@ -244,7 +244,8 @@ export const HELP: Readonly<Record<HelpId, readonly HelpSection[]>> = {
         'Premi “Registra” e canta, canticchia o suona. Una nota alla volta, senza accordi.',
         'Mentre registri vedi scorrere le note che il programma sente.',
         'La registrazione si ferma dopo 3 secondi di silenzio, quando premi “Ferma”, o dopo un minuto.',
-        'Tempo e tonalità vengono stimati. Se li conosci puoi sceglierli prima, nelle impostazioni.',
+        'Il tempo e la tonalità li trova il programma. Se non ti convincono li cambi dopo, nelle impostazioni sopra lo spartito.',
+        'All’inizio non ci sono stanghette. Se vuoi le battute, scegli la misura nelle impostazioni.',
         'Il suono non viene conservato: restano solo le note.',
       ],
     },
@@ -253,14 +254,16 @@ export const HELP: Readonly<Record<HelpId, readonly HelpSection[]>> = {
       items: [
         'Puoi anche scrivere tutto a mano: tocca una pausa e diventa una nota del valore scelto.',
         ...TOOLS,
-        'Le due frecce sotto i valori spostano tutta la melodia, per farla cominciare nel punto giusto della battuta.',
+        ['noteCrotchet', 'Dà un altro valore alla nota selezionata. Se è più corto, il tempo che avanza diventa una pausa.'],
+        ['dot', 'Aggiunge o toglie il punto alla nota selezionata.'],
+        'Con le battute compaiono due frecce sotto i valori: spostano tutta la melodia di una croma, per farla cominciare nel punto giusto.',
         'I pulsanti − e + sopra lo spartito tolgono o aggiungono una battuta alla fine.',
         'Le note in colore sono incerte: controllale.',
       ],
     },
     {
       heading: 'Conservarla',
-      items: ['Scrivi un nome e premi “Salva”: la melodia va tra i tuoi appunti, in fondo alla pagina.', PDF, ['trash', 'Svuota la pagina e le impostazioni. Gli appunti salvati restano.']],
+      items: ['Scrivi un nome e premi “Salva”: la melodia va tra i tuoi appunti, in fondo alla pagina.', PDF, ['trash', 'Svuota la pagina. Gli appunti salvati restano.']],
     },
   ],
 };

@@ -5,6 +5,7 @@
  * notes from the leader (`deriveFollower`, pure and cheap). The user may change the accidentals of the follower's canonic notes
  * (kept as overrides) and writes the free cells of both voices. Pure and immutable: the screen keeps the undo history.
  */
+import { openBars, type OpenBars } from './openBars';
 import {
   barLength,
   canonExerciseN,
@@ -850,6 +851,11 @@ export function filledCount(state: CanonEditorState): number {
 /** The cells the user has still to fill (the answers write themselves). */
 export function emptyCount(state: CanonEditorState): number {
   return voicesOf(state.spec).reduce((sum, voice) => sum + flat(state, voice).filter((l) => l.cell.content.kind === 'empty' && isWritable(state, l.ref)).length, 0);
+}
+
+/** The bars still to be written, in the parts the user writes. */
+export function barsToWrite(state: CanonEditorState): OpenBars {
+  return openBars(voicesOf(state.spec).flatMap((voice) => flat(state, voice).filter((l) => isWritable(state, l.ref)).map((l) => ({ voice, bar: l.ref.bar, isEmpty: l.cell.content.kind === 'empty' }))));
 }
 
 /** Whether "Correggi" may be pressed: every cell is written and every leader note has its answer. */

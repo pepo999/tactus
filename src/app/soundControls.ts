@@ -1,18 +1,27 @@
 import {
+  CUTOFF_MAX,
   ENVELOPE_RANGES,
+  LFO_MAX_RATE,
+  LFO_MIN_RATE,
+  LFO_TARGETS,
   MAX_CENTS,
   MAX_SEMITONES,
   OSCILLATOR_COUNT,
   SOUND_PRESETS,
+  RESONANCE_MAX,
   VIBRATO_MAX_CENTS,
   VIBRATO_MAX_RATE,
   VIBRATO_MIN_RATE,
   clampMasterVolume,
   cleanPresetName,
+  cutoffAt,
+  cutoffPosition,
+  hasHarmonics,
   presetNameProblem,
   sameSound,
   WAVEFORMS,
   type Envelope,
+  type LfoTarget,
   type Oscillator,
   type SoundSettings,
   type Waveform,
@@ -29,7 +38,7 @@ import { it } from './strings.it';
 type Tuning = { readonly semitones: number; readonly cents: number; readonly volume: number };
 
 /** What one oscillator has in common with the other: its waveform and envelope. */
-type OscillatorPart = { readonly waveform: Waveform; readonly envelope: Envelope };
+type OscillatorPart = { readonly waveform: Waveform; readonly envelope: Envelope; readonly harmonics: number };
 
 const ENVELOPE_LABELS: Record<keyof Envelope, string> = {
   attack: it.settings.attack,
@@ -134,6 +143,19 @@ export function soundControls(context: AppContext): { readonly volume: HTMLEleme
       if (open) document.addEventListener('pointerdown', close);
       else document.removeEventListener('pointerdown', close);
     }
+    const harmonicsValue = h('span', { class: 'value' });
+    const showHarmonics = (amount: number): void => {
+      harmonicsValue.textContent = `${Math.round(amount * 100)}%`;
+    };
+    const harmonicsInput = h('input', {
+      type: 'range',
+      min: '0',
+      max: '1',
+      step: '0.01',
+      oninput: (event) => showHarmonics(Number((event.target as HTMLInputElement).value)),
+      // the oscillators are built again for it: once, when the slider is let go
+      onchange: (event) => write({ ...read(), harmonics: Number((event.target as HTMLInputElement).value) }),
+    });
     const waveButtons = options;
     const sliders = (Object.keys(ENVELOPE_RANGES) as (keyof Envelope)[]).map((field) => {
       const { min, max } = ENVELOPE_RANGES[field];
@@ -155,12 +177,16 @@ export function soundControls(context: AppContext): { readonly volume: HTMLEleme
       elements: [
         h('h3', {}, it.settings.waveform),
         dropdown,
+        h('label', { class: 'row' }, h('span', {}, it.settings.harmonics), harmonicsInput, harmonicsValue),
         h('h3', {}, it.settings.envelope),
         ...sliders.map((s) => s.row),
       ],
       show(current: OscillatorPart): void {
         WAVEFORMS.forEach((w, index) => waveButtons[index]?.setAttribute('aria-selected', String(w === current.waveform)));
         currentLabel.replaceChildren(icon(current.waveform), it.settings.waveforms[current.waveform]);
+        harmonicsInput.value = String(current.harmonics);
+        harmonicsInput.toggleAttribute('disabled', !hasHarmonics(current.waveform));
+        showHarmonics(hasHarmonics(current.waveform) ? current.harmonics : 1);
         for (const { field, input, value } of sliders) {
           input.value = String(current.envelope[field]);
           value.textContent = current.envelope[field].toFixed(field === 'sustain' ? 2 : 3);
@@ -218,7 +244,7 @@ function tuningControls(read: () => Tuning, write: (next: Tuning) => void) {
     const part = () => sound().oscillators[index] as Oscillator;
     const waveEnvelope = oscillatorControls(part, (next) => {
       const changed = next.waveform !== part().waveform;
-      const updated = withOscillator(index, { waveform: next.waveform, envelope: next.envelope });
+      const updated = withOscillator(index, { waveform: next.waveform, envelope: next.envelope, harmonics: next.harmonics });
       if (changed) setSound(updated);
       else context.update({ sound: updated });
     });
@@ -310,6 +336,56 @@ function tuningControls(read: () => Tuning, write: (next: Tuning) => void) {
     h('p', { class: 'muted small' }, it.settings.vibrato.hint),
   ];
 
+  /** A slider of the whole sound: `show` writes the value beside it. */
+  function slider(label: string, min: number, max: number, step: number, write: (value: number) => void) {
+    const value = h('span', { class: 'value' });
+    const input = h('input', {
+      type: 'range',
+      min: String(min),
+      max: String(max),
+      step: String(step),
+      oninput: (event) => {
+        write(Number((event.target as HTMLInputElement).value));
+        showEffects();
+      },
+    });
+    return {
+      row: h('label', { class: 'row' }, h('span', {}, label), input, value),
+      show(position: number, text: string, enabled = true): void {
+        // not while it is being dragged: a rounded value would pull it back
+        if (document.activeElement !== input || Number(input.value) !== position) input.value = String(position);
+        value.textContent = text;
+        input.toggleAttribute('disabled', !enabled);
+      },
+    };
+  }
+  const change = (part: Partial<SoundSettings>): void => context.update({ sound: { ...sound(), ...part } });
+  const cutoff = slider(it.settings.filter.cutoff, 0, 1, 0.005, (position) => change({ filter: { ...sound().filter, cutoff: cutoffAt(position) } }));
+  const resonance = slider(it.settings.filter.resonance, 0, RESONANCE_MAX, 0.5, (value) => change({ filter: { ...sound().filter, resonance: value } }));
+  const lfoTarget = h(
+    'select',
+    {
+      'aria-label': it.settings.lfo.target,
+      onchange: (event) => {
+        change({ lfo: { ...sound().lfo, target: (event.target as HTMLSelectElement).value as LfoTarget } });
+        showEffects();
+      },
+    },
+    ...LFO_TARGETS.map((target) => h('option', { value: target }, it.settings.lfo.targets[target])),
+  );
+  const lfoDepth = slider(it.settings.lfo.depth, 0, 1, 0.01, (depth) => change({ lfo: { ...sound().lfo, depth } }));
+  const lfoRate = slider(it.settings.lfo.rate, LFO_MIN_RATE, LFO_MAX_RATE, 0.05, (rateHz) => change({ lfo: { ...sound().lfo, rateHz } }));
+  function showEffects(): void {
+    const { filter, lfo } = sound();
+    cutoff.show(cutoffPosition(filter.cutoff), filter.cutoff >= CUTOFF_MAX ? it.settings.filter.open : `${filter.cutoff} Hz`);
+    resonance.show(filter.resonance, `${filter.resonance.toFixed(1)} dB`);
+    lfoTarget.value = lfo.target;
+    lfoDepth.show(lfo.depth, lfo.depth === 0 ? it.settings.lfo.off : `${Math.round(lfo.depth * 100)}%`);
+    lfoRate.show(lfo.rateHz, `${lfo.rateHz.toFixed(2)} Hz`, lfo.depth > 0);
+  }
+  const filterRows = [h('h3', {}, it.settings.filter.title), cutoff.row, resonance.row, h('p', { class: 'muted small' }, it.settings.filter.hint)];
+  const lfoRows = [h('h3', {}, it.settings.lfo.title), h('label', { class: 'row' }, h('span', {}, it.settings.lfo.target), lfoTarget), lfoDepth.row, lfoRate.row, h('p', { class: 'muted small' }, it.settings.lfo.hint)];
+
   // the oscillators as cards with bookmarks: pressing a bookmark brings that oscillator's settings to the front
   let shownOscillator = 0;
   const cards = Array.from({ length: OSCILLATOR_COUNT }, (_, index) => card(index));
@@ -328,6 +404,7 @@ function tuningControls(read: () => Tuning, write: (next: Tuning) => void) {
     volumeValue.textContent = `${Math.round(context.settings().masterVolume * 100)}%`;
     cards.forEach((c) => c.show(sound()));
     showVibrato();
+    showEffects();
     showOscillator();
     showPresets();
   }
@@ -341,7 +418,7 @@ function tuningControls(read: () => Tuning, write: (next: Tuning) => void) {
       nameForm,
       h('button', { class: 'primary', type: 'button', onclick: () => void testNote() }, it.settings.testNote),
       // most users only pick a sound: what it is made of stays closed
-      h('details', { class: 'edit-sound' }, h('summary', {}, it.settings.editSound), oscillatorTabs, ...cards.map((c) => c.panel), ...vibratoRows),
+      h('details', { class: 'edit-sound' }, h('summary', {}, it.settings.editSound), oscillatorTabs, ...cards.map((c) => c.panel), ...filterRows, ...vibratoRows, ...lfoRows),
     ],
     refresh,
   };

@@ -38,6 +38,7 @@ export type IconName =
   | 'noteDottedMinim'
   | 'noteDottedCrotchet'
   | 'noteQuaver'
+  | 'noteSemiquaver'
   | 'dot'
   | 'arrowDown'
   | 'chevronDown'
@@ -68,7 +69,9 @@ export type IconName =
   | 'square'
   | 'sawtooth'
   | 'pulse'
-  | 'pwm';
+  | 'pwm'
+  | 'organ'
+  | 'string';
 
 /** The icons that are not square (the default box is 24 x 24). */
 const VIEW_BOXES: Readonly<Partial<Record<IconName, string>>> = {
@@ -129,6 +132,8 @@ const DRAWINGS: Readonly<Record<IconName, () => string>> = {
   noteDottedCrotchet: () => `<ellipse cx="8" cy="18" rx="4.6" ry="3.1" transform="rotate(-22 8 18)" fill="currentColor"/><path d="M12.2 16.6V3"/><circle cx="17.5" cy="18" r="1.5" fill="currentColor" stroke="none"/>`,
   /** The dot of a dotted note, a button of its own beside the values. */
   dot: () => `<circle cx="12" cy="12" r="2.6" fill="currentColor" stroke="none"/>`,
+  noteSemiquaver: () =>
+    `<ellipse cx="8" cy="18" rx="4.6" ry="3.1" transform="rotate(-22 8 18)" fill="currentColor"/><path d="M12.2 16.6V3c.8 2.600 5.800 3.200 5.300 7.400M12.200 7.600c.8 2.600 5.800 3.200 5.300 7.400"/>`,
   noteQuaver: () =>
     `<ellipse cx="9" cy="18" rx="4.6" ry="3.1" transform="rotate(-22 9 18)" fill="currentColor"/><path d="M13.2 16.6V3c0 4.5 6 5.5 6 11"/>`,
   // a tuning fork: two prongs joined at the bottom, and the handle
@@ -196,6 +201,10 @@ const DRAWINGS: Readonly<Record<IconName, () => string>> = {
   pulse: () => `<path d="M2 18h3V6h3v12h5V6h3v12h6"/>`,
   // a pulse whose width keeps changing
   pwm: () => `<path d="M2 18V6h2v12h5V6h5v12h3V6h4v12"/>`,
+  // three organ pipes with their mouths
+  organ: () => `<path d="M4 4h4v14l-2 3-2-3zM10 7h4v11l-2 3-2-3zM16 10h4v8l-2 3-2-3zM4 15h4M10 15h4M16 15h4"/>`,
+  // a string pulled out of its line near one end
+  string: () => `<path d="M2 18L7 6l15 12"/><circle cx="7" cy="6" r="1.5"/>`,
 };
 
 /** The drawing of an icon (a 24 x 24 box, stroked with the current colour), to put inside another SVG. */

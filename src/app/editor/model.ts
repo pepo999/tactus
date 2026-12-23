@@ -5,6 +5,7 @@
  * ties and rests exist only where the species allows them. Everything here is
  * pure and immutable, so it can be tested and undone.
  */
+import { openBars, type OpenBars } from './openBars';
 import {
   cantusFirmus as cantusFirmusVoice,
   cantusFirmusOf,
@@ -792,6 +793,11 @@ export function isComplete(state: EditorState): boolean {
 /** The cells still to be filled. */
 export function emptyCount(state: EditorState): number {
   return counterpointVoices(state).reduce((sum, voice) => sum + flat(state, voice).filter(({ cell }) => cell.content.kind === 'empty').length, 0);
+}
+
+/** The bars still to be written. */
+export function barsToWrite(state: EditorState): OpenBars {
+  return openBars(counterpointVoices(state).flatMap((voice) => flat(state, voice).filter(({ ref }) => !isFixedRest(state, ref)).map(({ ref, cell }) => ({ voice, bar: ref.bar, isEmpty: cell.content.kind === 'empty' }))));
 }
 
 /** The cells the user has filled (the fixed rest is not one of them). */

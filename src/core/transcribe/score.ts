@@ -87,6 +87,28 @@ export function writeNote(items: readonly GridItem[], index: number, midi: numbe
   return setLength(base, index, length);
 }
 
+/** A written value: 0 = semibreve, 1 = minim ... 4 = semiquaver, with or without a dot. */
+export interface NoteValue {
+  readonly index: number;
+  readonly dotted: boolean;
+}
+
+/** The length of a value in steps; not a whole number when the grid is too coarse for it (see `gridFor`). */
+export const stepsOfValue = ({ index, dotted }: NoteValue, perBeat: PerBeat): number => (4 * perBeat * (dotted ? 1.5 : 1)) / 2 ** index;
+
+/** The value a length is written with, or undefined when it takes tied notes. */
+export function valueOfSteps(length: number, perBeat: PerBeat): NoteValue | undefined {
+  for (let index = 0; index <= 4; index++) {
+    for (const dotted of [false, true]) if (stepsOfValue({ index, dotted }, perBeat) === length) return { index, dotted };
+  }
+  return undefined;
+}
+
+/** The coarsest grid, from the one in use on, that can hold the value (a dotted crotchet needs quavers); undefined when none can. */
+export function gridFor(value: NoteValue, perBeat: PerBeat): PerBeat | undefined {
+  return ([1, 2, 4] as const).find((grid) => grid >= perBeat && Number.isInteger(stepsOfValue(value, grid)));
+}
+
 export interface BarPiece {
   readonly bar: number;
   /** Steps from the start of the bar. */
