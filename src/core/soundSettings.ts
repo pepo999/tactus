@@ -35,7 +35,7 @@ export const OSCILLATOR_COUNT = 4;
 
 /**
  * The vibrato of the whole sound (owner's request, for a voice-like sound): one slow, small pitch wobble applied to the mixed output
- * of the oscillators, so it costs one delay line and one LFO however many voices and oscillators sound. `depthCents` is the peak
+ * of the oscillators, so it costs one LFO however many voices and oscillators sound. `depthCents` is the peak
  * deviation (0 = off); the same wobble runs through every note, it does not start with each one.
  */
 export interface Vibrato {
@@ -132,7 +132,7 @@ export function hasHarmonics(waveform: Waveform): boolean {
  * pure tone. It costs the same as any other waveform: the oscillator reads one table.
  */
 export function partialsOf(waveform: Waveform, harmonics: number): number[] | undefined {
-  const built = waveform === 'organ' || waveform === 'string';
+  const built = waveform === 'organ' || waveform === 'string' || waveform === 'pulse';
   if (!built && (harmonics >= 1 || !hasHarmonics(waveform))) return undefined;
   // most of what the ear notices happens near the top, hence the square
   const step = 1 - (1 - harmonics) ** 2;
@@ -143,24 +143,11 @@ export function partialsOf(waveform: Waveform, harmonics: number): number[] | un
   return all.slice(0, count);
 }
 
-/** The deepest vibrato (cents either way) and the range of its speed (Hz). At 2 Hz the deepest one still fits the delay line (`vibratoDepth` stays under 1). */
+/** The deepest vibrato (cents either way) and the range of its speed (Hz). */
 export const VIBRATO_MAX_CENTS = 50;
 export const VIBRATO_MIN_RATE = 2;
 export const VIBRATO_MAX_RATE = 9;
 export const DEFAULT_VIBRATO: Vibrato = { depthCents: 0, rateHz: 5.5 };
-
-/** The longest delay (seconds) the vibrato's delay line swings over: its delay moves by half of this times the depth, either way. */
-export const VIBRATO_MAX_DELAY = 0.005;
-
-/**
- * The depth (0..1) a delay-line vibrato needs for a peak deviation of `cents` at `rateHz`: the pitch ratio of a delay moving by
- * +-A sin(2 pi r t) peaks at 1 + 2 pi r A, and A = depth x max delay / 2.
- */
-export function vibratoDepth(cents: number, rateHz: number): number {
-  if (cents <= 0) return 0;
-  const ratio = 2 ** (cents / 1200) - 1;
-  return Math.min(1, ratio / (2 * Math.PI * rateHz * (VIBRATO_MAX_DELAY / 2)));
-}
 
 /** Three octaves: the 8th partial of a note is 36 semitones up (it was 21; the instrument presets need the higher partials). */
 export const MAX_SEMITONES = 36;

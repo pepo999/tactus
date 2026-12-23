@@ -36,6 +36,8 @@ export interface AppSettings {
   readonly tuner: TunerSettings;
   /** Whether a line follows the music on the sheet while it plays (off: nothing moves on the page during playback, easier for a slow phone). */
   readonly playhead: boolean;
+  /** Whether "Modifica il suono" was left open. */
+  readonly soundOpen: boolean;
   /** Armonia: the roman numerals of the chords are shown while writing (off: only after the correction and with a solution). */
   readonly harmonyNumerals: boolean;
   /** The size of the audio output buffer: a bigger one is safer on a phone that crackles, but sound starts later (the app restarts to apply it). */
@@ -64,7 +66,7 @@ export type SheetView = 'scroll' | 'full';
 export const SHEET_VIEWS: readonly SheetView[] = ['scroll', 'full'];
 export const DEFAULT_SHEET_VIEW: SheetView = 'scroll';
 
-export const DEFAULT_APP_SETTINGS: AppSettings = { theme: DEFAULT_THEME, sound: DEFAULT_SOUND_SETTINGS, tempo: DEFAULT_TEMPO, tempoUnits: {}, tempos: {},intervalTempo: DEFAULT_INTERVAL_TEMPO, tapOffset: 0, tuning: DEFAULT_TUNING, sheetView: DEFAULT_SHEET_VIEW, metronome: DEFAULT_METRONOME, counterpointStyle: DEFAULT_STYLE, language: DEFAULT_LANGUAGE, tuner: DEFAULT_TUNER_SETTINGS, playhead: true, harmonyNumerals: false, audioBuffer: 'large', userPresets: [], masterVolume: DEFAULT_MASTER_VOLUME, temperament: DEFAULT_TEMPERAMENT_SETTINGS, keyboard: DEFAULT_KEYBOARD_SETTINGS };
+export const DEFAULT_APP_SETTINGS: AppSettings = { theme: DEFAULT_THEME, sound: DEFAULT_SOUND_SETTINGS, tempo: DEFAULT_TEMPO, tempoUnits: {}, tempos: {},intervalTempo: DEFAULT_INTERVAL_TEMPO, tapOffset: 0, tuning: DEFAULT_TUNING, sheetView: DEFAULT_SHEET_VIEW, metronome: DEFAULT_METRONOME, counterpointStyle: DEFAULT_STYLE, language: DEFAULT_LANGUAGE, tuner: DEFAULT_TUNER_SETTINGS, playhead: true, soundOpen: true, harmonyNumerals: false, audioBuffer: 'large', userPresets: [], masterVolume: DEFAULT_MASTER_VOLUME, temperament: DEFAULT_TEMPERAMENT_SETTINGS, keyboard: DEFAULT_KEYBOARD_SETTINGS };
 
 export const STORAGE_KEY = 'counterpoint-trainer.settings';
 
@@ -92,6 +94,7 @@ export function parseAppSettings(data: unknown): AppSettings {
     language: isLanguage(source.language) ? source.language : detectLanguage(),
     tuner: parseTunerSettings(source.tuner),
     playhead: source.playhead !== false,
+    soundOpen: source.soundOpen !== false,
     harmonyNumerals: source.harmonyNumerals === true,
     audioBuffer: AUDIO_BUFFERS.find((size) => size === source.audioBuffer) ?? 'large',
     userPresets: parseUserPresets(source.userPresets),

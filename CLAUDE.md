@@ -1316,3 +1316,13 @@ The mixed-species lists reuse the florid three/four-voice page. On every counter
 - A new waveform builds a new synth (the old one finishes its notes: `retire`); only the envelope is `set`. `hush` takes back the notes already handed to the audio clock at a stop: they used to sound together with the next note.
 - The gain moved by the LFO starts at 0 (Tone adds the LFO to it; at 1 the sound was twice as loud for half a second).
 - Counterpoint menu: "Cambia stile" is in the line of the style and opens the settings at "Esercizi" (`settingsAtExercises`). Where the user chooses the note values (fifth species, mixed, canon) "Correggi" counts bars: "battute vuote", then "battute incomplete" (`editor/openBars.ts`).
+
+## Audio rewritten: our own light synth (owner's request, built 2026-12-23; NOT heard on a phone)
+- **Supersedes every older note on how the app sounds notes** (Tone synths and `PolySynth` pools, warm-up, `voiceDb`, `HEADROOM_DB` tuning, `hush` / `retire`, preview and keyboard voices, the vibrato delay line, `applyEffects`,
+  "KEEP this audio setup"). Cause of the glitches with Voce and Tappeto: Tone's limiter hardly acted, so chords went above 1.0 and were clipped; the Tone voices also cost about ten times more than needed.
+- `app/synth.ts`, on the browser's own audio nodes: a note is one oscillator and one gain per oscillator that is on, made when it starts and gone when it ends. Vibrato, filter and LFO exist once for all the notes. Its output is
+  `createOutput`: a real limiter, then a soft ceiling that never passes 1.0. The metronome clicks have the same ceiling. Envelope maths: `core/envelope.ts`.
+- Tone.js only keeps the audio contexts, the transport and the clicks. Three engines, only the one in use runs: 'music' (pieces, intervals, written notes, test note; the "Buffer audio" setting), 'live' (metronome, solfeggio), 'keys' (the keyboard,
+  small buffer). Pieces of 2 s or less are placed straight on the audio clock (`playShort`).
+- One level for everything (`NOTE_DB` + master volume): the keyboard is as loud as the exercises, and a chord does not lower the notes. Measured: 8-note chords peak at 0.78 at most, at full volume.
+- Settings: the card is "Sintetizzatore" / "Synthesizer"; "Modifica il suono" is open at first and then stays as the user left it (`AppSettings.soundOpen`, also in the keyboard's sheet).

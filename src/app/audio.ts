@@ -1,47 +1,27 @@
 /**
- * The only place that makes sound (Tone.js). It applies the sound settings to a
- * polyphonic synth. Browsers and iOS need a user gesture before audio starts,
- * so `Tone.start()` is called from the play actions, never at load.
+ * The only place that makes sound. The notes are played by our own light synth on the browser's audio nodes (`synth.ts`); Tone.js
+ * keeps the clocks: the audio contexts, the transport that hands out the notes of a piece, the metronome and its clicks.
+ * Browsers and iOS need a user gesture before audio starts, so `Tone.start()` is called from the play actions, never at load.
  */
 import * as Tone from 'tone';
 import {
   frequencyOf,
   temperedFrequency,
   DEFAULT_TUNING,
-  HEADROOM_DB,
-  overlapDb,
-  semitoneRatio,
-  volumeToDb,
   masterVolumeToDb,
   DEFAULT_MASTER_VOLUME,
-  VIBRATO_MAX_DELAY,
-  vibratoDepth,
-  usesFilter,
-  partialsOf,
-  LFO_CUTOFF_CENTS,
   tickAt,
   type MetronomeSettings,
   type MetronomeVoice,
-  type LfoTarget,
-  type Oscillator,
   type SoundSettings,
   type Tick,
   type TickKind,
   type TimedNote,
-  type Waveform,
 } from '../core';
 import { LATENCY_HINTS, loadSettings } from './settings';
-import { createVoiceTable, heldKeys, release, take, type VoiceTable } from './keyboard/voices';
 import { createRunGuard } from './runGuard';
+import { ceilingCurve, createOutput, createSynth, type Synth, type SynthNote } from './synth';
 
-/** The oscillators: each a polyphonic synth with its own waveform and envelope, all going through the limiter. */
-interface Instrument {
-  readonly synths: Tone.PolySynth[];
-  /** The waveform and the envelope each synth was last given. */
-  applied: { wave: string; envelope: string }[];
-  /** Whether each is on and its pitch offset, as last applied (read when a note is played). */
-  offsets: { on: boolean; semitones: number; cents: number }[];
-}
 /**
  * The audio context asks the phone for a large output buffer ('playback'): on the owner's phone a single sine through the earphones
  * had popping sounds like a fire crackling, and the synth's own output measured clean (no jump between samples at the note
@@ -50,14 +30,13 @@ interface Instrument {
  */
 const SHORT_LOOK_AHEAD = 0.1;
 /**
- * Two audio engines, each on its own audio context (owner's tests on the phone, where a small output buffer made harmony and
- * counterpoint crackle while a large one cured it, but made everything that must answer at once late or crackly):
- *  - 'music': the playback of a piece (counterpoint, harmony, a dictation melody). A large output buffer (the "Buffer audio"
- *    setting) and a look-ahead longer than that buffer, so a hold-up of the phone's audio cannot leave a gap.
- *  - 'live': what must answer at once or keep exact time: interval questions, the metronome, the solfeggio. The small buffer the
- *    app always had. Written notes and the test note are NOT here any more: they sound on 'music' (see `playPreview`).
- * Every Tone node belongs to the context that was current when it was made, so each engine keeps its own synths, limiter and
- * transport; `use` makes one of them the current one before anything is built or scheduled.
+ * Three audio engines, each on its own audio context because the size of the output buffer belongs to the context:
+ *  - 'music': pieces, intervals, written notes, the test note. A large output buffer (the "Buffer audio" setting): the owner's
+ *    phone crackled with a small one. The notes are heard a little later for it.
+ *  - 'live': the metronome and the solfeggio, which need exact time and a short delay.
+ *  - 'keys': the keyboard, which must answer the finger.
+ * Only the one in use runs (`quietOthers`). Every Tone node belongs to the context that was current when it was made: `use` makes
+ * an engine the current one before anything is built or scheduled.
  */
 type EngineKind = 'music' | 'live' | 'keys';
 
@@ -69,46 +48,22 @@ type EngineKind = 'music' | 'live' | 'keys';
 const KEYS_LATENCY = 0.05;
 /** The keys are played directly on the audio clock, so almost nothing is scheduled ahead. */
 const KEYS_LOOK_AHEAD = 0.02;
-
-interface Effects {
-  vibrato?: Tone.Vibrato | undefined;
-  filter?: Tone.Filter | undefined;
-  /** The gain the LFO moves (a tremolo). */
-  tremolo?: Tone.Gain | undefined;
-  lfo?: Tone.LFO | undefined;
-  /** What the LFO is joined to. */
-  lfoTarget?: LfoTarget | undefined;
-}
+/** A key's note is put this far ahead of the clock, so that its attack is never already late. */
+const KEYS_AHEAD = 0.005;
 
 interface Engine {
   readonly kind: EngineKind;
   readonly context: Tone.Context;
-  instrument: Instrument | undefined;
-  limiter: Tone.Limiter | undefined;
-  /** Every oscillator goes through this gain, which follows the number of voices of the music being played, and then through the limiter. */
-  master: Tone.Gain | undefined;
-  /** Synths replaced by a change of the sound, still finishing their notes. */
-  readonly retired: Set<Tone.PolySynth>;
-  /** What the whole sound goes through between the master gain and the limiter; each exists only while the sound uses it. */
-  readonly effects: Effects;
+  /** Built at the first sound of the engine, on its own context. */
+  synth: Synth | undefined;
   clickSynth: Tone.MembraneSynth | undefined;
-  clickLimiter: Tone.Limiter | undefined;
-  /** Where the click players and the rhythm clicks join, before `clickLimiter`: it carries the master volume. */
+  clickCeiling: Tone.WaveShaper | undefined;
+  /** Where the click players and the rhythm clicks join, before the ceiling: it carries the master volume. */
   clickGain: Tone.Gain | undefined;
   readonly clickPlayers: Map<MetronomeVoice, ClickPlayer>;
-  /** The keyboard's own voices (monophonic synths addressed by key), built by `keyboardOn`. */
-  keys: KeyPool | undefined;
-  /** The voices of the written notes (see `playPreview`). */
-  previews: PreviewPool | undefined;
   /** Where the score clock started: the audio time of the position `from` (seconds in the music). */
-  scoreStart: { audioTime: number; from: number } | undefined;
+  scoreStart: { audioTime: number; from: number; until: number } | undefined;
   metronomeOn: boolean;
-  /** The audio time of the latest note handed to the synths by a playback: attacks up to this time may still be pending after a stop. */
-  lastPlayTime: number;
-  /** True from a stop until the next start: the master gain is held at 0 so notes already handed to Web Audio are not heard. */
-  gated: boolean;
-  /** The audio time before which the gain stays down after a stop (the pending attacks of the old playback have passed). */
-  gateUntil: number;
 }
 
 /** The output buffer is the owner's setting (read when the app starts, so a change reloads the app). */
@@ -137,7 +92,7 @@ const engines: Partial<Record<EngineKind, Engine>> = {};
 function engine(kind: EngineKind): Engine {
   let found = engines[kind];
   if (!found) {
-    found = { kind, context: makeContext(kind), instrument: undefined, limiter: undefined, master: undefined, retired: new Set(), effects: {}, clickSynth: undefined, clickLimiter: undefined, clickGain: undefined, clickPlayers: new Map(), keys: undefined, previews: undefined, scoreStart: undefined, metronomeOn: false, lastPlayTime: 0, gated: false, gateUntil: 0 };
+    found = { kind, context: makeContext(kind), synth: undefined, clickSynth: undefined, clickCeiling: undefined, clickGain: undefined, clickPlayers: new Map(), scoreStart: undefined, metronomeOn: false };
     engines[kind] = found;
   }
   return found;
@@ -168,31 +123,6 @@ try {
   // no Web Audio here (a test): the default context stays
 }
 
-/**
- * Tone's polyphonic synth keeps a pool of voices and its garbage collector (every second) throws away the free ones beyond the
- * number recently in use. Building a voice (an oscillator, an envelope and a gain, connected to the output) while music plays
- * makes the audio glitch on a phone, and with a release time the old notes are still sounding when the new ones start, so every
- * change of chord needed new voices, and the first chord of a piece the most (owner's tests: a crackle just after the start of a
- * bar, most at the last bar of a four-voice piece where all the voices change together, only with many oscillators, and gone
- * with every release at 0). The voices are kept instead (at most `maxPolyphony` of them) and made before the music starts (`warmUp`).
- */
-(Tone.PolySynth.prototype as unknown as { _collectGarbage: () => void })._collectGarbage = () => {};
-
-/** Makes the voices a playback will need, silent (velocity 0), so none has to be built while the music plays. */
-function warmUp(current: Instrument, notes: readonly TimedNote[], now: number): void {
-  const starts = new Map<string, number>();
-  for (const timed of notes) {
-    const key = timed.startSeconds.toFixed(3);
-    starts.set(key, (starts.get(key) ?? 0) + 1);
-  }
-  // the notes of a change and the ones still fading out
-  const wanted = Math.min(16, 2 * Math.max(1, ...starts.values()));
-  const frequencies = Array.from({ length: wanted }, (_, i) => 100 + i);
-  current.offsets.forEach((offset, index) => {
-    if (offset.on) current.synths[index]?.triggerAttackRelease(frequencies, 0.01, now, 0);
-  });
-}
-
 /** The frequency of A4, set from the settings. */
 let tuning = DEFAULT_TUNING;
 
@@ -200,341 +130,63 @@ export function setTuning(hz: number): void {
   tuning = hz;
 }
 
-/** Safety net before the speakers: if the voices still add up too high, they are limited, not clipped. */
-const LIMITER_DB = -2;
-
-type Wave = Pick<Oscillator, 'waveform' | 'harmonics'>;
-/** What makes an oscillator what it is: a synth is built again when this changes, while a new envelope is only set. */
-const waveKey = ({ waveform, harmonics }: Wave): string => `${waveform} ${harmonics}`;
-
-function oscillatorFor({ waveform, harmonics }: Wave): Tone.SynthOptions['oscillator'] {
-  const partials = partialsOf(waveform, harmonics);
-  if (partials) return { type: 'custom', partials } as Tone.SynthOptions['oscillator'];
-  switch (waveform) {
-    case 'pulse':
-      return { type: 'pulse', width: 0.3 } as Tone.SynthOptions['oscillator'];
-    case 'pwm':
-      return { type: 'pwm', modulationFrequency: 0.6 } as Tone.SynthOptions['oscillator'];
-    default:
-      return { type: waveform } as Tone.SynthOptions['oscillator'];
-  }
+/** The browser's own context under Tone's wrapper: the synth builds its nodes there, without the wrapper's work for each of them. */
+function nativeContext(e: Engine): AudioContext {
+  const raw = e.context.rawContext as unknown as AudioContext & { _nativeAudioContext?: AudioContext };
+  return raw._nativeAudioContext ?? raw;
 }
 
 /**
- * Attenuation for the number of voices sounding together: the oscillators of every voice add up, and so do the tails of the
- * notes before (owner's report of clicking with four voices; measured offline with the worst sound, four oscillators: with no
- * attenuation the peak was 0.9 with two voices and 1.23 with four, the limiter's ceiling being 0.79).
- * It was -10 log10(voices) (-3 dB for two, -6 dB for four); the owner found two voices much quieter than one, so it is now
- * 1.5 dB less per extra voice (0, -1.5, -3, -4.5 dB for one to four voices). Even for the worst measured sound the peak then stays
- * at about 0.76 or less, under the ceiling (0.9 x 0.84, and 1.23 x 0.6); sounds with fewer oscillators peak far lower.
+ * One level for every note, whatever plays it: a written note, a key of the keyboard or a voice of a piece. The limiter of the
+ * synth holds back the chords (`synth.ts`), so nothing has to be turned down for the number of voices, and the keyboard is as loud as an exercise.
  */
-export function voiceDb(voices: number): number {
-  return voices <= 1 ? 0 : -1.5 * (voices - 1);
-}
-
-/** The level of an oscillator in dB: its waveform's headroom, turned down more when several sound, and by its own volume. */
-function levelOf(oscillator: Oscillator, onCount: number): number {
-  return HEADROOM_DB[oscillator.waveform] + overlapDb(onCount) + volumeToDb(oscillator.volume);
-}
-
-/**
- * Gives a synth its level from this very moment. `volume.value =` would do it one look-ahead later (Tone writes at its `now()`),
- * and a written note starts before that: the first note after a start of the app, on new synths, sounded at full level
- * (owner's report: dangerously loud).
- */
-function setLevelNow(synth: { readonly volume: Tone.Param<'decibels'>; readonly context: { readonly currentTime: number } }, db: number): void {
-  const now = synth.context.currentTime;
-  synth.volume.cancelScheduledValues(now);
-  synth.volume.setValueAtTime(db, now);
-}
-
-/**
- * Polyphonic synths with headroom, going through a limiter to the output.
- * Every voice peaks at full level, so without headroom two voices and the tail of
- * the previous notes overlap past the maximum: heard as distortion.
- */
-function buildInstrument(settings: SoundSettings, e: Engine): Instrument {
-  e.limiter ??= new Tone.Limiter(LIMITER_DB).toDestination();
-  const master = (e.master ??= new Tone.Gain(masterLinear()).connect(e.limiter));
-  const synths = settings.oscillators.map((o) => buildSynth(o, master));
-  return { synths, offsets: [], applied: settings.oscillators.map((o) => ({ wave: waveKey(o), envelope: JSON.stringify(o.envelope) })) };
-}
-
-function buildSynth(o: Oscillator, master: Tone.Gain): Tone.PolySynth {
-  const synth = new Tone.PolySynth({ context: master.context, voice: Tone.Synth, options: { oscillator: oscillatorFor(o), envelope: o.envelope } });
-  synth.maxPolyphony = 16;
-  synth.connect(master);
-  return synth;
-}
-
-/** A synth replaced while music plays finishes the notes it has (some are already on the audio clock), then it is thrown away. */
-function retire(e: Engine, synth: Tone.PolySynth): void {
-  e.retired.add(synth);
-  let checks = 0;
-  const check = (): void => {
-    if (synth.disposed) return;
-    // idle for good, or a note longer than any we write
-    if (synth.activeVoices > 0 && ++checks < 30) {
-      window.setTimeout(check, 500);
-      return;
-    }
-    e.retired.delete(synth);
-    synth.dispose();
-  };
-  check();
-}
-
-/**
- * Silences a synth at the audio clock's present time: the notes sounding are released, and the ones already handed out for the
- * next moments (a playback is scheduled up to the look-ahead early) are taken back; `releaseAll` alone leaves those to start,
- * and they were heard together with the next note.
- */
-function hush(synth: Tone.PolySynth, now: number): void {
-  const { _activeVoices } = synth as unknown as { _activeVoices: { voice: Tone.Synth }[] };
-  for (const { voice } of _activeVoices) voice.envelope.cancel(now);
-  synth.releaseAll(now);
-}
-
-/** Sets the level for the number of voices of the music about to play (see `voiceDb`); `applySound` leaves it alone, so a change of settings during playback does not make the level jump. */
-export function setVoices(voices: number): void {
-  voiceLevelDb = voiceDb(voices);
-  for (const e of everyEngine()) setLevel(e);
-}
-
-/** The attenuation for the voices of the music last started, and the master volume of the settings (a boost, see `masterVolumeToDb`): both go into the master gain, before the limiter. */
-let voiceLevelDb = 0;
+const NOTE_DB = -1.5;
 let masterVolumeDb = masterVolumeToDb(DEFAULT_MASTER_VOLUME);
-const masterLinear = (): number => 10 ** ((voiceLevelDb + masterVolumeDb) / 20);
+/** The ceiling of the clicks reads its curve for inputs from -1 to 1, which stand for levels up to this. */
+const CLICK_RANGE = 8;
+const clickLevel = (): number => 10 ** (masterVolumeDb / 20) / CLICK_RANGE;
 
-/** Sets the master volume (0..1, the setting) on every engine: the synth's master gain and the clicks' gain, all before their limiters. */
+/** Sets the master volume (0..1, the setting) on every engine: the synth and the clicks, all before their limits. */
 export function setMasterVolume(volume: number): void {
   masterVolumeDb = masterVolumeToDb(volume);
   for (const e of everyEngine()) {
-    setLevel(e);
-    e.clickGain?.gain.setValueAtTime(10 ** (masterVolumeDb / 20), e.context.currentTime);
+    e.synth?.setLevel(NOTE_DB + masterVolumeDb);
+    e.clickGain?.gain.setValueAtTime(clickLevel(), e.context.currentTime);
   }
 }
 
-/** Puts the master gain at its level; while a stop holds it down (`gated`) the next start does it, and a level change just before that start waits for `gateUntil`. */
-function setLevel(e: Engine): void {
-  if (!e.master || e.gated) return;
-  const gain = e.master.gain;
-  const at = Math.max(e.context.currentTime, e.gateUntil);
-  gain.cancelScheduledValues(at);
-  gain.setValueAtTime(masterLinear(), at);
-}
-
-/** Ends the hold of a stop: the gain comes back to its level once the notes of the old playback have gone by. */
-function openGate(e: Engine): void {
-  if (!e.gated) return;
-  e.gated = false;
-  setLevel(e);
-}
-
-/** Time the gain takes to go down on a stop, in seconds (long enough not to click). */
-const GATE_RAMP = 0.02;
-
-/**
- * A real cut-off for a stop of the 'music' and 'live' playback: the master gain goes to 0 within `GATE_RAMP`, so notes that were
- * already handed to Web Audio (attacks are scheduled up to the look-ahead early) and the attacks PolySynth still has in its own
- * timers are not heard. It stays down until the next start (`openGate`) and, after that, not before the last note handed out.
- */
-function closeGate(e: Engine): void {
-  const gain = e.master?.gain;
-  if (!gain || (e.kind !== 'music' && e.kind !== 'live')) return;
-  const now = e.context.currentTime;
-  gain.cancelScheduledValues(now);
-  gain.setValueAtTime(gain.getValueAtTime(now), now);
-  gain.linearRampToValueAtTime(0, now + GATE_RAMP);
-  e.gated = true;
-  e.gateUntil = Math.max(now, e.lastPlayTime) + GATE_RAMP + 0.01;
-}
-
-/** The input of the clicks' chain: a gain with the master volume, then a limiter, then the output. */
+/** The input of the clicks' chain: a gain with the master volume, then the soft ceiling, then the output. */
 function clickInput(e: Engine): Tone.Gain {
-  e.clickLimiter ??= new Tone.Limiter(LIMITER_DB).toDestination();
-  e.clickGain ??= new Tone.Gain(10 ** (masterVolumeDb / 20)).connect(e.clickLimiter);
+  if (!e.clickCeiling) {
+    // a click is too short for a limiter: the soft ceiling alone keeps it from being cut off
+    e.clickCeiling = new Tone.WaveShaper(ceilingCurve(CLICK_RANGE)).toDestination();
+  }
+  e.clickGain ??= new Tone.Gain(clickLevel()).connect(e.clickCeiling);
   return e.clickGain;
 }
 
-/** What a player of notes needs: sound one note on every oscillator that is on. */
-export interface Sound {
-  play(frequency: number, durationSeconds: number, time?: number): void;
+/** The synth of an engine, with these settings. */
+function synthOf(e: Engine, settings: SoundSettings): Synth {
+  if (e.synth) e.synth.setSound(settings);
+  else {
+    const context = nativeContext(e);
+    e.synth = createSynth(context, createOutput(context), settings);
+    e.synth.setLevel(NOTE_DB + masterVolumeDb);
+  }
+  return e.synth;
 }
 
-/** Creates the synths on first use, then updates them when the settings change; gives the way to play a note. */
-export function applySound(settings: SoundSettings): Sound {
-  // the settings go to every engine that has synths; the way to play is the one of the engine in use. An engine with none yet is
-  // left alone: Tone makes new nodes on the CURRENT context, so building them here would tie that engine to another one's context,
-  // and it would be silent whenever that context is suspended (owner: no sound for written notes after a recording)
-  for (const e of everyEngine()) if (e !== active && e.instrument) applyTo(e, settings);
-  return applyTo(active ?? use('live'), settings);
-}
-
-/**
- * The vibrato (a delay line swung by an LFO), the filter and the tremolo, in this order between the master gain and the limiter.
- * They work on the mixed sound, so they cost the same however many voices play, and only the ones in use exist: with none the
- * signal path is the plain one. The chain is joined again only when one comes or goes (which can click once, on a change of the
- * settings); otherwise the values just move.
- */
-function applyEffects(e: Engine, settings: SoundSettings): void {
-  const { master, limiter, effects } = e;
-  if (!master || !limiter) return;
-  // made on the context of the nodes they join, which is not always the current one
-  const context = master.context;
-  const { vibrato, filter, lfo } = settings;
-  const depth = vibratoDepth(vibrato.depthCents, vibrato.rateHz);
-  const target = lfo.depth > 0 ? lfo.target : undefined;
-  const wanted = { vibrato: depth > 0, filter: usesFilter(settings), tremolo: target === 'volume' };
-  const same = (['vibrato', 'filter', 'tremolo'] as const).every((name) => wanted[name] === (effects[name] !== undefined)) && effects.lfoTarget === target;
-  if (!same) {
-    master.disconnect();
-    disposeEffects(effects);
-    if (wanted.vibrato) effects.vibrato = new Tone.Vibrato({ context, frequency: vibrato.rateHz, depth, maxDelay: VIBRATO_MAX_DELAY });
-    if (wanted.filter) effects.filter = new Tone.Filter({ context, type: 'lowpass', frequency: filter.cutoff, Q: filter.resonance, rolloff: -12 });
-    if (wanted.tremolo) effects.tremolo = new Tone.Gain({ context, gain: 0 }); // the LFO is added to it, so it must start at 0
-    if (target) {
-      effects.lfoTarget = target;
-      effects.lfo = new Tone.LFO({ context, type: 'sine', frequency: lfo.rateHz, min: 0, max: 1 });
-      if (target === 'volume') effects.lfo.connect((effects.tremolo as Tone.Gain).gain);
-      else effects.lfo.connect((effects.filter as Tone.Filter).detune);
-      effects.lfo.start();
-    }
-    let last: Tone.ToneAudioNode = master;
-    for (const node of [effects.vibrato, effects.filter, effects.tremolo]) {
-      if (!node) continue;
-      last.connect(node);
-      last = node;
-    }
-    last.connect(limiter);
-  }
-  if (effects.vibrato) {
-    effects.vibrato.frequency.value = vibrato.rateHz;
-    effects.vibrato.depth.value = depth;
-  }
-  if (effects.filter) {
-    effects.filter.frequency.value = filter.cutoff;
-    effects.filter.Q.value = filter.resonance;
-  }
-  if (effects.lfo) {
-    const [min, max] = target === 'volume' ? [1 - lfo.depth, 1] : [-LFO_CUTOFF_CENTS * lfo.depth, LFO_CUTOFF_CENTS * lfo.depth];
-    if (effects.lfo.min !== min) effects.lfo.min = min;
-    if (effects.lfo.max !== max) effects.lfo.max = max;
-    effects.lfo.frequency.value = lfo.rateHz;
-  }
-}
-
-function disposeEffects(effects: Effects): void {
-  effects.lfo?.dispose();
-  effects.vibrato?.dispose();
-  effects.filter?.dispose();
-  effects.tremolo?.dispose();
-  effects.lfo = effects.vibrato = effects.filter = effects.tremolo = effects.lfoTarget = undefined;
-}
-
-function applyTo(e: Engine, settings: SoundSettings): Sound {
-  e.instrument ??= buildInstrument(settings, e);
-  applyEffects(e, settings);
-  openGate(e);
-  const current = e.instrument;
-  const onCount = settings.oscillators.filter((o) => o.on).length;
-  settings.oscillators.forEach((o, index) => {
-    let synth = current.synths[index] as Tone.PolySynth;
-    const known = current.applied[index];
-    const envelope = JSON.stringify(o.envelope);
-    if (known?.wave !== waveKey(o)) {
-      retire(e, synth);
-      synth = current.synths[index] = buildSynth(o, e.master as Tone.Gain);
-    } else if (known.envelope !== envelope) synth.set({ envelope: o.envelope });
-    current.applied[index] = { wave: waveKey(o), envelope };
-    setLevelNow(synth, levelOf(o, onCount));
-  });
-  current.offsets = settings.oscillators.map((o) => ({ on: o.on, semitones: o.semitones, cents: o.cents }));
-  if (e.keys) refreshKeys(e, e.keys, settings);
-  return {
-    play(frequency, durationSeconds, time) {
-      current.offsets.forEach((offset, index) => {
-        if (offset.on) current.synths[index]?.triggerAttackRelease(frequency * semitoneRatio(offset.semitones, offset.cents), durationSeconds, time);
-      });
-    },
-  };
+/** Gives a change of the settings to the synths there are (the notes sounding keep their own waveform and envelope). */
+export function applySound(settings: SoundSettings): void {
+  for (const e of everyEngine()) e.synth?.setSound(settings);
 }
 
 // ---------------------------------------------------------------- the keyboard
 
-/**
- * The keyboard's voices (owner's requirement: a note sounds while the finger is down and is released when it lifts). For each
- * oscillator, `KEY_VOICES` monophonic synths, joined to the engine's master gain (so the vibrato, the master volume and the limiter
- * apply as for any note). They are built when the screen opens, never while sounding. The voice of a key is found by key
- * (`keyboard/voices.ts`), not by frequency.
- */
-const KEY_VOICES = 12;
-/** The level of the keyboard is the four-voice level (ten fingers with four oscillators lean on the limiter; to be heard on the phone). */
-const KEYBOARD_VOICES = 4;
-
-interface KeyPool {
-  readonly synths: Tone.Synth[][];
-  readonly applied: string[];
-  offsets: { on: boolean; semitones: number; cents: number }[];
-  readonly table: VoiceTable;
-  /** Which voices are joined to the master gain, and the timers that take a released voice off it again. */
-  readonly joined: boolean[][];
-  readonly leaving: (number | undefined)[][];
-  /** The release time of each oscillator's envelope, in seconds. */
-  readonly releases: number[];
-}
-
-function buildKeys(): KeyPool {
-  // the voices of an oscillator are made by `refreshKeys` only while that oscillator is on
-  return { synths: [[], [], [], []], applied: ['', '', '', ''], offsets: [], table: createVoiceTable(KEY_VOICES), joined: [[], [], [], []], leaving: [[], [], [], []], releases: [0, 0, 0, 0] };
-}
-
-/**
- * Gives the sound settings to the pool. An oscillator that is on has its `KEY_VOICES` synths (each one keeps signal nodes running
- * while connected, so 4 x 12 of them, whatever was on, was a load the phone could not carry: owner's tests, the keyboard glitched
- * on the real engine and not with 12 synths); one that is off has none. The waveform and envelope are set only when they changed.
- */
-function refreshKeys(e: Engine, pool: KeyPool, settings: SoundSettings): void {
-  const master = e.master as Tone.Gain;
-  const onCount = settings.oscillators.filter((o) => o.on).length;
-  settings.oscillators.forEach((o, index) => {
-    const wave = waveKey(o);
-    const shape = JSON.stringify([wave, o.envelope]);
-    const row = pool.synths[index];
-    if (!row) return;
-    // off, or another waveform: these voices go
-    if (!o.on || (row.length > 0 && !(pool.applied[index] ?? '').startsWith(JSON.stringify([wave]).slice(0, -1)))) {
-      row.forEach((synth, voice) => {
-        window.clearTimeout(pool.leaving[index]?.[voice]);
-        synth.dispose();
-      });
-      row.length = 0;
-      pool.joined[index] = [];
-      pool.leaving[index] = [];
-      pool.applied[index] = '';
-    }
-    if (!o.on) return;
-    if (row.length === 0) {
-      for (let i = 0; i < KEY_VOICES; i++) {
-        const synth = new Tone.Synth({ context: master.context, oscillator: oscillatorFor(o), envelope: o.envelope });
-        // not joined to the master gain until a key uses it: a synth that is not joined costs nothing, and 12 per oscillator all joined was too much for the phone
-        row.push(synth);
-      }
-      pool.joined[index] = row.map(() => false);
-      pool.leaving[index] = row.map(() => undefined);
-      pool.applied[index] = shape;
-    } else if (pool.applied[index] !== shape) {
-      for (const synth of row) synth.set({ envelope: o.envelope });
-      pool.applied[index] = shape;
-    }
-    for (const synth of row) setLevelNow(synth, levelOf(o, onCount));
-    pool.releases[index] = o.envelope.release;
-  });
-  pool.offsets = settings.oscillators.map((o) => ({ on: o.on, semitones: o.semitones, cents: o.cents }));
-}
-
 /** The engine the keyboard sounds on. */
 let keysEngine: Engine | undefined;
+/** The notes held down, by key. */
+const heldKeys = new Map<number, SynthNote>();
 
 /** True when the engine's context is running (it gets up to 0.5 s and one `resume` to be). */
 async function isRunning(e: Engine): Promise<boolean> {
@@ -549,8 +201,7 @@ async function isRunning(e: Engine): Promise<boolean> {
 }
 
 /**
- * Prepares the keyboard: makes the audio context ready (call it from a tap, for the browser's gesture rule), builds the voices once and
- * sets the level. It sounds on the 'keys' engine (a 50 ms output buffer).
+ * Prepares the keyboard: makes the audio context ready (call it from a tap, for the browser's gesture rule). It sounds on the 'keys' engine (a 50 ms output buffer).
  */
 export async function keyboardOn(settings: SoundSettings): Promise<void> {
   let e = await ready('keys');
@@ -560,196 +211,106 @@ export async function keyboardOn(settings: SoundSettings): Promise<void> {
     await resetAudio();
     e = await ready('keys');
   }
-  applyTo(e, settings);
-  e.keys ??= buildKeys();
-  refreshKeys(e, e.keys, settings);
-  setVoices(KEYBOARD_VOICES);
+  synthOf(e, settings);
   keysEngine = e;
   quietOthers(e);
 }
 
 /**
  * Every engine has its own audio context, and each one is a running output stream even when nothing plays. On some phones several
- * streams to the same output make the mixer underrun at random (owner: a single held triangle note glitched in the keyboard). While
- * the keyboard is open the other contexts are suspended; a running metronome keeps its context. `ready` wakes any of them again
- * the moment it is needed (`Tone.start` resumes the current context), and `keyboardOff` wakes them all on leaving the screen.
+ * streams to the same output make the mixer underrun at random (owner: a single held note glitched in the keyboard), so the engine
+ * in use is the only one running, but for a running metronome. `ready` wakes any of them when it is needed (`Tone.start`).
  */
-const suspendedForKeys = new Set<Engine>();
-
 function quietOthers(keep: Engine): void {
   for (const other of everyEngine()) {
     if (other === keep || other.metronomeOn) continue;
     const raw = other.context.rawContext as AudioContext;
     if (raw.state !== 'running') continue;
-    suspendedForKeys.add(other);
     void raw.suspend().catch(() => undefined);
   }
 }
 
-/** Leaving the keyboard: the contexts that were suspended for it run again. */
+/** Leaving the keyboard. */
 export function keyboardOff(): void {
   allKeysUp();
-  for (const other of suspendedForKeys) {
-    const raw = other.context.rawContext as AudioContext;
-    if (raw.state === 'suspended') void raw.resume().catch(() => undefined);
-  }
-  suspendedForKeys.clear();
 }
-
-/** The time of the last key event: the synths refuse a start that is not later than the one before, and a suspended context's clock stands still. */
-let lastKeyTime = 0;
 
 /**
  * Makes the keyboard's engine sound again if something else took the audio while the screen was open (a test note from the
- * options sheet suspends the other engines and sets the level for one voice). Called from the press itself, the gesture the
+ * options sheet suspends the other engines). Called from the press itself, the gesture the
  * browser wants for a resume.
  */
 function wakeKeys(e: Engine): void {
   const raw = e.context.rawContext as AudioContext;
   if (raw.state === 'suspended') {
     quietOthers(e);
-    suspendedForKeys.delete(e);
     void raw.resume().catch(() => undefined);
   }
-  if (voiceLevelDb !== voiceDb(KEYBOARD_VOICES)) setVoices(KEYBOARD_VOICES);
 }
 
-/** A key goes down: its note starts at once on every oscillator that is on and sounds until `keyUp`. `frequency` is the written note (tuning and temperament applied by the caller). */
+/** A key goes down: its note starts at once and sounds until `keyUp`. `frequency` is the written note (tuning and temperament applied by the caller). */
 export function keyDown(key: number, frequency: number): void {
   const e = keysEngine;
-  const pool = e?.keys;
-  if (!e || !pool) return;
+  if (!e?.synth) return;
   wakeKeys(e);
   keyUp(key); // a key that is already down (another finger) is released and struck again
-  const now = Math.max(e.context.now(), lastKeyTime + 0.001);
-  lastKeyTime = now;
-  const { voice } = take(pool.table, key);
-  pool.offsets.forEach((offset, index) => {
-    const synth = pool.synths[index]?.[voice];
-    if (!offset.on || !synth) return;
-    window.clearTimeout(pool.leaving[index]?.[voice]);
-    if (!pool.joined[index]?.[voice]) {
-      synth.connect(e.master as Tone.Gain);
-      (pool.joined[index] as boolean[])[voice] = true;
-    }
-    synth.triggerAttack(frequency * semitoneRatio(offset.semitones, offset.cents), now);
-  });
+  heldKeys.set(key, e.synth.start(frequency, nativeContext(e).currentTime + KEYS_AHEAD));
 }
 
-/** A key goes up: its voice plays its release. */
+/** A key goes up: its note plays its release. */
 export function keyUp(key: number): void {
   const e = keysEngine;
-  const pool = e?.keys;
-  if (!e || !pool) return;
-  const voice = release(pool.table, key);
-  if (voice === undefined) return;
-  const now = Math.max(e.context.now(), lastKeyTime);
-  pool.synths.forEach((row, index) => {
-    const synth = row[voice];
-    if (!synth) return;
-    synth.triggerRelease(now);
-    // once the release has died away the voice leaves the output again (a key that takes it meanwhile cancels this)
-    window.clearTimeout(pool.leaving[index]?.[voice]);
-    (pool.leaving[index] as (number | undefined)[])[voice] = window.setTimeout(() => {
-      if (!pool.joined[index]?.[voice]) return;
-      synth.disconnect();
-      (pool.joined[index] as boolean[])[voice] = false;
-    }, ((pool.releases[index] ?? 0) + 0.2) * 1000);
-  });
+  if (!e) return;
+  heldKeys.get(key)?.release(nativeContext(e).currentTime + KEYS_AHEAD);
+  heldKeys.delete(key);
 }
 
 /** Releases every key (the page was hidden, the screen was left...). */
 export function allKeysUp(): void {
-  const pool = keysEngine?.keys;
-  if (!pool) return;
-  for (const key of heldKeys(pool.table)) keyUp(key);
+  for (const key of [...heldKeys.keys()]) keyUp(key);
 }
 
 // ---------------------------------------------------------------- written notes and the test note
 
 /**
- * A written note does NOT go through `playNotes`: that stops everything, mutes the output for a moment and schedules on the
- * transport with PolySynth's own timers, and with notes written fast all of it happened in the middle of the note before
- * (owner: every few notes crackled). Like a key of the keyboard, it is played by a voice that is already built, straight on
- * the audio clock, with a margin longer than the output buffer; the note before is released, never cut. It sounds on the
- * 'music' engine, with the output buffer of playback (the "Buffer audio" setting): on the smaller buffer of 'live' it still
- * crackled now and then, although the signal itself measured clean (rendered offline: no clipping and no jump), while playback
- * on this phone never does. The price is that a written note is heard a little later.
+ * A short piece (a written note, an interval, a chord) is not scheduled on the transport: all its notes are put on the audio clock
+ * at once, a margin ahead of the output buffer, so nothing the page does can make them late. The note before is released, not cut.
  */
-const PREVIEW_VOICES = 6;
-/** How far ahead of the clock a note is put, on top of the output buffer. Raise it if written notes still crackle. */
-const PREVIEW_AHEAD = 0.05;
-/** The shortest attack and release of these voices: a stop or start with none is heard as a click. */
-const MIN_ATTACK = 0.005;
-const MIN_RELEASE = 0.04;
+const SHORT_AHEAD = 0.05;
+let lastShort: SynthNote[] = [];
 
-interface PreviewPool {
-  /** `PREVIEW_VOICES` synths for each oscillator that is on, none for one that is off. */
-  readonly synths: Tone.Synth[][];
-  readonly applied: string[];
-  next: number;
-  /** The voice of the last note, to be released when the next one starts. */
-  last: number | undefined;
-}
-
-function refreshPreviews(e: Engine, pool: PreviewPool, settings: SoundSettings): void {
-  const master = e.master as Tone.Gain;
-  const onCount = settings.oscillators.filter((o) => o.on).length;
-  settings.oscillators.forEach((o, index) => {
-    const row = pool.synths[index] as Tone.Synth[];
-    const wave = waveKey(o);
-    if (!o.on || (row.length > 0 && !(pool.applied[index] ?? '').startsWith(JSON.stringify([wave]).slice(0, -1)))) {
-      for (const synth of row) synth.dispose();
-      row.length = 0;
-      pool.applied[index] = '';
-    }
-    if (!o.on) return;
-    const envelope = { ...o.envelope, attack: Math.max(MIN_ATTACK, o.envelope.attack), release: Math.max(MIN_RELEASE, o.envelope.release) };
-    const shape = JSON.stringify([wave, envelope]);
-    if (row.length === 0) {
-      for (let i = 0; i < PREVIEW_VOICES; i++) row.push(new Tone.Synth({ context: master.context, oscillator: oscillatorFor(o), envelope }).connect(master));
-    } else if (pool.applied[index] !== shape) {
-      for (const synth of row) synth.set({ envelope });
-    }
-    pool.applied[index] = shape;
-    for (const synth of row) setLevelNow(synth, levelOf(o, onCount));
-  });
-}
-
-/** Sounds one written note (`frequency` with tuning and temperament applied). */
-async function playPreview(frequency: number, durationSeconds: number, settings: SoundSettings): Promise<void> {
+async function playShort(notes: readonly TimedNote[], settings: SoundSettings, onEnd: (() => void) | undefined, fromSeconds: number): Promise<void> {
   const token = runs.begin();
   const e = await ready('music');
   if (!runs.isCurrent(token)) return;
-  // a playback in progress gives way, as it always did
-  if (engines.music?.context.transport.state === 'started') silence();
+  // a written note takes the place of a piece, but leaves the metronome alone; anything longer stops everything
+  const single = notes.length === 1 && !onEnd;
+  if (!single || engines.music?.context.transport.state === 'started') silence();
   quietOthers(e);
-  applyTo(e, settings);
-  setVoices(1);
-  const pool = (e.previews ??= { synths: [[], [], [], []], applied: ['', '', '', ''], next: 0, last: undefined });
-  refreshPreviews(e, pool, settings);
-  const raw = e.context.rawContext as AudioContext;
-  const at = raw.currentTime + PREVIEW_AHEAD + (Number(raw.baseLatency ?? 0) || 0);
-  const voice = pool.next;
-  settings.oscillators.forEach((o, index) => {
-    if (!o.on) return;
-    const row = pool.synths[index] as Tone.Synth[];
-    if (pool.last !== undefined) row[pool.last]?.triggerRelease(at);
-    row[voice]?.triggerAttackRelease(frequency * semitoneRatio(o.semitones, o.cents), durationSeconds, at);
+  const synth = synthOf(e, settings);
+  const raw = nativeContext(e);
+  const at = raw.currentTime + SHORT_AHEAD + (Number(raw.baseLatency) || 0);
+  for (const note of lastShort) note.release(at);
+  const sounding = notes.filter((timed) => timed.startSeconds + timed.durationSeconds > fromSeconds);
+  lastShort = sounding.map((timed) => {
+    const begin = Math.max(timed.startSeconds, fromSeconds);
+    return synth.start(temperedFrequency(timed.midi, tuning, timed.cents ?? 0), at + begin - fromSeconds, timed.startSeconds + timed.durationSeconds - begin);
   });
-  pool.last = voice;
-  pool.next = (voice + 1) % PREVIEW_VOICES;
+  const end = Math.max(fromSeconds, ...sounding.map((timed) => timed.startSeconds + timed.durationSeconds));
+  e.scoreStart = undefined;
+  if (!onEnd) return;
+  e.scoreStart = { audioTime: at, from: fromSeconds, until: at + end - fromSeconds + 0.8 };
+  playing = e;
+  window.setTimeout(() => (runs.isCurrent(token) ? onEnd() : undefined), (e.scoreStart.until - raw.currentTime) * 1000);
 }
 
 /** Plays a short middle C so the user can hear the current settings. */
 export async function playTestNote(settings: SoundSettings, cents = 0): Promise<void> {
-  await playPreview(temperedFrequency(60, tuning, cents), 1, settings);
+  await playShort([{ voiceIndex: 0, midi: 60, startSeconds: 0, durationSeconds: 1, cents }], settings, undefined, 0);
 }
 
 /** Starts the playback this many seconds after the call, so the first notes are not clipped. */
 const LEAD_IN = 0.1;
-/** A short piece (an interval, a cadence) starts almost at once. */
-const SHORT_LEAD_IN = 0.005;
 
 /**
  * Plays timed notes (see `toSeconds` in core/playback.ts) with the current sound
@@ -757,22 +318,16 @@ const SHORT_LEAD_IN = 0.005;
  * last note has finished, and not when the playback is stopped.
  */
 export async function playNotes(notes: readonly TimedNote[], settings: SoundSettings, onEnd?: () => void, fromSeconds = 0): Promise<void> {
-  // one note and nothing to tell at its end: a written note
-  const [only] = notes;
-  if (only && notes.length === 1 && !onEnd && fromSeconds === 0) return playPreview(temperedFrequency(only.midi, tuning, only.cents ?? 0), only.durationSeconds, settings);
+  const length = notes.reduce((end, timed) => Math.max(end, timed.startSeconds + timed.durationSeconds), 0) - fromSeconds;
+  if (length <= LONG_PIECE_SECONDS) return playShort(notes, settings, onEnd, fromSeconds);
   const token = runs.begin();
-  // a long piece goes to the engine with the large buffer; a short one (a preview of a note, an interval) must answer at once
-  const longPiece = notes.reduce((end, timed) => Math.max(end, timed.startSeconds + timed.durationSeconds), 0) - fromSeconds > LONG_PIECE_SECONDS;
-  const e = await ready(longPiece ? 'music' : 'live');
-  const leadIn = longPiece ? LEAD_IN : SHORT_LEAD_IN;
+  const e = await ready('music');
   // a stop or a newer start that came while we waited for the audio context wins
   if (!runs.isCurrent(token)) return;
   silence();
   // the other engines' contexts are idle output streams: on some phones several streams make the mixer underrun (see `quietOthers`)
   quietOthers(e);
-  const sound = applySound(settings);
-  setVoices(new Set(notes.map((timed) => timed.voiceIndex)).size);
-  if (e.instrument) warmUp(e.instrument, notes, Tone.now());
+  const synth = synthOf(e, settings);
   const transport = Tone.getTransport();
   const draw = Tone.getDraw();
   let end = 0;
@@ -784,12 +339,11 @@ export async function playNotes(notes: readonly TimedNote[], settings: SoundSett
     const frequency = temperedFrequency(timed.midi, tuning, timed.cents ?? 0);
     transport.schedule((time) => {
       if (!runs.isCurrent(token)) return;
-      e.lastPlayTime = Math.max(e.lastPlayTime, time);
-      sound.play(frequency, finish - start, time);
-    }, leadIn + start - fromSeconds);
+      synth.start(frequency, time, finish - start);
+    }, LEAD_IN + start - fromSeconds);
   }
-  transport.schedule((time) => draw.schedule(() => (runs.isCurrent(token) ? onEnd?.() : undefined), time), leadIn + Math.max(0, end - fromSeconds) + 0.8);
-  e.scoreStart = { audioTime: Tone.now() + leadIn, from: fromSeconds };
+  transport.schedule((time) => draw.schedule(() => (runs.isCurrent(token) ? onEnd?.() : undefined), time), LEAD_IN + Math.max(0, end - fromSeconds) + 0.8);
+  e.scoreStart = { audioTime: Tone.now() + LEAD_IN, from: fromSeconds, until: Number.POSITIVE_INFINITY };
   playing = e;
   transport.start();
 }
@@ -800,7 +354,7 @@ let playing: Engine | undefined;
 /** The position, in seconds of the music, of the playback in progress (0 before the first note; undefined when nothing plays). */
 export function playbackPosition(): number | undefined {
   const e = playing;
-  if (!e || !e.scoreStart || e.context.transport.state !== 'started') return undefined;
+  if (!e?.scoreStart || e.context.currentTime > e.scoreStart.until) return undefined;
   return Math.max(e.scoreStart.from, e.scoreStart.from + e.context.immediate() - e.scoreStart.audioTime);
 }
 
@@ -860,8 +414,8 @@ export async function playRhythm(rhythm: RhythmPlayback, settings: SoundSettings
   const e = await ready('live');
   if (!runs.isCurrent(token)) return { startedAt: performance.now() };
   silence();
-  const sound = applySound(settings);
-  setVoices(1);
+  quietOthers(e);
+  const synth = synthOf(e, settings);
   const click = clicker(e);
   const transport = Tone.getTransport();
   const draw = Tone.getDraw();
@@ -874,7 +428,7 @@ export async function playRhythm(rhythm: RhythmPlayback, settings: SoundSettings
     for (let beat = 0; beat < beatsInPass; beat++) clickAt(countIn + beat * rhythm.beatSeconds, beat % rhythm.beatsPerBar === 0);
   }
   for (const time of rhythm.guideTimes) {
-    transport.schedule((at) => sound.play(frequencyOf(72, tuning), 0.18, at), countIn + time);
+    transport.schedule((at) => void synth.start(frequencyOf(72, tuning), at, 0.18), countIn + time);
   }
   if (rhythm.loop) {
     transport.loop = true;
@@ -951,6 +505,7 @@ export async function startMetronome(read: () => MetronomeSettings, onTick: (tic
   const e = await ready('live');
   if (!runs.isCurrent(token)) return;
   silence();
+  quietOthers(e);
   const { beatsPerBar, subdivision } = read();
   const transport = Tone.getTransport();
   const draw = Tone.getDraw();
@@ -993,21 +548,18 @@ async function rebuildAudio(): Promise<void> {
   stopPlayback();
   const old = everyEngine();
   for (const e of old) {
-    for (const synth of [...(e.instrument?.synths ?? []), ...e.retired]) synth.dispose();
-    for (const row of e.keys?.synths ?? []) for (const synth of row) synth.dispose();
-    for (const row of e.previews?.synths ?? []) for (const synth of row) synth.dispose();
-    disposeEffects(e.effects);
-    e.master?.dispose();
-    e.limiter?.dispose();
+    e.synth?.dispose();
     e.clickSynth?.dispose();
     e.clickGain?.dispose();
-    e.clickLimiter?.dispose();
+    e.clickCeiling?.dispose();
   }
   const kinds = old.map((e) => e.kind);
   for (const kind of kinds) delete engines[kind];
   active = undefined;
   playing = undefined;
   keysEngine = undefined;
+  heldKeys.clear();
+  lastShort = [];
   // the earphones need a moment to leave their call mode after the microphone is released
   await new Promise((done) => setTimeout(done, 700));
   use('live');
@@ -1037,12 +589,9 @@ function silence(): void {
     e.metronomeOn = false;
     e.scoreStart = undefined;
     const transport = e.context.transport;
-    const wasPlaying = e.scoreStart !== undefined || transport.state === 'started';
-    if (wasPlaying) closeGate(e);
     transport.stop();
     transport.cancel();
     transport.loop = false;
-    // released at the context's own time, not at Tone's look-ahead `now()` (which is later than the notes already handed out)
-    for (const synth of [...(e.instrument?.synths ?? []), ...e.retired]) hush(synth, e.context.currentTime);
+    e.synth?.silence();
   }
 }

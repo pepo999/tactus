@@ -25,7 +25,6 @@ import {
   sameSound,
   MAX_PRESET_NAME_LENGTH,
   validateSoundSettings,
-  vibratoDepth,
   VIBRATO_MAX_CENTS,
   VIBRATO_MAX_RATE,
   VIBRATO_MIN_RATE,
@@ -210,15 +209,6 @@ describe('vibrato', () => {
     expect(parseSoundSettings({ oscillators: [], vibrato: { depthCents: 20, rateHz: 6 } }).vibrato).toEqual({ depthCents: 20, rateHz: 6 });
     expect(parseSoundSettings({ oscillators: [] }).vibrato).toEqual(DEFAULT_VIBRATO);
     expect(parseSoundSettings({ vibrato: { depthCents: 999, rateHz: 'fast' } }).vibrato).toEqual(DEFAULT_VIBRATO);
-  });
-  it('maps cents and speed to the delay line depth: 0 when off, never above 1, and the cents come back from the depth', () => {
-    expect(vibratoDepth(0, 5)).toBe(0);
-    for (let rate = VIBRATO_MIN_RATE; rate <= VIBRATO_MAX_RATE; rate += 0.5) expect(vibratoDepth(VIBRATO_MAX_CENTS, rate)).toBeLessThanOrEqual(1);
-    expect(vibratoDepth(VIBRATO_MAX_CENTS, VIBRATO_MIN_RATE)).toBeLessThan(1);
-    // peak pitch ratio of the delay line = 1 + 2 pi r (depth x 0.005 / 2)
-    const depth = vibratoDepth(20, 5);
-    expect(1200 * Math.log2(1 + 2 * Math.PI * 5 * ((depth * 0.005) / 2))).toBeCloseTo(20, 6);
-    expect(vibratoDepth(20, 8)).toBeLessThan(vibratoDepth(20, 4));
   });
 });
 

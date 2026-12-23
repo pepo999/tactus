@@ -613,7 +613,7 @@ export const english: Strings = {
     buffer: { label: 'Audio buffer', normal: 'Normal', large: 'Large', hint: 'If the sound crackles, a larger buffer helps but the sound starts later. The app restarts to apply it.' },
     playhead: { label: 'Playback line', on: 'Yes', off: 'No', hint: 'The line that follows the music on the sheet. On a slow phone, "No" leaves the page still while it plays.' },
     groups: { general: 'General', exercises: 'Exercises', advanced: 'Advanced' },
-    timbre: 'Instrument',
+    timbre: 'Synthesizer',
     editSound: 'Edit the sound',
     build: 'Version (build date)', 
     oscillator: 'Oscillator',

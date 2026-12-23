@@ -615,7 +615,7 @@ export const italian = {
     buffer: { label: 'Buffer audio', normal: 'Normale', large: 'Grande', hint: 'Se il suono scricchiola, un buffer più grande aiuta ma il suono parte più tardi. L’app si riavvia per applicarlo.' },
     playhead: { label: 'Linea di riproduzione', on: 'Sì', off: 'No', hint: 'La linea che segue la musica sullo spartito. Su un telefono lento, "No" lascia la pagina ferma mentre suona.' },
     groups: { general: 'Generali', exercises: 'Esercizi', advanced: 'Avanzate' },
-    timbre: 'Timbro',
+    timbre: 'Sintetizzatore',
     editSound: 'Modifica il suono',
     build: 'Versione (data della build)', 
     oscillator: 'Oscillatore',

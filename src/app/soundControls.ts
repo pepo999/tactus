@@ -408,6 +408,13 @@ function tuningControls(read: () => Tuning, write: (next: Tuning) => void) {
     showOscillator();
     showPresets();
   }
+  /** What the sound is made of: open at first, then as the user left it. */
+  const editor = h(
+    'details',
+    { class: 'edit-sound', ontoggle: () => { if (editor.open !== context.settings().soundOpen) context.update({ soundOpen: editor.open }); } },
+    h('summary', {}, it.settings.editSound), oscillatorTabs, ...cards.map((c) => c.panel), ...filterRows, ...vibratoRows, ...lfoRows,
+  );
+  editor.open = context.settings().soundOpen;
   refresh();
 
   return {
@@ -417,8 +424,7 @@ function tuningControls(read: () => Tuning, write: (next: Tuning) => void) {
       h('div', { class: 'preset-row' }, presetSelect, saveButton, deleteButton),
       nameForm,
       h('button', { class: 'primary', type: 'button', onclick: () => void testNote() }, it.settings.testNote),
-      // most users only pick a sound: what it is made of stays closed
-      h('details', { class: 'edit-sound' }, h('summary', {}, it.settings.editSound), oscillatorTabs, ...cards.map((c) => c.panel), ...filterRows, ...vibratoRows, ...lfoRows),
+      editor,
     ],
     refresh,
   };
