@@ -8,7 +8,7 @@
  * - `intervals`: a streak of right answers in melodic or harmonic interval recognition.
  * - `days`: days of practice in a row (any exercise).
  * - `fun`: single medals for something playful: the theme ones (Hippie, Nottambulo...: time spent with a theme) and `parnassum` (Ad Parnassum:
- *   points from the counterpoint badges, bronze 1, silver 2, gold 3 each, 40 of the 45 there are).
+ *   points from the counterpoint badges, bronze 1, silver 2, gold 3 each, 40 of the 45 there are) and `ouroboros` (infinite canons).
  * Every other badge has three tiers, bronze, silver and gold, that need longer streaks.
  */
 import type { ProgressEntry } from './progress';
@@ -61,23 +61,24 @@ const COUNTERPOINT_SKILLS: readonly string[] = [2, 3, 4].flatMap((voices) => [1,
 /** The same 15 exercises in the tonal setting (skills `tonal:<species>:<voices>`), with their own badges. */
 const TONAL_SKILLS: readonly string[] = COUNTERPOINT_SKILLS.map((skill) => skill.replace('counterpoint:', 'tonal:'));
 
-/** The fun badge of the tonal setting, the counterpart of Ad Parnassum: the same points rule over the 15 tonal badges. */
-export const TONAL_SPECIAL = 'astra';
-
 /** Points of a counterpoint badge tier, for Ad Parnassum (owner's idea: gold 3, silver 2, bronze 1; 15 badges, 45 points at most). */
 const TIER_POINTS: Readonly<Record<Tier, number>> = { bronze: 1, silver: 2, gold: 3 };
 export const COUNTERPOINT_MAX_POINTS = 3 * 15;
 /** The points that earn Ad Parnassum (Claude's choice: the owner suggested about 40 of 45, e.g. all golds but a few silvers). */
 export const PARNASSUM_POINTS = 40;
 
-/**
- * No canon badges for now (owner: new ones will be designed around the new canon types). A canon skill listed here (the progress
- * skill `canon:<kind>`) gets a "without errors" badge again.
- */
-export const CANON_SKILLS: readonly string[] = [];
+/** The kinds of canon, each with a "without errors" badge. A canon of any number of voices counts (skills `canon:<kind>`, `canon:<kind>:3`, `:4`). */
+export const CANON_SKILLS: readonly string[] = ['simple', 'inversion', 'retrograde', 'augmentation', 'diminution', 'countertime'].map((kind) => `canon:${kind}`);
+/** Shorter streaks than the other exercises: a canon takes longer to write. */
 export const CANON_THRESHOLDS: readonly [number, number, number] = [2, 4, 6];
+/** The fun badge of the infinite canon: this many of them without errors, not in a row (eight: the sign of infinity standing up). */
+export const CANON_SPECIAL = 'ouroboros';
+export const OUROBOROS_CANONS = 8;
 
-/** The progress skill of Armonia with decorations ("Fioriture"); its own family entry, and its own "senza errori" medal. */
+/** Whether an entry counts for a badge's skill. */
+const countsFor = (skill: string, entry: ProgressEntry): boolean => entry.skill === skill || (skill.startsWith('canon:') && entry.skill.startsWith(`${skill}:`)) || (skill === 'harmony' && entry.skill === HARMONY_ORNAMENTS_SKILL);
+
+/** The progress skill of Armonia with decorations (quavers, suspensions); it counts for the Armonia badge like the plain one. */
 export const HARMONY_ORNAMENTS_SKILL = 'harmony:ornaments';
 
 /** Every badge there is, grouped as the badge screen shows them. */
@@ -90,13 +91,12 @@ export function badgeSlots(): BadgeSlot[] {
     ...CANON_SKILLS.map((skill) => slot('clean', skill, CANON_THRESHOLDS)),
     slot('perfect', 'dictation'),
     slot('clean', 'harmony'),
-    slot('clean', HARMONY_ORNAMENTS_SKILL),
     slot('intervals', 'intervals:melodic'),
     slot('intervals', 'intervals:harmonic'),
     slot('days', 'days'),
     ...THEME_BADGES.map(({ theme, seconds }): BadgeSlot => ({ id: `fun/${theme}`, kind: 'fun', skill: theme, thresholds: [seconds] })),
     { id: 'fun/parnassum', kind: 'fun', skill: 'parnassum', thresholds: [PARNASSUM_POINTS] },
-    { id: `fun/${TONAL_SPECIAL}`, kind: 'fun', skill: TONAL_SPECIAL, thresholds: [PARNASSUM_POINTS] },
+    { id: `fun/${CANON_SPECIAL}`, kind: 'fun', skill: CANON_SPECIAL, thresholds: [OUROBOROS_CANONS] },
   ];
 }
 
@@ -180,8 +180,9 @@ export function counterpointPoints(earned: Readonly<Record<string, number>>, ski
 /** How far a badge is: the current streak, the seconds with the theme, or the points of Ad Parnassum. What the next tier is counted against. */
 export function currentStreak(slot: BadgeSlot, log: readonly ProgressEntry[], state: BadgeState, now: number): number {
   if (slot.kind === 'days') return dayStreak(state.days, now);
-  if (slot.kind === 'fun') return slot.skill === 'parnassum' ? counterpointPoints(state.earned) : slot.skill === TONAL_SPECIAL ? counterpointPoints(state.earned, TONAL_SKILLS) : (state.themeSeconds[slot.skill] ?? 0);
-  const entries = log.filter((entry) => entry.skill === slot.skill);
+  if (slot.skill === CANON_SPECIAL) return log.filter((entry) => entry.infinite === true && isClean(entry)).length;
+  if (slot.kind === 'fun') return slot.skill === 'parnassum' ? counterpointPoints(state.earned) : (state.themeSeconds[slot.skill] ?? 0);
+  const entries = log.filter((entry) => countsFor(slot.skill, entry));
   return streakAtEnd(entries, slot.kind === 'perfect' ? isPerfect : slot.kind === 'clean' ? isClean : (entry) => entry.passed);
 }
 
@@ -208,7 +209,7 @@ export function awardBadges(log: readonly ProgressEntry[], entry: ProgressEntry,
   const earned: Record<string, number> = { ...state.earned };
   for (const slot of badgeSlots()) {
     // the theme time has its own clock (`addThemeTime`); Ad Parnassum is checked after a counterpoint exercise, with the tiers it has just earned
-    const relevant = slot.kind === 'days' || (slot.kind === 'fun' ? (slot.skill === 'parnassum' && entry.skill.startsWith('counterpoint:')) || (slot.skill === TONAL_SPECIAL && entry.skill.startsWith('tonal:')) : slot.skill === entry.skill);
+    const relevant = slot.kind === 'days' || (slot.kind === 'fun' ? (slot.skill === 'parnassum' && entry.skill.startsWith('counterpoint:')) || (slot.skill === CANON_SPECIAL && entry.infinite === true) : countsFor(slot.skill, entry));
     if (relevant) grant(slot, currentStreak(slot, log, { ...next, earned }, now), earned, awarded, now);
   }
   next = { ...next, earned };

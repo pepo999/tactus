@@ -142,7 +142,7 @@ export const THEMES: Readonly<Record<ThemeId, Theme>> = {
       '--good': '#8fd18a',
     },
   },
-  // "dracula": a near-black with a hint of red; dark blood red buttons with light text; links, lines and marks in a lighter red
+  // "dracula": a near-black with a hint of red; dark blood red buttons; the text is a warm grey, not white, which glared (owner); links, lines and marks in a lighter red
   dracula: {
     id: 'dracula',
     variables: {
@@ -150,10 +150,10 @@ export const THEMES: Readonly<Record<ThemeId, Theme>> = {
       '--page-bg': 'linear-gradient(to top, #0a0405, #180a0c)',
       '--grain': 'none',
       '--surface': '#261417',
-      '--text': '#f8ecea',
-      '--muted': '#cdb3b2',
+      '--text': '#d8c4bf',
+      '--muted': '#ac9190',
       '--accent': '#8c1322',
-      '--accent-text': '#f3dfdb',
+      '--accent-text': '#dfc8c2',
       '--accent-ink': '#ea5450',
       '--border': '#5a2a30',
       '--error': '#ff9d94',

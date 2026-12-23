@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { cantusFirmusOf, formatEvent, key, parsePitchClass, type Exercise, type Tonality } from '../core';
 import { checkExercise } from '../rules';
 import { completable, newCantus, solutionFor, type CantusJob } from './jobs';
@@ -52,8 +52,20 @@ describe('tonal species 5, three and four voices: the solver and the jobs', () =
   it('the same seed gives the same solution', () => {
     const job: CantusJob = { kind: 'cantus', style: 'tonal', tonality: k('C', 'major'), length: 9, seed: 3, voices: 3, cantusVoice: 2, species: 5, active: 1 };
     const cantus = newCantus(job);
-    const a = solveMultiSpecies({ cantus, voices: 3, cantusVoice: 2, active: 1, species: 5, style: 'tonal', seed: 4 });
-    const b = solveMultiSpecies({ cantus, voices: 3, cantusVoice: 2, active: 1, species: 5, style: 'tonal', seed: 4 });
+    // the search keeps the best it finds in its 15 seconds: a clock that moves by the same step at every look makes the two runs
+    // stop at the same point, however fast the computer is
+    const solve = () => {
+      let looks = 0;
+      const clock = vi.spyOn(Date, 'now').mockImplementation(() => 1e12 + looks++ * 30);
+      try {
+        return solveMultiSpecies({ cantus, voices: 3, cantusVoice: 2, active: 1, species: 5, style: 'tonal', seed: 4 });
+      } finally {
+        clock.mockRestore();
+      }
+    };
+    const a = solve();
+    const b = solve();
+    expect(a).toBeDefined();
     expect(a?.exercise.voices.map((v) => v.events)).toEqual(b?.exercise.voices.map((v) => v.events));
     expect(hasMultiSpeciesSolution({ cantus, voices: 3, cantusVoice: 2, active: 1, species: 5, style: 'tonal' })).toBe(true);
   }, 300_000);

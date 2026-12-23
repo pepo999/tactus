@@ -1352,3 +1352,15 @@ The mixed-species lists reuse the florid three/four-voice page. On every counter
   the right ones (half a bar or a beat off in the others). Measure each metre by itself: a total hides a bad 3/4, which is rare in the data.
 - Known limits: "God Save the King" stays undecided, "Silent Night" comes out in 3/4, "Happy Birthday" with its bar line a beat off.
 - The "Volume" slider in the settings is centred under its name (`.master-volume`).
+
+## Canon badges (owner's request, built 2026-12-23; NOT tried on a phone; supersedes "The canon badges are switched off" and the older crab / inverted clef notes)
+- Six, one for each kind (`CANON_SKILLS`), streaks of 2 / 4 / 6 canons passed without errors; a canon of any number of voices counts (`countsFor`). A bestiary: two ants in line (Motu recto), bat upside down (Motu
+  contrario), crab (Cancrizans), snail (Augmentatio), hare (Diminutio), frog (Arsis et thesis). The owner is not convinced by the frog: the picture for counter-time is still to be chosen (something out of phase).
+- Ouroboros (`CANON_SPECIAL`), the section's closing single medal: eight infinite canons without errors, not in a row (`ProgressEntry.infinite`, recorded from now on; an infinite canon also counts for its own kind).
+- They are shown in the tonal setting only, like the canon itself. Dracula's sliders are drawn by our CSS, not by `accent-color`.
+- Dracula's text is a warm grey (`#d8c4bf`), not near white, which glared on the dark red (owner): do not make it lighter again. The harpsichord's decay is 1.7 / 0.9 s.
+- The Fioriture badge is gone (owner, 2026-12-23; supersedes the notes on the `clean/harmony:ornaments` medal): an Armonia exercise with decorations counts for the Armonia badge. The skill `harmony:ornaments` stays in the progress log.
+- Scala di Giacobbe is gone (owner; supersedes the notes on the tonal special): Ad Parnassum is for the modal species only, the tonal side has its 15 badges and the canons with the Ouroboros.
+- The canon animals are silhouettes in one dark colour with a few lines cut out by a mask (owner: the coloured drawings looked like cartoons), on a plain coloured field (`plainField` in `medal.ts`).
+- `#allbadges` (`badgeGalleryScreen`): every badge of both styles in colour, to look at; linked from nowhere, saves nothing, works in the published app too. It replaces `#badges&preview`.
+- Canon animals, last drawing (owner): realistic silhouettes drawn by us point by point (the owner's photos were only examples, never traced): two ants from above, a bat upside down with no twig, a crab, a snail, a sitting hare, a frog from above, an ouroboros with a thick scaly body, the tail held in its jaws. Each is 48 units wide at scale 2 in `medal.ts`.

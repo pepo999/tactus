@@ -166,6 +166,39 @@ input[type='range'] {
   width: 100%;
   accent-color: var(--accent-ink);
 }
+/* Dracula: the sliders in the dark red of the buttons (owner). Drawn here, because beside so dark an `accent-color` the browser paints
+   the rest of the bar white. The bar is the border image of the thumb: red to its left, the border colour to its right. */
+:root[data-theme='dracula'] input[type='range'] {
+  appearance: none;
+  height: 1.1rem;
+  margin: 0;
+  /* the bar goes 0.2rem beyond the thumb on both sides, and its two ends are cut round */
+  padding: 0 0.2rem;
+  box-sizing: border-box;
+  overflow: hidden;
+  background: none;
+  --round: #000 0.19rem, transparent 0.215rem;
+  mask:
+    radial-gradient(circle at 100% 50%, var(--round)) left / 0.2rem 100% no-repeat,
+    radial-gradient(circle at 0 50%, var(--round)) right / 0.2rem 100% no-repeat,
+    linear-gradient(#000, #000) center / calc(100% - 0.36rem) 100% no-repeat;
+}
+:root[data-theme='dracula'] input[type='range']::-webkit-slider-thumb {
+  appearance: none;
+  width: 1.1rem;
+  height: 1.1rem;
+  border-radius: 50%;
+  background: var(--accent);
+  border-image: linear-gradient(90deg, var(--accent) 50%, var(--border) 0) 0 1 / calc(50% - 0.2rem) 100vw / 0 100vw;
+}
+:root[data-theme='dracula'] input[type='range']::-moz-range-thumb {
+  width: 1.1rem;
+  height: 1.1rem;
+  border: none;
+  border-radius: 50%;
+  background: var(--accent);
+  border-image: linear-gradient(90deg, var(--accent) 50%, var(--border) 0) 0 1 / calc(50% - 0.2rem) 100vw / 0 100vw;
+}
 
 .chips {
   display: flex;

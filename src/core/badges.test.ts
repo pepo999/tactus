@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { appendEntry, doingWell, type ProgressEntry } from './progress';
-import { addThemeTime, awardBadges, counterpointPoints, PARNASSUM_POINTS, COUNTERPOINT_MAX_POINTS, HIPPIE_SECONDS, badgeSlots, currentStreak, dayStreak, intervalStreak, EMPTY_BADGES, isPerfect, parseBadgeState, streakAtEnd, tierKey, type BadgeState } from './badges';
+import { addThemeTime, awardBadges, counterpointPoints, PARNASSUM_POINTS, COUNTERPOINT_MAX_POINTS, HIPPIE_SECONDS, OUROBOROS_CANONS, badgeSlots, currentStreak, dayStreak, intervalStreak, EMPTY_BADGES, isPerfect, parseBadgeState, streakAtEnd, tierKey, type BadgeState } from './badges';
 
 const DAY = 24 * 3600_000;
 const at = (day: number, hour = 10): number => new Date(2026, 0, 1 + day, hour).getTime();
@@ -94,16 +94,12 @@ describe('storage', () => {
     expect(counterpoint.map((slot) => slot.skill).slice(0, 7)).toEqual(['counterpoint:1:2', 'counterpoint:2:2', 'counterpoint:3:2', 'counterpoint:4:2', 'counterpoint:5:2', 'counterpoint:1:3', 'counterpoint:2:3']);
     expect(counterpoint).toHaveLength(15);
   });
-  it('Armonia with decorations has its own no-errors medal, counted apart from plain Armonia', () => {
-    const slot = badgeSlots().find((s) => s.skill === 'harmony:ornaments');
-    expect(slot).toMatchObject({ id: 'clean/harmony:ornaments', kind: 'clean' });
-    const plain = play(Array.from({ length: 3 }, (_, i) => entry({ skill: 'harmony', t: at(0, 8) + i * 1000 })));
-    expect(plain.awarded).toEqual(['clean/harmony#bronze']);
-    const decorated = play(Array.from({ length: 3 }, (_, i) => entry({ skill: 'harmony:ornaments', t: at(0, 8) + i * 1000 })));
-    expect(decorated.awarded).toEqual(['clean/harmony:ornaments#bronze']);
-    // a plain exercise in the middle does not break the streak of the decorated ones
-    const mixed = play([entry({ skill: 'harmony:ornaments' }), entry({ skill: 'harmony', score: 10, passed: false, errors: ['x'] }), entry({ skill: 'harmony:ornaments' }), entry({ skill: 'harmony:ornaments' })]);
-    expect(mixed.awarded).toEqual(['clean/harmony:ornaments#bronze']);
+  it('Armonia has one badge, for the exercises with decorations too', () => {
+    expect(badgeSlots().filter((s) => s.skill.startsWith('harmony')).map((s) => s.id)).toEqual(['clean/harmony']);
+    const mixed = play(['harmony', 'harmony:ornaments', 'harmony'].map((skill, i) => entry({ skill, t: at(0, 8) + i * 1000 })));
+    expect(mixed.awarded).toEqual(['clean/harmony#bronze']);
+    // a medal of the badge there was before is dropped
+    expect(parseBadgeState({ earned: { 'clean/harmony:ornaments#gold': 1, 'clean/harmony#bronze': 2 } }).earned).toEqual({ 'clean/harmony#bronze': 2 });
   });
   it('lists every badge once', () => {
     const ids = badgeSlots().map((s) => s.id);
@@ -179,30 +175,30 @@ describe('fun badges', () => {
     const short = awardBadges([entry({ skill: first })], entry({ skill: first }), state, at(0, 9));
     expect(short.awarded.map((a) => a.slot.id)).not.toContain('fun/parnassum');
   });
-  it('tonal badges: 15 of their own, kept apart from the modal ones, and the tonal special at 40 points', () => {
+  it('tonal badges: 15 of their own, kept apart from the modal ones, with no special of their own', () => {
     const ids = badgeSlots().map((slot) => slot.id);
     expect(ids.filter((id) => id.startsWith('clean/tonal:'))).toHaveLength(15);
-    expect(ids).toContain('fun/astra');
+    // Ad Parnassum is for the modal ones only (owner)
+    expect(ids).not.toContain('fun/astra');
     const skills = [1, 2, 3, 4, 5].flatMap((s) => [2, 3, 4].map((v) => `tonal:${s}:${v}`));
-    const earned = Object.fromEntries(skills.flatMap((skill, i) => (['bronze', 'silver', 'gold'] as const).slice(0, i < 10 ? 3 : 2).map((tier) => [tierKey(`clean/${skill}`, tier), 1])));
-    delete (earned as Record<string, number>)[tierKey(`clean/${skills[0]}`, 'gold')];
-    const state: BadgeState = { ...EMPTY_BADGES, earned };
-    // modal points do not count tonal badges
+    const earned = Object.fromEntries(skills.flatMap((skill) => (['bronze', 'silver', 'gold'] as const).map((tier) => [tierKey(`clean/${skill}`, tier), 1])));
     expect(counterpointPoints(earned)).toBe(0);
-    const log = Array.from({ length: 10 }, (_, i) => entry({ skill: skills[0] as string, t: at(0, 8) + i * 1000 }));
-    const result = awardBadges(log, log[log.length - 1] as ProgressEntry, state, at(0, 9));
-    expect(result.awarded.map((a) => tierKey(a.slot.id, a.tier))).toEqual([`clean/${skills[0]}#gold`, 'fun/astra#special']);
-    // a modal exercise never earns it
-    const modal = awardBadges([entry({ skill: 'counterpoint:1:2' })], entry({ skill: 'counterpoint:1:2' }), state, at(0, 9));
-    expect(modal.awarded.map((a) => a.slot.id)).not.toContain('fun/astra');
   });
 });
 
 describe('canon badges', () => {
-  it('are switched off until new ones are designed', () => {
-    expect(badgeSlots().filter((slot) => slot.skill.startsWith('canon:'))).toEqual([]);
-    const run = Array.from({ length: 7 }, (_, i) => entry({ skill: 'canon:inversion', t: at(0, 8) + i * 1000 }));
-    expect(play(run).awarded).toEqual([]);
+  const canons = (count: number, fields: Partial<ProgressEntry>) => Array.from({ length: count }, (_, i) => entry({ skill: 'canon:simple', t: at(0, 8) + i * 1000, ...fields }));
+  it('count a streak for each kind, whatever the number of voices', () => {
+    expect(badgeSlots().filter((slot) => slot.skill.startsWith('canon:'))).toHaveLength(6);
+    const run = [...canons(1, { skill: 'canon:retrograde' }), ...canons(1, { skill: 'canon:simple' }), ...canons(1, { skill: 'canon:retrograde:3' })];
+    expect(play(run).awarded).toEqual(['clean/canon:retrograde#bronze']);
+    expect(play([...canons(1, {}), ...canons(1, { errors: ['dissonance'] }), ...canons(1, { skill: 'canon:simple:4' })]).awarded).toEqual([]);
+  });
+  it('the ouroboros: eight infinite canons without errors, in a row or not', () => {
+    const infinite = canons(OUROBOROS_CANONS - 1, { infinite: true });
+    const slip = canons(1, { infinite: true, errors: ['dissonance'] });
+    expect(play([...infinite, ...slip, ...canons(9, {})]).awarded).not.toContain('fun/ouroboros#special');
+    expect(play([...infinite, ...slip, ...canons(1, { infinite: true, skill: 'canon:inversion:3' })]).awarded).toContain('fun/ouroboros#special');
   });
 });
 

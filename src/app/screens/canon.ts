@@ -384,7 +384,7 @@ export const canonScreenWith = (voices: number): Screen => (context) => {
     if (imperfectPenalty >= 0.5) lost.push(`${it.exercise.lostImperfect} ${percent(imperfectShare)} (${it.exercise.lostOf} ${percent(SCORING.imperfectTarget)}): −${Math.round(imperfectPenalty)}`);
     if (contraryPenalty >= 0.5) lost.push(`${it.exercise.lostContraryOblique} ${percent(contraryShare)} (${it.exercise.lostOf} ${percent(SCORING.contraryTarget)}): −${Math.round(contraryPenalty)}`);
     const fingerprint = hashText(JSON.stringify([state.spec, state.tonality, state.seed]));
-    recordFirstCheck({ skill: `canon:${canonKind(state.spec)}${state.more.length > 0 || state.cantus ? `:${state.more.length + (state.cantus ? 3 : 2)}` : ''}`, score: score.score, passed: score.passed, errors: errorRules(violations), suggestions: suggestionCount(violations) }, fingerprint);
+    recordFirstCheck({ skill: `canon:${canonKind(state.spec)}${state.more.length > 0 || state.cantus ? `:${state.more.length + (state.cantus ? 3 : 2)}` : ''}`, score: score.score, passed: score.passed, errors: errorRules(violations), suggestions: suggestionCount(violations), ...(state.spec.infinite ? { infinite: true as const } : {}) }, fingerprint);
     findings = { violations, score: score.score, passed: score.passed, lost };
     redraw();
     showResult(result);

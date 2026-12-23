@@ -245,7 +245,7 @@ const ELECTRIC_PIANO = sound(
   { lfo: { target: 'volume', depth: 0.3, rateHz: 4.5 } },
 );
 const HARPSICHORD = sound(
-  [osc('string', 1, [0.001, 1.2, 0, 0.18]), osc('string', 0.5, [0.001, 0.6, 0, 0.12], { semitones: 12, cents: 2 })],
+  [osc('string', 1, [0.001, 1.7, 0, 0.18]), osc('string', 0.5, [0.001, 0.9, 0, 0.12], { semitones: 12, cents: 2 })],
   { filter: { cutoff: 9000, resonance: 0 } },
 );
 /** Three ranks of pipes: 8 foot, 4 foot and 2 foot, slightly apart, with a short tail like a room. */

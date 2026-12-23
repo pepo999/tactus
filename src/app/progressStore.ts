@@ -40,6 +40,7 @@ export interface ProgressFields {
   readonly suggestions?: number;
   readonly errorMs?: number;
   readonly shortest?: number;
+  readonly infinite?: true;
 }
 
 /** Records a check of an exercise, but only the first one of that exercise (`exercise` is its fingerprint). */

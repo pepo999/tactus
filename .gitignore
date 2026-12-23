@@ -25,3 +25,6 @@ resources/
 *.m4a
 *.wav
 *.mp3
+
+# The owner's example pictures for the badges (not ours, only looked at)
+Screenshot *.png

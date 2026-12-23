@@ -24,6 +24,8 @@ export interface ProgressEntry {
   readonly errorMs?: number;
   /** Solfeggio only: the shortest note of the rhythm, in sixteenths of a semibreve (its difficulty). */
   readonly shortest?: number;
+  /** Canon only: it was an infinite one. */
+  readonly infinite?: true;
 }
 
 export const MAX_ENTRIES = 2000;
@@ -45,12 +47,12 @@ export function parseLog(data: unknown): ProgressEntry[] {
   const entries: ProgressEntry[] = [];
   for (const raw of data) {
     if (typeof raw !== 'object' || raw === null) continue;
-    const { t, skill, score, passed, items, errors, exercise, errorMs, shortest, suggestions } = raw as Record<string, unknown>;
+    const { t, skill, score, passed, items, errors, exercise, errorMs, shortest, suggestions, infinite } = raw as Record<string, unknown>;
     if (typeof t !== 'number' || !Number.isFinite(t) || typeof skill !== 'string' || skill === '') continue;
     if (typeof score !== 'number' || !Number.isFinite(score) || typeof passed !== 'boolean') continue;
     if (!isStrings(items) || !isStrings(errors) || typeof exercise !== 'string') continue;
     const finite = (value: unknown): value is number => typeof value === 'number' && Number.isFinite(value) && value >= 0;
-    entries.push({ t, skill, score: Math.min(100, Math.max(0, score)), passed, items, errors, exercise, ...(finite(errorMs) ? { errorMs } : {}), ...(Number.isInteger(suggestions) && (suggestions as number) >= 0 ? { suggestions: suggestions as number } : {}), ...(finite(shortest) ? { shortest } : {}) });
+    entries.push({ t, skill, score: Math.min(100, Math.max(0, score)), passed, items, errors, exercise, ...(finite(errorMs) ? { errorMs } : {}), ...(Number.isInteger(suggestions) && (suggestions as number) >= 0 ? { suggestions: suggestions as number } : {}), ...(finite(shortest) ? { shortest } : {}), ...(infinite === true ? { infinite } : {}) });
   }
   return entries.slice(-MAX_ENTRIES);
 }
