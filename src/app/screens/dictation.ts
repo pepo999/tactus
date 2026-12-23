@@ -11,7 +11,7 @@ import { h } from '../dom';
 import { icon, type IconName } from '../icons';
 import { createFocusMemory, previousUsable } from '../editor/focus';
 import { canRedo, canUndo, emptyHistory, record, redo, undo, type History } from '../editor/history';
-import { hitTest, locateCell } from '../editor/hit';
+import { clefTapped, hitTest, locateCell } from '../editor/hit';
 import {
   cellAt,
   clearCell,
@@ -25,7 +25,7 @@ import {
   type CellRef,
   type EditorState,
 } from '../editor/model';
-import { buildNotation } from '../notation/model';
+import { buildNotation, type Clef } from '../notation/model';
 import { markKey } from '../notation/render';
 import { createNotationView } from '../notation/view';
 import { playNotes, stopPlayback } from '../audio';
@@ -92,6 +92,8 @@ export const dictationScreen: Screen = (context) => {
   let playing = false;
   /** History length just after the answer was shown: while it is at least this long the work is not the user's. */
   let revealedDepth: number | undefined;
+  /** The clef of the staff; a tap on it swaps it (only the drawing changes). A new melody starts again in treble. */
+  let clef: Clef = 'treble';
   const revealedOn = (): boolean => revealedDepth !== undefined && hist.past.length >= revealedDepth;
 
   const view = createNotationView(() => updateOverlay(), () => context.settings().sheetView);
@@ -131,6 +133,7 @@ export const dictationScreen: Screen = (context) => {
     result = undefined;
     assisted = false;
     plays = 0;
+    clef = 'treble';
     revealedDepth = undefined;
     syncSetup();
     redraw();
@@ -163,7 +166,7 @@ export const dictationScreen: Screen = (context) => {
     const sum = (bar: readonly number[]): number => bar.reduce((a, b) => a + b, 0);
     const full = sum(melody.rhythm[1] ?? melody.rhythm[0] ?? [UNITS_PER_SEMIBREVE]);
     view.show(
-      buildNotation([{ events: notationOf(), clef: 'treble' }], staffTonality(), {
+      buildNotation([{ events: notationOf(), clef }], staffTonality(), {
         numberMeasures: true,
         measureLength: duration(full, UNITS_PER_SEMIBREVE),
         firstMeasureLength: duration(sum(melody.rhythm[0] ?? [UNITS_PER_SEMIBREVE]), UNITS_PER_SEMIBREVE),
@@ -359,6 +362,12 @@ export const dictationScreen: Screen = (context) => {
     const box = svg.getBoundingClientRect();
     const x = ((event.clientX - box.left) * geometry.width) / box.width;
     const y = ((event.clientY - box.top) * geometry.height) / box.height;
+    // a tap on the clef swaps it, as in the counterpoint exercise
+    if (clefTapped(geometry, x, y) !== undefined) {
+      clef = clef === 'treble' ? 'bass' : 'treble';
+      redraw();
+      return;
+    }
     const hit = hitTest(geometry, 0, x, y);
     if (!hit) {
       selected = undefined;

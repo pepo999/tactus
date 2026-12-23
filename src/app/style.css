@@ -698,7 +698,8 @@ details[open] > summary {
   flex: 1;
 }
 
-#decor.trippy canvas {
+#decor.trippy canvas,
+#decor.water canvas {
   display: block;
   width: 100%;
   height: 100%;
@@ -707,7 +708,9 @@ details[open] > summary {
   transform: scale(1.04);
 }
 /* wood: the parquet covers the page, darker towards the edges */
-#decor.wood canvas {
+#decor.wood canvas,
+#decor.marble canvas,
+#decor.slate canvas {
   display: block;
   width: 100%;
   height: 100%;
@@ -718,6 +721,14 @@ details[open] > summary {
 }
 #decor.wood {
   box-shadow: inset 0 0 140px 20px rgba(0, 0, 0, 0.55);
+}
+/* marble and slate are finer than wood: hardly out of focus */
+#decor.marble canvas,
+#decor.slate canvas {
+  filter: blur(0.6px);
+}
+#decor.slate {
+  box-shadow: inset 0 0 140px 20px rgba(0, 0, 0, 0.45);
 }
 /* dracula: a faint blood-red glow low on the page, and dark edges */
 #decor.dracula {

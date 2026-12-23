@@ -2,7 +2,7 @@
  * "I miei progressi": a time series for each skill (the score of the first check of each exercise, with the mean of each day),
  * and, at the end, the weak spots. The data is the log of `core/progress.ts`; here is only the drawing.
  */
-import { HARMONY_ORNAMENTS_SKILL, dailyMeans, entriesOf, initialCounterpointChoice, recentSummary, weakSpots, type ProgressEntry, type WeakSpot } from '../../core';
+import { MIXED, HARMONY_ORNAMENTS_SKILL, dailyMeans, entriesOf, initialCounterpointChoice, recentSummary, weakSpots, type ProgressEntry, type WeakSpot } from '../../core';
 import { SOLFEGGIO_PASS_SCORE } from '../../ear';
 import type { Screen } from '../context';
 import { h } from '../dom';
@@ -111,6 +111,9 @@ export const progressScreen: Screen = (context) => {
     return h('label', { class: 'progress-select' }, h('span', { class: 'muted small' }, label), element);
   };
   function drawCounterpoint(): void {
+    // mixed species exist only in the tonal style, with three or four voices
+    const withMixed = family === 'tonal' && voices !== '2';
+    if (species === MIXED && !withMixed) species = '1';
     const entries = entriesOf(log, `${family}:${species}:${voices}`);
     counterpointBox.replaceChildren(
       h(
@@ -118,7 +121,7 @@ export const progressScreen: Screen = (context) => {
         { class: 'progress-selects' },
         select(it.settings.style.label, ['counterpoint', 'tonal'], (value) => (value === 'tonal' ? it.settings.style.tonal : it.settings.style.modal), family, (value) => { family = value as 'counterpoint' | 'tonal'; remember(); drawCounterpoint(); }),
         select(text.voices, ['2', '3', '4'], (value) => it.menu.shortVoices[Number(value) as 2 | 3 | 4], voices, (value) => { voices = value; remember(); drawCounterpoint(); }),
-        select(text.species, ['1', '2', '3', '4', '5'], (value) => it.menu.shortSpecies[Number(value) as 1 | 2 | 3 | 4 | 5], species, (value) => { species = value; remember(); drawCounterpoint(); }),
+        select(text.species, ['1', '2', '3', '4', '5', ...(withMixed ? [MIXED] : [])], (value) => (value === MIXED ? text.mixed : it.menu.shortSpecies[Number(value) as 1 | 2 | 3 | 4 | 5]), species, (value) => { species = value; remember(); drawCounterpoint(); }),
       ),
       ...(entries.length > 0 ? [chart(entries, true)] : []),
       summaryLine(entries, 10),

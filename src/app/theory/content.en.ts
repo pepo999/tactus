@@ -979,6 +979,7 @@ export const THEORY_HARMONY_IT: SpeciesTheory = {
         'The major key may borrow the chords with the lowered sixth degree from the minor key of the same name: iiø7, vii°7 and V♭9. The minor key does not borrow from the major.',
         'Any chord may have a note other than the root in the bass (an inversion). The figures after the degree show it: 6 and 6/4 for triads; 7, 6/5, 4/3 and 4/2 for sevenths.',
         'The roman numerals appear below the staff after “Check” and with the solution. The “I–V” button above the sheet shows them while you write too: a chord gets its numeral when all four voices are written. A capital means a major third, a small letter a minor third; “/V” means “in the key of the fifth degree”; “ped.” that the chord stands on a pedal; “?” that the four notes make no recognised chord. A numeral may change when you write the chords next to it, because they also tell the key.',
+        'When the chords really move to another key, the chord before the new key and the one that leaves it may belong to both: they are common chords, or pivots. The second name is written below, after “=”. For example “vi” and below it “= ii/V”: the same chord is the sixth degree of the home key and the second of the key of V. A borrowed dominant that resolves at once does not change the key and has no second name.',
       ],
     },
     {

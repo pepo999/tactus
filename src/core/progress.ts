@@ -196,6 +196,9 @@ export function doingWell(log: readonly ProgressEntry[], skill: string, rule: Do
 
 // ---------------------------------------------------------------- the counterpoint card of the progress page
 
+/** In place of the species, for mixed species (tonal, three or four voices): the skill `tonal:mixed:<voices>`. It has no badge of its own. */
+export const MIXED = 'mixed';
+
 export type ProgressFamily = 'counterpoint' | 'tonal';
 
 /** What the counterpoint card of "I miei progressi" shows: the style (the skill's family), the species and the voices. `t` is when the user chose it. */
@@ -211,9 +214,10 @@ export function parseCounterpointChoice(data: unknown): CounterpointChoice | und
   if (typeof data !== 'object' || data === null) return undefined;
   const { family, species, voices, t } = data as Record<string, unknown>;
   if (family !== 'counterpoint' && family !== 'tonal') return undefined;
-  if (typeof species !== 'string' || !['1', '2', '3', '4', '5'].includes(species)) return undefined;
+  if (typeof species !== 'string' || !['1', '2', '3', '4', '5', MIXED].includes(species)) return undefined;
   if (typeof voices !== 'string' || !['2', '3', '4'].includes(voices)) return undefined;
   if (typeof t !== 'number' || !Number.isFinite(t)) return undefined;
+  if (species === MIXED && (family !== 'tonal' || voices === '2')) return undefined;
   return { family, species, voices, t };
 }
 

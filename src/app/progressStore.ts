@@ -70,7 +70,7 @@ export function clearProgress(storage: KeyValueStorage = localStorage): void {
 
 /** The exercise as a fingerprint: its cantus firmus (or melody) and arrangement, not what the user wrote. */
 export function fingerprintOf(state: EditorState): string {
-  return hashText(JSON.stringify([state.cantus, state.species, state.voices, state.cantusVoice, state.active]));
+  return hashText(JSON.stringify([state.cantus, state.species, state.voices, state.cantusVoice, state.active, ...(state.mixed ? [state.mixed] : [])]));
 }
 
 /** The rules that were broken (errors only, once each), for the weak spots. */

@@ -100,6 +100,11 @@ describe('the counterpoint card choice', () => {
 
   it('reads a saved choice strictly', () => {
     expect(parseCounterpointChoice(choice(5))).toEqual(choice(5));
+    const mixed = { family: 'tonal' as const, species: 'mixed', voices: '3', t: 1 };
+    expect(parseCounterpointChoice(mixed)).toEqual(mixed);
+    expect(parseCounterpointChoice({ ...mixed, voices: '2' })).toBeUndefined();
+    expect(parseCounterpointChoice({ ...mixed, family: 'counterpoint' })).toBeUndefined();
+    expect(initialCounterpointChoice([entry({ skill: 'tonal:mixed:4', t: 9 })], mixed, 'tonal')).toEqual({ family: 'tonal', species: 'mixed', voices: '4' });
     for (const bad of [undefined, null, 'x', { ...choice(1), species: '6' }, { ...choice(1), voices: 2 }, { ...choice(1), family: 'canon' }, { ...choice(1), t: 'now' }, { ...choice(1), t: Infinity }]) {
       expect(parseCounterpointChoice(bad)).toBeUndefined();
     }

@@ -170,3 +170,29 @@ export function chromaticLines(keys: readonly LocalKey[], bars: readonly Bar[], 
   }
   return result;
 }
+
+/**
+ * The second reading of the chords that join two keys (the pivots): the last chord before a stay in another key and the first one after it,
+ * named in the key of the stay when it belongs there ("vi" is also "ii/V"). Only where the new key is really heard, that is
+ * when the stay has more than its dominant: a borrowed dominant alone changes no key. The last chord of the exercise has one reading.
+ */
+export function pivotLabels(keys: readonly LocalKey[], bars: readonly Bar[]): (string | undefined)[] {
+  const result: (string | undefined)[] = bars.map(() => undefined);
+  for (let start = 0; start < bars.length; start++) {
+    const key = keys[start] as LocalKey;
+    if (!key.degree || keys[start - 1] === key) continue;
+    let end = start;
+    while (keys[end + 1] === key) end++;
+    const heard = bars.slice(start, end + 1).some((bar) => {
+      const chord = analyse(key.context, bar)?.chord;
+      return chord !== undefined && !hasLeadingRole(key.context, chord);
+    });
+    if (!heard) continue;
+    for (const slot of [start - 1, end + 1]) {
+      const bar = bars[slot];
+      const reading = bar && slot < bars.length - 1 ? analyse(key.context, bar) : undefined;
+      if (reading && reading.over === undefined) result[slot] = labelIn(key, reading);
+    }
+  }
+  return result;
+}

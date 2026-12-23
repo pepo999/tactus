@@ -53,6 +53,8 @@ export interface NotationVoice {
 /** The roman numeral of a chord, written below the lowest staff. */
 export interface NotationNumeral {
   readonly label: string;
+  /** The reading in the other key, on a line below. */
+  readonly pivot?: string;
   /** The notes sounding when the chord starts, the preferred one to stand under first (a held note may not be drawn there). */
   readonly notes: readonly { readonly voiceIndex: number; readonly eventIndex: number }[];
 }

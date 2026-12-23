@@ -19,8 +19,8 @@ function hash(a: number, b: number, c: number): number {
   return ((h ^ (h >>> 16)) >>> 0) / 4294967296;
 }
 
-/** Smooth value noise in 0..1. */
-function noise(x: number, y: number, seed: number): number {
+/** Smooth value noise in 0..1 (the other painted themes use it too). */
+export function noise(x: number, y: number, seed: number): number {
   const ix = Math.floor(x);
   const iy = Math.floor(y);
   const fx = x - ix;

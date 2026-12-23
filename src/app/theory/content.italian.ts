@@ -1005,6 +1005,7 @@ export const THEORY_HARMONY_IT: SpeciesTheory = {
         'Il maggiore può prendere in prestito dal minore dello stesso nome gli accordi con il sesto grado abbassato: iiø7, vii°7 e V♭9. Il minore non prende in prestito dal maggiore.',
         'Ogni accordo può avere al basso una nota diversa dalla fondamentale (rivolto). I numeri dopo il grado lo indicano: 6 e 6/4 per le triadi; 7, 6/5, 4/3 e 4/2 per le settime.',
         'I numeri romani compaiono sotto il rigo dopo “Correggi” e con la soluzione. Il pulsante “I–V” sopra il foglio li mostra anche mentre scrivi: ogni accordo ha il suo numero quando tutte e quattro le voci sono scritte. Maiuscolo vuol dire terza maggiore, minuscolo terza minore; “/V” vuol dire “nel tono del V grado”; “ped.” che l’accordo sta su un pedale; “?” che le quattro note non formano un accordo riconosciuto. Il numero può cambiare quando scrivi gli accordi vicini, perché il tono si capisce anche da quelli.',
+        'Quando gli accordi passano davvero a un altro tono, l’accordo che precede il nuovo tono e quello che ne esce possono appartenere a tutti e due: sono accordi comuni, o perno. Il secondo nome è scritto sotto, dopo “=”. Per esempio “vi” e sotto “= ii/V”: lo stesso accordo è il VI grado del tono d’impianto e il II del tono del V. Una dominante presa in prestito che risolve subito non cambia tono e non ha il secondo nome.',
       ],
     },
     {

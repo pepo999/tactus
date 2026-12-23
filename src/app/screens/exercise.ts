@@ -17,6 +17,7 @@ import {
   type Voice,
   cantusDrift,
   CLEAR_DRIFT,
+  MIXED,
 } from '../../core';
 import { generateCantus, MAX_CANTUS_LENGTH, MIN_CANTUS_LENGTH, MIN_MODULATING_LENGTH } from '../../generator';
 import {
@@ -78,6 +79,7 @@ import {
   type EditorState,
 } from '../editor/model';
 import { clefTapped, hitTest, locateCell } from '../editor/hit';
+import { createValuePalette } from '../valuePalette';
 import { normaliseMixed } from '../editor/mixedChoice';
 import { cancelJobs, runInWorker } from '../solverClient';
 import { playbackTempo, TEMPO_UNIT_REFRESH, tempoAccess, tempoControl, tempoUnitAccess } from '../tempoControl';
@@ -118,7 +120,7 @@ export function exerciseScreen(initialSpecies: Species = 1, initialVoices: 2 | 3
     /** Modal (Fux) or tonal rules, from the settings; it changes when the user changes it there or on the menu. */
     let style: CounterpointStyle = context.settings().counterpointStyle;
     /** Chosen on the counterpoint menu, like the number of voices: neither changes while the screen is open. */
-    /** Mixed species (tonal, three or four voices): every voice being written has a species of its own; there is no solution to show. */
+    /** Mixed species (tonal, three or four voices): every voice being written has a species of its own. */
     const isMixed = mixedMode && initialVoices >= 3;
     const species: Species = isMixed ? 2 : initialSpecies;
     /** The tempo box, built with the page; it shows the unit of the species on the page. */
@@ -181,8 +183,6 @@ export function exerciseScreen(initialSpecies: Species = 1, initialVoices: 2 | 3
     const focus = createFocusMemory<EditorState, CellRef>();
     let findings: { violations: Violation[]; score: number; passed: boolean; lost: string[] } | { unsupported: true } | undefined;
     let playing = false; // true while the player plays (kept for the guards below)
-    /** Species 5: the value (in eighths: 8, 4, 2, 1) of the next note to write. */
-    let noteValue = 4;
     /** Length of the history just after a solution was shown: while it is at least this long, the work is the solver's, not the user's. */
     let solutionDepth: number | undefined;
     const solutionOn = (): boolean => solutionDepth !== undefined && hist.past.length >= solutionDepth;
@@ -460,7 +460,7 @@ export function exerciseScreen(initialSpecies: Species = 1, initialVoices: 2 | 3
   const sharp = iconTool('sharp', it.exercise.tools.sharp, edit((ref) => setAccidental(state, ref, 'sharp')));
   const natural = iconTool('natural', it.exercise.tools.natural, edit((ref) => setAccidental(state, ref, 'natural')));
   const flat = iconTool('flat', it.exercise.tools.flat, edit((ref) => setAccidental(state, ref, 'flat')));
-  const restButton = iconTool('restMinim', it.exercise.tools.rest, () => selected && commit(setRest(state, selected, noteValue)));
+  const restButton = iconTool('restMinim', it.exercise.tools.rest, () => selected && commit(setRest(state, selected, palette.value())));
   const tieButton = iconTool('tie', it.exercise.tools.tie, () => selected && commit(toggleTie(state, selected)));
   const clearButton = iconTool('clear', it.exercise.tools.clear, () => selected && erase(selected));
   /** Deletes the cell and moves the focus to the note before it, so that the exercise can be deleted going backwards. */
@@ -475,7 +475,7 @@ export function exerciseScreen(initialSpecies: Species = 1, initialVoices: 2 | 3
   const REST_ICONS: Readonly<Record<Species, IconName>> = { 1: 'restSemibreve', 2: 'restMinim', 3: 'restCrotchet', 4: 'restMinim', 5: 'restMinim' };
   function restIcon(): IconName {
     const sp = speciesOfVoice(state, selected?.voice);
-    return sp === 5 ? (noteValue === 8 ? 'restSemibreve' : noteValue === 2 ? 'restCrotchet' : noteValue === 1 ? 'restQuaver' : 'restMinim') : REST_ICONS[sp];
+    return sp === 5 ? (palette.value() === 8 ? 'restSemibreve' : palette.value() === 2 ? 'restCrotchet' : palette.value() === 1 ? 'restQuaver' : 'restMinim') : REST_ICONS[sp];
   }
   const goTo = (step: { history: History<EditorState>; state: EditorState } | undefined): void => {
     if (!step) return;
@@ -496,31 +496,28 @@ export function exerciseScreen(initialSpecies: Species = 1, initialVoices: 2 | 3
   const redoButton = iconTool('redo', it.exercise.tools.redo, () => goTo(redo(hist, state)));
 
   /** Species 5: the user chooses the value of the notes, here, instead of a rhythm for the bar. */
-  /** The note values as notes (a semibreve, a minim, a crotchet, a quaver), not as words; the word is the tooltip. */
-  // the dotted minim (6) only in the tonal setting, where a bar may begin with it (rule-check.md, S5-2)
-  const VALUES = [8, 6, 4, 2, 1] as const;
-  const VALUE_ICONS: Readonly<Record<(typeof VALUES)[number], IconName>> = { 8: 'semibreve', 6: 'noteDottedMinim', 4: 'noteMinim', 2: 'noteCrotchet', 1: 'noteQuaver' };
-  const valueButtons = VALUES.map((units) =>
-    h('button', {
-      class: 'tool value',
-      'aria-label': it.exercise.values[units],
-      title: it.exercise.values[units],
-      onclick: () => {
-        noteValue = units;
-        const cell = selected && cellAt(state, selected);
-        if (selected && cell && cell.content.kind !== 'empty' && unitsOfCell(cell) !== units) commit(setValue(state, selected, units));
-        else updateControls();
-      },
-    }, icon(VALUE_ICONS[units])),
-  );
-  const valueRow = h('div', { class: 'values', hidden: '', role: 'group', 'aria-label': it.exercise.value }, ...valueButtons);
+  const palette = createValuePalette({
+    // the dotted minim only where the editor accepts it: tonal with three or four voices (as `valuePolicy`)
+    offered: () => (state.style === 'tonal' && state.tracks.length >= 2 ? [8, 6, 4, 2, 1] : [8, 4, 2, 1]),
+    fits: (units) => (selected ? canSetValue(state, selected, units) : true),
+    current: () => {
+      const cell = selected && speciesOfVoice(state, selected.voice) === 5 ? cellAt(state, selected) : undefined;
+      return cell && cell.content.kind !== 'empty' ? unitsOfCell(cell) : undefined;
+    },
+    choose: (units) => {
+      const cell = selected && cellAt(state, selected);
+      if (selected && cell && cell.content.kind !== 'empty' && unitsOfCell(cell) !== units) commit(setValue(state, selected, units));
+      else updateControls();
+    },
+  });
+  const valueRow = palette.element;
 
   function updateControls(): void {
     const note = selectedNote();
     for (const button of [up, down, sharp, natural, flat]) button.disabled = !note;
     // inside a florid line (tonal, three or four voices) only a crotchet rest: the button shows the rest of the chosen value
     const inside = selected !== undefined && (selected.bar !== 0 || selected.cell !== 0);
-    restButton.disabled = !selected || !canRest(state, selected) || (speciesOfVoice(state, selected.voice) === 5 && (noteValue === 8 || noteValue === 6 || noteValue === 1 || (inside && noteValue !== 2)));
+    restButton.disabled = !selected || !canRest(state, selected) || (speciesOfVoice(state, selected.voice) === 5 && (palette.value() === 8 || palette.value() === 6 || palette.value() === 1 || (inside && palette.value() !== 2)));
     tieButton.disabled = !selected || !canTie(state, selected);
     clearButton.disabled = !selected || cellAt(state, selected)?.content.kind === 'empty';
     undoButton.disabled = !canUndo(hist);
@@ -539,19 +536,10 @@ export function exerciseScreen(initialSpecies: Species = 1, initialVoices: 2 | 3
     veil.hidden = !solutionOn();
     solutionButton.textContent = solutionOn() ? it.exercise.hideSolution : it.exercise.solution;
     valueRow.hidden = !counterpointVoices(state).some((voice) => speciesOfVoice(state, voice) === 5);
-    // the dotted minim only where the editor accepts it: tonal with three or four voices (as `valuePolicy`)
-    const dottedOn = state.style === 'tonal' && state.tracks.length >= 2;
-    valueRow.classList.toggle('five', dottedOn);
-    if (!dottedOn && noteValue === 6) noteValue = 4;
-    VALUES.forEach((units, index) => {
-      const button = valueButtons[index] as HTMLButtonElement;
-      button.hidden = units === 6 && !dottedOn;
-      button.classList.toggle('active', noteValue === units);
-      button.disabled = selected ? !canSetValue(state, selected, units) : false;
-    });
+    palette.update(solutionOn());
     if (solutionOn()) {
       // locked: only "Annulla" works
-      for (const button of [up, down, sharp, natural, flat, restButton, tieButton, clearButton, ...valueButtons]) (button as HTMLButtonElement).disabled = true;
+      for (const button of [up, down, sharp, natural, flat, restButton, tieButton, clearButton]) (button as HTMLButtonElement).disabled = true;
     }
   }
 
@@ -613,7 +601,7 @@ export function exerciseScreen(initialSpecies: Species = 1, initialVoices: 2 | 3
         for (const voice of counterpointVoices(next)) next = writeVoice(next, solved.exercise.voices[voice] as Voice, voice);
         const before = selected;
         selected = undefined;
-        commit(next, before);
+        commit(keepClefs(next, state), before);
         solutionDepth = hist.past.length;
         redraw();
       },
@@ -637,7 +625,7 @@ export function exerciseScreen(initialSpecies: Species = 1, initialVoices: 2 | 3
       const lost: string[] = [];
       if (imperfectPenalty >= 0.5) lost.push(`${it.exercise.lostImperfect} ${percent(imperfectShare)} (${it.exercise.lostOf} ${percent(SCORING.imperfectTarget)}): −${Math.round(imperfectPenalty)}`);
       if (contraryPenalty >= 0.5) lost.push(`${it.exercise.lostContraryOblique} ${percent(contraryShare)} (${it.exercise.lostOf} ${percent(SCORING.contraryTarget)}): −${Math.round(contraryPenalty)}`);
-      if (!isMixed) recordFirstCheck({ skill: `${style === 'tonal' ? 'tonal' : 'counterpoint'}:${state.species}:${state.voices}`, score: score.score, passed: score.passed, errors: errorRules(violations), suggestions: suggestionCount(violations) }, fingerprintOf(state));
+      recordFirstCheck({ skill: `${style === 'tonal' ? 'tonal' : 'counterpoint'}:${isMixed ? MIXED : state.species}:${state.voices}`, score: score.score, passed: score.passed, errors: errorRules(violations), suggestions: suggestionCount(violations) }, fingerprintOf(state));
       findings = { violations, score: score.score, passed: score.passed, lost };
     } catch (error) {
       if (!(error instanceof UnsupportedExerciseError)) throw error;
@@ -734,6 +722,8 @@ export function exerciseScreen(initialSpecies: Species = 1, initialVoices: 2 | 3
     selected = ref;
     // species 5: a tap on a note (or rest) only selects it; to change it use the buttons, or clear it and write another
     if (samePitch || (speciesOfVoice(state, voice) === 5 && content !== undefined && content.kind !== 'empty')) {
+      const cell = cellAt(state, ref);
+      if (cell && speciesOfVoice(state, voice) === 5) palette.take(unitsOfCell(cell));
       updateOverlay();
       updateControls();
       previewSelected();
@@ -741,7 +731,7 @@ export function exerciseScreen(initialSpecies: Species = 1, initialVoices: 2 | 3
     }
     if (speciesOfVoice(state, voice) === 5 && content?.kind === 'empty') {
       // a note of the chosen value; the written note stays selected
-      const next = placeNoteWithValue(state, ref, hit.diatonic, noteValue);
+      const next = placeNoteWithValue(state, ref, hit.diatonic, palette.value());
       commit(next, before);
       const placed = cellAt(next, ref)?.content;
       updateOverlay();

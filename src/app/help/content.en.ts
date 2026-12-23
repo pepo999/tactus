@@ -32,6 +32,7 @@ const exerciseSections = (florid: boolean): readonly HelpSection[] => [
       ...(florid
         ? ([
             ['noteCrotchet', 'Choose the note value first. The greyed-out values cannot be used at that point.'],
+            ['dot', 'Adds the dot to the minim, or takes it off. It is there only where a dot is allowed: in the tonal style, with three or four voices.'],
             'When you write a shorter note, the time that is left becomes a new circle.',
           ] as const)
         : ['The species sets the note values, so you do not choose them.']),
@@ -77,6 +78,7 @@ export const HELP: Readonly<Record<HelpId, readonly HelpSection[]>> = {
         ['noteCrotchet', 'Choose the value of the next note, or change that of the selected one. The dot has its own button.'],
         ['tie', 'Ties the note to the next one.'],
         ['trash', 'Empties the voices you wrote and keeps the melody.'],
+        'Tap the clef to switch between treble and bass: the notes stay the same.',
       ],
     },
     { heading: 'Changing notes', items: TOOLS },
@@ -89,6 +91,7 @@ export const HELP: Readonly<Record<HelpId, readonly HelpSection[]>> = {
       heading: 'The rest of the page',
       items: [
         'The “I–V” button shows the names of the chords under the bass while you write. After “Check” they are always there.',
+        'Where the key changes, a chord can have two names: below, after “=”, is its name in the other key.',
         'Tap “Harmony settings”, at the top, to open it: choose the given voice, the key and the metre.',
         '“New melody” gives you another exercise.',
         SOLUTION,
@@ -106,6 +109,8 @@ export const HELP: Readonly<Record<HelpId, readonly HelpSection[]>> = {
         'The dashed circles are the places to fill. Choose the note value and tap the leader’s staff at the pitch you want.',
         ['restMinim', 'Writes a rest of the chosen value. The follower repeats it.'],
         ['tie', 'Ties the note to the next one, where that is allowed.'],
+        ['dot', 'Adds the dot, or takes it off, where that is allowed.'],
+        'Tap the clef to switch between treble and bass: the notes stay the same.',
         'To begin, you can leave the settings as they are.',
       ],
     },
@@ -138,6 +143,7 @@ export const HELP: Readonly<Record<HelpId, readonly HelpSection[]>> = {
         ['play', 'Listen to the melody, as many times as you like.'],
         'The first note is given, and so are the bars and the note values. You find the pitches of the other notes.',
         'The dashed circles are the places to fill: tap the staff at the pitch you want.',
+        'Tap the clef to switch between treble and bass: the notes stay the same.',
         'The notes you write do not sound. You can turn their sound on in the dictation settings, but then the exercise does not count in your progress.',
       ],
     },

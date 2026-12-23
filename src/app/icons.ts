@@ -63,6 +63,9 @@ export type IconName =
   | 'cloud'
   | 'fholes'
   | 'drop'
+  | 'column'
+  | 'clefUp'
+  | 'helmet'
   | 'trash'
   | 'sine'
   | 'triangle'
@@ -74,6 +77,9 @@ export type IconName =
   | 'string';
 
 /** The icons that are not square (the default box is 24 x 24). */
+/** A treble clef, drawn upright. */
+const TREBLE = `<path d="M12.600 19.400V5.200C12.600 3.400 13.600 2.200 14.600 2.200C15.800 2.200 16 4.200 14.800 6.400C13.400 9 9 11 8 14.600C7.200 17.800 9.600 19.400 12 19C14.800 18.600 15.600 15.400 13.800 13.800C12.200 12.400 9.800 13.600 10.400 15.400"/><path d="M12.600 19.400C12.600 21.400 10.400 22 9.800 20.800"/><circle cx="9.600" cy="20.400" r="0.900" fill="currentColor"/>`;
+
 const VIEW_BOXES: Readonly<Partial<Record<IconName, string>>> = {
   logo: `0 0 ${LOGO_WIDTH} ${LOGO_HEIGHT}`, // height = width x 1.618 (the golden ratio)
 };
@@ -172,7 +178,12 @@ const DRAWINGS: Readonly<Record<IconName, () => string>> = {
   // one f-hole of a violin, a cursive f standing upright
   fholes: () => `<g transform="translate(3.800 0.300)"><path d="M10.800 4.200C8.400 3.400 7.200 5.200 7.800 7.800L9 15C9.500 18 7.600 20.200 5.600 19.600M6.600 10.400H10.400"/></g>`,
   // a treble clef turned upside down (the inversion badge: a melody turned round an axis)
-  clefDown: () => `<g transform="rotate(180 12 12)"><path d="M12.600 19.400V5.200C12.600 3.400 13.600 2.200 14.600 2.200C15.800 2.200 16 4.200 14.800 6.400C13.400 9 9 11 8 14.600C7.200 17.800 9.600 19.400 12 19C14.800 18.600 15.600 15.400 13.800 13.800C12.200 12.400 9.800 13.600 10.400 15.400"/><path d="M12.600 19.400C12.600 21.400 10.400 22 9.800 20.800"/><circle cx="9.600" cy="20.400" r="0.900" fill="currentColor"/></g>`,
+  clefDown: () => `<g transform="rotate(180 12 12)">${TREBLE}</g>`,
+  clefUp: () => TREBLE,
+  // an Ionic column: the two scrolls, the fluted shaft and the base
+  column: () => `<path d="M5 3.800h14M6 6.200a2.100 2.100 0 1 0 2.200 2.200V6.200h7.600v2.200A2.100 2.100 0 1 0 18 6.200M6 6.200V3.800M18 6.200V3.800"/><path d="M9 10.600V18.400M12 8.600V18.400M15 10.600V18.400M7.200 18.400h9.600M5.600 21h12.800"/>`,
+  // an old diver's helmet: the dome, the round window with its bars and the collar with two bolts
+  helmet: () => `<path d="M5 17V11a7 7 0 0 1 14 0v6"/><path d="M3.500 17h17l-1.200 4H4.700Z"/><circle cx="12" cy="11" r="3.800"/><path d="M12 7.200v7.600M8.200 11h7.600" stroke-width="0.900"/><path d="M12 4V2.300M10 2.300h4"/><circle cx="7.800" cy="19" r="0.500"/><circle cx="16.200" cy="19" r="0.500"/>`,
   // a crab seen from above: the shell, a raised claw on each side, three legs a side and the eyes on stalks
   crab: () => `<path d="M7 12.200 3.800 10.200M6.700 14 3.400 14.800M7.800 15.900 5.400 18.600M17 12.200 20.200 10.200M17.300 14 20.600 14.800M16.200 15.900 18.600 18.600" fill="none"/><path d="M8.600 10.800 6.200 7.600M15.400 10.800 17.800 7.600" fill="none"/><path d="M6.200 7.600 3.500 4.800A2.300 2.300 0 0 1 6.400 3.200L7.300 4.700 8.600 3.300A2.300 2.300 0 0 1 9.800 6.500Z"/><path d="M17.800 7.600 20.500 4.800A2.300 2.300 0 0 0 17.600 3.200L16.700 4.700 15.400 3.300A2.300 2.300 0 0 0 14.200 6.500Z"/><ellipse cx="12" cy="13.400" rx="5.800" ry="4.300"/><path d="M10.400 9.400V8M13.600 9.400V8" fill="none"/><circle cx="10.400" cy="7.500" r="0.900"/><circle cx="13.600" cy="7.500" r="0.900"/>`,
   drop: () => `<path d="M12 3C12 3 5.500 10.500 5.500 15a6.500 6.500 0 0 0 13 0C18.500 10.500 12 3 12 3Z"/><path d="M9 15.500a3 3 0 0 0 2.500 2.800" fill="none"/>`,

@@ -42,6 +42,7 @@ const exerciseSections = (florid: boolean): readonly HelpSection[] => [
       ...(florid
         ? ([
             ['noteCrotchet', 'Scegli prima il valore della nota. I valori in grigio in quel punto non si possono usare.'],
+            ['dot', 'Aggiunge o toglie il punto alla minima. Compare solo dove il punto è permesso: nello stile tonale, con tre o quattro voci.'],
             'Quando scrivi una nota più corta, il tempo che resta diventa un nuovo cerchio.',
           ] as const)
         : ['I valori delle note li decide la specie, quindi non devi sceglierli.']),
@@ -87,6 +88,7 @@ export const HELP: Readonly<Record<HelpId, readonly HelpSection[]>> = {
         ['noteCrotchet', 'Scegli il valore della prossima nota, oppure cambia quello della nota selezionata. Il punto si aggiunge con il suo pulsante.'],
         ['tie', 'Lega la nota a quella dopo.'],
         ['trash', 'Svuota le voci che hai scritto e lascia la melodia.'],
+        'Tocca la chiave per passare da violino a basso: le note restano le stesse.',
       ],
     },
     { heading: 'Cambiare le note', items: TOOLS },
@@ -99,6 +101,7 @@ export const HELP: Readonly<Record<HelpId, readonly HelpSection[]>> = {
       heading: 'Il resto della pagina',
       items: [
         'Il pulsante “I–V” mostra il nome degli accordi sotto il basso mentre scrivi. Dopo “Correggi” ci sono sempre.',
+        'Dove cambia la tonalità, un accordo può avere due nomi: sotto, dopo “=”, c’è quello nell’altra tonalità.',
         '“Impostazioni dell’armonia”, in alto, si apre toccandola: scegli la voce data, la tonalità e la misura.',
         '“Nuova melodia” cambia esercizio.',
         SOLUTION,
@@ -116,6 +119,8 @@ export const HELP: Readonly<Record<HelpId, readonly HelpSection[]>> = {
         'I cerchi tratteggiati sono i posti da riempire. Scegli il valore della nota e tocca il rigo della proposta all’altezza che vuoi.',
         ['restMinim', 'Scrive una pausa del valore scelto. La risposta la ripete.'],
         ['tie', 'Lega la nota a quella dopo, dove è permesso.'],
+        ['dot', 'Aggiunge o toglie il punto, dove è permesso.'],
+        'Tocca la chiave per passare da violino a basso: le note restano le stesse.',
         'Per cominciare puoi lasciare le impostazioni come sono.',
       ],
     },
@@ -148,6 +153,7 @@ export const HELP: Readonly<Record<HelpId, readonly HelpSection[]>> = {
         ['play', 'Ascolta la melodia, tutte le volte che vuoi.'],
         'La prima nota è data, e così le battute e i valori. Tu trovi le altezze delle altre note.',
         'I cerchi tratteggiati sono i posti da riempire: tocca il rigo all’altezza che vuoi.',
+        'Tocca la chiave per passare da violino a basso: le note restano le stesse.',
         'Le note che scrivi non suonano. Nelle impostazioni del dettato puoi farle suonare, ma allora l’esercizio non conta nei progressi.',
       ],
     },

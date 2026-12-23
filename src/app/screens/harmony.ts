@@ -39,6 +39,8 @@ import {
   shiftNote,
   toExercise,
   toggleTie,
+  flipClef,
+  keepClefs,
   voiceClefs,
   withOrnaments,
   withUnits,
@@ -47,7 +49,7 @@ import {
   type CellRef,
   type EditorState,
 } from '../editor/model';
-import { hitTest, locateCell } from '../editor/hit';
+import { clefTapped, hitTest, locateCell } from '../editor/hit';
 import { buildNotation, metreOptions, type NotationSource } from '../notation/model';
 import { markKey } from '../notation/render';
 import { createNotationView } from '../notation/view';
@@ -351,14 +353,14 @@ export const harmonyScreen: Screen = (context) => {
     player.stop();
     selected = undefined;
     view.scrollToStart();
-    commit(editorFor(melodyOf(state)), before);
+    commit(keepClefs(editorFor(melodyOf(state)), state), before);
   });
   const goTo = (step: { history: History<EditorState>; state: EditorState } | undefined): void => {
     if (!step) return;
     focus.remember(state, selected);
     selected = focus.recall(step.state) ?? selected;
     hist = step.history;
-    state = step.state;
+    state = keepClefs(step.state, state);
     if (selected && !cellAt(state, selected)) selected = undefined;
     // undoing back past the solution ends it (and it cannot be redone: it would count as the user's work); otherwise the next edit would bring the history back to its length and the solution would be "on" again
     if (solutionDepth !== undefined && hist.past.length < solutionDepth) {
@@ -497,7 +499,7 @@ export const harmonyScreen: Screen = (context) => {
         for (const written of counterpointVoices(next)) next = writeVoice(next, solved.exercise.voices[written] as Voice, written);
         const before = selected;
         selected = undefined;
-        commit(joinRepeated(next), before);
+        commit(keepClefs(joinRepeated(next), state), before);
         solutionDepth = hist.past.length;
         redraw();
       },
@@ -554,6 +556,13 @@ export const harmonyScreen: Screen = (context) => {
     const box = svg.getBoundingClientRect();
     const x = ((event.clientX - box.left) * geometry.width) / box.width;
     const y = ((event.clientY - box.top) * geometry.height) / box.height;
+    // a tap on a clef swaps it, as in the counterpoint exercise: only the drawing changes, so it is not in the undo history
+    const flipped = clefTapped(geometry, x, y);
+    if (flipped !== undefined) {
+      state = flipClef(state, flipped);
+      redraw();
+      return;
+    }
     for (const written of counterpointVoices(state)) {
       const hit = hitTest(geometry, written, x, y);
       if (!hit) continue;

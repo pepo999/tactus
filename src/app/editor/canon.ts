@@ -84,6 +84,8 @@ export interface CanonEditorState {
   readonly overrides: readonly AccidentalOverride[];
   /** The given cantus firmus, a note for each bar, already in the register of its voice; only when the setup has one. */
   readonly cantus?: readonly Pitch[];
+  /** The clefs the user has changed, by voice; the others follow the notes. Display only. */
+  readonly clefs?: ClefChoices;
   /** Why a leader note has no answer (a double accidental, a quaver in a diminution), if any does. */
   readonly issue?: FollowerIssue;
 }
@@ -924,6 +926,19 @@ export function canonNotationEvents(state: CanonEditorState, voice: CanonVoice):
   return flat(state, voice).map((l): NotationEvent => eventOf(l.cell, false) ?? { kind: 'ghost', duration: l.cell.duration });
 }
 
+export type ClefChoices = Partial<Record<CanonVoice | 'cantus', Clef>>;
+
+/** The canon with the clef of a staff swapped (treble <-> bass): every pitch stays. */
+export function flipCanonClef(state: CanonEditorState, staff: number): CanonEditorState {
+  const voice = voiceOfStaff(state.spec, staff) ?? 'cantus';
+  const clefs = canonClefs(state);
+  const now = voice === 'leader' || voice === 'follower' || voice === 'cantus' ? clefs[voice] : clefs.more[followerIndexOf(voice) - 1];
+  return { ...state, clefs: { ...state.clefs, [voice]: now === 'treble' ? 'bass' : 'treble' } };
+}
+
+/** `next` with the clefs the user has chosen in `from` (undo and redo do not touch the clefs). */
+export const keepCanonClefs = (next: CanonEditorState, from: CanonEditorState): CanonEditorState => (from.clefs ? { ...next, clefs: from.clefs } : next);
+
 export interface CanonClefs {
   readonly leader: Clef;
   readonly follower: Clef;
@@ -933,8 +948,9 @@ export interface CanonClefs {
   readonly cantus?: Clef;
 }
 
-/** Each staff by its notes; an empty follower is in bass when it is an octave or more below the leader. */
+/** Each staff by the user's choice, else by its notes; an empty follower is in bass when it is an octave or more below the leader. */
 export function canonClefs(state: CanonEditorState): CanonClefs {
+  const own = state.clefs ?? {};
   const leader = clefFor(canonNotationEvents(state, 'leader'));
   const followerEvents = canonNotationEvents(state, 'follower');
   const hasNotes = followerEvents.some((e) => e.kind === 'note');
@@ -943,11 +959,11 @@ export function canonClefs(state: CanonEditorState): CanonClefs {
     const events = canonNotationEvents(state, voice);
     const extra = state.spec.more?.[i];
     const low = !!extra && !extra.inversion && extra.interval <= -7;
-    return events.some((e) => e.kind === 'note') ? clefFor(events) : low ? 'bass' : leader;
+    return own[voice] ?? (events.some((e) => e.kind === 'note') ? clefFor(events) : low ? 'bass' : leader);
   });
   const part = state.spec.cantus;
-  const cantus: Clef | undefined = part ? (part === 'soprano' || part === 'alto' ? 'treble' : 'bass') : undefined;
-  return { leader, follower: hasNotes ? clefFor(followerEvents) : below ? 'bass' : leader, more, ...(cantus ? { cantus } : {}) };
+  const cantus: Clef | undefined = part ? (own.cantus ?? (part === 'soprano' || part === 'alto' ? 'treble' : 'bass')) : undefined;
+  return { leader: own.leader ?? leader, follower: own.follower ?? (hasNotes ? clefFor(followerEvents) : below ? 'bass' : leader), more, ...(cantus ? { cantus } : {}) };
 }
 
 export interface BoundaryMark {

@@ -33,6 +33,9 @@ export const THEME_BADGES: readonly { readonly theme: string; readonly seconds: 
   { theme: 'dreamy', seconds: 5 * 3600 }, // Sognatore
   { theme: 'wood', seconds: 5 * 3600 }, // Liutaio
   { theme: 'dracula', seconds: 5 * 3600 }, // Vampiro
+  { theme: 'marble', seconds: 5 * 3600 }, // Scultore
+  { theme: 'slate', seconds: 5 * 3600 }, // Maestro
+  { theme: 'water', seconds: 5 * 3600 }, // Palombaro
 ];
 
 /** The streak each tier asks for, by kind. */

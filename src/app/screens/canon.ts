@@ -22,6 +22,8 @@ import {
   cantusEvents,
   newCantusFirmus,
   canonClefs,
+  flipCanonClef,
+  keepCanonClefs,
   canonNotationEvents,
   canSetValue,
   cellAt,
@@ -55,7 +57,8 @@ import {
   restLength,
 } from '../editor/canon';
 import { applyChoice, DEFAULT_CANON_SPEC, DEFAULT_CANON3_SPEC, DEFAULT_CANON4_SPEC, offeredValues, typeOf, valueOf, type CanonType, type ChoiceField, type ChoiceValue } from '../editor/canonChoices';
-import { locateCell } from '../editor/hit';
+import { clefTapped, locateCell } from '../editor/hit';
+import { createValuePalette } from '../valuePalette';
 import { createFocusMemory, previousUsable } from '../editor/focus';
 import { canRedo, canUndo, emptyHistory, record, redo, undo, type History } from '../editor/history';
 import { unitsOfCell } from '../editor/model';
@@ -122,8 +125,6 @@ export const canonScreenWith = (voices: number): Screen => (context) => {
   const focus = createFocusMemory<CanonEditorState, CanonCellRef>();
   let findings: { violations: Violation[]; score: number; passed: boolean; lost: string[] } | undefined;
   let playing = false;
-  /** The value (in eighths) of the next note written. */
-  let noteValue = 4;
 
   const view = createNotationView(() => updateOverlay(), () => context.settings().sheetView);
   const player = createPlayer(view, () => updateControls(), () => context.settings().playhead);
@@ -250,7 +251,7 @@ export const canonScreenWith = (voices: number): Screen => (context) => {
   const sharp = iconTool('sharp', it.exercise.tools.sharp, edit((ref) => setAccidental(state, ref, 'sharp')));
   const natural = iconTool('natural', it.exercise.tools.natural, edit((ref) => setAccidental(state, ref, 'natural')));
   const flat = iconTool('flat', it.exercise.tools.flat, edit((ref) => setAccidental(state, ref, 'flat')));
-  const restButton = iconTool('restMinim', it.exercise.tools.rest, () => selected && commit(setRest(state, selected, noteValue)));
+  const restButton = iconTool('restMinim', it.exercise.tools.rest, () => selected && commit(setRest(state, selected, palette.value())));
   const tieButton = iconTool('tie', it.exercise.tools.tie, () => selected && commit(toggleTie(state, selected)));
   const clearButton = iconTool('clear', it.exercise.tools.clear, () => selected && erase(selected));
   /** Deletes the cell and moves the focus to the note before it, so that the canon can be deleted going backwards. */
@@ -266,7 +267,7 @@ export const canonScreenWith = (voices: number): Screen => (context) => {
     if (empty) {
       selected = undefined;
       view.scrollToStart();
-      commit(empty);
+      commit(keepCanonClefs(empty, state));
     }
   });
   const goTo = (step: { history: History<CanonEditorState>; state: CanonEditorState } | undefined): void => {
@@ -274,7 +275,7 @@ export const canonScreenWith = (voices: number): Screen => (context) => {
     focus.remember(state, selected);
     selected = focus.recall(step.state) ?? selected;
     history = step.history;
-    state = step.state;
+    state = keepCanonClefs(step.state, state);
     findings = undefined;
     say();
     syncSetup();
@@ -283,27 +284,21 @@ export const canonScreenWith = (voices: number): Screen => (context) => {
   const undoButton = iconTool('undo', it.exercise.tools.undo, () => goTo(undo(history, state)));
   const redoButton = iconTool('redo', it.exercise.tools.redo, () => goTo(redo(history, state)));
 
-  /** The note values as notes, as in the species 5 editor; which ones are shown depends on the metre. */
-  const VALUES = [8, 6, 4, 3, 2, 1] as const;
-  const VALUE_ICONS: Readonly<Record<(typeof VALUES)[number], IconName>> = { 8: 'semibreve', 6: 'noteDottedMinim', 3: 'noteDottedCrotchet', 4: 'noteMinim', 2: 'noteCrotchet', 1: 'noteQuaver' };
-  const valueButtons = VALUES.map((units) =>
-    h(
-      'button',
-      {
-        class: 'tool value',
-        'aria-label': it.exercise.values[units],
-        title: it.exercise.values[units],
-        onclick: () => {
-          noteValue = units;
-          const cell = selected && cellAt(state, selected);
-          if (selected && cell && cell.content.kind !== 'empty' && unitsOfCell(cell) !== units) commit(setValue(state, selected, units));
-          else updateControls();
-        },
-      },
-      icon(VALUE_ICONS[units]),
-    ),
-  );
-  const valueRow = h('div', { class: 'values five', role: 'group', 'aria-label': it.exercise.value }, ...valueButtons);
+  /** The note values, as in the species 5 editor; which ones there are depends on the metre. */
+  const palette = createValuePalette({
+    offered: () => (barLength(state.spec) === 6 ? [6, 4, 3, 2, 1] : [8, 6, 4, 2, 1]),
+    fits: (units) => (selected ? canSetValue(state, selected, units) : true),
+    current: () => {
+      const cell = selected && cellAt(state, selected);
+      return cell && cell.content.kind !== 'empty' ? unitsOfCell(cell) : undefined;
+    },
+    choose: (units) => {
+      const cell = selected && cellAt(state, selected);
+      if (selected && cell && cell.content.kind !== 'empty' && unitsOfCell(cell) !== units) commit(setValue(state, selected, units));
+      else updateControls();
+    },
+  });
+  const valueRow = palette.element;
 
   function updateControls(): void {
     const bar = toolbarFor(state, selected);
@@ -312,21 +307,14 @@ export const canonScreenWith = (voices: number): Screen => (context) => {
     for (const button of [sharp, natural, flat]) button.disabled = !bar.accidental || !note;
     const chosen = selected && cellAt(state, selected);
     const wholeBar = barLength(state.spec);
-    // the value that only the other metre has
-    if (noteValue === (wholeBar === 6 ? 8 : 3)) noteValue = wholeBar === 6 ? 6 : 2;
-    const restUnits = restLength(state.spec, chosen && chosen.content.kind !== 'empty' ? unitsOfCell(chosen) : noteValue);
+    palette.update();
+    const restUnits = restLength(state.spec, chosen && chosen.content.kind !== 'empty' ? unitsOfCell(chosen) : palette.value());
     restButton.replaceChildren(icon(restUnits === wholeBar ? 'restSemibreve' : restUnits === 4 ? 'restMinim' : 'restCrotchet'));
     restButton.disabled = !bar.rest;
     tieButton.disabled = !bar.tie;
     clearButton.disabled = !bar.clear;
     undoButton.disabled = !canUndo(history);
     redoButton.disabled = !canRedo(history);
-    VALUES.forEach((units, index) => {
-      const button = valueButtons[index] as HTMLButtonElement;
-      button.hidden = units === (wholeBar === 6 ? 8 : 3);
-      button.classList.toggle('active', noteValue === units);
-      button.disabled = selected ? !canSetValue(state, selected, units) : false;
-    });
     // a note without an answer (the line under the buttons says why), or places the user has still to fill
     checkBar.show(canCheck(state) ? '' : state.issue ? it.exercise.missing.answer : missingBarsText(barsToWrite(state)));
     issueLine.textContent = state.issue ? it.canon.errors[state.issue.error] : '';
@@ -442,6 +430,13 @@ export const canonScreenWith = (voices: number): Screen => (context) => {
     const box = svg.getBoundingClientRect();
     const x = ((event.clientX - box.left) * geometry.width) / box.width;
     const y = ((event.clientY - box.top) * geometry.height) / box.height;
+    // a tap on a clef swaps it, as in the counterpoint exercise: only the drawing changes, so it is not in the undo history
+    const flipped = clefTapped(geometry, x, y);
+    if (flipped !== undefined) {
+      state = flipCanonClef(state, flipped);
+      redraw();
+      return;
+    }
     for (let staff = 0; staff < voicesOf(state.spec).length + (state.cantus ? 1 : 0); staff++) {
       const hit = hitCell(state, geometry, staff, x, y);
       if (!hit) continue;
@@ -452,12 +447,14 @@ export const canonScreenWith = (voices: number): Screen => (context) => {
       const samePitch = content?.kind === 'note' && content.pitch.octave * 7 + content.pitch.step === hit.diatonic;
       // a tap on a note or a rest only selects it (change it with the buttons); the follower's canonic notes are not written by tapping
       if (!isWritable(state, ref) || samePitch || (content !== undefined && content.kind !== 'empty')) {
+        const cell = cellAt(state, ref);
+        if (cell && isWritable(state, ref)) palette.take(unitsOfCell(cell));
         updateOverlay();
         updateControls();
         previewSelected();
         return;
       }
-      const next = placeNote(state, ref, hit.diatonic, noteValue);
+      const next = placeNote(state, ref, hit.diatonic, palette.value());
       commit(next, before);
       const placed = cellAt(next, ref)?.content;
       updateOverlay();

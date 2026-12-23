@@ -1,9 +1,8 @@
 /**
  * The decoration behind the content, one per theme: clouds for the dreamy theme,
- * stars for the dark one, old-paper marks for the light one. It is one fixed layer
- * that never receives taps and is never animated except for a few twinkling stars
- * (opacity only, and not at all when the user asks for less motion), so it does not
- * slow the app or hide the notation. The positions come from the pure layouts
+ * stars for the dark one, old-paper marks for the light one, painted pictures for most others. It is
+ * one fixed layer that never receives taps. Only a few twinkling stars, the tie-dye and the water move
+ * (not at all when the user asks for less motion), so it does not slow the app or hide the notation. The positions come from the pure layouts
  * (`clouds.ts`, `stars.ts`, `paper.ts`).
  */
 
@@ -14,7 +13,10 @@ const CLOUD_IMAGES: readonly string[] = Object.entries(import.meta.glob('./asset
 import { cloudLayout } from './clouds';
 import { paperLayout } from './paper';
 import { brightStarLayout, starLayout } from './stars';
+import { marbleColor } from './marble';
+import { slateColor } from './slate';
 import { tieDyeColor, tieDyeParams } from './tiedye';
+import { waterColor } from './water';
 import { woodColor, woodParams } from './wood';
 import type { ThemeId } from './theme';
 
@@ -84,77 +86,76 @@ function paper(layer: HTMLElement, seed: number): void {
   }
 }
 
-/** Frames per second of the processor fallback: slower, because every frame costs the processor. */
-const TIE_DYE_FPS = 12;
-let stopTieDye: (() => void) | undefined;
+type Color = readonly [number, number, number];
 
-/**
- * The tie-dye, moving slowly like a liquid rainbow: a small canvas (80 x 136) painted with the pure colour function and
- * stretched by CSS, which keeps it soft; a dozen times a second, only while the page is visible, and one still picture when the
- * user asks for less motion. (A shader at 360 x 612 was tried: sharper but laggy, and the squares stayed where spirals meet.)
- */
-function tieDye(layer: HTMLElement, seed: number): void {
-  const canvas = document.createElement('canvas');
-  layer.append(canvas);
-  paintTieDye(canvas, seed, !window.matchMedia?.('(prefers-reduced-motion: reduce)').matches);
-}
-
-function paintTieDye(canvas: HTMLCanvasElement, seed: number, animate: boolean): void {
-  const width = 80;
-  const height = 136;
-  canvas.width = width;
-  canvas.height = height;
-  const context = canvas.getContext('2d');
-  if (!context) return;
-  const params = tieDyeParams(seed, height / width);
-  const image = context.createImageData(width, height);
-  const paint = (seconds: number) => {
-    const data = image.data;
-    for (let row = 0; row < height; row++) {
-      const y = (row / height) * params.aspect;
-      for (let column = 0; column < width; column++) {
-        const [r, g, b] = tieDyeColor(params, column / width, y, seconds);
-        const at = (row * width + column) * 4;
-        data[at] = r;
-        data[at + 1] = g;
-        data[at + 2] = b;
-        data[at + 3] = 255;
-      }
-    }
-    context.putImageData(image, 0, 0);
-  };
-  paint(0);
-  if (!animate) return;
-  const started = performance.now();
-  const timer = window.setInterval(() => {
-    if (!document.hidden) paint((performance.now() - started) / 1000);
-  }, 1000 / TIE_DYE_FPS);
-  stopTieDye = () => window.clearInterval(timer);
-}
-
-/** The wood: painted once, at the size of the screen (at most 1000 x 2000 pixels), and stretched to cover the page. */
-function wood(layer: HTMLElement, seed: number): void {
-  const canvas = document.createElement('canvas');
-  const width = Math.min(1000, Math.max(window.innerWidth, window.screen?.width ?? 0));
-  const height = Math.min(2000, Math.max(window.innerHeight, window.screen?.height ?? 0));
-  canvas.width = width;
-  canvas.height = height;
-  layer.append(canvas);
-  const context = canvas.getContext('2d');
-  if (!context) return;
-  const params = woodParams(seed % 1000);
-  const image = context.createImageData(width, height);
+/** Fills a canvas with a colour for each pixel. */
+function paintPixels(context: CanvasRenderingContext2D, image: ImageData, color: (x: number, y: number) => Color): void {
+  const { data, width, height } = image;
   for (let y = 0; y < height; y++) {
     for (let x = 0; x < width; x++) {
-      const [r, g, b] = woodColor(params, x, y);
+      const [r, g, b] = color(x, y);
       const at = (y * width + x) * 4;
-      image.data[at] = r;
-      image.data[at + 1] = g;
-      image.data[at + 2] = b;
-      image.data[at + 3] = 255;
+      data[at] = r;
+      data[at + 1] = g;
+      data[at + 2] = b;
+      data[at + 3] = 255;
     }
   }
   context.putImageData(image, 0, 0);
+}
+
+/** Frames per second of the moving themes: few, because every frame costs the processor. */
+const MOVING_FPS = 12;
+const MOVING_WIDTH = 80;
+const MOVING_HEIGHT = 136;
+let stopMoving: (() => void) | undefined;
+
+/**
+ * A theme that moves slowly (the tie-dye, the water): a small canvas (80 x 136) painted with a pure colour function and stretched by CSS, which keeps
+ * it soft; a dozen times a second, only while the page is visible, and one still picture when the user asks for less motion.
+ * (A shader at 360 x 612 was tried for the tie-dye: sharper but laggy, and the squares stayed where spirals meet.)
+ * `color` gets x from 0 to 1, y from 0 to the height over the width.
+ */
+function moving(layer: HTMLElement, color: (x: number, y: number, seconds: number) => Color): void {
+  const canvas = document.createElement('canvas');
+  canvas.width = MOVING_WIDTH;
+  canvas.height = MOVING_HEIGHT;
+  layer.append(canvas);
+  const context = canvas.getContext('2d');
+  if (!context) return;
+  const image = context.createImageData(MOVING_WIDTH, MOVING_HEIGHT);
+  const paint = (seconds: number): void => paintPixels(context, image, (x, y) => color(x / MOVING_WIDTH, y / MOVING_WIDTH, seconds));
+  paint(0);
+  if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return;
+  const started = performance.now();
+  const timer = window.setInterval(() => {
+    if (!document.hidden) paint((performance.now() - started) / 1000);
+  }, 1000 / MOVING_FPS);
+  stopMoving = () => window.clearInterval(timer);
+}
+
+function tieDye(layer: HTMLElement, seed: number): void {
+  const params = tieDyeParams(seed, MOVING_HEIGHT / MOVING_WIDTH);
+  moving(layer, (x, y, seconds) => tieDyeColor(params, x, y, seconds));
+}
+
+function water(layer: HTMLElement, seed: number): void {
+  moving(layer, (x, y, seconds) => waterColor(seed % 1000, x, y, MOVING_HEIGHT / MOVING_WIDTH, seconds));
+}
+
+/** A still picture: painted once, at the size of the screen (at most 1000 x 2000 pixels), and stretched to cover the page. */
+function still(layer: HTMLElement, color: (x: number, y: number) => Color): void {
+  const canvas = document.createElement('canvas');
+  canvas.width = Math.min(1000, Math.max(window.innerWidth, window.screen?.width ?? 0));
+  canvas.height = Math.min(2000, Math.max(window.innerHeight, window.screen?.height ?? 0));
+  layer.append(canvas);
+  const context = canvas.getContext('2d');
+  if (context) paintPixels(context, context.createImageData(canvas.width, canvas.height), color);
+}
+
+function wood(layer: HTMLElement, seed: number): void {
+  const params = woodParams(seed % 1000);
+  still(layer, (x, y) => woodColor(params, x, y));
 }
 
 const BUILDERS: Readonly<Record<ThemeId, (layer: HTMLElement, seed: number) => void>> = {
@@ -164,6 +165,9 @@ const BUILDERS: Readonly<Record<ThemeId, (layer: HTMLElement, seed: number) => v
   trippy: tieDye,
   wood,
   dracula: () => undefined, // only the vignette of the stylesheet
+  marble: (layer, seed) => still(layer, (x, y) => marbleColor(seed % 1000, x, y)),
+  slate: (layer, seed) => still(layer, (x, y) => slateColor(seed % 1000, x, y)),
+  water,
 };
 
 /**
@@ -174,8 +178,8 @@ export function renderDecor(theme: ThemeId, seed: number): void {
   const existing = document.getElementById(LAYER_ID);
   if (existing?.dataset.theme === theme) return;
   existing?.remove();
-  stopTieDye?.();
-  stopTieDye = undefined;
+  stopMoving?.();
+  stopMoving = undefined;
   const layer = document.createElement('div');
   layer.id = LAYER_ID;
   layer.className = theme;

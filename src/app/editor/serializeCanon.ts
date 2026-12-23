@@ -4,7 +4,7 @@
  */
 import { barLength, CANTUS_PARTS, canonLayoutN, diatonicIndex, duration, isStretchEnd, layoutView, MAX_CODA, type CanonSpec, type FollowerSpec, type Pitch, type Tonality } from '../../core';
 import { canonRestFits, canonTieFits } from '../../rules';
-import { adoptFollowers, assertUsable, voicesOf, followLeader, toExercise, type CanonEditorState } from './canon';
+import { adoptFollowers, assertUsable, voicesOf, followLeader, toExercise, type CanonEditorState, type ClefChoices } from './canon';
 import { contentOf, isInt, isObject, pitchOf, tonalityOf, unitsOf, type Data } from './serialize';
 import type { Cell, Track } from './model';
 
@@ -24,6 +24,8 @@ export interface SavedCanon {
   readonly more?: readonly Track[];
   /** The given cantus firmus, a note for each bar; only with `spec.cantus`. */
   readonly cantus?: readonly Pitch[];
+  /** The clefs the user changed (display only). */
+  readonly clefs?: ClefChoices;
 }
 
 export function serializeCanon(state: CanonEditorState): SavedCanon {
@@ -31,6 +33,7 @@ export function serializeCanon(state: CanonEditorState): SavedCanon {
     version: state.more.length > 0 ? CANON_FORMAT_VERSION_MORE : CANON_FORMAT_VERSION,
     ...(state.more.length > 0 ? { more: state.more } : {}),
     ...(state.cantus ? { cantus: state.cantus } : {}),
+    ...(state.clefs ? { clefs: state.clefs } : {}),
     spec: state.spec,
     tonality: state.tonality,
     seed: state.seed,
@@ -38,6 +41,9 @@ export function serializeCanon(state: CanonEditorState): SavedCanon {
     follower: state.follower,
   };
 }
+
+const CLEF_VOICES = ['leader', 'follower', 'follower2', 'follower3', 'cantus'];
+const clefsOk = (value: unknown): value is ClefChoices => isObject(value) && Object.entries(value).every(([voice, clef]) => CLEF_VOICES.includes(voice) && (clef === 'treble' || clef === 'bass'));
 
 function specOf(value: unknown): CanonSpec | undefined {
   if (!isObject(value)) return undefined;
@@ -184,7 +190,8 @@ export function parseCanon(data: unknown): CanonEditorState | undefined {
       if (pitches.some((pitch) => !pitch)) return undefined;
       cantus = pitches as Pitch[];
     }
-    const base: CanonEditorState = { spec, tonality, seed: data.seed, leader, follower, more: more as Track[], overrides: [], ...(cantus ? { cantus } : {}) };
+    if (data.clefs !== undefined && !clefsOk(data.clefs)) return undefined;
+    const base: CanonEditorState = { ...(data.clefs ? { clefs: data.clefs as ClefChoices } : {}), spec, tonality, seed: data.seed, leader, follower, more: more as Track[], overrides: [], ...(cantus ? { cantus } : {}) };
     if (!shapeOk(base)) return undefined;
     // saves of the time when a button generated the follower: a follower that was never generated or was out of date is derived again
     const old = data.generated === false || data.stale === true;

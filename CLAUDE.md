@@ -1317,7 +1317,7 @@ The mixed-species lists reuse the florid three/four-voice page. On every counter
 - The gain moved by the LFO starts at 0 (Tone adds the LFO to it; at 1 the sound was twice as loud for half a second).
 - Counterpoint menu: "Cambia stile" is in the line of the style and opens the settings at "Esercizi" (`settingsAtExercises`). Where the user chooses the note values (fifth species, mixed, canon) "Correggi" counts bars: "battute vuote", then "battute incomplete" (`editor/openBars.ts`).
 
-## Audio rewritten: our own light synth (owner's request, built 2026-12-23; NOT heard on a phone)
+## Audio rewritten: our own light synth (owner's request, built 2026-12-23; confirmed good by the owner: KEEP it)
 - **Supersedes every older note on how the app sounds notes** (Tone synths and `PolySynth` pools, warm-up, `voiceDb`, `HEADROOM_DB` tuning, `hush` / `retire`, preview and keyboard voices, the vibrato delay line, `applyEffects`,
   "KEEP this audio setup"). Cause of the glitches with Voce and Tappeto: Tone's limiter hardly acted, so chords went above 1.0 and were clipped; the Tone voices also cost about ten times more than needed.
 - `app/synth.ts`, on the browser's own audio nodes: a note is one oscillator and one gain per oscillator that is on, made when it starts and gone when it ends. Vibrato, filter and LFO exist once for all the notes. Its output is
@@ -1326,3 +1326,16 @@ The mixed-species lists reuse the florid three/four-voice page. On every counter
   small buffer). Pieces of 2 s or less are placed straight on the audio clock (`playShort`).
 - One level for everything (`NOTE_DB` + master volume): the keyboard is as loud as the exercises, and a chord does not lower the notes. Measured: 8-note chords peak at 0.78 at most, at full volume.
 - Settings: the card is "Sintetizzatore" / "Synthesizer"; "Modifica il suono" is open at first and then stays as the user left it (`AppSettings.soundOpen`, also in the keyboard's sheet).
+
+## Four small things (owner's request, built 2026-12-23; NOT tried on a phone; supersedes the older notes that call them "not done")
+- Dot button instead of the dotted values in the canon and in florid voices (`app/valuePalette.ts`, shared by both screens; the counterpoint one has it only where a dot is allowed: tonal, three or four voices). It acts on the
+  selected note; a tapped note gives the palette its value; a value that fits only with its dot (last bar in 3/4) is written dotted. Armonia keeps its own palette (notes held over beats).
+- A tap on a clef swaps it in Armonia, dictation and canon too. In the canon the choice is by voice (`CanonEditorState.clefs`, saved, kept by undo); in the dictation it lasts for the melody.
+- Armonia numerals: the chord before a stay in another key and the one after it have a second name below ("= ii/V"; `pivotLabels` in `rules/harmonyKeys.ts`), only when the stay has more than its dominant. Names and corrections are unchanged.
+- Mixed species are recorded: skill `tonal:mixed:<voices>`, "Miste" among the species in "I miei progressi" (tonal, three or four voices). They have no medal and do not count for the tonal special badge.
+
+## Nine themes (owner's request, built 2026-12-23; NOT tried on a phone; supersedes "Theme ideas not implemented")
+- New: Marmo (`marble`, `marble.ts`: grey veins, a few of gold), Lavagna (`slate`, `slate.ts`: almost black, cream text and notes, warm chalk accent), Acqua (`water`, `water.ts`: light on the bottom of a pool, moving 12 times a
+  second on the same small canvas as the tie-dye, about 2 ms a frame). Dracula was hard to read on the phone: lighter cards and text, a lighter red with dark text on the buttons.
+- `decor.ts`: `still` paints a picture once, `moving` repaints a small one; a painted theme is only a pure colour function. `theme.test.ts` checks that every theme's text can be read (contrast 4.5) and that every theme has a badge.
+- Badges, 5 hours in a row each: Scultore (column), Maestro (treble clef in chalk), Palombaro (diver's helmet). Nine theme badges = three full rows: keep the number a multiple of three.

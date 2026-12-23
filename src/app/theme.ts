@@ -2,7 +2,7 @@
  * Themes: each one is just a set of CSS variable values (owner's request), so a
  * new theme is a new entry here. No DOM access in this file.
  */
-export const THEME_IDS = ['light', 'dark', 'dreamy', 'trippy', 'wood', 'dracula'] as const;
+export const THEME_IDS = ['light', 'dark', 'dreamy', 'trippy', 'wood', 'dracula', 'marble', 'slate', 'water'] as const;
 export type ThemeId = (typeof THEME_IDS)[number];
 
 /** Themes that are built but not offered. Trippy was hidden before the first upload and is back (owner's request). To hide one, add it here. */
@@ -135,23 +135,80 @@ export const THEMES: Readonly<Record<ThemeId, Theme>> = {
       '--good': '#8fd18a',
     },
   },
-  // "dracula": a near-black with a hint of red, and blood red as the accent
+  // "dracula": a near-black with a hint of red; the accent is a blood red light enough to be read on it, with dark text on the buttons
   dracula: {
     id: 'dracula',
     variables: {
-      '--bg': '#140809',
-      '--page-bg': 'linear-gradient(to top, #070303, #120708)',
+      '--bg': '#170a0c',
+      '--page-bg': 'linear-gradient(to top, #0a0405, #180a0c)',
       '--grain': 'none',
-      '--surface': '#1d0d10',
-      '--text': '#efdede',
-      '--muted': '#ac9090',
-      '--accent': '#c8202f',
+      '--surface': '#261417',
+      '--text': '#f8ecea',
+      '--muted': '#cdb3b2',
+      '--accent': '#ee5f68',
+      '--accent-text': '#1c0508',
+      '--border': '#5a2a30',
+      '--error': '#ff9d94',
+      '--suggestion': '#efc26c',
+      '--remark': '#93c6e2',
+      '--good': '#7fd295',
+    },
+  },
+  // "marble": white marble with grey veins (see marble.ts), nearly white cards, old gold
+  marble: {
+    id: 'marble',
+    variables: {
+      '--bg': '#f4f2ee',
+      '--page-bg': '#f4f2ee',
+      '--grain': 'none',
+      '--surface': '#fdfcfa',
+      '--text': '#26262a',
+      '--muted': '#5f5f66',
+      '--accent': '#80600f',
       '--accent-text': '#ffffff',
-      '--border': '#3d171c',
-      '--error': '#ff7b7b',
-      '--suggestion': '#e3b45a',
-      '--remark': '#7fb6d4',
-      '--good': '#5fc27a',
+      '--border': '#d6d2ca',
+      '--error': '#a81f18',
+      '--suggestion': '#8f5600',
+      '--remark': '#2a6285',
+      '--good': '#2c7439',
+    },
+  },
+  // "slate", shown as Lavagna: a blackboard almost black (see slate.ts), cream chalk for text and notes, a warmer chalk for the accent
+  slate: {
+    id: 'slate',
+    variables: {
+      '--bg': '#1a1b1d',
+      '--page-bg': '#1a1b1d',
+      '--grain': 'none',
+      '--surface': '#232427',
+      '--text': '#f4ecd9',
+      '--muted': '#b9b2a3',
+      '--accent': '#e8c67f',
+      '--accent-text': '#221c10',
+      '--border': '#424348',
+      '--error': '#ff9a8c',
+      '--suggestion': '#f2b45c',
+      '--remark': '#93c9e0',
+      '--good': '#93d29b',
+    },
+  },
+  // "water": the light on the bottom of a pool (see water.ts), pale cards, deep teal
+  water: {
+    id: 'water',
+    variables: {
+      '--bg': '#a4dbe2',
+      '--page-bg': '#96d2dc',
+      '--grain': 'none',
+      '--surface': '#f1fafa',
+      '--text': '#0e2e38',
+      '--muted': '#28505b',
+      '--accent': '#0b6678',
+      '--accent-text': '#ffffff',
+      '--border': '#a9d3d9',
+      '--error': '#a81f18',
+      '--suggestion': '#875000',
+      '--remark': '#1f5c8c',
+      '--good': '#1c7048',
     },
   },
 };
