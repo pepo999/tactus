@@ -19,3 +19,9 @@ reference/
 
 # Text of consulted books (private, for reading only; never upload)
 resources/
+
+# The owner's test recordings for the transcription tool (private voice recordings)
+*.aac
+*.m4a
+*.wav
+*.mp3

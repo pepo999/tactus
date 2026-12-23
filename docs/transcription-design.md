@@ -43,3 +43,6 @@ Status: draft, nothing built. Entry in the Strumenti menu. One voice, voice or i
 - Each setting (tempo, key, metre) is either fixed by the user or "Auto". A fixed one is never guessed and the others are fitted around it; with all fixed no guessing and no wait pop-up; with one fixed the rest are guessed. The guess is applied to the sheet directly, no confirmation (undo and the settings are the safety net).
 - The melody is stored as sounding notes at absolute times. Changing the key re-spells only (notes do not move or change pitch); tempo changes only the speed; changing the metre redraws bar lines over the same notes (ties across new bar lines).
 - Shift buttons (move the melody against the bar lines): step configurable (quaver, crotchet, semiquaver; default crotchet). Backward limit: the first note cannot go before bar 1 beat 1. Forward limit: the first note may go up to the last step of bar 2 (so bar 1 can be empty). An upbeat is written as rests at the start of a full first bar; there is no short first bar and no separate upbeat setting.
+
+## Rewrite of 2026-12-23
+The detection, segmentation, tuning and rhythm described above were replaced: see "Transcription, hearing and rhythm rewritten" in `CLAUDE.md`. No click and no tapping (owner: the user only sings).

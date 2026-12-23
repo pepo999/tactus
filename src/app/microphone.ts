@@ -82,11 +82,8 @@ async function openStream(): Promise<MediaStream> {
   return navigator.mediaDevices.getUserMedia({ audio: AUDIO_CONSTRAINTS });
 }
 
-/**
- * `onStalled` is called once if the input goes dead (every sample exactly zero for a while, or the track ends): some phones
- * silence a microphone that has been open for a while, and the caller can open it again.
- */
-export async function startMicrophone(onFrame: (samples: Float32Array, sampleRate: number) => void, onStalled?: () => void): Promise<Microphone> {
+/** Asks for the microphone and gives its stream. */
+async function openInput(): Promise<MediaStream> {
   if (!navigator.mediaDevices?.getUserMedia) throw 'unsupported' satisfies MicrophoneError;
   let stream: MediaStream;
   try {
@@ -97,6 +94,103 @@ export async function startMicrophone(onFrame: (samples: Float32Array, sampleRat
   }
   stream = await preferPhoneMicrophone(stream);
   microphoneInfo.released = false;
+  return stream;
+}
+
+function release(stream: MediaStream): void {
+  for (const track of stream.getTracks()) {
+    track.enabled = false;
+    track.stop();
+  }
+  microphoneInfo.released = true;
+}
+
+/** Samples handed over at a time by the recorder. */
+const BLOCK = 2048;
+/** The recorder's part that runs in the audio thread: it only collects the samples and sends them on. */
+const RECORDER = `registerProcessor('tactus-recorder', class extends AudioWorkletProcessor {
+  constructor() { super(); this.block = new Float32Array(${BLOCK}); this.filled = 0; }
+  process(inputs) {
+    const input = inputs[0] && inputs[0][0];
+    if (input) for (let i = 0; i < input.length; i++) {
+      this.block[this.filled++] = input[i];
+      if (this.filled === ${BLOCK}) { this.port.postMessage(this.block, [this.block.buffer]); this.block = new Float32Array(${BLOCK}); this.filled = 0; }
+    }
+    return true;
+  }
+});`;
+
+/**
+ * The microphone for the transcription: every sample, in order and once, in blocks. They are collected in the audio thread, so a
+ * page that is busy drawing gets them later but never loses any, and the time of a sound is its place among the samples.
+ * `onStalled` as in `startMicrophone`.
+ */
+export async function startRecorder(onBlock: (samples: Float32Array, sampleRate: number) => void, onStalled?: () => void): Promise<Microphone> {
+  const stream = await openInput();
+  const context = new AudioContext();
+  try {
+    if (context.state === 'suspended') void context.resume();
+    const source = context.createMediaStreamSource(stream);
+    // the output stays silent: it is joined to the speakers only so that every browser keeps the recorder running
+    const silent = context.createGain();
+    silent.gain.value = 0;
+    silent.connect(context.destination);
+    let stopped = false;
+    let reported = false;
+    let dead = 0;
+    const stall = (): void => {
+      if (reported || stopped) return;
+      reported = true;
+      onStalled?.();
+    };
+    const take = (samples: Float32Array): void => {
+      if (stopped) return;
+      dead = samples.every((value) => value === 0) ? dead + samples.length : 0;
+      onBlock(samples, context.sampleRate);
+      if (dead > STALL_SECONDS * context.sampleRate) stall();
+    };
+    let node: AudioNode;
+    if (context.audioWorklet) {
+      const url = URL.createObjectURL(new Blob([RECORDER], { type: 'text/javascript' }));
+      try {
+        await context.audioWorklet.addModule(url);
+      } finally {
+        URL.revokeObjectURL(url);
+      }
+      const recorder = new AudioWorkletNode(context, 'tactus-recorder', { channelCount: 1, channelCountMode: 'explicit' });
+      recorder.port.onmessage = (event: MessageEvent<Float32Array>) => take(event.data);
+      node = recorder;
+    } else {
+      // an old browser: the same blocks, collected by the page
+      const recorder = context.createScriptProcessor(BLOCK, 1, 1);
+      recorder.onaudioprocess = (event) => take(event.inputBuffer.getChannelData(0).slice());
+      node = recorder;
+    }
+    for (const track of stream.getAudioTracks()) track.addEventListener('ended', stall);
+    source.connect(node);
+    node.connect(silent);
+    return {
+      stop() {
+        stopped = true;
+        source.disconnect();
+        node.disconnect();
+        release(stream);
+        void context.close();
+      },
+    };
+  } catch {
+    release(stream);
+    void context.close();
+    throw 'failed' satisfies MicrophoneError;
+  }
+}
+
+/**
+ * `onStalled` is called once if the input goes dead (every sample exactly zero for a while, or the track ends): some phones
+ * silence a microphone that has been open for a while, and the caller can open it again.
+ */
+export async function startMicrophone(onFrame: (samples: Float32Array, sampleRate: number) => void, onStalled?: () => void): Promise<Microphone> {
+  const stream = await openInput();
   const context = new AudioContext();
   if (context.state === 'suspended') void context.resume();
   const analyser = context.createAnalyser();
@@ -138,11 +232,7 @@ export async function startMicrophone(onFrame: (samples: Float32Array, sampleRat
       stopped = true;
       cancelAnimationFrame(frame);
       source.disconnect();
-      for (const track of stream.getTracks()) {
-        track.enabled = false;
-        track.stop();
-      }
-      microphoneInfo.released = true;
+      release(stream);
       void context.close();
     },
   };

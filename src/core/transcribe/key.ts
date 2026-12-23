@@ -3,11 +3,21 @@
  * compared (correlation) with the major and minor profiles turned to each of the twelve tonics; the first and last notes count
  * extra for the tonic. If the two best keys are too close, no key is returned (the caller writes no key signature).
  */
-import type { TunedNote } from './tune';
+import type { HeardNote } from './notes';
 
 /** The scales of the key choice: the guess finds major or minor only, the user may pick any of Fux's modes too. */
 export type KeyScaleName = 'major' | 'minor' | 'dorian' | 'phrygian' | 'lydian' | 'mixolydian';
 export const KEY_SCALES: readonly KeyScaleName[] = ['major', 'minor', 'dorian', 'phrygian', 'lydian', 'mixolydian'];
+
+/** The degrees that belong to each scale, in semitones from the tonic (in minor the raised sixth and seventh too). */
+export const KEY_DEGREES: Readonly<Record<KeyScaleName, readonly number[]>> = {
+  major: [0, 2, 4, 5, 7, 9, 11],
+  minor: [0, 2, 3, 5, 7, 8, 9, 10, 11],
+  dorian: [0, 2, 3, 5, 7, 9, 10, 11],
+  phrygian: [0, 1, 3, 5, 7, 8, 10],
+  lydian: [0, 2, 4, 6, 7, 9, 11],
+  mixolydian: [0, 2, 4, 5, 7, 9, 10, 11],
+};
 
 export interface GuessedKey {
   /** 0 = C ... 11 = B. */
@@ -50,7 +60,7 @@ export interface KeyScore extends GuessedKey {
 }
 
 /** Every key with its score, best first. */
-export function rankKeys(notes: readonly Pick<TunedNote, 'start' | 'end' | 'midi'>[]): KeyScore[] {
+export function rankKeys(notes: readonly Pick<HeardNote, 'start' | 'end' | 'midi'>[]): KeyScore[] {
   const histogram = new Array<number>(12).fill(0);
   notes.forEach((note, index) => {
     const edge = index === 0 || index === notes.length - 1 ? 1.5 : 1;
@@ -82,7 +92,7 @@ export function rankKeys(notes: readonly Pick<TunedNote, 'start' | 'end' | 'midi
 }
 
 /** The best key, or undefined when there are too few notes or no key is clearly better than the rest. */
-export function guessKey(notes: readonly Pick<TunedNote, 'start' | 'end' | 'midi'>[]): GuessedKey | undefined {
+export function guessKey(notes: readonly Pick<HeardNote, 'start' | 'end' | 'midi'>[]): GuessedKey | undefined {
   if (notes.length < 4) return undefined;
   const ranked = rankKeys(notes);
   const best = ranked[0] as KeyScore;

@@ -1,25 +1,23 @@
 /**
  * "Trascrivi una melodia" (design: docs/transcription-design.md): the user sings or plays one voice, the app writes it on a staff,
- * and the melody can then be edited, played, saved as PDF and kept in a notepad. The pure work (frames, notes, tuning, key, tempo,
- * metre, grid, layout) is in `core/transcribe`; this file connects it to the microphone and the page.
+ * and the melody can then be edited, played, saved as PDF and kept in a notepad. The pure work (frames, notes, key, tempo,
+ * rhythm, layout) is in `core/transcribe`; this file connects it to the microphone and the page.
  */
 import { midi, playbackEvents, scalePitchClasses, toSeconds, type Pitch } from '../../core';
 import {
-  guessKey,
+  createAnalyser,
+  FRAMES_PER_SECOND,
+  hearNotes,
   KEY_SCALES,
-  guessGrid,
   regrid,
-  makeFrame,
-  segmentNotes,
   setLength,
   setPitch,
   shiftItems,
   spellMidi,
   toRest,
   transcribeRhythm,
-  tuneNotes,
   writeNote,
-  WINDOW_SAMPLES,
+  type Analyser,
   type Frame,
   type GridItem,
   type GuessedKey,
@@ -39,7 +37,7 @@ import { canRedo, canUndo, emptyHistory, record, redo, undo, type History } from
 import { hitTest, locateCell } from '../editor/hit';
 import { spellIn } from '../editor/model';
 import { icon, type IconName } from '../icons';
-import { startMicrophone, type Microphone, type MicrophoneError } from '../microphone';
+import { startRecorder, type Microphone, type MicrophoneError } from '../microphone';
 import { markKey } from '../notation/render';
 import { createNotationView } from '../notation/view';
 import { createPlayer, transportButton } from '../player';
@@ -57,6 +55,11 @@ const PREVIEW_SECONDS = 0.7;
 /** The piano roll shows this many seconds. */
 const ROLL_SECONDS = 8;
 const MAX_RESTARTS = 3;
+/** While listening: a sound counts when its pitch is this clear and its level at least this share of the loudest so far. */
+const CLEAR_DOUBT = 0.35;
+const SOUND_SHARE = 0.05;
+/** The silence that ends the recording counts only after this much singing (seconds). */
+const SINGING_FIRST = 0.5;
 
 const option = (value: string, label: string): HTMLOptionElement => h('option', { value }, label);
 const KEY_NAMES: readonly string[] = ['C', 'C♯', 'D', 'E♭', 'E', 'F', 'F♯', 'G', 'A♭', 'A', 'B♭', 'B'];
@@ -97,7 +100,7 @@ export const transcribeScreen: Screen = (context) => {
   /** The start (in steps) of the selected note or rest. */
   let selectedStart: number | undefined;
   const focus = createFocusMemory<Melody, number>();
-  let guessed: { bpm: boolean; beats: boolean; key: boolean; keyUnclear: boolean } | undefined;
+  let guessed: { bpm: boolean; key: boolean; keyUnclear: boolean } | undefined;
   let notepad: NoteEntry[] = loadNotepad(localStorage);
   let armedDelete: string | undefined;
 
@@ -174,15 +177,25 @@ export const transcribeScreen: Screen = (context) => {
   // ---------------------------------------------------------------- recording
   let microphone: Microphone | undefined;
   let frames: Frame[] = [];
-  let startedAt = 0;
-  let lastVoiced = -1;
+  let loudest = 0;
+  /** Seconds: the last sound with a pitch, and how much of it there has been. */
+  let lastVoiced = 0;
+  let sung = 0;
   let restarts = 0;
-  /** Seconds already recorded when the input had to be opened again (the timeline goes on). */
-  let offset = 0;
+  /** When the input went dead (page time), to leave its silence in the recording. */
+  let lostAt: number | undefined;
   const roll = h('canvas', { class: 'roll', height: '120' }) as HTMLCanvasElement;
   const rollBox = h('div', { class: 'roll-box', hidden: '' }, roll);
   const timer = h('p', { class: 'muted small' });
   const recordButton = h('button', { class: 'primary big', onclick: () => (microphone ? finish() : void startRecording()) }, text.record);
+
+  /** The pitch shown while listening: the most believable of the moment (the notes are decided at the end, on the whole recording). */
+  const heardIn = (frame: Frame): number | undefined => {
+    if (frame.level < loudest * SOUND_SHARE) return undefined;
+    const least = Math.min(...frame.candidates.map((c) => c.doubt));
+    if (!(least < CLEAR_DOUBT)) return undefined;
+    return Math.max(...frame.candidates.filter((c) => c.doubt <= least + 0.05).map((c) => c.midi));
+  };
 
   function drawRoll(now: number): void {
     const width = Math.max(200, Math.floor(roll.clientWidth || 300));
@@ -192,15 +205,18 @@ export const transcribeScreen: Screen = (context) => {
     const style = getComputedStyle(roll);
     ctx.clearRect(0, 0, roll.width, roll.height);
     const from = now - ROLL_SECONDS;
-    const visible = frames.filter((frame) => frame.time >= from && frame.midi !== undefined);
-    const pitches = visible.map((frame) => frame.midi as number);
+    const visible = frames
+      .slice(-ROLL_SECONDS * FRAMES_PER_SECOND)
+      .map((frame) => ({ time: frame.time, midi: heardIn(frame) }))
+      .filter((dot): dot is { time: number; midi: number } => dot.midi !== undefined);
+    const pitches = visible.map((dot) => dot.midi);
     const low = Math.min(...pitches, 55) - 2;
     const high = Math.max(...pitches, 72) + 2;
     ctx.fillStyle = style.getPropertyValue('--accent').trim() || style.color;
-    for (const frame of visible) {
-      const x = ((frame.time - from) / ROLL_SECONDS) * roll.width;
-      const y = roll.height - ((((frame.midi as number) - low) / (high - low)) * (roll.height - 8) + 4);
-      ctx.fillRect(x, y - 2, 3, 4);
+    for (const dot of visible) {
+      const x = ((dot.time - from) / ROLL_SECONDS) * roll.width;
+      const y = roll.height - (((dot.midi - low) / (high - low)) * (roll.height - 8) + 4);
+      ctx.fillRect(x, y - 2, 2, 4);
     }
   }
 
@@ -219,38 +235,57 @@ export const transcribeScreen: Screen = (context) => {
         updateSettings();
       }
       frames = [];
-      lastVoiced = -1;
-      offset = 0;
-    } else offset = frames.length > 0 ? (frames[frames.length - 1] as Frame).time : offset;
+      loudest = 0;
+      lastVoiced = 0;
+      sung = 0;
+      restarts = 0;
+      lostAt = undefined;
+    }
     recordButton.disabled = true;
     try {
-      microphone = await startMicrophone(
+      let analyser: Analyser | undefined;
+      let offset = 0;
+      microphone = await startRecorder(
         (samples, sampleRate) => {
-          const now = offset + Math.max(0, (performance.now() - startedAt) / 1000 - WINDOW_SAMPLES / 2 / sampleRate);
-          const frame = makeFrame(samples, sampleRate, now, { a4: context.settings().tuning });
-          frames.push(frame);
-          if (frame.midi !== undefined) {
-            lastVoiced = now;
-            restarts = 0;
+          if (!analyser) {
+            analyser = createAnalyser(sampleRate, context.settings().tuning);
+            if (lostAt !== undefined) {
+              // the input was away for a moment: that time is a silence
+              const missing = Math.round(((performance.now() - lostAt) / 1000) * FRAMES_PER_SECOND);
+              for (let i = 0; i < missing; i++) frames.push({ time: ((frames[frames.length - 1]?.time ?? 0) + 1 / FRAMES_PER_SECOND), level: 0, candidates: [] });
+              lostAt = undefined;
+            }
+            offset = frames[frames.length - 1]?.time ?? 0;
           }
+          for (const heard of analyser.push(samples)) {
+            const frame = { ...heard, time: offset + heard.time };
+            frames.push(frame);
+            loudest = Math.max(loudest, frame.level);
+            if (heardIn(frame) !== undefined) {
+              lastVoiced = frame.time;
+              sung += 1 / FRAMES_PER_SECOND;
+              restarts = 0;
+            }
+          }
+          const now = frames[frames.length - 1]?.time ?? 0;
           drawRoll(now);
           timer.textContent = `${Math.floor(now)} ${text.seconds} / ${MAX_SECONDS} ${text.seconds}`;
-          if ((lastVoiced >= 0 && now - lastVoiced >= SILENCE_STOP) || now >= MAX_SECONDS) finish();
+          if ((sung >= SINGING_FIRST && now - lastVoiced >= SILENCE_STOP) || now >= MAX_SECONDS) finish();
         },
         () => {
           // the phone silenced the input: open it again a few times, keeping what was heard
           microphone?.stop();
           microphone = undefined;
+          lostAt = performance.now();
           if (restarts < MAX_RESTARTS) {
             restarts++;
             void startRecording(true);
           } else {
-            finish();
+            endListening();
             say(text.stalled);
           }
         },
       );
-      startedAt = performance.now();
       recordButton.textContent = text.stop;
       rollBox.hidden = false;
       timer.textContent = text.listening;
@@ -267,41 +302,47 @@ export const transcribeScreen: Screen = (context) => {
     if (!microphone) return;
     microphone.stop();
     microphone = undefined;
+    endListening();
+  }
+  function endListening(): void {
     void resetAudio(); // the phone's audio goes back to normal after the microphone
     recordButton.textContent = text.record;
+    recordButton.disabled = true;
     rollBox.hidden = true;
-    timer.textContent = '';
-    transcribe();
+    timer.textContent = text.writing;
+    // the page shows that it is working before the work (a second or two on a phone) starts
+    setTimeout(() => {
+      try {
+        transcribe();
+      } finally {
+        timer.textContent = '';
+        recordButton.disabled = false;
+      }
+    }, 50);
   }
 
   const sheetParts: HTMLElement[] = [];
   const details = h('pre', { class: 'muted', style: 'white-space:pre-wrap;font-size:0.75rem;user-select:text' });
 
   function transcribe(): void {
-    const raw = segmentNotes(frames);
-    const tuned = tuneNotes(raw);
-    // what the microphone gave, to tell a quiet signal from one whose pitch was not recognised (shown in the details)
-    const loud = frames.filter((f) => f.level >= 0.0001);
-    const pitched = frames.filter((f) => f.midi !== undefined);
-    const unclear = loud.filter((f) => f.midi === undefined);
-    const lowest = pitched.length > 0 ? Math.min(...pitched.map((f) => f.midi as number)) : undefined;
-    const highest = pitched.length > 0 ? Math.max(...pitched.map((f) => f.midi as number)) : undefined;
-    const audio = `frames ${frames.length}: with a pitch ${pitched.length}, loud but no pitch ${unclear.length}, quiet ${frames.length - loud.length}; max level ${Math.max(0, ...frames.map((f) => f.level)).toFixed(4)}; pitch range ${lowest === undefined ? '-' : `${lowest.toFixed(1)}..${(highest as number).toFixed(1)}`}`;
+    const { notes, key: found } = hearNotes(frames, typeof choice.key === 'object' ? choice.key : undefined);
+    const pitched = frames.filter((frame) => heardIn(frame) !== undefined).length;
+    const doubts = frames.filter((frame) => heardIn(frame) !== undefined).map((frame) => Math.min(...frame.candidates.map((c) => c.doubt)));
+    const audio = `frames ${frames.length}: with a clear pitch ${pitched}; max level ${loudest.toFixed(4)}; mean doubt ${(doubts.reduce((a, b) => a + b, 0) / Math.max(1, doubts.length)).toFixed(3)}`;
     frames = [];
-    if (tuned.length === 0) {
+    if (notes.length === 0) {
       say(text.noNotes);
       return;
     }
-    const rhythm = transcribeRhythm(tuned, { ...(choice.bpm ? { bpm: choice.bpm } : {}), beats: choice.beats ?? 4, unit: choice.unit, perBeat: guessGrid(tuned, choice.bpm) });
-    const found = choice.key === 'auto' ? guessKey(tuned) : undefined;
-    const key = choice.key === 'auto' ? found : choice.key === 'none' ? undefined : choice.key;
-    guessed = { bpm: rhythm.guessed.bpm, beats: rhythm.guessed.beats, key: choice.key === 'auto', keyUnclear: choice.key === 'auto' && !found };
+    const rhythm = transcribeRhythm(notes, { ...(choice.bpm ? { bpm: choice.bpm } : {}), beats: choice.beats ?? 4, unit: choice.unit });
+    const key = choice.key === 'none' ? undefined : found;
+    guessed = { bpm: rhythm.guessed.bpm, key: choice.key === 'auto', keyUnclear: choice.key === 'auto' && !found };
     selectedStart = undefined;
     details.textContent = [
       audio,
       `tempo ${rhythm.bpm} (${rhythm.guessed.bpm ? 'guessed' : 'fixed'}), ${rhythm.beats}/${rhythm.unit}, grid ${rhythm.perBeat}/beat`,
       'raw pitch (semitones), start-end (s), level -> written note',
-      ...raw.map((n, i) => `${n.midi.toFixed(2)}  ${n.start.toFixed(2)}-${n.end.toFixed(2)}  ${n.level.toFixed(3)} -> ${(tuned[i] as { midi: number }).midi}`),
+      ...notes.map((n) => `${n.heard.toFixed(2)}  ${n.start.toFixed(2)}-${n.end.toFixed(2)}  ${n.level.toFixed(4)} -> ${n.midi}`),
     ].join('\n');
     commit({ items: rhythm.items, bpm: rhythm.bpm, beats: rhythm.beats, perBeat: rhythm.perBeat, ...(choice.unit !== 4 ? { unit: choice.unit } : {}), ...(choice.free ? { free: true as const } : {}), ...(key ? { key } : {}) });
     view.scrollToStart();
@@ -353,7 +394,7 @@ export const transcribeScreen: Screen = (context) => {
       bottom.disabled = free;
       Array.from(top.options).forEach((o) => (o.disabled = unit === 2 && Number(o.value) > 4));
     };
-    return { element: h('div', { class: 'row wide', style: 'display:flex;flex-wrap:nowrap;align-items:center;gap:0.5rem' }, top, h('span', {}, '/'), bottom), show };
+    return { element: h('div', { class: 'row wide', style: 'display:flex;flex-wrap:nowrap;align-items:center;gap:0.5rem;min-width:0' }, top, h('span', {}, '/'), bottom), show };
   }
   const setupMetre = metrePicker((pick) => {
     choice.free = pick.free;
@@ -390,7 +431,7 @@ export const transcribeScreen: Screen = (context) => {
     const { key: _old, ...rest } = melody;
     commit(choice.key === 'none' ? rest : { ...rest, key: choice.key });
   }
-  const keyControl = h('div', { class: 'row wide', style: 'display:flex;flex-wrap:nowrap;align-items:center;gap:0.5rem' }, modeSelect, tonicSelect);
+  const keyControl = h('div', { class: 'row wide', style: 'display:flex;flex-wrap:nowrap;align-items:center;gap:0.5rem;min-width:0' }, modeSelect, tonicSelect);
   modeSelect.style.cssText = tonicSelect.style.cssText = 'flex:1;min-width:0';
   const row = (label: string, control: HTMLElement) => h('label', { class: 'row wide stack' }, h('span', {}, label), control);
   /** The bin: forgets the recording, the melody and the choices made before recording. */
@@ -466,7 +507,6 @@ export const transcribeScreen: Screen = (context) => {
     if (!melody) return;
     const names: string[] = [];
     if (guessed?.bpm) names.push(text.guessedNames.bpm);
-    if (guessed?.beats) names.push(text.guessedNames.beats);
     if (guessed?.key && !guessed.keyUnclear) names.push(text.guessedNames.key);
     guessLine.textContent = [names.length > 0 ? `${text.guessed} ${names.join(', ')}.` : '', guessed?.keyUnclear ? text.keyUnclear : '', melody.items.some((item) => item.uncertain) ? text.uncertainLegend : '']
       .filter(Boolean)

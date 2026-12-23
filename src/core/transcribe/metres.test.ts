@@ -32,18 +32,3 @@ describe('more time signatures', () => {
     expect(parseMelody({ ...base, beats: 13 })).toBeUndefined();
   });
 });
-
-describe('guessGrid', () => {
-  const at = (gaps: number[]) => {
-    let t = 0;
-    return [0, ...gaps].map((g) => ({ start: (t += g), end: t + g * 0.8 }));
-  };
-  it('uses quavers for a tune of quavers and crotchets', async () => {
-    const { guessGrid } = await import('./rhythm');
-    expect(guessGrid(at([0.6, 0.6, 0.3, 0.3, 0.6, 0.6, 0.3, 0.3]), 100)).toBe(2);
-  });
-  it('uses semiquavers when many notes are close together', async () => {
-    const { guessGrid } = await import('./rhythm');
-    expect(guessGrid(at([0.15, 0.15, 0.3, 0.15, 0.15, 0.3, 0.6, 0.15]), 100)).toBe(4);
-  });
-});

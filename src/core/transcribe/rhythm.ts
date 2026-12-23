@@ -1,143 +1,113 @@
 /**
- * Transcription, step 4: tempo, metre and rhythm. Times in seconds become positions on a grid of steps (a crotchet is `perBeat`
- * steps: 1 crotchet, 2 quavers, 4 semiquavers). The beat grid starts at `origin`: the first note, or, when a click with a
- * count-in was used, the first downbeat. A setting the user fixed is never guessed (`bpm`, `beats`); the others are. Pure.
+ * Transcription, step 4: tempo and rhythm. Free singing has no clock, so nothing is decided note by note: a search over the whole
+ * melody follows several hundred readings side by side, each with its own beat, and keeps those that explain the onsets best. A
+ * reading pays for every onset away from where its beat expects it and for every unlikely note value (a crotchet on the beat is
+ * free, a syncopated semiquaver is dear); its beat bends a little with the singer, who may slow down or hurry. A tempo the user
+ * fixed is kept. Pure.
  */
-import type { TunedNote } from './tune';
+import type { HeardNote } from './notes';
 
 export type PerBeat = 1 | 2 | 4;
 
+type Timed = Pick<HeardNote, 'start' | 'end' | 'midi'> & { readonly uncertain?: boolean };
+
 export interface RhythmChoice {
-  /** Quarter notes per minute; undefined = guess. */
+  /** Quarter notes per minute; undefined = found from the notes. */
   readonly bpm?: number;
-  /** Beats in a bar; undefined = guess (3 or 4). */
+  /** Beats in a bar (4 when absent) and the lower number of the time signature (4 when absent). */
   readonly beats?: number;
-  /** The lower number of the time signature (4 when absent). */
   readonly unit?: 2 | 4 | 8;
-  /** The grid: steps per crotchet. */
-  readonly perBeat: PerBeat;
-  /** Seconds of the first downbeat when a click was used; undefined = the first note. */
-  readonly origin?: number;
 }
 
 export const MIN_BPM = 40;
 export const MAX_BPM = 200;
-/** The tempo the guess prefers when the notes fit several (an octave in tempo cannot be told by the onsets alone). */
-export const PREFERRED_BPM = 90;
+/** The tempo preferred when several explain the notes (a tune in quavers at 60 is also one in crotchets at 120). */
+export const PREFERRED_BPM = 100;
 
-const BAR_NOTES = [3, 4] as const;
+/** Places in a beat: the search works in semiquavers. */
+const FINE = 4;
+/** How far (seconds) an onset is usually from its beat. */
+const ONSET_SPREAD = 0.06;
+const MAX_ONSET_COST = 12;
+/** How much of an onset's error moves the beat, and how much of it changes the length of the beat. */
+const FOLLOW_PLACE = 0.45;
+const FOLLOW_TEMPO = 0.12;
+/** The tempo may bend this much from where a reading started. */
+const MAX_BEND = 1.3;
+const FIXED_BEND = 1.12;
+const TEMPO_WEIGHT = 0.1;
+const READINGS = 500;
 
-interface Onset {
-  readonly time: number;
-  readonly weight: number;
+/** What a note value costs, in semiquavers; the others cost `ODD_VALUE`. */
+const VALUE_COST: Readonly<Record<number, number>> = { 1: 1.8, 2: 0.35, 3: 1.8, 4: 0, 6: 0.8, 8: 0.45, 12: 1, 16: 0.8, 10: 2, 14: 2, 20: 1.6, 24: 1.4, 28: 2, 32: 1.4 };
+const ODD_VALUE = 3;
+const PLACE_COST = [0, 1.8, 0.3, 1.8] as const;
+/** A note that starts off the beat and sounds over the next one. */
+const SYNCOPATION_COST = 1;
+/** The melody starts on a half beat (an upbeat of a quaver). */
+const UPBEAT_COST = 1.5;
+
+interface Reading {
+  readonly cost: number;
+  /** Seconds where this reading expects the beat grid to pass near the last onset. */
+  readonly place: number;
+  /** Seconds of a beat, now and at the start. */
+  readonly beat: number;
+  readonly first: number;
+  /** Semiquavers from the beat before the first note. */
+  readonly at: number;
+  readonly before?: Reading;
 }
 
-const onsetsOf = (notes: readonly Pick<TunedNote, 'start' | 'end'>[]): Onset[] =>
-  notes.map((note) => ({ time: note.start, weight: Math.min(1, (note.end - note.start) / 0.3) + 0.2 }));
-
-/** How well the onsets sit on the grid at this tempo, 0..1 (before the prior). */
-function fit(onsets: readonly Onset[], origin: number, bpm: number, perBeat: PerBeat): number {
-  const stepSeconds = 60 / bpm / perBeat;
-  // the tolerance is in time (a sung onset is within about 45 ms of where it belongs), not in steps: a fast grid must not accept everything
-  const sigma = 0.06 / stepSeconds;
-  let total = 0;
-  let weights = 0;
-  for (const onset of onsets) {
-    const x = (onset.time - origin) / stepSeconds;
-    const error = Math.abs(x - Math.round(x));
-    total += onset.weight * Math.exp(-((error / sigma) ** 2));
-    weights += onset.weight;
+/** For every note its place in semiquavers (the first at 0, or 2 for an upbeat), and the mean length of a beat in seconds. */
+export function findBeat(notes: readonly Timed[], fixedBpm?: number): { places: number[]; beat: number } {
+  const count = notes.length;
+  if (count === 0) return { places: [], beat: 60 / (fixedBpm ?? PREFERRED_BPM) };
+  const start = (notes[0] as Timed).start;
+  let readings: Reading[] = [];
+  const tempi: number[] = [];
+  if (fixedBpm !== undefined) tempi.push(fixedBpm);
+  else for (let bpm = MIN_BPM; bpm <= MAX_BPM; bpm *= 1.025) tempi.push(bpm);
+  for (const bpm of tempi) {
+    const beat = 60 / bpm;
+    const prior = fixedBpm !== undefined ? 0 : TEMPO_WEIGHT * count * (Math.log2(bpm / PREFERRED_BPM) / 0.5) ** 2;
+    readings.push({ cost: prior, place: start, beat, first: beat, at: 0 }, { cost: prior + UPBEAT_COST, place: start, beat, first: beat, at: 2 });
   }
-  return weights === 0 ? 0 : total / weights;
-}
-
-/**
- * The tempo from the gaps between onsets, not from where the onsets sit on a clock: a played or sung onset is late or early by
- * 50-130 ms (a piano note takes a moment to be heard as a pitch), but the gap over two notes is much steadier. For each tempo the
- * gaps between neighbouring onsets and between onsets two apart are compared with whole numbers of quavers; the fit is corrected
- * for what a random tempo would score (a fast grid fits anything) and a mild prior prefers 90 bpm. 40-200 quarter notes a minute.
- */
-export function guessTempo(notes: readonly Pick<TunedNote, 'start' | 'end'>[], _perBeat: PerBeat, _origin?: number): number {
-  const starts = notes.map((note) => note.start);
-  if (starts.length < 3) return PREFERRED_BPM;
-  const score = (bpm: number): number => {
-    const quaver = 30 / bpm;
-    let total = 0;
-    for (const [lag, sigma, weight] of [[1, 0.08, 0.3], [2, 0.06, 0.7]] as const) {
-      const chance = Math.min(0.95, (Math.sqrt(Math.PI) * sigma) / quaver);
-      let fit = 0;
-      let count = 0;
-      for (let i = 0; i + lag < starts.length; i++) {
-        const gap = (starts[i + lag] as number) - (starts[i] as number);
-        if (gap > 2.5) continue;
-        const k = Math.max(1, Math.round(gap / quaver));
-        fit += Math.exp(-(((gap - k * quaver) / sigma) ** 2));
-        count++;
+  const bend = fixedBpm !== undefined ? FIXED_BEND : MAX_BEND;
+  for (let i = 1; i < count; i++) {
+    const onset = (notes[i] as Timed).start;
+    const best = new Map<string, Reading>();
+    for (const reading of readings) {
+      const step = reading.beat / FINE;
+      const middle = (onset - reading.place) / step;
+      for (let k = Math.max(1, Math.floor(middle) - 1); k <= Math.max(1, Math.ceil(middle) + 1); k++) {
+        const error = onset - (reading.place + k * step);
+        const at = reading.at + k;
+        const from = reading.at % FINE;
+        const crosses = from !== 0 && from + k > FINE;
+        const cost =
+          reading.cost +
+          Math.min(MAX_ONSET_COST, (error / ONSET_SPREAD) ** 2 / 2) +
+          (VALUE_COST[k] ?? ODD_VALUE) +
+          (PLACE_COST[at % FINE] as number) +
+          (crosses ? SYNCOPATION_COST : 0);
+        const beat = Math.min(reading.first * bend, Math.max(reading.first / bend, reading.beat + (FOLLOW_TEMPO * error * FINE) / Math.max(k, FINE)));
+        const next: Reading = { cost, place: onset - (1 - FOLLOW_PLACE) * error, beat, first: reading.first, at, before: reading };
+        // readings that have come to the same beat are one: the cheaper stays
+        const name = `${at % FINE} ${Math.round(Math.log(beat) * 60)} ${Math.round(next.place * 50)}`;
+        const other = best.get(name);
+        if (!other || other.cost > cost) best.set(name, next);
       }
-      if (count > 0) total += weight * Math.max(0, (fit / count - chance) / (1 - chance));
     }
-    return total - 0.15 * (Math.log2(bpm / PREFERRED_BPM) / 0.5) ** 2;
-  };
-  let best = PREFERRED_BPM;
-  let bestScore = -Infinity;
-  for (let bpm = MIN_BPM; bpm <= MAX_BPM; bpm += 0.5) {
-    const s = score(bpm);
-    if (s > bestScore) {
-      best = bpm;
-      bestScore = s;
-    }
+    readings = [...best.values()].sort((a, b) => a.cost - b.cost).slice(0, READINGS);
   }
-  return Math.round(best);
-}
-
-/**
- * The grid to write on: quavers, unless a clear share of the notes follow each other closer than about a semiquaver at the tempo
- * (then semiquavers). Singers' timing is off by 0.05-0.1 s, so a finer grid is only used when the tune asks for it.
- */
-export function guessGrid(notes: readonly Pick<TunedNote, 'start' | 'end'>[], bpm?: number): PerBeat {
-  if (notes.length < 4) return 2;
-  const tempo = bpm ?? guessTempo(notes, 2);
-  const quaver = 30 / tempo;
-  let quick = 0;
-  for (let i = 1; i < notes.length; i++) if (((notes[i] as { start: number }).start - (notes[i - 1] as { start: number }).start) < 0.7 * quaver) quick++;
-  return quick / (notes.length - 1) >= 0.15 ? 4 : 2;
-}
-
-/** 3 or 4 beats to the bar: where the long notes and the end of the piece fall against the downbeats. */
-export function guessBeats(notes: readonly Pick<TunedNote, 'start' | 'end' | 'midi'>[], bpm: number, origin?: number): 3 | 4 {
-  if (notes.length < 3) return 4;
-  const t0 = origin ?? (notes[0] as TunedNote).start;
-  const beat = 60 / bpm;
-  const scores = BAR_NOTES.map((beats) => {
-    let total = 0;
-    let weights = 0;
-    for (const note of notes) {
-      const b = (note.start - t0) / beat;
-      const lengthBeats = Math.min(4, (note.end - note.start) / beat);
-      weights += lengthBeats;
-      if (Math.abs(b - Math.round(b)) < 0.2 && Math.round(b) % beats === 0) total += lengthBeats;
-    }
-    const last = notes[notes.length - 1] as Pick<TunedNote, 'end'>;
-    const span = (last.end - t0) / beat;
-    const endFit = Math.abs(span / beats - Math.round(span / beats)) < 0.12 ? 0.15 : 0;
-    return (weights === 0 ? 0 : total / weights) + endFit + 0.6 * repetition(notes, t0, beat, beats);
-  });
-  return (scores[0] as number) > (scores[1] as number) + 0.08 ? 3 : 4;
-}
-
-/**
- * How much of the melody comes again after exactly one bar (same pitch, same place within 0.2 beat): tunes repeat their phrases at
- * the bar or at whole bars, so the bar length that makes more notes come back is the likelier one. 0..1.
- */
-function repetition(notes: readonly Pick<TunedNote, 'start' | 'end' | 'midi'>[], t0: number, beat: number, beats: number): number {
-  let found = 0;
-  let counted = 0;
-  for (const note of notes) {
-    const b = (note.start - t0) / beat + beats;
-    counted++;
-    if (notes.some((other) => (other as TunedNote).midi === (note as TunedNote).midi && Math.abs((other.start - t0) / beat - b) < 0.2)) found++;
-  }
-  return counted === 0 ? 0 : found / counted;
+  let reading: Reading | undefined = readings.reduce((a, b) => (b.cost < a.cost ? b : a));
+  const last = reading;
+  const places: number[] = [];
+  for (; reading; reading = reading.before) places.unshift(reading.at);
+  const span = ((places[count - 1] as number) - (places[0] as number)) / FINE;
+  const beat = fixedBpm !== undefined ? 60 / fixedBpm : span > 0 ? ((notes[count - 1] as Timed).start - start) / span : last.beat;
+  return { places, beat };
 }
 
 export interface GridItem {
@@ -154,16 +124,13 @@ export interface Rhythm {
   readonly beats: number;
   readonly unit: 2 | 4 | 8;
   readonly perBeat: PerBeat;
-  readonly guessed: { readonly bpm: boolean; readonly beats: boolean };
-  /** Notes and rests, without gaps, from step 0 (the first note starts at step 0). */
+  readonly guessed: { readonly bpm: boolean };
+  /** Notes and rests, without gaps, from step 0. */
   readonly items: GridItem[];
 }
 
 /** Whole steps: the steps of a bar. */
 export const stepsPerBar = (beats: number, perBeat: PerBeat, unit: 2 | 4 | 8 = 4): number => (beats * perBeat * 4) / unit;
-
-/** After a note of at least a beat, a silence heard before the next note shorter than this many beats is not written as a rest: the note holds on (a clarinet's long note stops early at the end of a phrase). */
-const HELD_GAP_BEATS = 1;
 
 /** A gap of at least this many beats, heard in every place where the same two notes follow each other (two or more times), is a rest. */
 const FIGURE_GAP_BEATS = 0.4;
@@ -173,73 +140,63 @@ const FIGURE_GAP_BEATS = 0.4;
  * pair of pitches is followed by a clear silence EVERY time it occurs (at least twice), that silence is written. Gives the indices of
  * the notes followed by such a rest.
  */
-export function repeatedGaps(notes: readonly TunedNote[], beatSeconds: number): Set<number> {
+export function repeatedGaps(notes: readonly Timed[], beatSeconds: number): Set<number> {
   const byPair = new Map<string, number[]>();
   for (let i = 0; i + 1 < notes.length; i++) {
-    const key = `${(notes[i] as TunedNote).midi}>${(notes[i + 1] as TunedNote).midi}`;
+    const key = `${(notes[i] as Timed).midi}>${(notes[i + 1] as Timed).midi}`;
     byPair.set(key, [...(byPair.get(key) ?? []), i]);
   }
   const result = new Set<number>();
   for (const indices of byPair.values()) {
     if (indices.length < 2) continue;
-    const gaps = indices.map((i) => ((notes[i + 1] as TunedNote).start - (notes[i] as TunedNote).end) / beatSeconds);
+    const gaps = indices.map((i) => ((notes[i + 1] as Timed).start - (notes[i] as Timed).end) / beatSeconds);
     if (gaps.every((gap) => gap >= FIGURE_GAP_BEATS)) for (const i of indices) result.add(i);
   }
   return result;
 }
 
-/**
- * Notes and rests on the grid. A gap shorter than a step is absorbed by the note before; a note is at least one step. Overlaps are
- * cut so a note ends where the next one starts.
- */
-export function quantise(notes: readonly TunedNote[], bpm: number, perBeat: PerBeat, origin?: number): GridItem[] {
-  if (notes.length === 0) return [];
-  const t0 = origin ?? (notes[0] as TunedNote).start;
-  let stepSeconds = 60 / bpm / perBeat;
-  // a singer drifts in tempo: the step length follows the mean pace so far (after a few notes), so a slow drift does not pile up
-  const starts = notes.map((note) => {
-    const position = Math.max(0, Math.round((note.start - t0) / stepSeconds));
-    if (position >= 8) stepSeconds = 0.85 * stepSeconds + 0.15 * ((note.start - t0) / position);
-    return position;
-  });
-  const items: GridItem[] = [];
-  const figureRests = repeatedGaps(notes, 60 / bpm);
-  notes.forEach((note, index) => {
-    const start = starts[index] as number;
-    const nextStart = starts[index + 1];
-    // a note after another at the same step moves on (the notes are in time order)
-    const from = Math.max(start, (items[items.length - 1] ? (items[items.length - 1] as GridItem).start + (items[items.length - 1] as GridItem).length : 0));
-    if (nextStart !== undefined && nextStart <= from) return; // swallowed by the next onset
-    let end = Math.max(from + 1, Math.round((note.end - t0) / stepSeconds));
-    end = Math.min(end, from + Math.max(1, Math.round((note.end - note.start) / stepSeconds + 0.35)));
-    if (nextStart !== undefined) {
-      // a gap shorter than about half a beat is not a rest (a note is heard to stop a little before the next one, a piano's most of all): the note holds on
-      const next = notes[index + 1] as TunedNote;
-      const heardGap = (next.start - note.end) / (stepSeconds * perBeat); // in beats, as heard
-      if (figureRests.has(index) && nextStart - end >= 1) {
-        // a short rest the tune repeats: written as a rest
-      } else if (nextStart - end < Math.max(1, 0.6 * perBeat) || (heardGap < HELD_GAP_BEATS && (note.end - note.start) / (stepSeconds * perBeat) >= 0.9)) end = nextStart;
-      end = Math.min(end, nextStart);
-    }
-    const last = items[items.length - 1];
-    const previousEnd = last ? last.start + last.length : 0;
-    if (from > previousEnd) items.push({ start: previousEnd, length: from - previousEnd });
-    items.push({ start: from, length: Math.max(1, end - from), midi: note.midi, ...(note.uncertain ? { uncertain: true } : {}) });
-  });
-  return items;
-}
+/** A silence shorter than this many beats is a breath or a note that stopped early: the note is written up to the next one. */
+const BREATH_BEATS = 0.95;
+/** The last note has no next one: a sound this much shorter than a whole number of beats still fills it. */
+const LAST_NOTE_BEATS = 0.2;
 
-/** Tempo, metre (the ones not fixed are guessed) and the notes and rests on the grid. */
-export function transcribeRhythm(notes: readonly TunedNote[], choice: RhythmChoice): Rhythm {
-  const bpm = choice.bpm ?? guessTempo(notes, choice.perBeat, choice.origin);
-  const beats = choice.beats ?? guessBeats(notes, bpm, choice.origin);
+/** Tempo, and the notes and rests on the grid: quavers, or semiquavers when the melody has any. */
+export function transcribeRhythm(notes: readonly Timed[], choice: RhythmChoice = {}): Rhythm {
+  const { places, beat } = findBeat(notes, choice.bpm);
+  const perBeat: PerBeat = places.some((place) => place % 2 !== 0) ? 4 : 2;
+  const fine = FINE / perBeat;
+  const rests = repeatedGaps(notes, beat);
+  const items: GridItem[] = [];
+  if ((places[0] ?? 0) > 0) items.push({ start: 0, length: (places[0] as number) / fine });
+  notes.forEach((note, index) => {
+    const start = (places[index] as number) / fine;
+    const sounds = (note.end - note.start) / beat;
+    const next = places[index + 1];
+    const extra = note.uncertain ? { uncertain: true } : {};
+    if (next === undefined) {
+      const length = sounds < 0.6 ? 1 : Math.max(1, Math.round(sounds + LAST_NOTE_BEATS)) * perBeat;
+      items.push({ start, length, midi: note.midi, ...extra });
+      return;
+    }
+    const room = next / fine - start;
+    const gap = ((notes[index + 1] as Timed).start - note.end) / beat;
+    let length = room;
+    if (gap >= BREATH_BEATS || rests.has(index)) {
+      // the note takes the whole half beats it sounds in, the silence the rest
+      const half = perBeat / 2;
+      const written = Math.max(1, Math.ceil(sounds * 2 - 0.35) * half);
+      if (written < room) length = written;
+    }
+    items.push({ start, length, midi: note.midi, ...extra });
+    if (length < room) items.push({ start: start + length, length: room - length });
+  });
   return {
-    bpm,
-    beats,
+    bpm: Math.max(MIN_BPM, Math.min(MAX_BPM, Math.round(60 / beat))),
+    beats: choice.beats ?? 4,
     unit: choice.unit ?? 4,
-    perBeat: choice.perBeat,
-    guessed: { bpm: choice.bpm === undefined, beats: choice.beats === undefined },
-    items: quantise(notes, bpm, choice.perBeat, choice.origin),
+    perBeat,
+    guessed: { bpm: choice.bpm === undefined },
+    items,
   };
 }
 

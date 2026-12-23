@@ -1278,3 +1278,16 @@ The mixed-species lists reuse the florid three/four-voice page. On every counter
 - The canon palette has the dotted minim now, in 4/4 too. Any new canon option: add it to `SETUPS` in `editor/canonTriple.test.ts` (random notes written, checked, saved and loaded).
 
 - Editor focus (owner's requests, 2026-12-19): in every note editor (counterpoint, Armonia, dictation, canon, transcription), undo and redo give the focus back to the cell that had it (`editor/focus.ts`, a memory per history state); the eraser moves the focus to the previous note of the same voice (a previous rest counts except in transcription), so music can be deleted going backwards.
+
+## Transcription, hearing and rhythm rewritten (owner's request, built 2026-12-23; NOT tried on a phone)
+- **Supersedes every older note on how "Trascrivi una melodia" hears and writes** (`frames.ts`, `segment.ts`, `tune.ts`, `guessTempo`, `guessGrid`, `quantise`, `dropGlides`, `dropOutliers` are gone; the
+  screen, editor, metre, notepad notes still stand). Owner's decisions: for singing, humming and instruments; the user does nothing but sing (no click, no tapping); no limit at D6 (now 60 Hz to C8, 4200 Hz).
+- Steps, all in `core/transcribe/`, pure: `analyser.ts` (fed with every sample in order, 100 frames a second, rumble filtered, each frame keeps several candidate pitches with their doubt), `track.ts` (the pitch
+  line: cheapest path through the whole recording; the price of silence follows the noise of the recording), `notes.ts` (`hearNotes`: all notes decided together; slides cost little, a new attack = the level drops and
+  rises by 8 dB or more; then again with the key, the singer's drift and how loosely the pitch is held: an instrument's accidentals are kept, a voice's doubtful short ones go to the scale), `rhythm.ts` (`findBeat`:
+  500 readings of the beat side by side, following a singer who slows or hurries; simple note values are cheap). Costs are constants at the top of each file.
+- `startRecorder` (`app/microphone.ts`) collects the samples in an AudioWorklet: a busy page loses none. The tuner still uses `startMicrophone`. The sound is never kept, only the frames.
+- Tests: `hearing.test.ts` with the synthetic performer of `testVoice.ts` (scoops, vibrato, breath, rumble, drift, hurry). The owner's three takes of Frere Jacques (`*.aac` in the project root, gitignored) are
+  kept as frames in `data/transcribe/` (gitignored), checked by `sung.test.ts` where present: synth 32 of 32 notes, hum 31, sung 30, the others being really off; note values right except the uneven end of the synth.
+  After a change of a constant, check these and the synthetic ones together.
+- Known limits: a singer half a semitone off comes out a semitone away as a whole; overlapping notes (a held key) can give a wrong low note; triplets are not written; a tune may be written at half or double tempo.
