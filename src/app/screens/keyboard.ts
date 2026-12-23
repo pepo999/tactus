@@ -13,7 +13,7 @@ import { icon } from '../icons';
 import { createGestures, type GestureAction } from '../keyboard/gestures';
 import { WHITE_KEY_COUNT, keyHeight, barWindow, clampFirst, firstFromBar, keyAt, layoutKeys, whiteIndex, whiteMidi, type KeyBox } from '../keyboard/layout';
 import { noteLabel } from '../noteLabel';
-import { soundControls } from '../soundControls';
+import { presetPicker, soundControls } from '../soundControls';
 import { temperamentControl } from '../temperamentControl';
 import { pageButtons } from '../pageButtons';
 import { it } from '../strings.it';
@@ -165,6 +165,7 @@ export const keyboardScreen: Screen = (context: AppContext) => {
   const namesSwitch = h('input', { type: 'checkbox', onchange: (event) => { change({ names: (event.target as HTMLInputElement).checked }); render(); } });
   const sounds = soundControls(context);
   const closeButton = h('button', { class: 'chip', type: 'button', onclick: () => toggleSheet(false) }, text.close);
+  const footer = h('div', { class: 'kb-sheet-foot' }, closeButton);
   const sheet = h(
     'div',
     { class: 'kb-sheet', hidden: '' },
@@ -175,7 +176,7 @@ export const keyboardScreen: Screen = (context: AppContext) => {
     h('section', { class: 'kb-sound' }, ...sounds.volume),
     h('section', { class: 'kb-sound' }, ...sounds.synth),
     // the close button stays at the bottom of the sheet, in view while the sheet scrolls
-    h('div', { class: 'kb-sheet-foot' }, closeButton),
+    footer,
   );
   function toggleSheet(open = sheet.hidden): void {
     if (open) releaseAll();
@@ -191,6 +192,13 @@ export const keyboardScreen: Screen = (context: AppContext) => {
     h('button', { class: 'tool kb-button kb-size', 'aria-label': aria, title: aria, onclick }, label);
   const narrower = textButton('−', text.narrower, () => setFullWidth(options().fullKeyWidth - KEY_WIDTH_STEP));
   const wider = textButton('+', text.wider, () => setFullWidth(options().fullKeyWidth + KEY_WIDTH_STEP));
+
+  // the sound in use between two arrows that go round all of them; a tap on the name opens the list
+  const picker = presetPicker(context, () => {
+    releaseAll();
+    refreshControls();
+  });
+  const preset = h('div', { class: 'kb-preset' }, iconButton('chevronLeft', text.previousSound, () => picker.step(-1)), picker.select, iconButton('chevronRight', text.nextSound, () => picker.step(1)));
 
   // ---- the screen: the page covers the viewport (no browser full screen, so the system back button is the app's own back).
   // Held upright the keyboard is drawn turned sideways inside `.kb-rot`, held sideways it is drawn as it is; the options sheet is never turned.
@@ -240,6 +248,7 @@ export const keyboardScreen: Screen = (context: AppContext) => {
     colorSelect.value = o.colors;
     (namesSwitch as HTMLInputElement).checked = o.names;
     sounds.refresh();
+    picker.show();
     gearButton.setAttribute('aria-expanded', String(!sheet.hidden));
   }
 
@@ -252,9 +261,10 @@ export const keyboardScreen: Screen = (context: AppContext) => {
   document.addEventListener('visibilitychange', onHidden);
   window.addEventListener('blur', releaseAll);
   window.addEventListener('resize', onResize);
-  // the arrow takes the user back to the Tools menu; it is inside a header so the system back button can press it too
+  // the way out, at the top left as on every other page; the system back button clicks it too (a phone with only a swipe would sound a key)
   const back = h('button', {
     class: 'tool kb-button back',
+    type: 'button',
     'aria-label': text.back,
     title: text.back,
     onclick: () => {
@@ -276,7 +286,7 @@ export const keyboardScreen: Screen = (context: AppContext) => {
       h('div', { class: 'kb-stage' }, keysEl),
     ),
     // the buttons are never turned: they sit at the top right of the real screen, as on every other page
-    h('header', { class: 'kb-fs-buttons' }, h('div', { class: 'kb-fs-right' }, narrower, wider, back, gearButton)),
+    h('header', { class: 'kb-fs-buttons' }, back, h('div', { class: 'kb-fs-right' }, preset, narrower, wider, gearButton)),
     sheet,
   );
   refreshControls();

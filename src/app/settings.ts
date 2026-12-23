@@ -7,6 +7,7 @@ import { clampTempo, clampTuning, isTempoUnit, type TempoUnit, DEFAULT_METRONOME
 import { DEFAULT_INTERVAL_TEMPO } from '../ear';
 import { DEFAULT_STYLE, isCounterpointStyle, type CounterpointStyle } from '../rules/style';
 import { DEFAULT_LANGUAGE, detectLanguage, isLanguage, type Language } from './language';
+import { customAfter } from './presetCycle';
 import { DEFAULT_THEME, isThemeId, type ThemeId } from './theme';
 
 export interface AppSettings {
@@ -44,6 +45,8 @@ export interface AppSettings {
   readonly audioBuffer: OutputBuffer;
   /** Sounds the user saved under a name (the settings screen's preset list shows them after the built-in ones). */
   readonly userPresets: readonly UserPreset[];
+  /** The last sound the user changed without saving it under a name: "Custom", which stays among the presets when another one is chosen. */
+  readonly customSound?: SoundSettings | undefined;
   /** The temperament (tuning of the twelve notes) used by every playback, the keyboard and the tuner: the temperament and the tonic of the instruments (for the tonic temperaments). */
   readonly temperament: TemperamentSettings;
   /** The options of the on-screen keyboard. */
@@ -78,10 +81,14 @@ export interface KeyValueStorage {
 
 export function parseAppSettings(data: unknown): AppSettings {
   const source = (typeof data === 'object' && data !== null ? data : {}) as Record<string, unknown>;
+  const sound = parseSoundSettings(source.sound);
+  const userPresets = parseUserPresets(source.userPresets);
+  // a modified sound saved before it had a place of its own is kept too
+  const customSound = customAfter(userPresets, sound, typeof source.customSound === 'object' && source.customSound !== null ? parseSoundSettings(source.customSound) : undefined);
   return {
-    // the pink theme was first saved as "special"
-    theme: isThemeId(source.theme) ? source.theme : source.theme === 'special' ? 'dreamy' : DEFAULT_THEME,
-    sound: parseSoundSettings(source.sound),
+    // the pink theme was first saved as "special"; the aurora took the place of the water
+    theme: isThemeId(source.theme) ? source.theme : source.theme === 'special' ? 'dreamy' : source.theme === 'water' ? 'aurora' : DEFAULT_THEME,
+    sound,
     tempo: source.tempo === undefined ? DEFAULT_TEMPO : clampTempo(source.tempo),
     tempoUnits: parseTempoUnits(source.tempoUnits),
     tempos: parseTempos(source.tempos),
@@ -97,7 +104,8 @@ export function parseAppSettings(data: unknown): AppSettings {
     soundOpen: source.soundOpen !== false,
     harmonyNumerals: source.harmonyNumerals === true,
     audioBuffer: AUDIO_BUFFERS.find((size) => size === source.audioBuffer) ?? 'large',
-    userPresets: parseUserPresets(source.userPresets),
+    userPresets,
+    ...(customSound ? { customSound } : {}),
     masterVolume: clampMasterVolume(source.masterVolume),
     temperament: parseTemperamentSettings(source.temperament),
     keyboard: parseKeyboardSettings(source.keyboard),

@@ -1,6 +1,6 @@
 /**
  * The Marble theme's background, made by code. Pure and seeded: the colour of a point of the page, in pixels. White marble with soft grey veins
- * that run aslant, bend, split and fade away, and a few very thin ones of old gold. Painted once by `decor.ts`.
+ * that run aslant, bend, split and fade away. Painted once by `decor.ts`.
  */
 import { noise } from './wood';
 
@@ -8,7 +8,6 @@ type Rgb = readonly [number, number, number];
 const STONE: Rgb = [246, 244, 240];
 const CLOUD: Rgb = [226, 225, 224];
 const VEIN: Rgb = [128, 130, 138];
-const GOLD: Rgb = [186, 152, 84];
 
 /** How close the point is to a line where the noise crosses its middle: 1 on the line, 0 away from it. */
 const ridge = (value: number, width: number): number => Math.max(0, 1 - Math.abs(value - 0.5) / width);
@@ -27,13 +26,11 @@ export function marbleColor(seed: number, x: number, y: number): [number, number
   const main = ridge(noise(u * 0.0075, along * 0.0014, seed + 3), 0.036) ** 1.6 * smooth(noise(x * 0.005, y * 0.005, seed + 4), 0.35, 0.7);
   const halo = ridge(noise(u * 0.0075, along * 0.0014, seed + 3), 0.22) ** 2 * smooth(noise(x * 0.005, y * 0.005, seed + 4), 0.3, 0.8);
   const thin = ridge(noise((u + bendA * 0.7) * 0.02, along * 0.005, seed + 5), 0.03) * smooth(noise(x * 0.008, y * 0.008, seed + 6), 0.5, 0.8);
-  const gold = ridge(noise((u - bendA * 0.4) * 0.006, along * 0.002, seed + 7), 0.011) * smooth(noise(x * 0.006, y * 0.006, seed + 8), 0.55, 0.8);
   const cloud = 0.75 * noise(u * 0.006, along * 0.003, seed + 9) + 0.25 * noise(x * 0.03, y * 0.03, seed + 10);
   const grey = Math.min(0.75, 0.5 * main + 0.09 * halo + 0.3 * thin);
   const mix = (channel: 0 | 1 | 2): number => {
     const stone = STONE[channel] + (CLOUD[channel] - STONE[channel]) * cloud;
-    const veined = stone + (VEIN[channel] - stone) * grey;
-    return Math.round(veined + (GOLD[channel] - veined) * 0.65 * gold);
+    return Math.round(stone + (VEIN[channel] - stone) * grey);
   };
   return [mix(0), mix(1), mix(2)];
 }

@@ -99,7 +99,7 @@ export const solfeggioScreen: Screen = (context) => {
     if (!svg || !geometry) return;
     svg.querySelectorAll('.tap-mark').forEach((element) => element.remove());
     const style = getComputedStyle(document.documentElement);
-    const accent = style.getPropertyValue('--accent').trim() || 'currentColor';
+    const accent = style.getPropertyValue('--accent-ink').trim() || 'currentColor';
     const error = style.getPropertyValue('--error').trim() || 'red';
     const tempo = run?.tempo ?? context.settings().tempo;
     const toX = (seconds: number) => geometry!.xOf(seconds / unitSeconds(tempo));

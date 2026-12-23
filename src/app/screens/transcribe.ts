@@ -221,7 +221,7 @@ export const transcribeScreen: Screen = (context) => {
     const pitches = visible.map((dot) => dot.midi);
     const low = Math.min(...pitches, 55) - 2;
     const high = Math.max(...pitches, 72) + 2;
-    ctx.fillStyle = style.getPropertyValue('--accent').trim() || style.color;
+    ctx.fillStyle = style.getPropertyValue('--accent-ink').trim() || style.color;
     for (const dot of visible) {
       const x = ((dot.time - from) / ROLL_SECONDS) * roll.width;
       const y = roll.height - (((dot.midi - low) / (high - low)) * (roll.height - 8) + 4);
@@ -330,11 +330,11 @@ export const transcribeScreen: Screen = (context) => {
       say(text.noNotes);
       return;
     }
-    // tempo and key come from the performance and the sheet has no measures: everything can be changed afterwards, in the settings
+    // tempo, key and metre come from the performance (no measures when the metre is not clear): everything can be changed afterwards, in the settings
     const rhythm = transcribeRhythm(notes);
     keyUnclear = !key;
     selectedStart = undefined;
-    commit({ items: rhythm.items, bpm: rhythm.bpm, beats: rhythm.beats, perBeat: rhythm.perBeat, free: true, ...(key ? { key } : {}) });
+    commit({ items: rhythm.items, bpm: rhythm.bpm, beats: rhythm.beats, ...(rhythm.unit !== 4 ? { unit: rhythm.unit } : {}), perBeat: rhythm.perBeat, ...(rhythm.guessed.metre ? {} : { free: true as const }), ...(key ? { key } : {}) });
     view.scrollToStart();
   }
 
@@ -444,7 +444,7 @@ export const transcribeScreen: Screen = (context) => {
     remarkLine.hidden = true;
     if (!melody) return;
     const { key } = melody;
-    settingsSummary.textContent = [text.setup, `${melody.bpm} bpm`, key ? keyLabel(key) : text.noKey].join(' · ');
+    settingsSummary.textContent = [text.setup, `${melody.bpm} bpm`, melody.free ? text.noMeasures : `${melody.beats}/${melody.unit ?? 4}`, key ? keyLabel(key) : text.noKey].join(' · ');
     tempoInput.value = String(melody.bpm);
     setupMetre.show(melody.free === true, melody.beats, melody.unit ?? 4);
     modeSelect.value = key?.scale ?? 'none';

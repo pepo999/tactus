@@ -1,7 +1,7 @@
 /**
  * The decoration behind the content, one per theme: clouds for the dreamy theme,
  * stars for the dark one, old-paper marks for the light one, painted pictures for most others. It is
- * one fixed layer that never receives taps. Only a few twinkling stars, the tie-dye and the water move
+ * one fixed layer that never receives taps. Only a few twinkling stars, the tie-dye and the aurora move
  * (not at all when the user asks for less motion), so it does not slow the app or hide the notation. The positions come from the pure layouts
  * (`clouds.ts`, `stars.ts`, `paper.ts`).
  */
@@ -13,10 +13,10 @@ const CLOUD_IMAGES: readonly string[] = Object.entries(import.meta.glob('./asset
 import { cloudLayout } from './clouds';
 import { paperLayout } from './paper';
 import { brightStarLayout, starLayout } from './stars';
+import { auroraColor } from './aurora';
 import { marbleColor } from './marble';
 import { slateColor } from './slate';
 import { tieDyeColor, tieDyeParams } from './tiedye';
-import { waterColor } from './water';
 import { woodColor, woodParams } from './wood';
 import type { ThemeId } from './theme';
 
@@ -111,7 +111,7 @@ const MOVING_HEIGHT = 136;
 let stopMoving: (() => void) | undefined;
 
 /**
- * A theme that moves slowly (the tie-dye, the water): a small canvas (80 x 136) painted with a pure colour function and stretched by CSS, which keeps
+ * A theme that moves slowly (the tie-dye, the aurora): a small canvas (80 x 136) painted with a pure colour function and stretched by CSS, which keeps
  * it soft; a dozen times a second, only while the page is visible, and one still picture when the user asks for less motion.
  * (A shader at 360 x 612 was tried for the tie-dye: sharper but laggy, and the squares stayed where spirals meet.)
  * `color` gets x from 0 to 1, y from 0 to the height over the width.
@@ -139,8 +139,8 @@ function tieDye(layer: HTMLElement, seed: number): void {
   moving(layer, (x, y, seconds) => tieDyeColor(params, x, y, seconds));
 }
 
-function water(layer: HTMLElement, seed: number): void {
-  moving(layer, (x, y, seconds) => waterColor(seed % 1000, x, y, MOVING_HEIGHT / MOVING_WIDTH, seconds));
+function aurora(layer: HTMLElement, seed: number): void {
+  moving(layer, (x, y, seconds) => auroraColor(seed % 1000, x, y, MOVING_HEIGHT / MOVING_WIDTH, seconds));
 }
 
 /** A still picture: painted once, at the size of the screen (at most 1000 x 2000 pixels), and stretched to cover the page. */
@@ -167,7 +167,7 @@ const BUILDERS: Readonly<Record<ThemeId, (layer: HTMLElement, seed: number) => v
   dracula: () => undefined, // only the vignette of the stylesheet
   marble: (layer, seed) => still(layer, (x, y) => marbleColor(seed % 1000, x, y)),
   slate: (layer, seed) => still(layer, (x, y) => slateColor(seed % 1000, x, y)),
-  water,
+  aurora,
 };
 
 /**

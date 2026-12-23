@@ -11,5 +11,5 @@ export function createVeil(): HTMLElement {
 
 /** The colour of the notes of a solution. */
 export function solutionColor(): string {
-  return getComputedStyle(document.documentElement).getPropertyValue('--accent').trim();
+  return getComputedStyle(document.documentElement).getPropertyValue('--accent-ink').trim();
 }

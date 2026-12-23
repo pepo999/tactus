@@ -49,7 +49,7 @@ describe('tempo and rhythm', () => {
   it('keeps a fixed tempo', () => {
     expect(transcribeRhythm(withPitches(100), { bpm: 100, beats: 3 })).toMatchObject({ bpm: 100, beats: 3, guessed: { bpm: false } });
     // the same tune read at half the tempo: every value is half as long
-    const half = transcribeRhythm(withPitches(100), { bpm: 50 });
+    const half = transcribeRhythm(withPitches(100), { bpm: 50, beats: 4 });
     expect(half.items.slice(0, 4).map((i) => i.length / half.perBeat)).toEqual([0.5, 0.25, 0.25, 0.5]);
   });
   it('writes a rest for a long silence, and none for a breath', () => {

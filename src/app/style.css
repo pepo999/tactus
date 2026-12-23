@@ -141,6 +141,9 @@ h3 {
 .row .select-menu {
   grid-column: 2 / 4;
 }
+/* the master volume in the middle of the card, away from the thumb that scrolls the page (owner: it was set to 0 by mistake) */
+.row.master-volume { grid-template-columns: 3.5rem minmax(0, 11rem) 3.5rem; justify-content: center; }
+.row.master-volume input { grid-column: 2; }
 .value {
   text-align: right;
   white-space: nowrap;
@@ -161,7 +164,7 @@ input[type='text'] {
 
 input[type='range'] {
   width: 100%;
-  accent-color: var(--accent);
+  accent-color: var(--accent-ink);
 }
 
 .chips {
@@ -313,7 +316,7 @@ input[type='range'] {
 .canon-mark {
   position: absolute;
   width: 0;
-  border-left: 2px dashed var(--accent);
+  border-left: 2px dashed var(--accent-ink);
   opacity: 0.6;
 }
 .cell-cursor {
@@ -321,7 +324,7 @@ input[type='range'] {
   width: 30px;
   margin-left: -15px;
   border-radius: var(--radius);
-  background: var(--accent);
+  background: var(--accent-ink);
   opacity: 0.18;
 }
 .notation {
@@ -562,7 +565,7 @@ details[open] > summary {
   top: 0;
   bottom: 0;
   width: 2px;
-  background: var(--accent);
+  background: var(--accent-ink);
   opacity: 0.7;
   pointer-events: none;
 }
@@ -578,7 +581,7 @@ details[open] > summary {
   height: 33vh;
   width: 100%;
   border: 0;
-  border-top: 2px solid var(--accent);
+  border-top: 2px solid var(--accent-ink);
   background: var(--bg);
   color: var(--text);
   font: inherit;
@@ -699,7 +702,7 @@ details[open] > summary {
 }
 
 #decor.trippy canvas,
-#decor.water canvas {
+#decor.aurora canvas {
   display: block;
   width: 100%;
   height: 100%;
@@ -722,8 +725,7 @@ details[open] > summary {
 #decor.wood {
   box-shadow: inset 0 0 140px 20px rgba(0, 0, 0, 0.55);
 }
-/* marble and slate are finer than wood: hardly out of focus */
-#decor.marble canvas,
+/* slate is finer than wood and marble: hardly out of focus */
 #decor.slate canvas {
   filter: blur(0.6px);
 }
@@ -838,7 +840,7 @@ details[open] > summary {
   height: 2.2rem;
   margin: 0 auto 0.4rem;
   border: 3px solid var(--border);
-  border-top-color: var(--accent);
+  border-top-color: var(--accent-ink);
   border-radius: 50%;
   animation: spin 0.9s linear infinite;
 }
@@ -904,7 +906,7 @@ details[open] > summary {
   position: absolute;
   width: 2px;
   margin-left: -1px;
-  background: var(--accent);
+  background: var(--accent-ink);
   opacity: 0.55;
   border-radius: 1px;
   pointer-events: none;
@@ -934,15 +936,15 @@ details[open] > summary {
   font-size: 9px;
 }
 .chart-dot {
-  fill: var(--accent);
+  fill: var(--accent-ink);
   opacity: 0.35;
 }
 .chart-mean {
-  fill: var(--accent);
+  fill: var(--accent-ink);
 }
 .chart-line {
   fill: none;
-  stroke: var(--accent);
+  stroke: var(--accent-ink);
   stroke-width: 2;
   stroke-linejoin: round;
 }
@@ -1110,7 +1112,7 @@ details[open] > summary {
   width: 0.4rem;
   height: 0.4rem;
   border-radius: 50%;
-  background: var(--accent);
+  background: var(--accent-ink);
 }
 .osc-panel {
   padding: 0.25rem 0.9rem 0.9rem;
@@ -1395,12 +1397,12 @@ details[open] > summary {
 .kb-range-svg { width: 100%; height: 100%; display: block; }
 .rk-white { fill: var(--surface); stroke: var(--border); stroke-width: 0.05; }
 .rk-black { fill: var(--text); }
-.rk-frame { fill: var(--accent); fill-opacity: 0.25; stroke: var(--accent); stroke-width: 0.25; }
+.rk-frame { fill: var(--accent-ink); fill-opacity: 0.25; stroke: var(--accent-ink); stroke-width: 0.25; }
 .kb-keys {
-  --key-white: #f7f5ef; --key-black: #161616; --key-white-text: #161616; --key-black-text: #f7f5ef; --key-down: color-mix(in srgb, var(--accent) 55%, var(--key-white));
+  --key-white: #f7f5ef; --key-black: #161616; --key-white-text: #161616; --key-black-text: #f7f5ef; --key-down: color-mix(in srgb, var(--accent-ink) 55%, var(--key-white));
   position: relative; overflow: hidden; touch-action: none; user-select: none; -webkit-user-select: none; border-radius: var(--radius);
 }
-.kb-keys[data-colors='inverted'] { --key-white: #161616; --key-black: #f7f5ef; --key-white-text: #f7f5ef; --key-black-text: #161616; --key-down: color-mix(in srgb, var(--accent) 55%, var(--key-white)); }
+.kb-keys[data-colors='inverted'] { --key-white: #161616; --key-black: #f7f5ef; --key-white-text: #f7f5ef; --key-black-text: #161616; --key-down: color-mix(in srgb, var(--accent-ink) 55%, var(--key-white)); }
 .kb-keys[data-colors='theme'] { --key-white: var(--surface); --key-black: var(--accent); --key-white-text: var(--text); --key-black-text: var(--accent-text, #fff); --key-down: color-mix(in srgb, var(--text) 25%, var(--key-white)); }
 .kb-key { position: absolute; box-sizing: border-box; border: 1px solid var(--border); display: flex; align-items: flex-end; justify-content: center; }
 .kb-key.white { background: var(--key-white); color: var(--key-white-text); z-index: 1; }
@@ -1412,12 +1414,13 @@ details[open] > summary {
 .kb-sheet[hidden] { display: none; }
 .kb-fs-buttons { display: none; }
 .kb-turn { text-align: center; }
-.kb-screen.kb-full { position: fixed; inset: 0; z-index: 50; height: 100dvh; padding: 0; gap: 0; background: var(--bg, #000); }
-.kb-screen.kb-full .kb-rot > .kb-range { position: absolute; top: 0.6rem; left: 0.6rem; right: 13.4rem; z-index: 55; height: 1.8rem; background: var(--surface); opacity: 0.85; }
+.kb-screen.kb-full { position: fixed; inset: 0; max-width: none; z-index: 50; height: 100dvh; padding: 0; gap: 0; background: var(--bg, #000); }
+.kb-screen.kb-full .kb-rot > .kb-range { position: absolute; top: 0.6rem; left: 3.9rem; right: 21.4rem; z-index: 55; height: 1.8rem; background: var(--surface); opacity: 0.85; }
 .kb-screen.kb-full .kb-stage { height: 100%; display: flex; flex-direction: column; justify-content: flex-end; } /* the white ends of the keys stay against the screen edge */
 .kb-screen.kb-full .kb-keys { border-radius: 0; flex: none; }
-.kb-screen.kb-full .kb-fs-buttons { display: flex; justify-content: flex-end; position: absolute; top: 0.5rem; left: 0.5rem; right: 0.5rem; z-index: 55; pointer-events: none; }
-.kb-fs-right { display: flex; gap: 0.4rem; }
+.kb-screen.kb-full .kb-fs-buttons { display: flex; justify-content: space-between; gap: 0.4rem; position: absolute; top: 0.5rem; left: 0.5rem; right: 0.5rem; z-index: 55; pointer-events: none; }
+.kb-fs-right { display: flex; justify-content: flex-end; flex: 1; gap: 0.4rem; min-width: 0; }
+.kb-fs-buttons .back { flex: none; width: 2.75rem; height: 2.75rem; }
 .kb-screen.kb-full .kb-sheet { z-index: 70; }
 /* the options sheet fills the whole screen, held upright or sideways (the close button is sticky at the bottom) */
 .kb-screen.kb-full .kb-sheet {
@@ -1430,8 +1433,15 @@ details[open] > summary {
   border-radius: 0;
   box-shadow: none;
 }
-.kb-fs-buttons .back { width: auto; height: auto; min-width: 2.75rem; min-height: 2.75rem; }
 .kb-fs-buttons .kb-button { pointer-events: auto; opacity: 0.7; }
+/* the preset between its two arrows; the width is fixed, so the arrows stay under the finger while the names change */
+.kb-preset { display: flex; flex: 0 1 11.8rem; min-width: 0; align-items: center; border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface); pointer-events: auto; }
+.kb-preset .kb-button { flex: none; border: none; background: none; opacity: 1; width: 2.3rem; min-width: 0; padding: 0; }
+.kb-preset .select-menu { width: auto; flex: 1; }
+.kb-preset .select-current { white-space: normal; }
+.kb-preset .select-trigger { justify-content: center; min-height: 2.75rem; padding: 0; border: none; background: none; font-size: 0.85rem; line-height: 1.1; text-align: center; }
+.kb-preset .select-chevron { display: none; }
+.kb-preset .select-list { min-width: 11rem; }
 .kb-size { min-width: 2.4rem; font-size: 1.2rem; line-height: 1; }
 .kb-sound { margin-top: 1rem; border-top: 1px solid var(--border); padding-top: 0.5rem; }
 /* the keyboard's own layer: as the screen when the phone is sideways, a quarter turn clockwise (keys running along the tall side) when upright */
@@ -1440,6 +1450,8 @@ details[open] > summary {
   .kb-rot { width: 100dvh; height: 100vw; transform-origin: top left; transform: translateX(100vw) rotate(90deg); }
   /* the range bar runs down the right edge of the screen, below the (unturned) buttons at the top right */
   .kb-screen.kb-full .kb-rot > .kb-range { left: 4rem; right: 0.6rem; }
+  /* the keys begin below the buttons too, so that none is covered */
+  .kb-screen.kb-full .kb-stage { padding-left: 3.75rem; box-sizing: border-box; }
 }
 
 /* the tempo controls (- / number / + / note value) and the transport buttons are all as tall as the toolbar buttons */
@@ -1643,7 +1655,7 @@ details[open] > summary {
 .help-key .icon { width: 1.3rem; height: 1.3rem; }
 
 /* a word in a line of text that opens another page: the line's own font, in the accent colour (the padding is only for the finger) */
-.link-button { margin: -0.6rem 0; padding: 0.6rem 0.2rem; border: 0; background: none; color: var(--accent); font: inherit; font-weight: 600; cursor: pointer; }
+.link-button { margin: -0.6rem 0; padding: 0.6rem 0.2rem; border: 0; background: none; color: var(--accent-ink); font: inherit; font-weight: 600; cursor: pointer; }
 .edit-sound { margin-top: 1rem; }
 [data-theme='trippy'] .page-heading,
 [data-theme='trippy'] .link-button { color: #fff; text-shadow: 0 1px 4px rgba(20, 5, 40, 0.8); }

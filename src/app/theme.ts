@@ -2,7 +2,7 @@
  * Themes: each one is just a set of CSS variable values (owner's request), so a
  * new theme is a new entry here. No DOM access in this file.
  */
-export const THEME_IDS = ['light', 'dark', 'dreamy', 'trippy', 'wood', 'dracula', 'marble', 'slate', 'water'] as const;
+export const THEME_IDS = ['light', 'dark', 'dreamy', 'trippy', 'wood', 'dracula', 'marble', 'slate', 'aurora'] as const;
 export type ThemeId = (typeof THEME_IDS)[number];
 
 /** Themes that are built but not offered. Trippy was hidden before the first upload and is back (owner's request). To hide one, add it here. */
@@ -18,6 +18,8 @@ export const THEME_VARIABLES = [
   '--muted',
   '--accent',
   '--accent-text',
+  // the accent as text, lines and thin marks: the same colour, or a lighter one where the accent is too dark to be seen on the cards
+  '--accent-ink',
   '--border',
   '--error',
   '--suggestion',
@@ -52,6 +54,7 @@ export const THEMES: Readonly<Record<ThemeId, Theme>> = {
       '--muted': '#6f6656',
       '--accent': '#8a5a2b',
       '--accent-text': '#ffffff',
+      '--accent-ink': '#8a5a2b',
       '--border': '#d8cbb0',
       '--error': '#b3261e',
       '--suggestion': '#a86a00',
@@ -71,6 +74,7 @@ export const THEMES: Readonly<Record<ThemeId, Theme>> = {
       '--muted': '#9aabc4',
       '--accent': '#7fa8e8',
       '--accent-text': '#0f1b2d',
+      '--accent-ink': '#7fa8e8',
       '--border': '#2a3d5c',
       '--error': '#ff8a80',
       '--suggestion': '#ffc266',
@@ -90,6 +94,7 @@ export const THEMES: Readonly<Record<ThemeId, Theme>> = {
       '--muted': '#6e4a66',
       '--accent': '#a8338f',
       '--accent-text': '#ffffff',
+      '--accent-ink': '#a8338f',
       '--border': '#d9a9d0',
       '--error': '#a3150d',
       '--suggestion': '#8a5200',
@@ -109,6 +114,7 @@ export const THEMES: Readonly<Record<ThemeId, Theme>> = {
       '--muted': '#5d4577',
       '--accent': '#7a1fc2',
       '--accent-text': '#ffffff',
+      '--accent-ink': '#7a1fc2',
       '--border': '#c9a8e8',
       '--error': '#b00020',
       '--suggestion': '#8a4b00',
@@ -128,6 +134,7 @@ export const THEMES: Readonly<Record<ThemeId, Theme>> = {
       '--muted': '#bda98e',
       '--accent': '#e0a458',
       '--accent-text': '#241608',
+      '--accent-ink': '#e0a458',
       '--border': '#523a29',
       '--error': '#ff8f7a',
       '--suggestion': '#f0c36a',
@@ -135,7 +142,7 @@ export const THEMES: Readonly<Record<ThemeId, Theme>> = {
       '--good': '#8fd18a',
     },
   },
-  // "dracula": a near-black with a hint of red; the accent is a blood red light enough to be read on it, with dark text on the buttons
+  // "dracula": a near-black with a hint of red; dark blood red buttons with light text; links, lines and marks in a lighter red
   dracula: {
     id: 'dracula',
     variables: {
@@ -145,8 +152,9 @@ export const THEMES: Readonly<Record<ThemeId, Theme>> = {
       '--surface': '#261417',
       '--text': '#f8ecea',
       '--muted': '#cdb3b2',
-      '--accent': '#ee5f68',
-      '--accent-text': '#1c0508',
+      '--accent': '#8c1322',
+      '--accent-text': '#f3dfdb',
+      '--accent-ink': '#ea5450',
       '--border': '#5a2a30',
       '--error': '#ff9d94',
       '--suggestion': '#efc26c',
@@ -154,7 +162,7 @@ export const THEMES: Readonly<Record<ThemeId, Theme>> = {
       '--good': '#7fd295',
     },
   },
-  // "marble": white marble with grey veins (see marble.ts), nearly white cards, old gold
+  // "marble": white marble with grey veins (see marble.ts), nearly white cards, gold (a deeper one for text and thin lines)
   marble: {
     id: 'marble',
     variables: {
@@ -164,8 +172,9 @@ export const THEMES: Readonly<Record<ThemeId, Theme>> = {
       '--surface': '#fdfcfa',
       '--text': '#26262a',
       '--muted': '#5f5f66',
-      '--accent': '#80600f',
-      '--accent-text': '#ffffff',
+      '--accent': '#d9a92e',
+      '--accent-text': '#241a04',
+      '--accent-ink': '#946c00',
       '--border': '#d6d2ca',
       '--error': '#a81f18',
       '--suggestion': '#8f5600',
@@ -173,7 +182,7 @@ export const THEMES: Readonly<Record<ThemeId, Theme>> = {
       '--good': '#2c7439',
     },
   },
-  // "slate", shown as Lavagna: a blackboard almost black (see slate.ts), cream chalk for text and notes, a warmer chalk for the accent
+  // "slate", shown as Lavagna: a blackboard almost black (see slate.ts), soft neutral grey-white for text and notes (cream tired the eyes), a warm chalk for the accent
   slate: {
     id: 'slate',
     variables: {
@@ -181,10 +190,11 @@ export const THEMES: Readonly<Record<ThemeId, Theme>> = {
       '--page-bg': '#1a1b1d',
       '--grain': 'none',
       '--surface': '#232427',
-      '--text': '#f4ecd9',
-      '--muted': '#b9b2a3',
+      '--text': '#dededd',
+      '--muted': '#adaeb0',
       '--accent': '#e8c67f',
       '--accent-text': '#221c10',
+      '--accent-ink': '#e8c67f',
       '--border': '#424348',
       '--error': '#ff9a8c',
       '--suggestion': '#f2b45c',
@@ -192,23 +202,24 @@ export const THEMES: Readonly<Record<ThemeId, Theme>> = {
       '--good': '#93d29b',
     },
   },
-  // "water": the light on the bottom of a pool (see water.ts), pale cards, deep teal
-  water: {
-    id: 'water',
+  // "aurora": northern light on the night sky (see aurora.ts), dark cards, mint green
+  aurora: {
+    id: 'aurora',
     variables: {
-      '--bg': '#a4dbe2',
-      '--page-bg': '#96d2dc',
+      '--bg': '#08101c',
+      '--page-bg': '#070c18',
       '--grain': 'none',
-      '--surface': '#f1fafa',
-      '--text': '#0e2e38',
-      '--muted': '#28505b',
-      '--accent': '#0b6678',
-      '--accent-text': '#ffffff',
-      '--border': '#a9d3d9',
-      '--error': '#a81f18',
-      '--suggestion': '#875000',
-      '--remark': '#1f5c8c',
-      '--good': '#1c7048',
+      '--surface': '#111c2a',
+      '--text': '#dfe8ec',
+      '--muted': '#b3c3cc',
+      '--accent': '#5fd3a2',
+      '--accent-text': '#05201a',
+      '--accent-ink': '#5fd3a2',
+      '--border': '#2b4050',
+      '--error': '#ff9d97',
+      '--suggestion': '#f0bd66',
+      '--remark': '#8fc4f3',
+      '--good': '#93e0a8',
     },
   },
 };

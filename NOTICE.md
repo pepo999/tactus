@@ -6,6 +6,8 @@
   so this file is shared under the same licence: attribution, non-commercial, share-alike.
 - **Songs** (`src/ear/lieder.ts`, generated): openings of vocal lines from the OpenScore Lieder corpus
   (github.com/OpenScore/Lieder), CC0 1.0.
+- **Metre statistics** (`src/core/transcribe/metreData.ts`, `metre.ts`): only counts and weights, no melodies. Counted from the two collections above,
+  the Nottingham Music Database (github.com/jukedeck/nottingham-dataset, GPL) and TheSession (github.com/adactio/TheSession-data, ODbL).
 - **Famous melodies** (`src/ear/famous.ts`): public-domain tunes, transcribed by hand from scores in the public domain.
-- **Fonts** (`src/app/assets/fonts/`): Hanken Grotesk and Source Serif 4, SIL Open Font License 1.1.
+- **Fonts** (`src/app/assets/fonts/`): Hanken Grotesk and Source Serif 4, SIL Open Font License 1.1. The treble clef icon (`src/app/icons.ts`) is the glyph of Bravura (Steinberg), SIL Open Font License 1.1.
 - **Clouds** (`src/app/assets/cloud1.webp` ... `cloud13.webp`): drawn by code (`scripts/makeCloud.py`), no outside image, so no licence to care about (the owner wants the app to be usable commercially; CC BY pictures were tried and dropped).

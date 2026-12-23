@@ -229,7 +229,8 @@ function osc(waveform: Waveform, volume: number, [attack, decay, sustain, releas
  * The instruments. The idea of each: a waveform with the right harmonics, two oscillators a few cents apart where the real thing
  * is never quite in tune with itself (organ ranks, piano strings, a section of violins), a bright one that dies sooner than the
  * dark one for struck and plucked strings, and the filter for the body. Three oscillators at most, to stay light on a phone.
- * Struck and plucked sounds keep part of their level (real ones fade to nothing), or the long notes of an exercise would vanish.
+ * Struck and plucked sounds keep part of their level (real ones fade to nothing), or the long notes of an exercise would vanish;
+ * the harpsichord does not (owner's request): it dies away even while the key is held, with a short tail when it is let go.
  * Chosen from what is known of the instruments and from measurements of the result, not by ear.
  */
 const PIANO = sound(
@@ -244,7 +245,7 @@ const ELECTRIC_PIANO = sound(
   { lfo: { target: 'volume', depth: 0.3, rateHz: 4.5 } },
 );
 const HARPSICHORD = sound(
-  [osc('string', 1, [0.001, 2, 0.2, 0.08]), osc('string', 0.5, [0.001, 1.6, 0.12, 0.06], { semitones: 12, cents: 2 })],
+  [osc('string', 1, [0.001, 1.2, 0, 0.18]), osc('string', 0.5, [0.001, 0.6, 0, 0.12], { semitones: 12, cents: 2 })],
   { filter: { cutoff: 9000, resonance: 0 } },
 );
 /** Three ranks of pipes: 8 foot, 4 foot and 2 foot, slightly apart, with a short tail like a room. */

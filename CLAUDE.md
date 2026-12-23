@@ -1335,7 +1335,20 @@ The mixed-species lists reuse the florid three/four-voice page. On every counter
 - Mixed species are recorded: skill `tonal:mixed:<voices>`, "Miste" among the species in "I miei progressi" (tonal, three or four voices). They have no medal and do not count for the tonal special badge.
 
 ## Nine themes (owner's request, built 2026-12-23; NOT tried on a phone; supersedes "Theme ideas not implemented")
-- New: Marmo (`marble`, `marble.ts`: grey veins, a few of gold), Lavagna (`slate`, `slate.ts`: almost black, cream text and notes, warm chalk accent), Acqua (`water`, `water.ts`: light on the bottom of a pool, moving 12 times a
-  second on the same small canvas as the tie-dye, about 2 ms a frame). Dracula was hard to read on the phone: lighter cards and text, a lighter red with dark text on the buttons.
+- New: Marmo (`marble`, `marble.ts`: grey veins only: the owner removed the gold ones), Lavagna (`slate`, `slate.ts`: almost black, neutral grey-white text and notes (cream tired the owner's eyes), warm chalk accent), Aurora (`aurora`, `aurora.ts`: curtains of northern light, moving 12 times a
+  second on the same small canvas as the tie-dye, about 2 ms a frame). Dracula was hard to read on the phone: lighter cards and text, dark blood red buttons with light text. `--accent` is for fills, `--accent-ink` for the accent as text, lines and thin marks (they differ in Dracula and in Marmo, where the bright gold is too light for text). Aurora took the place of Acqua, which the owner did not like (a saved `water` loads as `aurora`).
 - `decor.ts`: `still` paints a picture once, `moving` repaints a small one; a painted theme is only a pure colour function. `theme.test.ts` checks that every theme's text can be read (contrast 4.5) and that every theme has a badge.
-- Badges, 5 hours in a row each: Scultore (column), Maestro (treble clef in chalk), Palombaro (diver's helmet). Nine theme badges = three full rows: keep the number a multiple of three.
+- Badges, 5 hours in a row each: Scultore (column), Maestro (treble clef in chalk, the glyph of Bravura), Esploratore (compass). Nine theme badges = three full rows: keep the number a multiple of three.
+- Keyboard (owner's request, supersedes the back arrow over the keys): the preset's name stands between two arrows that go round every sound, and a tap on it opens the list. The back arrow is at the top LEFT, as on every other page (iPhones have
+  only the swipe, which would sound a key). Held upright, the keys begin below the buttons.
+- "Personalizzato" (owner's request): ANY change in the synthesizer goes through `edit` in `soundControls.ts` and is kept as `AppSettings.customSound`, an entry of its own among the presets (`app/presetCycle.ts`) that stays when another sound is chosen.
+  There is one: changing another preset replaces it, saving it under a name removes it. `presetPicker` is the dropdown of both the settings and the keyboard.
+
+## Trascrivi: the metre is guessed (owner's request, built 2026-12-23; NOT tried on a phone; supersedes "Senza battute by default" and "with no measures" above)
+- `guessMetre` (`core/transcribe/metre.ts`, called by `transcribeRhythm` when no metre is fixed): 3/4, 4/4 or 6/8 with the upbeat (written as rests before it); 2/4 is written as 4/4. Below `SURE_ENOUGH` = 0.8 nothing is
+  written: no bar lines, the user chooses. A tune heard at double speed is halved. The user corrects with the metre selects and the arrows.
+- The weights and `metreData.ts` (a table of note lengths by place in the bar) were fitted by a script outside the project on half of about 2200 melodies played unevenly (Bach chorales, Lieder, the Nottingham and TheSession folk
+  collections, for training and tests only: no melody of theirs is in the app). On the other half, true metre 3/4: right 65%, wrong 6%, undecided 29%; 4/4: 86 / 2 / 12; 6/8: 72 / 3 / 25. The first bar line is right in about 88% of
+  the right ones (half a bar or a beat off in the others). Measure each metre by itself: a total hides a bad 3/4, which is rare in the data.
+- Known limits: "God Save the King" stays undecided, "Silent Night" comes out in 3/4, "Happy Birthday" with its bar line a beat off.
+- The "Volume" slider in the settings is centred under its name (`.master-volume`).

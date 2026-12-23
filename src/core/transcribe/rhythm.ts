@@ -5,6 +5,7 @@
  * free, a syncopated semiquaver is dear); its beat bends a little with the singer, who may slow down or hurry. A tempo the user
  * fixed is kept. Pure.
  */
+import { guessMetre, SURE_ENOUGH } from './metre';
 import type { HeardNote } from './notes';
 
 export type PerBeat = 1 | 2 | 4;
@@ -14,7 +15,7 @@ type Timed = Pick<HeardNote, 'start' | 'end' | 'midi'> & { readonly uncertain?: 
 export interface RhythmChoice {
   /** Quarter notes per minute; undefined = found from the notes. */
   readonly bpm?: number;
-  /** Beats in a bar (4 when absent) and the lower number of the time signature (4 when absent). */
+  /** Beats in a bar (undefined = found from the notes, if it is clear) and the lower number of the time signature (4 when absent). */
   readonly beats?: number;
   readonly unit?: 2 | 4 | 8;
 }
@@ -124,7 +125,7 @@ export interface Rhythm {
   readonly beats: number;
   readonly unit: 2 | 4 | 8;
   readonly perBeat: PerBeat;
-  readonly guessed: { readonly bpm: boolean };
+  readonly guessed: { readonly bpm: boolean; /** The metre was asked for and is clear; when it is not, `beats` is 4 and means nothing. */ readonly metre: boolean };
   /** Notes and rests, without gaps, from step 0. */
   readonly items: GridItem[];
 }
@@ -190,13 +191,32 @@ export function transcribeRhythm(notes: readonly Timed[], choice: RhythmChoice =
     items.push({ start, length, midi: note.midi, ...extra });
     if (length < room) items.push({ start: start + length, length: room - length });
   });
-  return {
+  const heard: Rhythm = {
     bpm: Math.max(MIN_BPM, Math.min(MAX_BPM, Math.round(60 / beat))),
     beats: choice.beats ?? 4,
     unit: choice.unit ?? 4,
     perBeat,
-    guessed: { bpm: choice.bpm === undefined },
+    guessed: { bpm: choice.bpm === undefined, metre: false },
     items,
+  };
+  if (choice.beats !== undefined) return heard;
+  const metre = guessMetre(places, notes.map((note) => note.midi), heard.bpm);
+  // (a tempo the user fixed is not halved)
+  if (!metre || metre.sure < SURE_ENOUGH || (metre.halved && (choice.bpm !== undefined || perBeat !== 2))) return heard;
+  // values written half as long: the same steps, twice as many in a crotchet that is twice as slow (only without semiquavers, so `perBeat` is 2)
+  const written: PerBeat = metre.halved ? 4 : perBeat;
+  // an upbeat is written as rests before it in a full first bar
+  const bar = (metre.beats * 16) / metre.unit;
+  const rest = (((bar - metre.upbeat) % bar) * written) / FINE;
+  const lead = items[0] && items[0].midi === undefined ? items[0].length : 0;
+  return {
+    ...heard,
+    bpm: metre.halved ? Math.max(MIN_BPM, Math.round(heard.bpm / 2)) : heard.bpm,
+    beats: metre.beats,
+    unit: metre.unit,
+    perBeat: written,
+    guessed: { ...heard.guessed, metre: true },
+    items: shiftItems(items, rest - lead, metre.beats, written, metre.unit),
   };
 }
 

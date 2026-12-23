@@ -18,7 +18,6 @@ import {
   cutoffPosition,
   hasHarmonics,
   presetNameProblem,
-  sameSound,
   WAVEFORMS,
   type Envelope,
   type LfoTarget,
@@ -30,9 +29,44 @@ import { playTestNote } from './audio';
 import type { AppContext } from './context';
 import { h } from './dom';
 import { icon } from './icons';
+import { CUSTOM_KEY, customAfter, presetBeside, presetEntries, presetIndex } from './presetCycle';
 import { stepper } from './stepper';
 import { tempered } from './temper';
 import { it } from './strings.it';
+
+/** The name shown for a built-in preset. */
+export const builtInName = (id: string): string => it.settings.presetNames[id as keyof typeof it.settings.presetNames] ?? id;
+
+const presetLabel = (key: string): string => (key === CUSTOM_KEY ? it.settings.presetCustom : key.startsWith('b:') ? builtInName(key.slice(2)) : key.slice(2));
+
+/** The dropdown of the sounds (the settings screen and the keyboard have one each), and the step to the sound beside. `chosen` is called after a choice. */
+export function presetPicker(context: AppContext, chosen: () => void) {
+  /** The key chosen last, for two presets that sound the same. */
+  let last: string | undefined;
+  let filled = '';
+  const entries = () => presetEntries(context.settings().userPresets, context.settings().customSound);
+  const current = (): string => entries()[presetIndex(entries(), context.settings().sound, last)]?.key ?? '';
+  const choose = (key: string): void => {
+    const entry = entries().find((e) => e.key === key);
+    if (!entry) return;
+    last = key;
+    context.update({ sound: entry.settings });
+    show();
+    chosen();
+  };
+  const select = h('select', { 'aria-label': it.settings.presets, onchange: (event) => choose((event.target as HTMLSelectElement).value) });
+  /** Shows the sound in use; the options are written again only when they change (this runs at every step of a slider). */
+  function show(): void {
+    const keys = entries().map((e) => e.key);
+    if (keys.join('\n') !== filled) {
+      filled = keys.join('\n');
+      select.replaceChildren(...keys.map((key) => h('option', { value: key }, presetLabel(key))));
+    }
+    if (select.value !== current()) select.value = current();
+  }
+  show();
+  return { select, show, current, step: (by: 1 | -1): void => choose(presetBeside(entries(), context.settings().sound, by, last).key) };
+}
 
 /** Pitch offsets and volume, which both oscillators have. */
 type Tuning = { readonly semitones: number; readonly cents: number; readonly volume: number };
@@ -56,23 +90,20 @@ export function soundControls(context: AppContext): { readonly volume: HTMLEleme
   const sound = (): SoundSettings => context.settings().sound;
   /** The test note is middle C, tuned like the keyboard (the temperament's tonic for the tonic ones). */
   const testNote = (): Promise<void> => playTestNote(sound(), tempered(context, [{ voiceIndex: 0, midi: 60, startSeconds: 0, durationSeconds: 1 }])[0]?.cents ?? 0);
+  /** Every change of the synth goes through here: a sound that is no preset becomes "Custom" at once, so that it can be saved and is not lost. */
+  const edit = (next: SoundSettings): void => {
+    context.update({ sound: next, customSound: customAfter(userPresets(), next, context.settings().customSound) });
+    showPresets();
+  };
   const setSound = (next: SoundSettings) => {
-    context.update({ sound: next });
+    edit(next);
     refresh();
   };
 
 
   // the presets: a dropdown (built-in sounds, then the user's own), a save button that asks for a name, and a delete button for the user's own
-  const builtInName = (id: string): string => it.settings.presetNames[id as keyof typeof it.settings.presetNames] ?? id;
   const userPresets = () => context.settings().userPresets;
-  const presetSelect = h('select', {
-    'aria-label': it.settings.presets,
-    onchange: (event) => {
-      const value = (event.target as HTMLSelectElement).value;
-      const chosen = value.startsWith('b:') ? SOUND_PRESETS.find((p) => p.id === value.slice(2))?.settings : userPresets().find((p) => p.name === value.slice(2))?.settings;
-      if (chosen) setSound(chosen);
-    },
-  });
+  const picker = presetPicker(context, () => refresh());
   const saveButton = h('button', { class: 'chip icon-button', type: 'button', title: it.settings.savePreset, 'aria-label': it.settings.savePreset, onclick: () => openNameForm() }, icon('save'));
   const deleteButton = h('button', { class: 'chip icon-button', type: 'button', title: it.settings.deletePreset, 'aria-label': it.settings.deletePreset, onclick: () => deleteCurrent() }, icon('trash'));
   const nameInput = h('input', { type: 'text', maxlength: '24', autocomplete: 'off', 'aria-label': it.settings.presetNameLabel, placeholder: it.settings.presetNameLabel, onkeydown: (event) => { if ((event as KeyboardEvent).key === 'Enter') confirmName(); } });
@@ -99,28 +130,22 @@ export function soundControls(context: AppContext): { readonly volume: HTMLEleme
       return;
     }
     nameForm.hidden = true;
-    context.update({ userPresets: [...userPresets(), { name: cleanPresetName(nameInput.value), settings: sound() }] });
+    context.update({ userPresets: [...userPresets(), { name: cleanPresetName(nameInput.value), settings: sound() }], customSound: undefined });
     refresh();
   }
   function deleteCurrent(): void {
-    const current = userPresets().find((p) => sameSound(p.settings, sound()));
+    const current = userPresets().find((p) => `u:${p.name}` === picker.current());
     if (!current || !window.confirm(it.settings.presetDeleteAsk.replace('{name}', current.name))) return;
+    // on to the sound before it: the deleted one must not stay as "Custom"
+    picker.step(-1);
     context.update({ userPresets: userPresets().filter((p) => p !== current) });
     refresh();
   }
-  /** Fills the dropdown and selects the entry that is the current sound (or "Custom" when it is none of them). */
+  /** Shows the sound in use in the dropdown; only a modified sound can be saved, only a saved one deleted. */
   function showPresets(): void {
-    const builtIn = h('optgroup', { label: it.settings.presetBuiltIn }, ...SOUND_PRESETS.map((p) => h('option', { value: `b:${p.id}` }, builtInName(p.id))));
-    const own = userPresets();
-    const groups = [builtIn, ...(own.length ? [h('optgroup', { label: it.settings.presetSaved }, ...own.map((p) => h('option', { value: `u:${p.name}` }, p.name)))] : [])];
-    const custom = h('option', { value: '' }, it.settings.presetCustom);
-    presetSelect.replaceChildren(custom, ...groups);
-    const builtInMatch = SOUND_PRESETS.find((p) => sameSound(p.settings, sound()));
-    const ownMatch = own.find((p) => sameSound(p.settings, sound()));
-    presetSelect.value = builtInMatch ? `b:${builtInMatch.id}` : ownMatch ? `u:${ownMatch.name}` : '';
-    custom.hidden = presetSelect.value !== '';
-    deleteButton.toggleAttribute('disabled', !ownMatch || Boolean(builtInMatch));
-    saveButton.toggleAttribute('disabled', Boolean(builtInMatch || ownMatch));
+    picker.show();
+    deleteButton.toggleAttribute('disabled', !picker.current().startsWith('u:'));
+    saveButton.toggleAttribute('disabled', picker.current() !== CUSTOM_KEY);
   }
 
   /** The waveform choice and the envelope of one oscillator (the first, or the second): a row of buttons and four sliders. */
@@ -246,9 +271,9 @@ function tuningControls(read: () => Tuning, write: (next: Tuning) => void) {
       const changed = next.waveform !== part().waveform;
       const updated = withOscillator(index, { waveform: next.waveform, envelope: next.envelope, harmonics: next.harmonics });
       if (changed) setSound(updated);
-      else context.update({ sound: updated });
+      else edit(updated);
     });
-    const tuning = tuningControls(part, (next) => context.update({ sound: withOscillator(index, { semitones: next.semitones, cents: next.cents, volume: next.volume }) }));
+    const tuning = tuningControls(part, (next) => edit(withOscillator(index, { semitones: next.semitones, cents: next.cents, volume: next.volume })));
     const setOn = (on: boolean) => {
       if (!on && sound().oscillators.filter((o) => o.on).length <= 1 && part().on) return;
       setSound(withOscillator(index, { on }));
@@ -304,7 +329,7 @@ function tuningControls(read: () => Tuning, write: (next: Tuning) => void) {
     'aria-label': it.settings.vibrato.depth,
     oninput: (event) => {
       const depthCents = Number((event.target as HTMLInputElement).value);
-      context.update({ sound: { ...sound(), vibrato: { ...sound().vibrato, depthCents } } });
+      edit({ ...sound(), vibrato: { ...sound().vibrato, depthCents } });
       showVibrato();
     },
   });
@@ -317,7 +342,7 @@ function tuningControls(read: () => Tuning, write: (next: Tuning) => void) {
     'aria-label': it.settings.vibrato.rate,
     oninput: (event) => {
       const rateHz = Number((event.target as HTMLInputElement).value);
-      context.update({ sound: { ...sound(), vibrato: { ...sound().vibrato, rateHz } } });
+      edit({ ...sound(), vibrato: { ...sound().vibrato, rateHz } });
       showVibrato();
     },
   });
@@ -359,7 +384,7 @@ function tuningControls(read: () => Tuning, write: (next: Tuning) => void) {
       },
     };
   }
-  const change = (part: Partial<SoundSettings>): void => context.update({ sound: { ...sound(), ...part } });
+  const change = (part: Partial<SoundSettings>): void => edit({ ...sound(), ...part });
   const cutoff = slider(it.settings.filter.cutoff, 0, 1, 0.005, (position) => change({ filter: { ...sound().filter, cutoff: cutoffAt(position) } }));
   const resonance = slider(it.settings.filter.resonance, 0, RESONANCE_MAX, 0.5, (value) => change({ filter: { ...sound().filter, resonance: value } }));
   const lfoTarget = h(
@@ -418,10 +443,10 @@ function tuningControls(read: () => Tuning, write: (next: Tuning) => void) {
   refresh();
 
   return {
-    volume: [h('h2', {}, it.volume.label), h('label', { class: 'row' }, volumeInput, volumeValue), h('p', { class: 'muted small' }, it.volume.hint)],
+    volume: [h('h2', {}, it.volume.label), h('label', { class: 'row master-volume' }, volumeInput, volumeValue), h('p', { class: 'muted small' }, it.volume.hint)],
     synth: [
       h('h2', {}, it.settings.timbre),
-      h('div', { class: 'preset-row' }, presetSelect, saveButton, deleteButton),
+      h('div', { class: 'preset-row' }, picker.select, saveButton, deleteButton),
       nameForm,
       h('button', { class: 'primary', type: 'button', onclick: () => void testNote() }, it.settings.testNote),
       editor,

@@ -12,7 +12,7 @@ import { iconMarkup, type IconName } from './icons';
 import { it } from './strings.it';
 
 /** Where the middle of what an icon draws lies in its 24 x 24 box, when it is not (12, 12), so the symbol can be centred. */
-const ICON_CENTRE: Readonly<Partial<Record<IconName, readonly [number, number]>>> = { mountain: [12, 13.5], stairs: [12, 12.5], calendar: [12, 11.8], noteCrotchet: [9.1, 12], ear: [12, 12.7], earRight: [12, 12.7], clefDown: [11.7, 12], clefUp: [12.3, 12], column: [12, 12.4], helmet: [12, 11.7], crab: [12, 10.3] };
+const ICON_CENTRE: Readonly<Partial<Record<IconName, readonly [number, number]>>> = { mountain: [12, 13.5], stairs: [12, 12.5], calendar: [12, 11.8], noteCrotchet: [9.1, 12], ear: [12, 12.7], earRight: [12, 12.7], column: [12, 12.1], crab: [12, 10.3] };
 
 /** Symbols drawn bigger than the usual 1.7 in the inner circle. */
 const SYMBOL_SCALE: Readonly<Partial<Record<IconName, number>>> = { clefDown: 2.2, clefUp: 2.2, crab: 2.3 };
@@ -142,14 +142,13 @@ const SPECIALS: Readonly<Record<string, Special>> = {
       shapes: `<rect x="${cx - r}" y="${cy - r}" width="${2 * r}" height="${2 * r}" fill="url(#${id}a)"/><g fill="none" stroke="#f6eeda" stroke-linecap="round"><path d="M${cx - 30} ${cy + 14}q28 -30 58 -30" stroke-opacity="0.07" stroke-width="9"/><path d="M${cx - 26} ${cy + 24}q26 -24 54 -22" stroke-opacity="0.05" stroke-width="6"/>${[-10, -5, 0, 5, 10].map((y) => `<path d="M${cx - 27} ${cy + y}H${cx + 27}" stroke-opacity="0.35" stroke-width="0.600"/>`).join('')}</g>`,
     }),
   },
-  // Water: a net of light on the blue, a diver's helmet
-  water: {
-    ink: '#5b3506',
-    fill: '#e9a93c',
-    stars: { lit: '#fff3b0', off: '#2b8fa6' },
+  // Aurora: curtains of green and violet light on the night, a compass
+  aurora: {
+    ink: '#f2fffa',
+    stars: { lit: '#ffe08a', off: '#24405a' },
     art: (id, cx, cy, r) => ({
-      defs: `<linearGradient id="${id}a" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#5cc3d2"/><stop offset="1" stop-color="#11647c"/></linearGradient>`,
-      shapes: `<rect x="${cx - r}" y="${cy - r}" width="${2 * r}" height="${2 * r}" fill="url(#${id}a)"/><g fill="none" stroke="#e8fffc" stroke-opacity="0.4" stroke-width="1.100"><path d="M${cx - 32} ${cy - 12}q8 6 14 -2t14 2 14 -4 24 4M${cx - 32} ${cy + 6}q6 -8 14 -2t16 0 12 4 24 -6M${cx - 18} ${cy - 14}q4 10 0 18M${cx + 10} ${cy - 14}q-4 10 2 20M${cx + 24} ${cy - 12}q-2 8 0 14"/></g>`,
+      defs: `<linearGradient id="${id}a" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#0a1030"/><stop offset="1" stop-color="#0d2a38"/></linearGradient><linearGradient id="${id}b" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#8a4fd8" stop-opacity="0"/><stop offset="0.45" stop-color="#7a58dc" stop-opacity="0.75"/><stop offset="1" stop-color="#3ddc97"/></linearGradient>`,
+      shapes: `<rect x="${cx - r}" y="${cy - r}" width="${2 * r}" height="${2 * r}" fill="url(#${id}a)"/><path d="M${cx - 34} ${cy - 30}V${cy + 6}q12 -14 24 -4t22 0 22 -8V${cy - 30}Z" fill="url(#${id}b)" opacity="0.7"/><path d="M${cx - 34} ${cy - 6}V${cy + 26}q16 -12 30 -2t38 -8V${cy - 10}Z" fill="url(#${id}b)" opacity="0.55"/>`,
     }),
   },
   // the tonal special (like Ad Parnassum): a clear sky behind the mountain
@@ -175,7 +174,7 @@ export function symbolOf(kind: BadgeKind, skill: string): IconName {
   if (kind === 'days') return 'calendar';
   if (kind === 'intervals') return skill.endsWith('melodic') ? 'ear' : 'earRight';
   if (kind === 'fun') {
-    const symbols: Record<string, IconName> = { dark: 'moon', trippy: 'peace', light: 'nib', dreamy: 'cloud', wood: 'fholes', dracula: 'drop', marble: 'column', slate: 'clefUp', water: 'helmet', parnassum: 'mountain', astra: 'stairs' };
+    const symbols: Record<string, IconName> = { dark: 'moon', trippy: 'peace', light: 'nib', dreamy: 'cloud', wood: 'fholes', dracula: 'drop', marble: 'column', slate: 'clefUp', aurora: 'compass', parnassum: 'mountain', astra: 'stairs' };
     return symbols[skill] ?? 'star';
   }
   if (skill === 'canon:inversion') return 'clefDown';
