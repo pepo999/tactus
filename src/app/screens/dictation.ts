@@ -36,7 +36,8 @@ import { tempoControl } from '../tempoControl';
 import { it, localAuthor, localLocation } from '../strings.it';
 import { tempered } from '../temper';
 import { MODE_CHOICES, randomChoice, samePitchClass, tonalityOf, tonicsFor, type ModeChoice } from '../tonalityChoice';
-import { settingsScreen } from './settings';
+import { createCheckBar, missingText, showResult } from '../checkBar';
+import { pageButtons } from '../pageButtons';
 
 const PREVIEW_SECONDS = 0.7;
 const TONIC_NAMES = ['Do', 'Re', 'Mi', 'Fa', 'Sol', 'La', 'Si'] as const;
@@ -171,7 +172,7 @@ export const dictationScreen: Screen = (context) => {
     );
     sourceLine.textContent =
       melody.source.kind === 'generated'
-        ? `${it.dictation.source}: ${it.dictation.generated}, ${it.dictation.seed} ${melody.source.seed}`
+        ? `${it.dictation.source}: ${it.dictation.generated}`
         : `${localAuthor(melody.source.author)}, ${melody.source.work}${melody.source.location ? `, ${localLocation(melody.source.location)}` : ''}`;
     playsLine.textContent = `${it.dictation.plays}: ${plays}`;
     updateOverlay();
@@ -284,7 +285,7 @@ export const dictationScreen: Screen = (context) => {
   listenMine.hidden = true;
   const pauseButton = transportButton('pause', it.exercise.pause, () => player.pause());
   const stopButton = transportButton('stop', it.exercise.stop, () => { stopSound(); updateControls(); });
-  const checkButton = h('button', { class: 'primary', onclick: () => check() }, it.dictation.check);
+  const checkBar = createCheckBar([listen, listenMine, pauseButton, stopButton], it.dictation.check, () => check());
   /** "Mostra risposta"; while the answer is on the page it is "Nascondi risposta" and gives the user's work back (like Annulla). */
   const revealButton = h('button', { class: 'chip', onclick: () => (revealedOn() ? undoButton.click() : reveal()) }, it.dictation.reveal);
 
@@ -294,7 +295,7 @@ export const dictationScreen: Screen = (context) => {
     clearButton.disabled = !selected || locked(selected) || cellAt(state, selected)?.content.kind === 'empty';
     undoButton.disabled = !canUndo(hist);
     redoButton.disabled = !canRedo(hist) || revealedOn();
-    checkButton.disabled = !complete() || revealedOn();
+    checkBar.show(revealedOn() ? it.exercise.missing.answerShown : missingText(answer().filter((pitch) => pitch === undefined).length));
     revealedNote.hidden = !revealedOn();
     veil.hidden = !revealedOn();
     revealButton.textContent = revealedOn() ? it.dictation.hideReveal : it.dictation.reveal;
@@ -312,6 +313,7 @@ export const dictationScreen: Screen = (context) => {
     result = checkDictation(melody.pitches, answer());
     if (!assisted) recordFirstCheck({ skill: 'dictation', score: result.score, passed: result.passed }, fingerprintOf(state));
     redraw();
+    showResult(resultCard);
   }
 
   /** Writes the right answer into the staff; it can be undone. */
@@ -451,13 +453,13 @@ export const dictationScreen: Screen = (context) => {
   newMelody('random');
   return h(
     'main',
-    { class: 'screen' },
+    { class: 'screen has-bottom-bar' },
     h(
       'header',
       { class: 'bar' },
       h('button', { class: 'back', onclick: () => { stopSound(); context.back(); } }, icon('arrowLeft')),
       h('h1', {}, it.dictation.title),
-      h('button', { class: 'back gear', 'aria-label': it.exercise.openSettings, onclick: () => context.open(settingsScreen) }, icon('gear')),
+      pageButtons(context, { help: () => ({ id: 'dictation', title: it.dictation.title }) }),
     ),
     h(
       'details',
@@ -471,12 +473,12 @@ export const dictationScreen: Screen = (context) => {
       row(it.dictation.startingChord, chordBox),
     ),
     h('section', { class: 'card' }, h('div', { class: 'sheet' }, view.mount(overlay, player.playhead), veil)),
-    h('div', { class: 'play-row' }, h('div', { class: 'chips play' }, listen, listenMine, pauseButton, stopButton), tempoControl(context, 'tempo', false)),
+    h('div', { class: 'play-row' }, tempoControl(context, 'tempo', false)),
     h('section', { class: 'card' }, h('div', { class: 'tools' }, up, down, sharp, natural, flat, clearButton, undoButton, redoButton)),
     h('div', { class: 'under-tools' }, sourceLine, h('p', { class: 'muted small' }, it.dictation.hint), playsLine),
     h('div', { class: 'actions' }, newButton, revealButton),
-    h('div', { class: 'actions' }, checkButton),
     revealedNote,
     resultCard,
+    checkBar.element,
   );
 };

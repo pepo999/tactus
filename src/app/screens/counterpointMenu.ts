@@ -6,6 +6,7 @@ import { icon } from '../icons';
 import { it } from '../strings.it';
 import { canonScreenWith } from './canon';
 import { exerciseScreen } from './exercise';
+import { settingsScreen } from './settings';
 import { styleOffers } from './counterpointStyleOffer';
 import { COUNTERPOINT_STYLE_CHANGED } from '../settings';
 import type { CounterpointStyle } from '../../rules';
@@ -46,7 +47,9 @@ export const counterpointMenuScreen: Screen = (context) => {
   const styleName = (): string => (current() === 'tonal' ? it.settings.style.tonal : it.settings.style.modal);
   const nameLine = h('p', { class: 'menu-style-name' }, styleName());
   const textLine = h('p', { class: 'muted small' }, it.menu.styleLine[current()]);
-  const styleLine = h('div', {}, nameLine, textLine);
+  // the style is changed only in the settings: this opens them
+  const changeLine = h('button', { class: 'link-button', type: 'button', onclick: () => context.open(settingsScreen) }, it.menu.changeStyle);
+  const styleLine = h('div', {}, nameLine, textLine, changeLine);
   const sections = VOICE_CHOICES.map((voices) => {
     const chips = h('div', { class: 'chips menu-chips' });
     chipsOf.set(voices, chips);

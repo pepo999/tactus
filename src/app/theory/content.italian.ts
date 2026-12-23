@@ -2241,21 +2241,6 @@ export const THEORY_CANON_IT: SpeciesTheory = {
       ],
     },
     {
-      heading: 'Come si usa la schermata, passo per passo',
-      items: [
-        '1. In alto c’è “Impostazioni del canone” (si apre toccandola). Per cominciare puoi lasciare quello che c’è: per moto retto, risposta all’ottava sotto, tonale, entrata dopo 1 battuta, 10 battute, 1 battuta di coda. Ogni impostazione è spiegata nella sezione successiva.',
-        '2. Sotto ci sono i due righi: sul rigo della proposta i cerchi tratteggiati sono le caselle vuote. Scegli il valore (semibreve, minima, semiminima, croma) nella fila delle durate e tocca il rigo nel punto della riga o dello spazio che vuoi: la nota va nella casella più vicina, scritta come vuole la tonalità, e si sente un breve suono. Il tasto “Legatura” lega l’ultima nota di una battuta alla prima della successiva dove è ammesso.',
-        'Il tasto con la pausa scrive una pausa del valore scelto (semiminima, minima o battuta intera) nella casella selezionata: la risposta la ripete. Una pausa serve a far sentire l’entrata di una voce o a dare respiro alla linea; si cancella come una nota.',
-        '3. Guarda il rigo della risposta: la sua prima battuta (o le prime) è una pausa, l’attesa dell’entrata; poi, a ogni nota che scrivi nella proposta, compare la nota corrispondente della risposta. Dove la proposta non è ancora scritta la risposta resta un cerchio tratteggiato. Non puoi scrivere o cancellare le note imitate della risposta: seguono sempre la proposta.',
-        '4. Per cambiare una nota: toccala per selezionarla (comparirà il cursore) e usa le frecce su e giù, i tasti diesis, bequadro e bemolle, “Cancella”. “Annulla” e “Ripeti” (le due frecce curve) tornano indietro e avanti di un passo, anche dopo un cambio di impostazioni; nessuna richiesta di conferma, l’annulla è la tua rete di sicurezza.',
-        '5. Per ascoltare: “Ascolta tutto” suona le due voci, “Ascolta la proposta” solo la proposta; la velocità si cambia nel riquadro del tempo, con l’unità (semibreve, minima, semiminima) accanto. Le caselle vuote tacciono, quindi puoi ascoltare anche un canone a metà.',
-        '6. Le linee verticali tratteggiate sul foglio segnano dove la proposta smette di essere imitata, dove entra la risposta e dove la risposta smette di imitare: dopo quei segni le note le scrivi tu (vedi “Le parti libere”).',
-        '7. Quando una nota della risposta non va bene (un intervallo che la risposta tonale ha reso eccedente, un tritono) puoi alterarla: tocca la nota della risposta e premi diesis, bequadro o bemolle (vedi “Le alterazioni della risposta”).',
-        '8. Scrivi la parte libera della proposta (le ultime battute, dopo il segno di fine imitazione) e quella della risposta, compresa la coda, fino a riempire tutte le caselle. Finché ne resta una vuota, “Correggi” è spento.',
-        '9. Premi “Correggi”: compaiono il punteggio su 100, se l’esercizio è superato o no e l’elenco dei messaggi, ognuno con la battuta; le note coinvolte sono colorate. Qualsiasi modifica cancella il risultato, e puoi correggere e ricorreggere quanto vuoi. Il lavoro è salvato da solo e lo ritrovi quando rientri.',
-      ],
-    },
-    {
       heading: 'Le impostazioni, una per una',
       items: [
         'Tipo di canone (solo a due voci): “Per moto retto”, “Per moto contrario”, “Retrogrado”, “Per aumentazione”, “Per diminuzione”, “A contrattempo”, in ordine di difficoltà crescente. Le altre impostazioni mostrate dipendono dal tipo. Il numero di voci si sceglie dal menu del contrappunto. Cambiare la tonalità cancella il foglio e ricomincia da capo (con “Annulla” lo ritrovi); le altre impostazioni tengono le battute della proposta che ancora vanno bene e cancellano le altre.',

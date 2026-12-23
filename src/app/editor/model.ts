@@ -789,6 +789,11 @@ export function isComplete(state: EditorState): boolean {
   return counterpointVoices(state).every((voice) => flat(state, voice).every(({ cell }) => cell.content.kind !== 'empty'));
 }
 
+/** The cells still to be filled. */
+export function emptyCount(state: EditorState): number {
+  return counterpointVoices(state).reduce((sum, voice) => sum + flat(state, voice).filter(({ cell }) => cell.content.kind === 'empty').length, 0);
+}
+
 /** The cells the user has filled (the fixed rest is not one of them). */
 export function filledCount(state: EditorState): number {
   return counterpointVoices(state).reduce(

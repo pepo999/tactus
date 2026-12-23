@@ -1291,3 +1291,14 @@ The mixed-species lists reuse the florid three/four-voice page. On every counter
   kept as frames in `data/transcribe/` (gitignored), checked by `sung.test.ts` where present: synth 32 of 32 notes, hum 31, sung 30, the others being really off; note values right except the uneven end of the synth.
   After a change of a constant, check these and the synthetic ones together.
 - Known limits: a singer half a semitone off comes out a semitone away as a whole; overlapping notes (a held key) can give a wrong low note; triplets are not written; a tune may be written at half or double tempo.
+
+## Page layout, help and settings (owner's requests, built 2026-12-23; NOT tried on a phone)
+- **Supersedes the older notes on the "?" button, the PDF button in the header, "Correggi" alone at the bottom, the play buttons beside the tempo, the order of the settings and "Accordatura".**
+- Header (`pageButtons` in `app/pageButtons.ts`): open book = theory (exercises, Armonia, canon), "?" = help on how to use THAT page (every exercise and tool; the keyboard has it in its options sheet), gear.
+  Help texts: `app/help/content.italian.ts` / `content.en.ts` (same shape, checked by `help.test.ts`), screen `screens/help.ts`. Rules go in the theory, how the page works in the help: a change to a page's controls must update its help.
+- PDF: `pdfButton`, above the sheet (`.sheet-top`).
+- Bottom bar (`app/checkBar.ts`; counterpoint, Armonia, canon, dictation): play, pause, stop and "Correggi". When the check is off the button itself says why ("mancano 7 note", "11 spazi vuoti" where the user
+  chooses the values, "soluzione mostrata"). After a check the page scrolls to the result (`showResult`). The owner wanted to see the bar before deciding: it may change.
+- Settings in four groups: Generali, Esercizi, Suono, Avanzate (playback line, audio buffer, tap delay). In "Timbro" the preset comes first, oscillators and vibrato are closed under "Modifica il suono" (also in the keyboard's sheet).
+- "Accordatura" is now "Temperamento" (the tool "Accordatore" keeps its name). The counterpoint menu has a link that opens the settings to change the style. Generated exercises say only "generato", without the seed.
+- Put off by the owner: "Continua" and smaller secondary entries on the home page.

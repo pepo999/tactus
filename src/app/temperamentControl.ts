@@ -1,4 +1,4 @@
-/** The "Accordatura" card of the settings: the temperament, its description, the tonic of the instruments and a cadence to listen to. */
+/** The "Temperamento" card of the settings: the temperament, its description, the tonic of the instruments and a cadence to listen to. */
 import { INSTRUMENT_TONICS, TEMPERAMENT_IDS, anchorOf, demoCadence, hasTonicWolf, isTemperamentId, toSeconds, type TemperamentId } from '../core';
 import { playNotes } from './audio';
 import type { AppContext } from './context';

@@ -17,7 +17,7 @@ import type { Screen } from '../context';
 import { h } from '../dom';
 import { icon } from '../icons';
 import { it } from '../strings.it';
-import { settingsScreen } from './settings';
+import { pageButtons } from '../pageButtons';
 import { tempoControl } from '../tempoControl';
 
 type Family = 'melodic' | 'harmonic';
@@ -92,6 +92,7 @@ export const intervalsScreen = (family: Family): Screen => (context) => {
 
 
   newQuestion(false);
+  const title = family === 'harmonic' ? it.ear.harmonicIntervals.title : it.ear.melodicIntervals.title;
   return h(
     'main',
     { class: 'screen has-bottom-bar' },
@@ -99,8 +100,8 @@ export const intervalsScreen = (family: Family): Screen => (context) => {
       'header',
       { class: 'bar' },
       h('button', { class: 'back', onclick: () => { stopPlayback(); context.back(); } }, icon('arrowLeft')),
-      h('h1', {}, family === 'harmonic' ? it.ear.harmonicIntervals.title : it.ear.melodicIntervals.title),
-      h('button', { class: 'back gear', 'aria-label': it.exercise.openSettings, onclick: () => context.open(settingsScreen) }, icon('gear')),
+      h('h1', {}, title),
+      pageButtons(context, { help: () => ({ id: 'intervals', title }) }),
     ),
     h('section', { class: 'card' }, questionLine, answers, feedback),
     h('div', { class: 'play-row' }, tempoControl(context, 'intervalTempo', false)),

@@ -847,6 +847,11 @@ export function filledCount(state: CanonEditorState): number {
   return voicesOf(state.spec).reduce((sum, voice) => sum + flat(state, voice).filter((l) => l.cell.content.kind !== 'empty').length, 0);
 }
 
+/** The cells the user has still to fill (the answers write themselves). */
+export function emptyCount(state: CanonEditorState): number {
+  return voicesOf(state.spec).reduce((sum, voice) => sum + flat(state, voice).filter((l) => l.cell.content.kind === 'empty' && isWritable(state, l.ref)).length, 0);
+}
+
 /** Whether "Correggi" may be pressed: every cell is written and every leader note has its answer. */
 export function canCheck(state: CanonEditorState): boolean {
   return state.issue === undefined && isComplete(state);

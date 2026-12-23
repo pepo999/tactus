@@ -41,7 +41,7 @@ import { startRecorder, type Microphone, type MicrophoneError } from '../microph
 import { markKey } from '../notation/render';
 import { createNotationView } from '../notation/view';
 import { createPlayer, transportButton } from '../player';
-import { printSheet } from '../printSheet';
+import { pageButtons, pdfButton } from '../pageButtons';
 import { it, language } from '../strings.it';
 import { tempered } from '../temper';
 import { notationOf, tonalityOf, tonicOfClass } from '../transcribeModel';
@@ -715,7 +715,7 @@ export const transcribeScreen: Screen = (context) => {
   const barButton = (label: string, sign: string, action: () => void) => h('button', { class: 'tool', type: 'button', 'aria-label': label, title: label, onclick: action }, sign);
   removeBarButton = barButton(text.removeBar, '−', changeBars(removeBar)) as HTMLButtonElement;
   addBarButton = barButton(text.addBar, '+', changeBars(addBar)) as HTMLButtonElement;
-  const sheetCard = h('section', { class: 'card' }, h('div', { class: 'sheet-bars' }, removeBarButton, addBarButton), sheet);
+  const sheetCard = h('section', { class: 'card' }, h('div', { class: 'sheet-bars' }, pdfButton(view.model, () => ({ title: text.title, lines: [] })), removeBarButton, addBarButton), sheet);
   const toolsCard = h('section', { class: 'card' }, h('div', { class: 'tools' }, up, down, sharp, natural, flat, restButton, eraseButton, undoButton, redoButton), valueRow, h('div', { class: 'tools shift-tools' }, shiftBack, shiftForward));
   const playRow = h('div', { class: 'play-row' }, h('div', { class: 'chips play' }, playAll, pauseButton, stopButton));
   const saveCard = h('section', { class: 'card' }, h('div', { class: 'row wide', style: 'display:flex;gap:0.5rem;align-items:stretch' }, nameInput, saveButton));
@@ -743,7 +743,7 @@ export const transcribeScreen: Screen = (context) => {
       h('button', { class: 'back', onclick: leave }, icon('arrowLeft')),
       h('h1', {}, text.title),
       h('button', { class: 'back print-btn', 'aria-label': text.reset, title: text.reset, onclick: resetAll }, icon('trash')),
-      h('button', { class: 'back print-btn', 'aria-label': it.exercise.savePdf, title: it.exercise.savePdf, onclick: () => { const model = view.model(); if (model) void printSheet({ title: text.title, lines: [], model }); } }, icon('print')),
+      pageButtons(context, { help: () => ({ id: 'transcribe', title: text.title }), settings: false }),
     ),
     h(
       'div',

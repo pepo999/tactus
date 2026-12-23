@@ -15,6 +15,7 @@ import { WHITE_KEY_COUNT, keyHeight, barWindow, clampFirst, firstFromBar, keyAt,
 import { noteLabel } from '../noteLabel';
 import { soundControls } from '../soundControls';
 import { temperamentControl } from '../temperamentControl';
+import { pageButtons } from '../pageButtons';
 import { it } from '../strings.it';
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
@@ -167,7 +168,7 @@ export const keyboardScreen: Screen = (context: AppContext) => {
   const sheet = h(
     'div',
     { class: 'kb-sheet', hidden: '' },
-    h('h2', { class: 'kb-sheet-title' }, text.options),
+    h('div', { class: 'bar kb-sheet-title' }, h('h2', {}, text.options), pageButtons(context, { help: () => ({ id: 'keyboard', title: text.title }), settings: false })),
     h('label', { class: 'row' }, h('span', {}, `${text.colors}:`), colorSelect),
     h('label', { class: 'row check' }, namesSwitch, h('span', {}, text.names)),
     h('section', { class: 'kb-sound' }, temperamentControl(context, () => { refreshControls(); render(); })),

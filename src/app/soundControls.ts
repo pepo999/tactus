@@ -336,14 +336,12 @@ function tuningControls(read: () => Tuning, write: (next: Tuning) => void) {
   return {
     volume: [h('h2', {}, it.volume.label), h('label', { class: 'row' }, volumeInput, volumeValue), h('p', { class: 'muted small' }, it.volume.hint)],
     synth: [
-      h('h2', {}, it.settings.sound),
-      oscillatorTabs,
-      ...cards.map((c) => c.panel),
-      ...vibratoRows,
-      h('h3', {}, it.settings.presets),
+      h('h2', {}, it.settings.timbre),
       h('div', { class: 'preset-row' }, presetSelect, saveButton, deleteButton),
       nameForm,
       h('button', { class: 'primary', type: 'button', onclick: () => void testNote() }, it.settings.testNote),
+      // most users only pick a sound: what it is made of stays closed
+      h('details', { class: 'edit-sound' }, h('summary', {}, it.settings.editSound), oscillatorTabs, ...cards.map((c) => c.panel), ...vibratoRows),
     ],
     refresh,
   };

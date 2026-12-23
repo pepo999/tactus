@@ -36,7 +36,8 @@ import { canRedo, canUndo, emptyHistory, record, redo, undo, type History } from
 import { createVeil, solutionColor } from '../solutionVeil';
 import type { Screen } from '../context';
 import { h } from '../dom';
-import { printSheet } from '../printSheet';
+import { createCheckBar, missingText, showResult } from '../checkBar';
+import { pageButtons, pdfButton } from '../pageButtons';
 import { icon, type IconName } from '../icons';
 import {
   arrangementOf,
@@ -50,7 +51,7 @@ import {
   counterpointVoices,
   createEditor,
   eventIndexOf,
-  isComplete,
+  emptyCount,
   filledCount,
   isFixedRest,
   notationEvents,
@@ -79,8 +80,6 @@ import { clefTapped, hitTest, locateCell } from '../editor/hit';
 import { normaliseMixed } from '../editor/mixedChoice';
 import { cancelJobs, runInWorker } from '../solverClient';
 import { playbackTempo, TEMPO_UNIT_REFRESH, tempoAccess, tempoControl, tempoUnitAccess } from '../tempoControl';
-import { THEORY_LABELS } from '../theory/content.it';
-import { settingsScreen } from './settings';
 import { mixedTheoryScreen, theoryScreen } from './theory';
 import { buildNotation, type NotationSource } from '../notation/model';
 import { markKey } from '../notation/render';
@@ -409,7 +408,7 @@ export function exerciseScreen(initialSpecies: Species = 1, initialVoices: 2 | 3
       view.show(buildNotation(sources(), tonality, { numberMeasures: true, ...(state.cantus.sections ? { keyChanges: state.cantus.sections.slice(1).map((section) => ({ bar: section.bar, label: keyLabel(section.tonality) })) } : {}) }), marks());
       sourceLine.textContent =
         state.cantus.source.kind === 'generated'
-          ? `${it.exercise.source}: ${it.exercise.generated}, ${it.exercise.seed} ${state.cantus.source.seed}`
+          ? `${it.exercise.source}: ${it.exercise.generated}`
           : `${it.exercise.source}: ${state.cantus.source.author}, ${state.cantus.source.work}`;
       updateOverlay();
       updateControls();
@@ -526,7 +525,7 @@ export function exerciseScreen(initialSpecies: Species = 1, initialVoices: 2 | 3
     undoButton.disabled = !canUndo(hist);
     redoButton.disabled = !canRedo(hist) || solutionOn();
     restButton.replaceChildren(icon(restIcon()));
-    checkButton.disabled = !isComplete(state) || solutionOn();
+    checkBar.show(solutionOn() ? it.exercise.missing.solution : missingText(emptyCount(state), isMixed || state.species === 5));
     tempoBox?.dispatchEvent(new Event(TEMPO_UNIT_REFRESH));
     solutionNote.hidden = !solutionOn();
     const status = player.state();
@@ -623,7 +622,7 @@ export function exerciseScreen(initialSpecies: Species = 1, initialVoices: 2 | 3
 
   /** "Mostra soluzione"; while a solution is on the page it is "Nascondi soluzione" and gives the user's work back (like Annulla). */
   const solutionButton = h('button', { class: 'chip', onclick: () => (solutionOn() ? undoButton.click() : showSolution()) }, it.exercise.solution);
-  const checkButton = h('button', { class: 'primary', onclick: () => check() }, it.exercise.check);
+  const checkBar = createCheckBar([playAll, playCounterpoint, pauseButton, stopButton], it.exercise.check, () => check());
 
   function check(): void {
     if (solutionOn()) return;
@@ -644,6 +643,7 @@ export function exerciseScreen(initialSpecies: Species = 1, initialVoices: 2 | 3
       findings = { unsupported: true };
     }
     redraw();
+    showResult(result);
   }
 
   function barsOf(violations: readonly Violation[]): string {
@@ -955,31 +955,32 @@ export function exerciseScreen(initialSpecies: Species = 1, initialVoices: 2 | 3
       row(it.exercise.length, lengthSelect),
       modulateRow,
     ),
-    h('section', { class: 'card' }, sourceLine, h('div', { class: 'sheet' }, view.mount(overlay, player.playhead), veil)),
+    h('section', { class: 'card' }, h('div', { class: 'sheet-top' }, sourceLine, pdfButton(view.model, () => ({ title: titleHeading.textContent ?? '', lines: [sourceLine.textContent ?? ''] }))), h('div', { class: 'sheet' }, view.mount(overlay, player.playhead), veil)),
     h('section', { class: 'card' },
       h('div', { class: 'tools' }, up, down, sharp, natural, flat, restButton, tieButton, clearButton, undoButton, redoButton),
       valueRow,
     ),
-    h('div', { class: 'play-row' }, h('div', { class: 'chips play' }, playAll, playCounterpoint, pauseButton, stopButton), tempoBox),
+    h('div', { class: 'play-row' }, tempoBox),
     h('div', { class: 'actions' }, newCantusButton, solutionButton),
-    h('div', { class: 'actions' }, checkButton),
     solutionNote,
     message,
     result,
+    checkBar.element,
   );
   // with more voices the cantus firmus just made may not be completable: look for one that is, with the loader on the page
   if (!resumed && voices > 2) regenerate();
   const page = h(
     'main',
-    { class: 'screen' },
+    { class: 'screen has-bottom-bar' },
     h(
       'header',
       { class: 'bar' },
       h('button', { class: 'back', onclick: () => { stopPlayback(); player.stop(); abandonSlowWork(); context.back(); } }, icon('arrowLeft')),
       titleHeading,
-      h('button', { class: 'back print-btn', 'aria-label': it.exercise.savePdf, title: it.exercise.savePdf, onclick: () => { const model = view.model(); if (model) void printSheet({ title: titleHeading.textContent ?? '', lines: [sourceLine.textContent ?? ''], model }); } }, icon('print')),
-      h('button', { class: 'back gear', 'aria-label': it.exercise.openSettings, onclick: () => context.open(settingsScreen) }, icon('gear')),
-      h('button', { class: 'back help', 'aria-label': THEORY_LABELS.help, onclick: () => context.open(isMixed ? mixedTheoryScreen : theoryScreen(species, voices, style)) }, '?'),
+      pageButtons(context, {
+        theory: () => (isMixed ? mixedTheoryScreen : theoryScreen(species, voices, style)),
+        help: () => ({ id: isMixed || species === 5 ? 'florid' : 'exercise', title: titleHeading.textContent ?? '' }),
+      }),
     ),
     // the loader is next to the body, not in it: the body cannot be used while it works, the loader's button can
     h('div', { class: 'exercise-page' }, body, loader),

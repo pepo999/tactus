@@ -5,6 +5,7 @@
 import { LOGO_HEIGHT, LOGO_STROKE, LOGO_WIDTH, logoPaths } from './logo';
 
 export type IconName =
+  | 'book'
   | 'print'
   | 'stairs'
   | 'clefDown'
@@ -112,6 +113,8 @@ const DRAWINGS: Readonly<Record<IconName, () => string>> = {
   // a staircase in profile, going up to the right (Jacob's Ladder)
   // (a solid staircase that runs past both sides and the bottom, so the medal's circle cuts it; white with a dark edge, so it shows on the sky)
   stairs: () => `<path d="M-1 20H3.400V17H7.800V14H12.200V11H16.600V8H21V5H25V30H-1Z" fill="#ffffff" stroke="#0d3b66" stroke-width="1.400" stroke-linejoin="miter"/>`,
+  // an open book with lines of text: the theory
+  book: () => `<path d="M12 6.200C10 4.500 6.500 4 2.500 4.500V18.500C6.500 18 10 18.500 12 20.200C14 18.500 17.500 18 21.500 18.500V4.500C17.500 4 14 4.500 12 6.200Z" stroke-linejoin="round"/><path d="M12 6.200V20"/><path d="M5.500 8.500C7 8.400 8.200 8.600 9.200 9M5.500 12C7 11.900 8.200 12.100 9.200 12.500M18.500 8.500C17 8.400 15.800 8.600 14.800 9M18.500 12C17 11.900 15.800 12.100 14.800 12.500" stroke-width="1.300"/>`,
   // a gear: eight square teeth round a body, with a round hole
   gear: () =>
     `<path d="M10.17 4.62 L10.48 1.91 L13.52 1.91 L13.83 4.62 L15.92 5.49 L18.06 3.80 L20.20 5.94 L18.51 8.08 L19.38 10.17 L22.09 10.48 L22.09 13.52 L19.38 13.83 L18.51 15.92 L20.20 18.06 L18.06 20.20 L15.92 18.51 L13.83 19.38 L13.52 22.09 L10.48 22.09 L10.17 19.38 L8.08 18.51 L5.94 20.20 L3.80 18.06 L5.49 15.92 L4.62 13.83 L1.91 13.52 L1.91 10.48 L4.62 10.17 L5.49 8.08 L3.80 5.94 L5.94 3.80 L8.08 5.49Z" stroke-linejoin="round"/>

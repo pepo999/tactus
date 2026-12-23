@@ -30,7 +30,7 @@ import { renderRhythm, type RhythmGeometry } from '../notation/rhythmRender';
 import { THEME_CHANGED } from '../notation/view';
 import { it } from '../strings.it';
 import { tempoControl } from '../tempoControl';
-import { settingsScreen } from './settings';
+import { pageButtons } from '../pageButtons';
 
 const COUNT_IN_BEATS = BEATS_PER_BAR;
 /** The bars seen at once: the one being played and two ahead. */
@@ -321,7 +321,7 @@ export const solfeggioScreen: Screen = (context) => {
       { class: 'bar' },
       h('button', { class: 'back', onclick: () => { stop(); context.back(); } }, icon('arrowLeft')),
       h('h1', {}, text.title),
-      h('button', { class: 'back gear', 'aria-label': it.exercise.openSettings, onclick: () => context.open(settingsScreen) }, icon('gear')),
+      pageButtons(context, { help: () => ({ id: 'solfeggio', title: text.title }) }),
     ),
     h('details', { class: 'card' }, h('summary', {}, text.setup), row(text.barsLabel, barsSelect), row(text.guide, guideBox)),
     h('section', { class: 'card' }, scroller, status, result, drift),

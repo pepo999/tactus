@@ -11,12 +11,14 @@ import { errorRules, recordFirstCheck, suggestionCount } from '../progressStore'
 import { createPlayer, transportButton } from '../player';
 import type { Screen } from '../context';
 import { h } from '../dom';
-import { printSheet } from '../printSheet';
+import { createCheckBar, missingText, showResult } from '../checkBar';
+import { pageButtons, pdfButton } from '../pageButtons';
 import { icon, type IconName } from '../icons';
 import type { Clef } from '../notation/model';
 import {
   boundaryMarks,
   canCheck,
+  emptyCount,
   cantusEvents,
   newCantusFirmus,
   canonClefs,
@@ -66,9 +68,7 @@ import { violationMessage } from '../violationText';
 import { groupFindings } from '../findingGroups';
 import { randomChoice, samePitchClass, tonicsFor } from '../tonalityChoice';
 import { playbackTempo, tempoAccess, tempoControl, tempoUnitAccess } from '../tempoControl';
-import { THEORY_LABELS } from '../theory/content.it';
 import { loadCanonWork, saveCanonWork } from '../work';
-import { settingsScreen } from './settings';
 import { canonTheoryScreen } from './theory';
 
 const PREVIEW_SECONDS = 0.7;
@@ -327,7 +327,8 @@ export const canonScreenWith = (voices: number): Screen => (context) => {
       button.classList.toggle('active', noteValue === units);
       button.disabled = selected ? !canSetValue(state, selected, units) : false;
     });
-    checkButton.disabled = !canCheck(state);
+    // a note without an answer (the line under the buttons says why), or places the user has still to fill
+    checkBar.show(canCheck(state) ? '' : state.issue ? it.exercise.missing.answer : missingText(Math.max(1, emptyCount(state)), true));
     issueLine.textContent = state.issue ? it.canon.errors[state.issue.error] : '';
     issueLine.hidden = !state.issue;
     const status = player.state();
@@ -383,7 +384,7 @@ export const canonScreenWith = (voices: number): Screen => (context) => {
   );
 
   // ---- checking
-  const checkButton = h('button', { class: 'primary', onclick: () => check() }, it.exercise.check);
+  const checkBar = createCheckBar([playAll, playLeader, pauseButton, stopButton], it.exercise.check, () => check());
   function check(): void {
     const exercise = toExercise(state);
     if (!exercise) return;
@@ -398,6 +399,7 @@ export const canonScreenWith = (voices: number): Screen => (context) => {
     recordFirstCheck({ skill: `canon:${canonKind(state.spec)}${state.more.length > 0 || state.cantus ? `:${state.more.length + (state.cantus ? 3 : 2)}` : ''}`, score: score.score, passed: score.passed, errors: errorRules(violations), suggestions: suggestionCount(violations) }, fingerprint);
     findings = { violations, score: score.score, passed: score.passed, lost };
     redraw();
+    showResult(result);
   }
 
   function barsOf(violations: readonly Violation[]): string {
@@ -632,26 +634,24 @@ export const canonScreenWith = (voices: number): Screen => (context) => {
   redraw();
   body.append(
     setupCard,
-    h('section', { class: 'card' }, h('div', { class: 'sheet' }, view.mount(overlay, player.playhead))),
+    h('section', { class: 'card' }, h('div', { class: 'sheet-top end' }, pdfButton(view.model, () => ({ title: it.canon.title, lines: [] }))), h('div', { class: 'sheet' }, view.mount(overlay, player.playhead))),
     h('section', { class: 'card' }, h('div', { class: 'tools' }, up, down, sharp, natural, flat, restButton, tieButton, clearButton, clearAllButton, undoButton, redoButton), valueRow),
     issueLine,
-    h('div', { class: 'play-row' }, h('div', { class: 'chips play' }, playAll, playLeader, pauseButton, stopButton), tempoControl(context, tempoAccess(context, () => 'canon'), false, tempoUnitAccess(context, () => 'canon'))),
+    h('div', { class: 'play-row' }, tempoControl(context, tempoAccess(context, () => 'canon'), false, tempoUnitAccess(context, () => 'canon'))),
     h('div', { class: 'actions' }, newCantusButton),
-    h('div', { class: 'actions' }, checkButton),
     message,
     result,
+    checkBar.element,
   );
   return h(
     'main',
-    { class: 'screen' },
+    { class: 'screen has-bottom-bar' },
     h(
       'header',
       { class: 'bar' },
       h('button', { class: 'back', onclick: () => { stopPlayback(); player.stop(); context.back(); } }, icon('arrowLeft')),
       h('h1', {}, it.canon.title),
-      h('button', { class: 'back print-btn', 'aria-label': it.exercise.savePdf, title: it.exercise.savePdf, onclick: () => { const model = view.model(); if (model) void printSheet({ title: it.canon.title, lines: [], model }); } }, icon('print')),
-      h('button', { class: 'back gear', 'aria-label': it.exercise.openSettings, onclick: () => context.open(settingsScreen) }, icon('gear')),
-      h('button', { class: 'back help', 'aria-label': THEORY_LABELS.help, onclick: () => context.open(canonTheoryScreen) }, '?'),
+      pageButtons(context, { theory: () => canonTheoryScreen, help: () => ({ id: 'canon', title: it.canon.title }) }),
     ),
     h('div', { class: 'exercise-page' }, body),
   );

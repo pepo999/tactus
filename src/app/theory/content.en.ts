@@ -2215,21 +2215,6 @@ export const THEORY_CANON_IT: SpeciesTheory = {
       ],
     },
     {
-      heading: 'How to use the screen, step by step',
-      items: [
-        '1. At the top there is “Canon settings” (tap it to open). To begin you can leave what is there: similar motion, the follower an octave below, tonal, entry after 1 bar, 10 bars, 1 bar of coda. Every setting is explained in the next section.',
-        '2. Below are the two staves: on the leader’s staff the dashed circles are the empty cells. Choose the value (semibreve, minim, crotchet, quaver) in the row of values and tap the staff at the line or space you want: the note goes in the nearest cell, spelled as the key requires, and a short sound plays. The “Tie” button ties the last note of a bar to the first of the next where that is allowed.',
-        'The button with the rest writes a rest of the chosen value (crotchet, minim or whole bar) in the selected cell: the follower repeats it. A rest lets the entry of a voice be heard, or lets the line breathe; it is cleared like a note.',
-        '3. Look at the follower’s staff: its first bar (or bars) is a rest, the wait for the entry; then, for every note you write in the leader, the matching note of the follower appears. Where the leader is not written yet the follower stays a dashed circle. You cannot write or clear the imitated notes of the follower: they always follow the leader.',
-        '4. To change a note: tap it to select it (the cursor appears) and use the up and down arrows, the sharp, natural and flat buttons, “Clear”. “Undo” and “Redo” (the two curved arrows) go back and forward one step, also after a change of settings; there is no confirmation, undo is your safety net.',
-        '5. To listen: “Listen to all” plays both voices, “Listen to the leader” only the leader; the speed is set in the tempo box, with the unit (semibreve, minim, crotchet) next to it. Empty cells are silent, so you can listen to a half-written canon.',
-        '6. The dashed vertical lines on the sheet mark where the leader stops being imitated, where the follower enters and where the follower stops imitating: after those marks you write the notes yourself (see “The free parts”).',
-        '7. When a note of the follower is not right (an interval the tonal answer made augmented, a tritone) you can alter it: tap the follower’s note and press sharp, natural or flat (see “The accidentals of the follower”).',
-        '8. Write the leader’s free part (the last bars, after the end-of-imitation mark) and the follower’s, the coda included, until every cell is filled. While one is empty, “Check” is off.',
-        '9. Press “Check”: the score out of 100, whether the exercise is passed and the list of messages appear, each with its bar; the notes involved are coloured. Any edit clears the result, and you can check as often as you like. Your work is saved by itself and is there when you come back.',
-      ],
-    },
-    {
       heading: 'The settings, one by one',
       items: [
         'Type of canon (two voices only): “Similar motion”, “Contrary motion”, “Retrograde”, “Augmentation”, “Diminution”, “Counter-time”, in growing order of difficulty. The other settings shown depend on the type. The number of voices is chosen on the counterpoint menu. Changing the key clears the sheet and starts again (with “Undo” you get it back); the other settings keep the leader’s bars that still fit and clear the others.',

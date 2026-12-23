@@ -466,12 +466,19 @@ details[open] > summary {
   color: var(--text);
 }
 
-.gear {
+.help {
+  font-weight: bold;
+}
+/* the buttons at the right end of a page's header */
+.bar-buttons {
+  display: flex;
+  flex: none;
+  gap: 0.25rem;
   margin-left: auto;
 }
-.help {
-  margin-left: 0.5rem;
-  font-weight: bold;
+/* beside the buttons the title is a little smaller, so that "1a specie - 4 voci" fits on one line */
+.bar:has(.bar-buttons) h1 {
+  font-size: 1.25rem;
 }
 .page-heading {
   margin: 1.5rem 0 0.75rem;
@@ -781,7 +788,9 @@ details[open] > summary {
 .exercise-page {
   position: relative;
 }
-.exercise-body[inert] {
+/* the bar at the bottom stays solid (the page would show through it): only what is in it fades */
+.exercise-body[inert] > *:not(.bottom-bar),
+.exercise-body[inert] > .bottom-bar > * {
   opacity: 0.55;
 }
 .loader {
@@ -1462,7 +1471,7 @@ details[open] > summary {
 
 /* "Save as PDF": the print page is built off screen and shown alone while printing */
 .print-btn { margin-left: auto; }
-.print-btn + .gear { margin-left: 0.5rem; }
+.print-btn + .bar-buttons { margin-left: -0.5rem; }
 #print-root {
   position: absolute;
   left: -10000px;
@@ -1483,11 +1492,6 @@ details[open] > summary {
   body.printing #print-root { position: static; left: auto; width: auto; }
   #print-root svg { width: 100% !important; height: auto !important; }
 }
-
-/* the buttons at the top right of a page (save as PDF, settings, help) sit almost side by side: the bar's gap of 0.75rem is cut to 0.25rem */
-.bar .print-btn + .gear,
-.bar .gear + .help,
-.bar .print-btn + .help { margin-left: -0.5rem; }
 
 /* the transcription: the shift arrows stand apart from the note values; the measure buttons sit above the sheet, on the right */
 .tools.shift-tools {
@@ -1596,3 +1600,35 @@ details[open] > summary {
 .setup-divider[hidden] {
   display: none;
 }
+
+/* ---- "Save as PDF" and the other buttons above a sheet */
+.sheet-top.end { justify-content: flex-end; }
+.sheet-top p { margin: 0; }
+.sheet-buttons { display: flex; flex: none; gap: 0.4rem; }
+.sheet-pdf { display: inline-flex; align-items: center; justify-content: center; flex: none; min-width: 2.75rem; }
+.sheet-pdf .icon { width: 1.4rem; height: 1.4rem; }
+.sheet-bars .sheet-pdf { margin-right: auto; }
+
+/* ---- the bar of an exercise: listening on the left, "Correggi" on the right (it says why it is off) */
+.check-bar { align-items: center; justify-content: center; }
+.check-bar .play { flex: none; flex-wrap: nowrap; gap: 0.35rem; margin: 0; }
+.check-bar .chip.transport { min-width: 2.6rem; padding: 0 0.5rem; }
+.bottom-bar .check-button { display: flex; flex-direction: column; align-items: center; justify-content: center; max-width: 16rem; padding: 0.2rem 0.5rem; line-height: 1.15; }
+.check-button small { font-size: 0.78rem; font-weight: 400; }
+/* its reason must stay readable while it is off */
+.bottom-bar .check-button:disabled { opacity: 1; background: transparent; color: var(--muted); border-color: var(--border); }
+
+/* ---- the help pages */
+.help-page ul { margin: 0; padding: 0; list-style: none; }
+.help-page li { margin: 0.6rem 0; line-height: 1.45; }
+.help-page .help-icon { display: grid; grid-template-columns: 2.5rem 1fr; gap: 0.75rem; align-items: center; }
+.help-key { display: inline-flex; align-items: center; justify-content: center; height: 2.3rem; border: 1px solid var(--border); border-radius: var(--radius); }
+.help-key .icon { width: 1.3rem; height: 1.3rem; }
+
+/* a text that opens another page */
+.link-button { padding: 0.4rem 0; border: 0; background: none; color: var(--accent); font: inherit; text-decoration: underline; text-underline-offset: 0.2em; cursor: pointer; }
+.edit-sound { margin-top: 1rem; }
+[data-theme='trippy'] .page-heading,
+[data-theme='trippy'] .link-button { color: #fff; text-shadow: 0 1px 4px rgba(20, 5, 40, 0.8); }
+/* the cards of this theme let the background through, the bar must not (the page scrolls under it) */
+[data-theme='trippy'] .bottom-bar { background: #fbf2fb; }

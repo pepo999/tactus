@@ -15,7 +15,8 @@ import { createPlayer, transportButton } from '../player';
 import { createVeil, solutionColor } from '../solutionVeil';
 import type { Screen } from '../context';
 import { h } from '../dom';
-import { printSheet } from '../printSheet';
+import { createCheckBar, missingText, showResult } from '../checkBar';
+import { pageButtons, pdfButton } from '../pageButtons';
 import { icon, type IconName } from '../icons';
 import {
   canTie,
@@ -26,7 +27,7 @@ import {
   createEditor,
   filledCount,
   heldCells,
-  isComplete,
+  emptyCount,
   joinRepeated,
   notationEvents,
   placeHeld,
@@ -57,9 +58,7 @@ import { violationMessage } from '../violationText';
 import { groupFindings, harmonyPlaces } from '../findingGroups';
 import { samePitchClass, tonicsFor } from '../tonalityChoice';
 import { playbackTempo, tempoAccess, tempoControl, tempoUnitAccess } from '../tempoControl';
-import { THEORY_LABELS } from '../theory/content.it';
 import { loadHarmonyWork, saveHarmonyWork } from '../work';
-import { settingsScreen } from './settings';
 import { harmonyTheoryScreen } from './theory';
 
 const PREVIEW_SECONDS = 0.7;
@@ -293,7 +292,7 @@ export const harmonyScreen: Screen = (context) => {
     view.show(buildNotation(sources(), state.cantus.tonality, { ...notationOptionsOf(state), ...numerals, numberMeasures: true }), marks());
     const source = state.cantus.source;
     sourceLine.textContent =
-      source.kind === 'generated' ? `${it.exercise.source}: ${it.exercise.generated}, ${it.exercise.seed} ${source.seed}` : `${it.exercise.source}: ${localAuthor(source.author)}, ${source.work}${source.location ? `, ${localLocation(source.location)}` : ''}`;
+      source.kind === 'generated' ? `${it.exercise.source}: ${it.exercise.generated}` : `${it.exercise.source}: ${localAuthor(source.author)}, ${source.work}${source.location ? `, ${localLocation(source.location)}` : ''}`;
     updateOverlay();
     updateControls();
     renderResult();
@@ -445,7 +444,7 @@ export const harmonyScreen: Screen = (context) => {
     clearAllButton.disabled = filledCount(state) === 0 || solutionOn();
     undoButton.disabled = !canUndo(hist);
     redoButton.disabled = !canRedo(hist) || solutionOn();
-    checkButton.disabled = !isComplete(state) || solutionOn();
+    checkBar.show(solutionOn() ? it.exercise.missing.solution : missingText(emptyCount(state), true));
     solutionNote.hidden = !solutionOn();
     veil.hidden = !solutionOn();
     solutionButton.textContent = solutionOn() ? it.exercise.hideSolution : it.exercise.solution;
@@ -506,7 +505,7 @@ export const harmonyScreen: Screen = (context) => {
   }
 
   // ---- checking
-  const checkButton = h('button', { class: 'primary', onclick: () => check() }, it.exercise.check);
+  const checkBar = createCheckBar([playAll, playWritten, pauseButton, stopButton], it.exercise.check, () => check());
   function check(): void {
     if (solutionOn()) return;
     const exercise = toExercise(state);
@@ -521,6 +520,7 @@ export const harmonyScreen: Screen = (context) => {
     recordFirstCheck({ skill: ornaments ? HARMONY_ORNAMENTS_SKILL : 'harmony', score: score.score, passed: score.passed, errors: errorRules(violations), suggestions: suggestionCount(violations) }, fingerprintOf(state));
     findings = { violations, score: score.score, passed: score.passed, lost, chords: analysisLine(exercise, { ornaments }) };
     redraw();
+    showResult(result);
   }
 
   function renderResult(): void {
@@ -656,28 +656,26 @@ export const harmonyScreen: Screen = (context) => {
   redraw();
   body.append(
     h('details', { class: 'card' }, h('summary', {}, it.harmony.setup), row(it.harmony.givenVoice, voiceSelect), row(it.harmony.scale, scaleSelect), row(it.exercise.tonic, tonicSelect), row(it.harmony.metre, metreSelect), row(it.harmony.upbeat, upbeatSelect)),
-    h('section', { class: 'card' }, h('div', { class: 'sheet-top' }, sourceLine, numeralsButton), h('div', { class: 'sheet' }, view.mount(overlay, player.playhead), veil)),
+    h('section', { class: 'card' }, h('div', { class: 'sheet-top' }, sourceLine, h('span', { class: 'sheet-buttons' }, numeralsButton, pdfButton(view.model, () => ({ title: it.harmony.title, lines: [sourceLine.textContent ?? ''] })))), h('div', { class: 'sheet' }, view.mount(overlay, player.playhead), veil)),
     h('section', { class: 'card' }, h('div', { class: 'tools' }, up, down, sharp, natural, flat, tieButton, clearButton, clearAllButton, undoButton, redoButton), valueRow),
-    h('div', { class: 'play-row' }, h('div', { class: 'chips play' }, playAll, playWritten, pauseButton, stopButton), tempoControl(context, tempoAccess(context, () => 'harmony'), false, tempoUnitAccess(context, () => 'harmony'))),
+    h('div', { class: 'play-row' }, tempoControl(context, tempoAccess(context, () => 'harmony'), false, tempoUnitAccess(context, () => 'harmony'))),
     h('div', { class: 'actions' }, h('button', { class: 'chip', onclick: newRandomMelody }, it.harmony.newMelody), solutionButton),
-    h('div', { class: 'actions' }, checkButton),
     solutionNote,
     message,
     result,
+    checkBar.element,
   );
   // a new exercise starts with a melody made at once; the worker's one, checked to be harmonizable, replaces it
   if (!kept) newMelody(false);
   return h(
     'main',
-    { class: 'screen' },
+    { class: 'screen has-bottom-bar' },
     h(
       'header',
       { class: 'bar' },
       h('button', { class: 'back', onclick: () => { stopPlayback(); player.stop(); abandonSlowWork(); context.back(); } }, icon('arrowLeft')),
       h('h1', {}, it.harmony.title),
-      h('button', { class: 'back print-btn', 'aria-label': it.exercise.savePdf, title: it.exercise.savePdf, onclick: () => { const model = view.model(); if (model) void printSheet({ title: it.harmony.title, lines: [sourceLine.textContent ?? ''], model }); } }, icon('print')),
-      h('button', { class: 'back gear', 'aria-label': it.exercise.openSettings, onclick: () => context.open(settingsScreen) }, icon('gear')),
-      h('button', { class: 'back help', 'aria-label': THEORY_LABELS.help, onclick: () => context.open(harmonyTheoryScreen(melodyOf(state))) }, '?'),
+      pageButtons(context, { theory: () => harmonyTheoryScreen(melodyOf(state)), help: () => ({ id: 'harmony', title: it.harmony.title }) }),
     ),
     h('div', { class: 'exercise-page' }, body, loader),
   );

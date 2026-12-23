@@ -8,6 +8,7 @@ import { isMetronomeRunning, previewClick, startMetronome, stopPlayback, type Me
 import type { Screen } from '../context';
 import { h } from '../dom';
 import { icon } from '../icons';
+import { pageButtons } from '../pageButtons';
 import { it } from '../strings.it';
 import { tempoControl } from '../tempoControl';
 
@@ -115,6 +116,7 @@ export const metronomeScreen: Screen = (context) => {
       { class: 'bar' },
       h('button', { class: 'back', onclick: () => { if (!settings().keepPlaying) stop(); context.back(); } }, icon('arrowLeft')),
       h('h1', {}, text.title),
+      pageButtons(context, { help: () => ({ id: 'metronome', title: text.title }), settings: false }),
     ),
     h('section', { class: 'card metronome-main' }, tempoControl(context, { get: () => settings().bpm, set: (bpm) => change({ bpm }) }), dots, h('div', { class: 'actions' }, startButton)),
     tapPad,

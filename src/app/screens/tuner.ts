@@ -10,6 +10,7 @@ import { h } from '../dom';
 import { icon } from '../icons';
 import { startMicrophone, type Microphone, type MicrophoneError } from '../microphone';
 import { noteLabel, tonicName } from '../noteLabel';
+import { pageButtons } from '../pageButtons';
 import { it } from '../strings.it';
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
@@ -206,6 +207,7 @@ export const tunerScreen: Screen = (context) => {
         context.back();
       } }, icon('arrowLeft')),
       h('h1', {}, text.title),
+      pageButtons(context, { help: () => ({ id: 'tuner', title: text.title }), settings: false }),
     ),
     h('section', { class: 'card' }, meter, h('div', { class: 'actions' }, startButton), message, referenceLine),
     h('section', { class: 'card' }, h('label', { class: 'row check' }, colorsSwitch, h('span', {}, text.colors)), colorsBody),

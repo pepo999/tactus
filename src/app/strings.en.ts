@@ -231,7 +231,6 @@ export const english: Strings = {
     newCantus: 'New cantus firmus',
     source: 'Source',
     generated: 'generated',
-    seed: 'seed',
     loading: {
       cantus: 'Preparing the exercise…',
       solution: 'Looking for a solution…',
@@ -262,7 +261,8 @@ export const english: Strings = {
     solution: 'Show solution',
     hideSolution: 'Hide solution',
     noSolution: 'I could not find a solution for this cantus firmus.',
-    checkNeedsAll: 'Fill in all the cells to be able to check.',
+    /** Why the check cannot be made now, written in its button. */
+    missing: { oneNote: '1 note missing', notes: '{n} notes missing', oneCell: '1 empty place', cells: '{n} empty places', solution: 'solution shown', answerShown: 'answer shown', answer: 'a note has no answer' },
     unsupported: 'This exercise cannot be checked yet.',
     score: 'Score',
     passed: 'Passed',
@@ -373,7 +373,8 @@ export const english: Strings = {
   menu: {
     title: 'Counterpoint',
     hint: 'Choose the number of voices and the species.',
-    styleLine: { modal: 'In the style of the sixteenth century. The type of counterpoint can be changed in the settings.', tonal: 'In the style of the eighteenth century. The type of counterpoint can be changed in the settings.' },
+    styleLine: { modal: 'In the style of the sixteenth century.', tonal: 'In the style of the eighteenth century.' },
+    changeStyle: 'Change the type of counterpoint',
     soon: 'coming soon',
     voices: { 2: 'Two voices', 3: 'Three voices', 4: 'Four voices' },
     /** The short forms used in the exercise's title and setup. */
@@ -393,7 +394,7 @@ export const english: Strings = {
     hint: 'Choose a tool.',
     metronome: { title: 'Metronome', subtitle: 'A steady beat' },
     tuner: { title: 'Tuner', subtitle: 'Checks your pitch' },
-    keyboard: { title: 'Keyboard', subtitle: 'Play with the chosen sound and tuning' },
+    keyboard: { title: 'Keyboard', subtitle: 'Play with the chosen sound and temperament' },
     transcribe: { title: 'Transcribe a melody', subtitle: 'Musical notepad' },
     start: 'Open',
   },
@@ -478,7 +479,6 @@ export const english: Strings = {
     note: 'note',
     source: 'Source',
     generated: 'generated melody',
-    seed: 'seed',
     tools: { up: 'Up', down: 'Down', clear: 'Clear', undo: 'Undo', redo: 'Redo' },
   },
   tapOffset: { label: 'Tap delay (rhythm reading)', unit: 'ms', hint: 'If your taps always come out late (or early), correct it here.' },
@@ -567,7 +567,7 @@ export const english: Strings = {
   },
   keyboard: {
     title: 'Keyboard',
-    subtitle: 'Play with the chosen sound and tuning',
+    subtitle: 'Play with the chosen sound and temperament',
     open: 'Open',
     back: 'Back to the tools',
     options: 'Options',
@@ -621,6 +621,9 @@ export const english: Strings = {
     sheet: { label: 'Show the score', scroll: 'Scroll', full: 'Show all', hint: 'Scroll: the score is on one row and scrolls sideways. Show all: it wraps and everything is in view.' },
     buffer: { label: 'Audio buffer', normal: 'Normal', large: 'Large', hint: 'If the sound crackles, a larger buffer helps but the sound starts later. The app restarts to apply it.' },
     playhead: { label: 'Playback line', on: 'Yes', off: 'No', hint: 'The line that follows the music on the sheet. On a slow phone, "No" leaves the page still while it plays.' },
+    groups: { general: 'General', exercises: 'Exercises', advanced: 'Advanced' },
+    timbre: 'Instrument',
+    editSound: 'Edit the sound',
     build: 'Version (build date)', 
     oscillator: 'Oscillator',
     on: 'On',
