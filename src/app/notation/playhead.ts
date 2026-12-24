@@ -80,6 +80,25 @@ export function positionAt(track: PlayheadTrack, seconds: number): PlayheadPosit
   return { x: last.x, systemIndex: last.systemIndex };
 }
 
+/** How far before and after the present the movement of the sheet looks, in seconds, and in how many steps. */
+const GLIDE_SECONDS = 0.8;
+const GLIDE_STEPS = 8;
+
+/** The moments around `seconds` whose places decide where the sheet is. */
+export function glideMoments(seconds: number): number[] {
+  return Array.from({ length: 2 * GLIDE_STEPS + 1 }, (_, i) => seconds + (GLIDE_SECONDS * (i - GLIDE_STEPS)) / GLIDE_STEPS);
+}
+
+/**
+ * How far a scrolling sheet is moved so that the line stays in the middle, from the places of the line around the present. The
+ * line changes speed at every note (notes are not spaced like time), which would make the sheet lurch: the mean of the places
+ * moves evenly. The ends of the sheet are taken into account place by place, so it also starts and stops moving gently.
+ */
+export function sheetScroll(places: readonly number[], width: number, sheetWidth: number): number {
+  const most = Math.max(0, sheetWidth - width);
+  return places.reduce((sum, x) => sum + Math.min(most, Math.max(0, x - width / 2)), 0) / Math.max(1, places.length);
+}
+
 /** The vertical extent of a system of the drawing (all its staves), so the line crosses them all. */
 export function systemBox(geometry: NotationGeometry, systemIndex: number): { top: number; height: number } | undefined {
   const bars = geometry.bars.filter((bar) => bar.systemIndex === systemIndex);

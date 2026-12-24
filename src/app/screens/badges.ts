@@ -49,10 +49,8 @@ function sectionOf(slot: BadgeSlot): Section | undefined {
   return slot.skill.startsWith('counterpoint') || slot.skill.startsWith('tonal') ? 'counterpoint' : 'harmony';
 }
 
-/** `gallery`: every badge of both styles as if it were earned, to look at the pictures (`#allbadges`, linked from nowhere); nothing is saved. */
-const badgesPage = (gallery: boolean): Screen => (context) => {
-  const saved = loadBadges();
-  const state: BadgeState = gallery ? { ...saved, earned: Object.fromEntries(badgeSlots().flatMap((slot) => tiersOf(slot).map((tier) => [tierKey(slot.id, tier), Date.now()]))) } : saved;
+export const badgesScreen: Screen = (context) => {
+  const state: BadgeState = loadBadges();
   const log = loadProgress();
   const now = Date.now();
   const slots = badgeSlots();
@@ -93,7 +91,7 @@ const badgesPage = (gallery: boolean): Screen => (context) => {
       return [h(
         'span',
         { class: t === undefined ? 'muted small' : 'small' },
-        `${name && !only ? `${name}: ` : ''}${goalText(slot, goal)}${gallery ? '' : ` · ${t === undefined ? `${it.badges.notYet} (${progressText(slot, goal)})` : `${it.badges.earnedOn} ${dateOf(t)}`}`}`,
+        `${name && !only ? `${name}: ` : ''}${goalText(slot, goal)} · ${t === undefined ? `${it.badges.notYet} (${progressText(slot, goal)})` : `${it.badges.earnedOn} ${dateOf(t)}`}`,
       )];
     });
     detail.replaceChildren(
@@ -118,13 +116,9 @@ const badgesPage = (gallery: boolean): Screen => (context) => {
   };
   const divider = (name: string) => h('div', { class: 'badge-divider' }, h('span', {}, name));
   /** The content of a section: one grid of medals, or for each badge a row with its three medals. */
-  const sectionBody = (section: Section, tonal = tonalStyle) => {
+  const sectionBody = (section: Section) => {
     // the counterpoint badges are those of the style chosen in the settings (modal badges: Fux; the tonal ones are still to come)
-    const inSection = slots.filter((slot) => sectionOf(slot) === section && (section !== 'counterpoint' || isTonalSlot(slot) === tonal));
-    if (gallery && section === 'canon') {
-      // the three metals of each
-      return h('div', { class: 'badge-grid' }, ...inSection.flatMap((slot) => tiersOf(slot).map((tier) => cell(slot, tier))));
-    }
+    const inSection = slots.filter((slot) => sectionOf(slot) === section && (section !== 'counterpoint' || isTonalSlot(slot) === tonalStyle));
     if (SEPARATE_TIERS.includes(section)) {
       return h('div', { class: 'badge-rows' }, ...inSection.map((slot) => h('div', { class: 'badge-tier-row' }, ...tiersOf(slot).map((tier) => cell(slot, tier)))));
     }
@@ -143,14 +137,10 @@ const badgesPage = (gallery: boolean): Screen => (context) => {
     { class: 'screen has-bottom-bar' },
     h('header', { class: 'bar' }, h('button', { class: 'back', onclick: () => context.back() }, icon('arrowLeft')), h('h1', {}, it.badges.title)),
     // the canon badges belong to the tonal setting: they are shown only while it is the one chosen in the settings
-    ...(gallery ? [divider(it.badges.sections.counterpoint), sectionBody('counterpoint', false)] : []),
-    ...SECTIONS.filter((section) => section !== 'canon' || tonalStyle || gallery).flatMap((section) => [
-      divider(section === 'counterpoint' && (tonalStyle || gallery) ? it.badges.sections.tonal : it.badges.sections[section]),
-      sectionBody(section, tonalStyle || gallery),
+    ...SECTIONS.filter((section) => section !== 'canon' || tonalStyle).flatMap((section) => [
+      divider(section === 'counterpoint' && tonalStyle ? it.badges.sections.tonal : it.badges.sections[section]),
+      sectionBody(section),
     ]),
     detail,
   );
 };
-
-export const badgesScreen = badgesPage(false);
-export const badgeGalleryScreen = badgesPage(true);

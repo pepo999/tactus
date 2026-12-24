@@ -9,6 +9,7 @@ import {
   cantusFirmus,
   cantusFirmusOf,
   asKey,
+  diatonicIndex,
   modulationTargets,
   type KeySection,
   exercise,
@@ -76,17 +77,20 @@ export function generateCantusFirmus({ tonality, length, seed, style = DEFAULT_S
   const random = seededRandom(seed);
   const source = { kind: 'generated', seed } as const;
   /** The excursion planned for this attempt. */
-  let plan: { target: Tonality; start: number; end: number; sections: KeySection[] } | undefined;
+  let plan: { target: Tonality; start: number; end: number; leading: number; sections: KeySection[] } | undefined;
   const build = (pitches: readonly Pitch[]): Exercise =>
     exercise({ tonality, voices: [cantusFirmus(pitches.map((p) => note(p, WHOLE)))], source, ...(plan ? { sections: plan.sections } : {}) });
-  /** A key, a start (not before bar 2) and an end (at most bar length-3, where the home key is back) for one attempt. */
-  function planExcursion(): void {
-    const targets = modulationTargets(tonality);
-    const target = random.weightedOrder(targets, () => 1)[0] as Tonality;
+  /** The keys to go to in the order drawn: each is tried for its share of the attempts, or the easiest one would always win. */
+  const targets = modulate ? random.weightedOrder(modulationTargets(tonality), () => 1) : [];
+  /** A start (not before bar 2) and an end (at most bar length-3, where the home key is back) for one attempt. */
+  function planExcursion(attempt: number): void {
+    const target = targets[Math.floor((attempt * targets.length) / MAX_ATTEMPTS)] as Tonality;
     const span = 3 + Math.floor(random.next() * 3);
     const latestStart = length - 3 - span;
     const start = 2 + Math.floor(random.next() * (latestStart - 2 + 1));
-    plan = { target, start, end: start + span, sections: [{ bar: 0, tonality }, { bar: start, tonality: target }, { bar: start + span, tonality }] };
+    // the bar of the new leading tone; its tonic follows it, still inside the excursion
+    const leading = start + Math.floor(random.next() * (span - 1));
+    plan = { target, start, end: start + span, leading, sections: [{ bar: 0, tonality }, { bar: start, tonality: target }, { bar: start + span, tonality }] };
   }
 
   const tonal = style === 'tonal';
@@ -111,6 +115,10 @@ export function generateCantusFirmus({ tonality, length, seed, style = DEFAULT_S
     if (position === length - 1) return finals;
     if (position === length - 2) return penultimates;
     if (tonal && position === length - 3 && sixthBelow) return [...pool, sixthBelow];
+    if (plan && (position === plan.leading || position === plan.leading + 1)) {
+      const wanted = position === plan.leading ? leadingToneOf(plan.target) : tonicOf(plan.target);
+      return excursionPool(plan.target).filter((p) => isPitchClass(p, wanted) && (position === plan?.leading || p.octave * 7 + p.step === diatonicIndex(melody[position - 1] as Pitch) + 1));
+    }
     if (plan && position >= plan.start - 1 && position <= plan.end) return excursionPool(plan.target);
     return pool;
   }
@@ -134,7 +142,8 @@ export function generateCantusFirmus({ tonality, length, seed, style = DEFAULT_S
     if (!prefixRules.every((rule) => rule(prefix).length === 0)) return false;
     // modulating: the new note must belong to the key of its bar (the end of the line, with its raised notes, is chosen by `candidatesAt`)
     const last = melody.length - 1;
-    if (plan && last < length - 3 && tonalNonDiatonic(prefix).some((v) => v.notes.some((n) => n.eventIndex === last))) return false;
+    // the new leading tone waits for its tonic, the next note: alone, the raised one of a minor key would be refused
+    if (plan && last < length - 3 && last !== plan.leading && tonalNonDiatonic(prefix).some((v) => v.notes.some((n) => n.eventIndex === last))) return false;
     if (leapCount(melody) > maxLeaps) return false;
     // An outlined tritone that does not involve the last note can no longer change.
     const lastIndex = melody.length - 1;
@@ -148,13 +157,16 @@ export function generateCantusFirmus({ tonality, length, seed, style = DEFAULT_S
     return hasSpecies1Solution(candidate, 'above', style) && hasSpecies1Solution(candidate, 'below', style);
   }
 
-  /** The excursion must be heard: a note that is not in the home key, and the tonic of the new key. (The solver for a modulating cantus firmus is stage 5.) */
+  /**
+   * The excursion must be heard. The new key is affirmed by its leading tone rising to its tonic (`candidatesAt` writes them), as in Dubois'
+   * own canti firmi (D major touching B minor: A#-B); besides, a note that denies the home key: one it does not have, or in a minor home its
+   * lowered seventh (A minor going to C: the G natural).
+   */
   function realExcursion(candidate: Exercise, planned: NonNullable<typeof plan>): boolean {
     const line = cantusFirmusOf(candidate).events.flatMap((event, index) => (event.kind === 'note' && index >= planned.start && index < planned.end ? [event.pitch] : []));
     const home = scalePitchClasses(tonality);
-    const away = line.some((p) => !home.some((pc) => isPitchClass(p, pc)));
-    const arrives = line.some((p) => isPitchClass(p, tonicOf(planned.target)));
-    return away && arrives;
+    const lowered = raisedLeadingTone(tonality) ? home[6] : undefined;
+    return line.some((p) => !home.some((pc) => isPitchClass(p, pc)) || (lowered !== undefined && isPitchClass(p, lowered)));
   }
 
   function search(): boolean {
@@ -176,7 +188,7 @@ export function generateCantusFirmus({ tonality, length, seed, style = DEFAULT_S
   for (let attempt = 0; attempt < MAX_ATTEMPTS; attempt++) {
     melody.length = 1;
     steps = 0;
-    if (modulate) planExcursion();
+    if (modulate) planExcursion(attempt);
     if (search()) return build(melody);
   }
   throw new GenerationError(`No cantus firmus found (length ${length}, seed ${seed})`);
@@ -225,6 +237,9 @@ function penultimatePitches(tonality: Tonality, tonic: Pitch, pool: readonly Pit
   }
   return result;
 }
+
+/** The leading tone of a major or minor key, raised in minor. */
+const leadingToneOf = (tonality: Tonality): PitchClass => raisedLeadingTone(tonality) ?? (scalePitchClasses(tonality)[6] as PitchClass);
 
 function isPitchClass(pitch: Pitch, pitchClass: PitchClass): boolean {
   return pitch.step === pitchClass.step && pitch.alter === pitchClass.alter;

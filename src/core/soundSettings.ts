@@ -62,12 +62,24 @@ export interface Lfo {
   readonly rateHz: number;
 }
 
+/** The room the whole sound is in: one for all the notes, and nothing at all while the amount is 0. */
+export interface Reverb {
+  /** 0 = off, 1 = as much room as sound. */
+  readonly amount: number;
+  /** How long it takes to die away. */
+  readonly seconds: number;
+}
+export const REVERB_MIN_SECONDS = 0.5;
+export const REVERB_MAX_SECONDS = 4;
+export const DEFAULT_REVERB: Reverb = { amount: 0, seconds: 2 };
+
 export interface SoundSettings {
   /** Always `OSCILLATOR_COUNT` of them, at least one on. */
   readonly oscillators: readonly Oscillator[];
   readonly vibrato: Vibrato;
   readonly filter: Filter;
   readonly lfo: Lfo;
+  readonly reverb: Reverb;
 }
 
 export const CUTOFF_MIN = 100;
@@ -217,7 +229,7 @@ function preset(waveform: Waveform, envelope: Envelope): SoundSettings {
 /** A whole sound: the oscillators that are on (the others follow, off) and what it needs of the rest. */
 function sound(oscillators: readonly Oscillator[], rest: Partial<Omit<SoundSettings, 'oscillators'>> = {}): SoundSettings {
   const all = Array.from({ length: OSCILLATOR_COUNT }, (_, i) => oscillators[i] ?? DEFAULT_EXTRA);
-  return { oscillators: all, vibrato: rest.vibrato ?? DEFAULT_VIBRATO, filter: rest.filter ?? DEFAULT_FILTER, lfo: rest.lfo ?? DEFAULT_LFO };
+  return { oscillators: all, vibrato: rest.vibrato ?? DEFAULT_VIBRATO, filter: rest.filter ?? DEFAULT_FILTER, lfo: rest.lfo ?? DEFAULT_LFO, reverb: rest.reverb ?? DEFAULT_REVERB };
 }
 
 type Times = readonly [attack: number, decay: number, sustain: number, release: number];
@@ -315,7 +327,9 @@ export function validateSoundSettings(settings: SoundSettings): string[] {
   const { depthCents, rateHz } = settings.vibrato;
   if (!isNumber(depthCents) || depthCents < 0 || depthCents > VIBRATO_MAX_CENTS) problems.push(`vibrato.depthCents: must be between 0 and ${VIBRATO_MAX_CENTS}`);
   if (!isNumber(rateHz) || rateHz < VIBRATO_MIN_RATE || rateHz > VIBRATO_MAX_RATE) problems.push(`vibrato.rateHz: must be between ${VIBRATO_MIN_RATE} and ${VIBRATO_MAX_RATE}`);
-  const { filter, lfo } = settings;
+  const { filter, lfo, reverb } = settings;
+  if (!inRange(reverb.amount, 0, 1)) problems.push('reverb.amount: must be between 0 and 1');
+  if (!inRange(reverb.seconds, REVERB_MIN_SECONDS, REVERB_MAX_SECONDS)) problems.push(`reverb.seconds: must be between ${REVERB_MIN_SECONDS} and ${REVERB_MAX_SECONDS}`);
   if (!inRange(filter.cutoff, CUTOFF_MIN, CUTOFF_MAX)) problems.push(`filter.cutoff: must be between ${CUTOFF_MIN} and ${CUTOFF_MAX}`);
   if (!inRange(filter.resonance, 0, RESONANCE_MAX)) problems.push(`filter.resonance: must be between 0 and ${RESONANCE_MAX}`);
   if (!LFO_TARGETS.includes(lfo.target)) problems.push(`lfo.target: unknown "${String(lfo.target)}"`);
@@ -397,7 +411,9 @@ export function parseSoundSettings(data: unknown): SoundSettings {
   const { target, depth, rateHz: lfoRate } = asRecord(source.lfo);
   const filter: Filter = { cutoff: inRange(cutoff, CUTOFF_MIN, CUTOFF_MAX) ? cutoff : DEFAULT_FILTER.cutoff, resonance: inRange(resonance, 0, RESONANCE_MAX) ? resonance : DEFAULT_FILTER.resonance };
   const lfo: Lfo = { target: LFO_TARGETS.find((t) => t === target) ?? DEFAULT_LFO.target, depth: inRange(depth, 0, 1) ? depth : DEFAULT_LFO.depth, rateHz: inRange(lfoRate, LFO_MIN_RATE, LFO_MAX_RATE) ? lfoRate : DEFAULT_LFO.rateHz };
-  return { oscillators: list, vibrato, filter, lfo };
+  const { amount, seconds } = asRecord(source.reverb);
+  const reverb: Reverb = { amount: inRange(amount, 0, 1) ? amount : DEFAULT_REVERB.amount, seconds: inRange(seconds, REVERB_MIN_SECONDS, REVERB_MAX_SECONDS) ? seconds : DEFAULT_REVERB.seconds };
+  return { oscillators: list, vibrato, filter, lfo, reverb };
 }
 
 /** A sound the user saved under a name of their own. */

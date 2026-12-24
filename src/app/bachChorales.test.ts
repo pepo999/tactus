@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { barDuration, compareDurations, eventOffsets, midi, totalDuration, type Voice } from '../core';
 import { numeralParts } from './notation/numerals';
 import data from './assets/bachChorales.json';
-import { findChorales, homeKey, modeOf, readChorale, signatureKey, type ChoraleData } from './bachChorales';
+import { findChorales, homeKey, modeOf, readChorale, signatureKey, sortChorales, type ChoraleData } from './bachChorales';
 import { buildNotation } from './notation/model';
 
 const chorales = data as readonly ChoraleData[];
@@ -87,9 +87,32 @@ describe('the Bach chorales', () => {
   });
 });
 
+describe('the order of the list', () => {
+  const numbers = (order: Parameters<typeof sortChorales>[1]) => sortChorales(chorales, order).map(({ n }) => n);
+  it('keeps every chorale, by number, by title and by BWV', () => {
+    expect(numbers('number')).toEqual(chorales.map(({ n }) => n));
+    for (const order of ['title', 'bwv'] as const) expect([...numbers(order)].sort((a, b) => a - b)).toEqual(numbers('number'));
+  });
+  it('sorts titles without accents and commas, equal ones by number', () => {
+    const titles = sortChorales(chorales, 'title').map(({ title }) => title);
+    expect(titles[0]).toMatch(/^Ach bleib/);
+    expect(titles.at(-1)).toMatch(/^Zeuch ein/);
+    const jesu = sortChorales(chorales, 'title').filter(({ title }) => title === 'Jesu, meine Freude').map(({ n }) => n);
+    expect(jesu).toEqual([...jesu].sort((a, b) => a - b));
+  });
+  it('sorts BWV numbers as numbers, then by movement', () => {
+    const works = sortChorales(chorales, 'bwv').map(({ bwv }) => bwv);
+    expect(works.slice(0, 3)).toEqual(['2/6', '3/6', '3/6']);
+    expect(works.indexOf('64/8')).toBeGreaterThan(works.indexOf('64/2'));
+    expect(works.indexOf('102/7')).toBeGreaterThan(works.indexOf('64/8'));
+    for (const { n, bwv } of chorales) expect(bwv, `${n}`).toMatch(/^\d+/);
+  });
+});
+
 describe('finding a chorale', () => {
   it('by words without accents, by BWV and by number', () => {
     expect(findChorales(chorales, 'hochsten noten', 'all').length).toBeGreaterThan(0);
+    expect(findChorales(chorales, 'liebster jesu wir sind hier', 'all').map(({ n }) => n)).toEqual([131, 328]);
     expect(findChorales(chorales, 'BWV 269', 'all').map(({ n }) => n)).toContain(1);
     expect(findChorales(chorales, '371', 'all').some(({ bwv }) => bwv.startsWith('371'))).toBe(true);
     expect(findChorales(chorales, 'herzens  AUS', 'all').map(({ n }) => n)).toContain(1);

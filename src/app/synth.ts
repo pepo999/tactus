@@ -4,7 +4,8 @@
  * sounds. (Tone.js' synths did the same with about thirty nodes for each oscillator of each voice, running all the time: some ten
  * times the work, on the thread that must never be late.)
  *
- * The path: notes -> level -> filter (if used) -> tremolo (if used) -> limiter -> soft ceiling -> output.
+ * The path: notes -> level -> filter (if used) -> tremolo (if used) -> limiter -> soft ceiling -> output, and beside it, if used,
+ * tremolo -> room (reverb) -> limiter.
  */
 import {
   HEADROOM_DB,
@@ -12,6 +13,7 @@ import {
   heldLevel,
   overlapDb,
   partialsOf,
+  roomResponse,
   semitoneRatio,
   timeConstant,
   usesFilter,
@@ -55,6 +57,21 @@ export function ceilingCurve(range: number, points = 4097): Float32Array<ArrayBu
 /** Louder than this into the ceiling is not possible after the limiter. */
 const CEILING_RANGE = 4;
 
+/** The level of the room against the sound itself, at the full amount. */
+const ROOM_LEVEL = 0.7;
+/** The last room made: it is the same for every engine, and long to make (some hundredths of a second). */
+let lastRoom: AudioBuffer | undefined;
+let lastRoomSeconds = 0;
+function roomBuffer(context: BaseAudioContext, seconds: number): AudioBuffer {
+  if (lastRoom?.sampleRate !== context.sampleRate || lastRoomSeconds !== seconds) {
+    const ears = [0, 1].map((channel) => roomResponse(context.sampleRate, seconds, channel));
+    lastRoom = context.createBuffer(2, (ears[0] as Float32Array).length, context.sampleRate);
+    ears.forEach((samples, channel) => lastRoom?.copyToChannel(samples, channel));
+    lastRoomSeconds = seconds;
+  }
+  return lastRoom as AudioBuffer;
+}
+
 /** The end of every sound path of the app: limiter and soft ceiling. Gives the node to connect to. */
 export function createOutput(context: BaseAudioContext): AudioNode {
   const limiter = context.createDynamicsCompressor();
@@ -93,6 +110,15 @@ interface Effects {
   readonly tremolo?: GainNode;
   readonly lfo?: OscillatorNode;
   readonly lfoDepth?: GainNode;
+  /** The end of the chain, which goes to the output and to the room. */
+  readonly last: AudioNode;
+}
+
+interface Room {
+  readonly convolver: ConvolverNode;
+  readonly wet: GainNode;
+  readonly seconds: number;
+  amount: number;
 }
 
 export interface Synth {
@@ -103,6 +129,8 @@ export interface Synth {
   start(frequency: number, time: number, durationSeconds?: number): SynthNote;
   /** Takes away every note, the ones still to start too. */
   silence(): void;
+  /** Takes away what still rings in the room (before the context is put to sleep: it would be heard when it wakes up). */
+  clearRoom(): void;
   dispose(): void;
 }
 
@@ -110,6 +138,9 @@ export function createSynth(context: BaseAudioContext, output: AudioNode, first:
   const level = context.createGain();
   let settings = first;
   let effects: Effects | undefined;
+  let room: Room | undefined;
+  /** Until when the room can still ring, on the audio clock. */
+  let ringsUntil = 0;
   /** One vibrato for all the notes, joined to the pitch of each oscillator (0 cents deep when there is none). */
   let vibrato: { readonly lfo: OscillatorNode; readonly depth: GainNode } | undefined;
   /** Oldest first. */
@@ -156,6 +187,7 @@ export function createSynth(context: BaseAudioContext, output: AudioNode, first:
     const shape = `${usesFilter(settings)} ${target}`;
     if (effects?.shape !== shape) {
       level.disconnect();
+      dropRoom();
       effects?.lfo?.stop();
       for (const node of [effects?.filter, effects?.tremolo, effects?.lfoDepth]) node?.disconnect();
       const filterNode = usesFilter(settings) ? context.createBiquadFilter() : undefined;
@@ -171,7 +203,7 @@ export function createSynth(context: BaseAudioContext, output: AudioNode, first:
       let last: AudioNode = level;
       for (const node of [filterNode, tremolo]) if (node) last = last.connect(node);
       last.connect(output);
-      effects = { shape, ...(filterNode && { filter: filterNode }), ...(tremolo && { tremolo }), ...(lfoNode && { lfo: lfoNode }), ...(lfoDepth && { lfoDepth }) };
+      effects = { shape, ...(filterNode && { filter: filterNode }), ...(tremolo && { tremolo }), ...(lfoNode && { lfo: lfoNode }), ...(lfoDepth && { lfoDepth }), last };
     }
     if (effects.filter) {
       effects.filter.frequency.value = Math.min(filter.cutoff, context.sampleRate / 2);
@@ -185,10 +217,41 @@ export function createSynth(context: BaseAudioContext, output: AudioNode, first:
     }
   }
 
+  function dropRoom(): void {
+    if (!room) return;
+    const { convolver, wet } = room;
+    room = undefined;
+    effects?.last.disconnect(convolver);
+    // a moment to fade, or it would click
+    wet.gain.setTargetAtTime(0, context.currentTime, 0.01);
+    setTimeout(() => wet.disconnect(), 100);
+  }
+
+  function applyRoom(): void {
+    const { amount, seconds } = settings.reverb;
+    if (amount <= 0 || (room && room.seconds !== seconds)) dropRoom();
+    if (amount <= 0 || !effects) return;
+    if (!room) {
+      const convolver = context.createConvolver();
+      const wet = context.createGain();
+      // the room has its own level already (`roomResponse`); this must be said before the buffer is given
+      convolver.normalize = false;
+      convolver.buffer = roomBuffer(context, seconds);
+      wet.gain.value = 0;
+      effects.last.connect(convolver).connect(wet).connect(output);
+      room = { convolver, wet, seconds, amount: 0 };
+      ringsUntil = 0;
+    }
+    // this runs at every note played: nothing to do while the amount is the same
+    if (room.amount !== amount) room.wet.gain.setTargetAtTime(ROOM_LEVEL * amount, context.currentTime, 0.01);
+    room.amount = amount;
+  }
+
   function setSound(next: SoundSettings): void {
     settings = next;
     applyVibrato();
     applyEffects();
+    applyRoom();
   }
 
   /** One oscillator of a note: its sources (a PWM needs a second one's worth of help) going into its own gain. */
@@ -257,6 +320,8 @@ export function createSynth(context: BaseAudioContext, output: AudioNode, first:
           for (const source of part.sources) source.stop(when + release);
         }
         releasedAt = when;
+        const end = when + settings.reverb.seconds + Math.max(...parts.map((part) => envelopeOf(part).release));
+        ringsUntil = Math.max(ringsUntil, end);
       },
       cut(at) {
         sounding.delete(note);
@@ -313,10 +378,16 @@ export function createSynth(context: BaseAudioContext, output: AudioNode, first:
     silence() {
       for (const note of [...sounding]) note.cut(context.currentTime);
     },
+    clearRoom() {
+      if (!room || context.currentTime > ringsUntil) return;
+      dropRoom();
+      applyRoom();
+    },
     dispose() {
       for (const note of [...sounding]) note.cut(context.currentTime);
       vibrato?.lfo.stop();
       effects?.lfo?.stop();
+      dropRoom();
       level.disconnect();
     },
   };

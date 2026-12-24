@@ -7,8 +7,9 @@ import { writtenTime, type PhraseBreath, type TimedNote } from '../core';
 import { playNotes, playbackPosition, stopPlayback } from './audio';
 import { h } from './dom';
 import { icon, type IconName } from './icons';
-import { buildTrack, positionAt, systemBox, type PlayheadTrack, type TimedSequence } from './notation/playhead';
+import { buildTrack, glideMoments, positionAt, systemBox, type PlayheadTrack, type TimedSequence } from './notation/playhead';
 import type { NotationView } from './notation/view';
+import { createSteadyClock } from './steadyClock';
 
 export type PlayerState = 'stopped' | 'playing' | 'paused';
 
@@ -53,6 +54,7 @@ export function createPlayer(view: NotationView, onChange: () => void, playheadO
   let frame = 0;
   let sounded = false;
   let started = 0;
+  let clock = createSteadyClock();
 
   const notesEnd = (): number => request?.notes.reduce((end, n) => Math.max(end, n.startSeconds + n.durationSeconds), 0) ?? 0.001;
   const total = (): number => Math.max(0.001, request?.loop || request?.breaths ? notesEnd() : (track?.end ?? notesEnd()));
@@ -60,6 +62,14 @@ export function createPlayer(view: NotationView, onChange: () => void, playheadO
   const onSheet = (seconds: number): number => {
     const loop = request?.loop;
     return loop && seconds >= loop.to ? loop.from + ((seconds - loop.from) % (loop.to - loop.from)) : writtenTime(seconds, request?.breaths ?? []);
+  };
+
+  /** The moments of the sheet around this one; going round a repeated part, those on this side of the jump back. */
+  const around = (seconds: number): number[] => {
+    const loop = request?.loop;
+    if (!loop) return glideMoments(seconds).map(onSheet);
+    const from = seconds >= loop.to ? loop.from : 0;
+    return glideMoments(onSheet(seconds)).map((moment) => Math.min(loop.to, Math.max(from, moment)));
   };
 
   function set(next: PlayerState): void {
@@ -81,7 +91,7 @@ export function createPlayer(view: NotationView, onChange: () => void, playheadO
     playhead.style.left = `${where.x}px`;
     playhead.style.top = `${box.top}px`;
     playhead.style.height = `${box.height}px`;
-    if (state === 'playing') view.follow(where.x);
+    if (state === 'playing') view.follow(around(seconds).map((moment) => positionAt(track as PlayheadTrack, moment)?.x ?? where.x));
   }
 
   function tick(): void {
@@ -96,7 +106,7 @@ export function createPlayer(view: NotationView, onChange: () => void, playheadO
       }
     } else {
       sounded = true;
-      place(seconds);
+      place(clock(seconds, performance.now() / 1000));
     }
     frame = requestAnimationFrame(tick);
   }
@@ -121,6 +131,7 @@ export function createPlayer(view: NotationView, onChange: () => void, playheadO
       const from = resuming ? resumeShare * end : 0;
       sounded = false;
       started = performance.now();
+      clock = createSteadyClock();
       set('playing');
       void playNotes(next.notes, sound, finish, from);
       cancelAnimationFrame(frame);

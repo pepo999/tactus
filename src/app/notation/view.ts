@@ -6,6 +6,7 @@
 import { h } from '../dom';
 import type { SheetView } from '../settings';
 import type { NotationModel } from './model';
+import { sheetScroll } from './playhead';
 import { notationReady, renderNotation, type NotationGeometry } from './render';
 
 /** Fired on `document` after the theme or any setting changed, so drawings can take the new colours and layout. */
@@ -13,6 +14,11 @@ export const THEME_CHANGED = 'counterpoint-theme-changed';
 
 /** Pixels kept free at the sides when a position is scrolled into view. */
 const REVEAL_MARGIN = 48;
+/** While playing: a jump of the music longer than this (pixels) is glided over, in about this time (seconds, the time constant). */
+const JUMP = 80;
+const CATCH_UP = 0.15;
+/** Without a call for this long (ms) the sheet is not being led any more: a pause, a stop. */
+const LED_FOR = 250;
 
 export interface NotationView {
   readonly element: HTMLElement;
@@ -26,8 +32,8 @@ export interface NotationView {
   model(): NotationModel | undefined;
   /** When the sheet scrolls: moves it, if needed, so that this x (in the drawing) can be seen. */
   reveal(x: number): void;
-  /** While playing: keeps the moving position in view by jumping, without the smooth movement of `reveal`. */
-  follow(x: number): void;
+  /** While playing, at every frame: moves the sheet with the music, the line in the middle (`places`: where it is around now, see `sheetScroll`). */
+  follow(places: readonly number[]): void;
   /** A new exercise is on the page: the scrolling sheet goes back to its start (also for the drawing that is still to come). */
   scrollToStart(): void;
 }
@@ -43,6 +49,10 @@ export function createNotationView(onDrawn?: (geometry: NotationGeometry) => voi
   let stale = false;
   /** The next drawing starts at the left edge. */
   let toStart = false;
+  /** While the music leads the sheet: where it wants it, and how far from there it still is (`off`, on its way to 0). */
+  let led: { target: number; off: number; at: number } | undefined;
+  /** A finger is on the sheet: it is left alone. */
+  let held = false;
 
   const scrolling = (): boolean => sheetView?.() === 'scroll';
 
@@ -82,6 +92,8 @@ export function createNotationView(onDrawn?: (geometry: NotationGeometry) => voi
     mount(...overlays) {
       wrap = h('div', { class: 'notation-wrap' }, element, ...overlays);
       wrap.classList.toggle('scrolling', scrolling());
+      wrap.addEventListener('touchstart', () => { held = true; }, { passive: true });
+      for (const end of ['touchend', 'touchcancel']) wrap.addEventListener(end, (event) => { held = (event as TouchEvent).touches.length > 0; }, { passive: true });
       return wrap;
     },
     show(model, marks) {
@@ -92,12 +104,22 @@ export function createNotationView(onDrawn?: (geometry: NotationGeometry) => voi
     model: () => current?.model,
     scrollToStart() {
       toStart = true;
+      led = undefined;
       if (wrap) wrap.scrollLeft = 0;
     },
-    follow(x) {
+    follow(places) {
       if (!wrap || !scrolling()) return;
-      const { scrollLeft, clientWidth } = wrap;
-      if (x < scrollLeft || x > scrollLeft + clientWidth - REVEAL_MARGIN) wrap.scrollLeft = Math.max(0, x - clientWidth * 0.2);
+      if (held) {
+        led = undefined;
+        return;
+      }
+      const now = performance.now();
+      const target = sheetScroll(places, wrap.clientWidth, wrap.scrollWidth);
+      if (!led || now - led.at > LED_FOR) led = { target, off: wrap.scrollLeft - target, at: now };
+      const jump = led.target - target;
+      const off = (led.off + (Math.abs(jump) > JUMP ? jump : 0)) * Math.exp(-(now - led.at) / 1000 / CATCH_UP);
+      led = { target, off, at: now };
+      wrap.scrollLeft = target + off;
     },
     reveal(x) {
       if (!wrap || !scrolling()) return;

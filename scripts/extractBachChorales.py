@@ -15,6 +15,8 @@ import re
 import sys
 from fractions import Fraction as F
 
+from choraleNames import BWV, TITLES
+
 KERN = 'data/bach-370-chorales/chor%03d.krn'
 ROMAN = 'data/when-in-rome-chorales/%03d.txt'
 OUT = 'src/app/assets/bachChorales.json'
@@ -206,7 +208,8 @@ def main():
             print(number, 'is empty', file=sys.stderr)
             continue
         made['chords'], bwv = chords(number, made['metre'], starts, total, voices)
-        made['bwv'] = made.get('bwv') or bwv or ''
+        made['bwv'] = BWV.get(number) or made.get('bwv') or bwv or ''
+        made['title'] = TITLES.get(number, made['title'])
         result.append(made)
     with open(OUT, 'w', encoding='utf-8', newline='\n') as file:
         file.write('[\n' + ',\n'.join(json.dumps(item, ensure_ascii=False, separators=(',', ':')) for item in result) + '\n]\n')

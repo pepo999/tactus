@@ -2419,6 +2419,7 @@ export const THEORY_MODULATION: TheorySection = {
   items: [
     'With "Modulation: Yes" the cantus firmus leaves the home key once for a neighbouring key, and then returns: the excursion lasts three to five bars and never touches the first two or the last three, so the exercise is at least ten bars long.',
     'Dubois allows modulation only to the neighbouring keys. Here the cantus firmus goes, in major, to the dominant, the subdominant or the relative minor; in minor, to the relative major or the dominant minor. The setting is off at first and "New cantus firmus" does not change it.',
+    'The new key is confirmed in the cantus firmus: its leading tone rises to its tonic (from C to G: F♯, G). At that point the counterpoint does well to support the change with notes of the new dominant and the new tonic.',
     'Above the staff the name of the new key appears where it changes. A note that belongs to the new key is not an error in the bars of the excursion; in the bar of the change the notes of both keys are accepted (the pivot).',
     'Accidentals are written as always with the ♯ ♮ ♭ buttons; the last bar always returns to the home key, with the ordinary cadence.',
   ],

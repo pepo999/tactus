@@ -12,10 +12,10 @@ import { iconMarkup, type IconName } from './icons';
 import { it } from './strings.it';
 
 /** Where the middle of what an icon draws lies in its 24 x 24 box, when it is not (12, 12), so the symbol can be centred. */
-const ICON_CENTRE: Readonly<Partial<Record<IconName, readonly [number, number]>>> = { mountain: [12, 13.5], calendar: [12, 11.8], noteCrotchet: [9.1, 12], ear: [12, 12.7], earRight: [12, 12.7], column: [12, 12.1] };
+const ICON_CENTRE: Readonly<Partial<Record<IconName, readonly [number, number]>>> = { mountain: [12, 13.5], calendar: [12, 11.8], noteCrotchet: [9.1, 12], ear: [12, 12.7], earRight: [12, 12.7], chisel: [12, 11.2] };
 
 /** Symbols drawn bigger than the usual 1.7 in the inner circle. */
-const SYMBOL_SCALE: Readonly<Partial<Record<IconName, number>>> = { clefUp: 2.2, crab: 2, ants: 2, bat: 2, snail: 2, hare: 2, frog: 2, ouroboros: 2 };
+const SYMBOL_SCALE: Readonly<Partial<Record<IconName, number>>> = { clefUp: 2.2, fholes: 1.48, chisel: 2, windRose: 2, crab: 2, ants: 2, bat: 2, snail: 2, hare: 2, frog: 2, ouroboros: 2 };
 
 interface Metal {
   readonly light: string;
@@ -154,7 +154,7 @@ const SPECIALS: Readonly<Record<string, Special>> = {
       shapes: `<rect x="${cx - r}" y="${cy - r}" width="${2 * r}" height="${2 * r}" fill="url(#${id}a)"/>`,
     }),
   },
-  // Marble: white stone with grey veins and one of gold, an Ionic column
+  // Marble: white stone with grey veins and one of gold, a chisel and a hammer
   marble: {
     ink: '#4b4c55',
     stars: { lit: '#b98a1c', off: '#d8d5cf' },
@@ -171,7 +171,7 @@ const SPECIALS: Readonly<Record<string, Special>> = {
       shapes: `<rect x="${cx - r}" y="${cy - r}" width="${2 * r}" height="${2 * r}" fill="url(#${id}a)"/><g fill="none" stroke="#f6eeda" stroke-linecap="round"><path d="M${cx - 30} ${cy + 14}q28 -30 58 -30" stroke-opacity="0.07" stroke-width="9"/><path d="M${cx - 26} ${cy + 24}q26 -24 54 -22" stroke-opacity="0.05" stroke-width="6"/>${[-10, -5, 0, 5, 10].map((y) => `<path d="M${cx - 27} ${cy + y}H${cx + 27}" stroke-opacity="0.35" stroke-width="0.600"/>`).join('')}</g>`,
     }),
   },
-  // Aurora: curtains of green and violet light on the night, a compass
+  // Aurora: curtains of green and violet light on the night, a wind rose
   aurora: {
     ink: '#f2fffa',
     stars: { lit: '#ffe08a', off: '#24405a' },
@@ -200,7 +200,7 @@ export function symbolOf(kind: BadgeKind, skill: string): IconName {
   if (kind === 'days') return 'calendar';
   if (kind === 'intervals') return skill.endsWith('melodic') ? 'ear' : 'earRight';
   if (kind === 'fun') {
-    const symbols: Record<string, IconName> = { dark: 'moon', trippy: 'peace', light: 'nib', dreamy: 'cloud', wood: 'fholes', dracula: 'drop', marble: 'column', slate: 'clefUp', aurora: 'compass', parnassum: 'mountain', ouroboros: 'ouroboros' };
+    const symbols: Record<string, IconName> = { dark: 'moon', trippy: 'peace', light: 'nib', dreamy: 'cloud', wood: 'fholes', dracula: 'drop', marble: 'chisel', slate: 'clefUp', aurora: 'windRose', parnassum: 'mountain', ouroboros: 'ouroboros' };
     return symbols[skill] ?? 'star';
   }
   if (skill.startsWith('canon:')) return CANON_ANIMALS[skill.slice(6)] ?? 'crab';

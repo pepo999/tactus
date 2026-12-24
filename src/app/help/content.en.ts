@@ -239,7 +239,8 @@ export const HELP: Readonly<Record<HelpId, readonly HelpSection[]>> = {
       heading: 'Choosing a chorale',
       items: [
         'There are 369, all whole. Search by title (accents are not needed), by BWV number or by number in the collection.',
-        '“Major” and “Minor” shorten the list. “A random chorale” picks one of those you see.',
+        '“Major” and “Minor” shorten the list. “Random” opens one of those you see.',
+        'To the right of the number of chorales you choose the order: by number (that of the printed collection), by title or by BWV.',
       ],
     },
     {

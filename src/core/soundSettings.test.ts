@@ -60,6 +60,7 @@ describe('validateSoundSettings', () => {
       vibrato: { depthCents: VIBRATO_MAX_CENTS, rateHz: VIBRATO_MIN_RATE },
       filter: { cutoff: CUTOFF_MIN, resonance: RESONANCE_MAX },
       lfo: { target: 'cutoff', depth: 1, rateHz: LFO_MAX_RATE },
+      reverb: { amount: 1, seconds: 4 },
       oscillators: [
         { on: true, waveform: 'sine', envelope: { attack: 0.001, decay: 2, sustain: 0, release: 5 }, semitones: MAX_SEMITONES, cents: 100, volume: 0, harmonics: 0 },
         { on: true, waveform: 'pwm', envelope: { attack: 0.001, decay: 2, sustain: 1, release: 5 }, semitones: -MAX_SEMITONES, cents: -100, volume: 1, harmonics: 1 },
@@ -258,7 +259,7 @@ describe('harmonics, filter and LFO', () => {
     for (const waveform of ['organ', 'string'] as const) for (const harmonics of [0, 0.5, 1]) expect(Math.abs((partialsOf(waveform, harmonics) as number[])[0] as number)).toBeGreaterThan(0.3);
   });
   it('reads a sound saved before they existed as the same sound', () => {
-    const { filter: _f, lfo: _l, oscillators, vibrato } = DEFAULT_SOUND_SETTINGS;
+    const { filter: _f, lfo: _l, reverb: _r, oscillators, vibrato } = DEFAULT_SOUND_SETTINGS;
     const old = { vibrato, oscillators: oscillators.map(({ harmonics: _h, ...o }) => o) };
     const read = parseSoundSettings(old);
     expect(sameSound(read, DEFAULT_SOUND_SETTINGS)).toBe(true);
@@ -266,8 +267,8 @@ describe('harmonics, filter and LFO', () => {
   });
   it('reads every preset back unchanged, and drops bad values', () => {
     for (const { id, settings } of SOUND_PRESETS) expect(sameSound(parseSoundSettings(JSON.parse(JSON.stringify(settings))), settings), id).toBe(true);
-    const bad = parseSoundSettings({ ...DEFAULT_SOUND_SETTINGS, filter: { cutoff: 5, resonance: 'x' }, lfo: { target: 'pitch', depth: 3, rateHz: 0 } });
-    expect([bad.filter, bad.lfo]).toEqual([DEFAULT_FILTER, DEFAULT_LFO]);
+    const bad = parseSoundSettings({ ...DEFAULT_SOUND_SETTINGS, filter: { cutoff: 5, resonance: 'x' }, lfo: { target: 'pitch', depth: 3, rateHz: 0 }, reverb: { amount: 2, seconds: 60 } });
+    expect([bad.filter, bad.lfo, bad.reverb]).toEqual([DEFAULT_FILTER, DEFAULT_LFO, { amount: 0, seconds: 2 }]);
   });
   it('gives the cutoff slider its whole range', () => {
     expect([cutoffAt(0), cutoffAt(1)]).toEqual([CUTOFF_MIN, CUTOFF_MAX]);

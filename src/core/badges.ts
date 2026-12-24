@@ -27,10 +27,10 @@ export const HIPPIE_THEME = 'trippy';
 
 /** The badges earned by time spent with a theme: the theme's id and the seconds it takes. To add one, add a line here (and its texts and picture). */
 export const THEME_BADGES: readonly { readonly theme: string; readonly seconds: number }[] = [
-  { theme: HIPPIE_THEME, seconds: HIPPIE_SECONDS },
-  { theme: 'dark', seconds: 5 * 3600 }, // Nottambulo
   { theme: 'light', seconds: 5 * 3600 }, // Amanuense
+  { theme: 'dark', seconds: 5 * 3600 }, // Nottambulo
   { theme: 'dreamy', seconds: 5 * 3600 }, // Sognatore
+  { theme: HIPPIE_THEME, seconds: HIPPIE_SECONDS },
   { theme: 'wood', seconds: 5 * 3600 }, // Liutaio
   { theme: 'dracula', seconds: 5 * 3600 }, // Vampiro
   { theme: 'marble', seconds: 5 * 3600 }, // Scultore

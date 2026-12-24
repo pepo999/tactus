@@ -79,6 +79,11 @@ const TOP_PADDING = 10;
 const NOTE_PADDING = 14; // free space at the end of a bar
 const SCROLL_MIN_BAR = 64; // a bar is never narrower than this when scrolling: easy to tap
 
+/** The height of a system: its staves and the space after it. */
+export const systemHeight = (voiceCount: number): number => STAFF_GAP * Math.max(voiceCount, 1) + SYSTEM_GAP;
+/** Where a system begins in the drawing. */
+export const systemTop = (systemIndex: number, voiceCount: number): number => TOP_PADDING + systemIndex * systemHeight(voiceCount);
+
 const KEY_ACCIDENTALS: Readonly<Record<string, number>> = {
   C: 0, G: 1, D: 2, A: 3, E: 4, B: 5, 'F#': 6, 'C#': 7, F: 1, Bb: 2, Eb: 3, Ab: 4, Db: 5, Gb: 6, Cb: 7,
 };
@@ -115,7 +120,7 @@ export function renderNotation(container: HTMLElement, model: NotationModel, opt
   // scrolling: everything on one system, bars at their natural width
   const width = scrolling ? 2 * MARGIN + header + naturalWidths.reduce((sum, w) => sum + w, 0) : options.width;
   const systems = planSystems(naturalWidths, scrolling ? Number.POSITIVE_INFINITY : width - 2 * MARGIN, header, scrolling ? 1 : undefined);
-  const height = TOP_PADDING + systems.length * (STAFF_GAP * Math.max(voiceCount, 1) + SYSTEM_GAP) + MARGIN;
+  const height = systemTop(systems.length, voiceCount) + MARGIN;
 
   container.replaceChildren();
   const renderer = new Renderer(container as HTMLDivElement, Renderer.Backends.SVG);
@@ -141,7 +146,7 @@ export function renderNotation(container: HTMLElement, model: NotationModel, opt
   const drawn: DrawnNote[][] = model.voices.map(() => []);
 
   systems.forEach((system, systemIndex) => {
-    const top = TOP_PADDING + systemIndex * (STAFF_GAP * Math.max(voiceCount, 1) + SYSTEM_GAP);
+    const top = systemTop(systemIndex, voiceCount);
     let x = MARGIN;
     system.measures.forEach((measure, column) => {
       const isFirst = column === 0;

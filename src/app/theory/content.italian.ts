@@ -2445,6 +2445,7 @@ export const THEORY_MODULATION: TheorySection = {
   items: [
     'Con "Modulazione: Sì" il canto fermo lascia per una volta la tonalità d\'impianto per una tonalità vicina, e poi torna: la modulazione dura da tre a cinque battute e non tocca mai le prime due né le ultime tre, perciò l\'esercizio è lungo almeno dieci battute.',
     'Dubois ammette solo le modulazioni alle tonalità vicine. Qui il canto fermo va, in maggiore, alla dominante, alla sottodominante o alla relativa minore; in minore alla relativa maggiore o alla dominante minore. L\'impostazione è spenta all\'inizio e "Nuovo canto fermo" non la cambia.',
+    'La nuova tonalità è confermata nel canto fermo: la sua sensibile sale alla sua tonica (da Do a Sol: Fa♯, Sol). In quel punto conviene che il contrappunto sostenga il passaggio con le note della nuova dominante e della nuova tonica.',
     'Sopra il pentagramma il nome della nuova tonalità compare dove cambia. Una nota che appartiene alla nuova tonalità non è un errore nelle battute della modulazione; nella battuta di passaggio si accettano le note di entrambe le tonalità (il pivot).',
     'Le alterazioni si scrivono come sempre con i tasti ♯ ♮ ♭; la battuta finale torna sempre alla tonalità d\'impianto, con la cadenza ordinaria.',
   ],

@@ -226,6 +226,7 @@ function quietOthers(keep: Engine): void {
     if (other === keep || other.metronomeOn) continue;
     const raw = other.context.rawContext as AudioContext;
     if (raw.state !== 'running') continue;
+    other.synth?.clearRoom();
     void raw.suspend().catch(() => undefined);
   }
 }
@@ -573,10 +574,11 @@ async function rebuildAudio(): Promise<void> {
   }
 }
 
-/** Stops the playback in progress (on either engine) and silences the notes still sounding. */
-export function stopPlayback(): void {
+/** Stops the playback in progress (on either engine) and silences the notes still sounding; the room rings on, unless the microphone is about to listen (`roomToo`). */
+export function stopPlayback(roomToo = false): void {
   runs.cancel();
   silence();
+  if (roomToo) for (const e of everyEngine()) e.synth?.clearRoom();
 }
 
 /** The run counter: a start that awaited the audio context and finds it changed (a stop, a newer start) does nothing. */

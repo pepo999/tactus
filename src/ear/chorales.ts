@@ -104,7 +104,7 @@ export const CHORALE_MELODIES: readonly FamousMelody[] = [
   },
   {
     id: "chorale-014",
-    title: "O Herre Gott, dein göttlich Wort (BWV 185/5)",
+    title: "O Herre Gott, dein göttlich Wort (BWV 184/5)",
     composer: 'Johann Sebastian Bach',
     mode: 'ionian',
     tonic: { step: 4, alter: 0 },
@@ -344,7 +344,7 @@ export const CHORALE_MELODIES: readonly FamousMelody[] = [
   },
   {
     id: "chorale-045",
-    title: "Kommt her zu mir, spricht (BWV 108/6)",
+    title: "Kommt her zu mir, spricht Gottes Sohn (BWV 108/6)",
     composer: 'Johann Sebastian Bach',
     mode: 'aeolian',
     tonic: { step: 6, alter: 0 },
@@ -544,7 +544,7 @@ export const CHORALE_MELODIES: readonly FamousMelody[] = [
   },
   {
     id: "chorale-069",
-    title: "Komm, heiliger Geist, Herre Gott (BWV 226)",
+    title: "Komm, heiliger Geist, Herre Gott (BWV 226/2)",
     composer: 'Johann Sebastian Bach',
     mode: 'ionian',
     tonic: { step: 4, alter: 0 },
@@ -624,7 +624,7 @@ export const CHORALE_MELODIES: readonly FamousMelody[] = [
   },
   {
     id: "chorale-078",
-    title: "Herzliebester Jesu, was hast du verbrochen (BWV 244/3)",
+    title: "Herzliebster Jesu, was hast du verbrochen (BWV 244/3)",
     composer: 'Johann Sebastian Bach',
     mode: 'aeolian',
     tonic: { step: 6, alter: 0 },
@@ -654,7 +654,7 @@ export const CHORALE_MELODIES: readonly FamousMelody[] = [
   },
   {
     id: "chorale-081",
-    title: "Christus, der uns delig macht (BWV 245/15)",
+    title: "Christus, der uns selig macht (BWV 245/15)",
     composer: 'Johann Sebastian Bach',
     mode: 'aeolian',
     tonic: { step: 5, alter: 0 },
@@ -704,7 +704,7 @@ export const CHORALE_MELODIES: readonly FamousMelody[] = [
   },
   {
     id: "chorale-090",
-    title: "Hast du denn, Jesu, dein Angesicht (BWV 57/8)",
+    title: "Hast du denn, Jesu, dein Angesicht gänzlich verborgen (BWV 57/8)",
     composer: 'Johann Sebastian Bach',
     mode: 'ionian',
     tonic: { step: 6, alter: -1 },
@@ -734,7 +734,7 @@ export const CHORALE_MELODIES: readonly FamousMelody[] = [
   },
   {
     id: "chorale-093",
-    title: "Wach auf, mein Herz (BWV 194/12)",
+    title: "Wach auf, mein Herz, und singe (BWV 194/12)",
     composer: 'Johann Sebastian Bach',
     mode: 'ionian',
     tonic: { step: 6, alter: -1 },
@@ -814,7 +814,7 @@ export const CHORALE_MELODIES: readonly FamousMelody[] = [
   },
   {
     id: "chorale-101",
-    title: "Herr Christ, der ein'ge Gott's-Sohn (BWV 164/6)",
+    title: "Herr Christ, der ein'ge Gotts-Sohn (BWV 164/6)",
     composer: 'Johann Sebastian Bach',
     mode: 'ionian',
     tonic: { step: 6, alter: -1 },
@@ -824,7 +824,7 @@ export const CHORALE_MELODIES: readonly FamousMelody[] = [
   },
   {
     id: "chorale-102",
-    title: "Du lebensfürst, Herr Jesu Christ (BWV 43/11)",
+    title: "Du Lebensfürst, Herr Jesu Christ (BWV 43/11)",
     composer: 'Johann Sebastian Bach',
     mode: 'ionian',
     tonic: { step: 4, alter: 0 },
@@ -854,7 +854,7 @@ export const CHORALE_MELODIES: readonly FamousMelody[] = [
   },
   {
     id: "chorale-105",
-    title: "Herzliebester Jesu, was hast du verbrochen (BWV 244/46)",
+    title: "Herzliebster Jesu, was hast du verbrochen (BWV 244/46)",
     composer: 'Johann Sebastian Bach',
     mode: 'aeolian',
     tonic: { step: 6, alter: 0 },
@@ -894,7 +894,7 @@ export const CHORALE_MELODIES: readonly FamousMelody[] = [
   },
   {
     id: "chorale-111",
-    title: "Herzliebester Jesu, was hast du verbrochen (BWV 245/17)",
+    title: "Herzliebster Jesu, was hast du verbrochen (BWV 245/17)",
     composer: 'Johann Sebastian Bach',
     mode: 'aeolian',
     tonic: { step: 5, alter: 0 },
@@ -1004,7 +1004,7 @@ export const CHORALE_MELODIES: readonly FamousMelody[] = [
   },
   {
     id: "chorale-130",
-    title: "Mein Seele erhebet den Herrn (BWV 324)",
+    title: "Meine Seele erhebet den Herrn (BWV 324)",
     composer: 'Johann Sebastian Bach',
     mode: 'aeolian',
     tonic: { step: 2, alter: 0 },
@@ -1014,7 +1014,7 @@ export const CHORALE_MELODIES: readonly FamousMelody[] = [
   },
   {
     id: "chorale-131",
-    title: "Liebester Jesu, wir sind hier (BWV 373)",
+    title: "Liebster Jesu, wir sind hier (BWV 373)",
     composer: 'Johann Sebastian Bach',
     mode: 'ionian',
     tonic: { step: 4, alter: 0 },
@@ -1084,7 +1084,7 @@ export const CHORALE_MELODIES: readonly FamousMelody[] = [
   },
   {
     id: "chorale-141",
-    title: "Seelen-bräutigam (BWV 409)",
+    title: "Seelenbräutigam (BWV 409)",
     composer: 'Johann Sebastian Bach',
     mode: 'ionian',
     tonic: { step: 5, alter: 0 },
@@ -1114,7 +1114,7 @@ export const CHORALE_MELODIES: readonly FamousMelody[] = [
   },
   {
     id: "chorale-146",
-    title: "Wer nur den lieben Gott laßt walten (BWV 434)",
+    title: "Wer nur den lieben Gott läßt walten (BWV 434)",
     composer: 'Johann Sebastian Bach',
     mode: 'aeolian',
     tonic: { step: 5, alter: 0 },
@@ -1154,7 +1154,7 @@ export const CHORALE_MELODIES: readonly FamousMelody[] = [
   },
   {
     id: "chorale-152",
-    title: "Meinen Jesum laß ich nicht, weil (BWV 154/8)",
+    title: "Meinen Jesum laß ich nicht, weil er sich für mich gegeben (BWV 154/8)",
     composer: 'Johann Sebastian Bach',
     mode: 'ionian',
     tonic: { step: 1, alter: 0 },
@@ -1204,7 +1204,7 @@ export const CHORALE_MELODIES: readonly FamousMelody[] = [
   },
   {
     id: "chorale-161",
-    title: "Ihr Gestirn, ihr hohen Lüfte (BWV 366)",
+    title: "Ihr Gestirn, ihr hohlen Lüfte (BWV 366)",
     composer: 'Johann Sebastian Bach',
     mode: 'aeolian',
     tonic: { step: 1, alter: 0 },
@@ -1304,7 +1304,7 @@ export const CHORALE_MELODIES: readonly FamousMelody[] = [
   },
   {
     id: "chorale-178",
-    title: "Das neugeborne Kindelein",
+    title: "Das neugeborne Kindelein (BWV 122/6)",
     composer: 'Johann Sebastian Bach',
     mode: 'aeolian',
     tonic: { step: 4, alter: 0 },
@@ -1404,7 +1404,7 @@ export const CHORALE_MELODIES: readonly FamousMelody[] = [
   },
   {
     id: "chorale-194",
-    title: "Liebster Immanuel, Herzog der Frommen (BWV 123/16)",
+    title: "Liebster Immanuel, Herzog der Frommen (BWV 123/6)",
     composer: 'Johann Sebastian Bach',
     mode: 'aeolian',
     tonic: { step: 6, alter: 0 },
@@ -1504,7 +1504,7 @@ export const CHORALE_MELODIES: readonly FamousMelody[] = [
   },
   {
     id: "chorale-213",
-    title: "O wie selig ihr doch, ihr Frommen (BWV 405)",
+    title: "O wie selig seid ihr doch, ihr Frommen (BWV 405)",
     composer: 'Johann Sebastian Bach',
     mode: 'aeolian',
     tonic: { step: 1, alter: 0 },
@@ -1584,7 +1584,7 @@ export const CHORALE_MELODIES: readonly FamousMelody[] = [
   },
   {
     id: "chorale-223",
-    title: "Ich dank dir, Gott, für all Wohlat (BWV 346)",
+    title: "Ich dank dir, Gott, für all Wohltat (BWV 346)",
     composer: 'Johann Sebastian Bach',
     mode: 'ionian',
     tonic: { step: 0, alter: 0 },
@@ -1684,7 +1684,7 @@ export const CHORALE_MELODIES: readonly FamousMelody[] = [
   },
   {
     id: "chorale-238",
-    title: "Es wind schier der letzte Tag (BWV 310)",
+    title: "Es wird schier der letzte Tag herkommen (BWV 310)",
     composer: 'Johann Sebastian Bach',
     mode: 'aeolian',
     tonic: { step: 2, alter: 0 },
@@ -1694,7 +1694,7 @@ export const CHORALE_MELODIES: readonly FamousMelody[] = [
   },
   {
     id: "chorale-239",
-    title: "Den Veter dort oben (BWV 292)",
+    title: "Den Vater dort oben (BWV 292)",
     composer: 'Johann Sebastian Bach',
     mode: 'ionian',
     tonic: { step: 0, alter: 0 },
@@ -1784,7 +1784,7 @@ export const CHORALE_MELODIES: readonly FamousMelody[] = [
   },
   {
     id: "chorale-253",
-    title: "Ach Gott, vom Himmel seih darein (BWV 77/6)",
+    title: "Ach Gott, vom Himmel sieh darein (BWV 77/6)",
     composer: 'Johann Sebastian Bach',
     mode: 'aeolian',
     tonic: { step: 4, alter: 0 },
@@ -1854,7 +1854,7 @@ export const CHORALE_MELODIES: readonly FamousMelody[] = [
   },
   {
     id: "chorale-261",
-    title: "Christ lag in Todesbanden (BWV 158/4 (279))",
+    title: "Christ lag in Todesbanden (BWV 158/4 & 279)",
     composer: 'Johann Sebastian Bach',
     mode: 'aeolian',
     tonic: { step: 2, alter: 0 },
@@ -1864,7 +1864,7 @@ export const CHORALE_MELODIES: readonly FamousMelody[] = [
   },
   {
     id: "chorale-263",
-    title: "Jesu, meine Freude (BWV 227/1)",
+    title: "Jesu, meine Freude (BWV 227/1,11)",
     composer: 'Johann Sebastian Bach',
     mode: 'aeolian',
     tonic: { step: 2, alter: 0 },
@@ -1874,7 +1874,7 @@ export const CHORALE_MELODIES: readonly FamousMelody[] = [
   },
   {
     id: "chorale-265",
-    title: "Was mein Gott will, das g'schen allzeit (BWV 144/6)",
+    title: "Was mein Gott will, das g'scheh allzeit (BWV 144/6)",
     composer: 'Johann Sebastian Bach',
     mode: 'aeolian',
     tonic: { step: 6, alter: 0 },
@@ -2084,7 +2084,7 @@ export const CHORALE_MELODIES: readonly FamousMelody[] = [
   },
   {
     id: "chorale-290",
-    title: "Es ist das Heil uns kommen her (BWV 917)",
+    title: "Es ist das Heil uns kommen her (BWV 9/7)",
     composer: 'Johann Sebastian Bach',
     mode: 'ionian',
     tonic: { step: 2, alter: 0 },
@@ -2094,7 +2094,7 @@ export const CHORALE_MELODIES: readonly FamousMelody[] = [
   },
   {
     id: "chorale-291",
-    title: "Was frag ich nach der Welt (BWV 64/4 (94/8))",
+    title: "Was frag ich nach der Welt (BWV 94/8)",
     composer: 'Johann Sebastian Bach',
     mode: 'ionian',
     tonic: { step: 1, alter: 0 },
@@ -2114,7 +2114,7 @@ export const CHORALE_MELODIES: readonly FamousMelody[] = [
   },
   {
     id: "chorale-293",
-    title: "Was Gott tut, das ist wohlgetan (BWV 12/7 & 69a/16)",
+    title: "Was Gott tut, das ist wohlgetan (BWV 12/7 & 69a/6)",
     composer: 'Johann Sebastian Bach',
     mode: 'ionian',
     tonic: { step: 4, alter: 0 },
@@ -2174,7 +2174,7 @@ export const CHORALE_MELODIES: readonly FamousMelody[] = [
   },
   {
     id: "chorale-299",
-    title: "Meinen Jesum laß ich nicht, weil (BWV 380)",
+    title: "Meinen Jesum laß ich nicht, weil er sich für mich gegeben (BWV 380)",
     composer: 'Johann Sebastian Bach',
     mode: 'ionian',
     tonic: { step: 2, alter: -1 },
@@ -2204,7 +2204,7 @@ export const CHORALE_MELODIES: readonly FamousMelody[] = [
   },
   {
     id: "chorale-303",
-    title: "Herr Christ, der ein'ge Gotts Sohn (BWV 96/6)",
+    title: "Herr Christ, der ein'ge Gotts-Sohn (BWV 96/6)",
     composer: 'Johann Sebastian Bach',
     mode: 'ionian',
     tonic: { step: 3, alter: 0 },
@@ -2224,7 +2224,7 @@ export const CHORALE_MELODIES: readonly FamousMelody[] = [
   },
   {
     id: "chorale-307",
-    title: "Christus, der uns selig macht",
+    title: "Christus, der uns selig macht (BWV 283)",
     composer: 'Johann Sebastian Bach',
     mode: 'aeolian',
     tonic: { step: 5, alter: 0 },
@@ -2244,7 +2244,7 @@ export const CHORALE_MELODIES: readonly FamousMelody[] = [
   },
   {
     id: "chorale-309",
-    title: "Ein Lämmelein geht und trägt die Schuld (BWV 267)",
+    title: "Ein Lämmlein geht und trägt die Schuld (BWV 267)",
     composer: 'Johann Sebastian Bach',
     mode: 'ionian',
     tonic: { step: 5, alter: -1 },
@@ -2304,7 +2304,7 @@ export const CHORALE_MELODIES: readonly FamousMelody[] = [
   },
   {
     id: "chorale-317",
-    title: "Herr, wie du willt, so schick's mit mir (BWV 156/6)",
+    title: "Herr, wie du willst, so schick's mit mir (BWV 156/6)",
     composer: 'Johann Sebastian Bach',
     mode: 'ionian',
     tonic: { step: 0, alter: 0 },
@@ -2384,7 +2384,7 @@ export const CHORALE_MELODIES: readonly FamousMelody[] = [
   },
   {
     id: "chorale-328",
-    title: "Liebester Jesu, wir sind hier",
+    title: "Liebster Jesu, wir sind hier (BWV 373)",
     composer: 'Johann Sebastian Bach',
     mode: 'ionian',
     tonic: { step: 4, alter: 0 },
@@ -2444,7 +2444,7 @@ export const CHORALE_MELODIES: readonly FamousMelody[] = [
   },
   {
     id: "chorale-334",
-    title: "Für deinen Thron tret ich hiermit (BWV 327)",
+    title: "Vor deinen Thron tret ich hiermit (BWV 327)",
     composer: 'Johann Sebastian Bach',
     mode: 'ionian',
     tonic: { step: 1, alter: 0 },
@@ -2464,7 +2464,7 @@ export const CHORALE_MELODIES: readonly FamousMelody[] = [
   },
   {
     id: "chorale-336",
-    title: "Wo Gott, der Herr, mich bei uns hält (BWV 258)",
+    title: "Wo Gott der Herr nicht bei uns hält (BWV 258)",
     composer: 'Johann Sebastian Bach',
     mode: 'aeolian',
     tonic: { step: 6, alter: 0 },
@@ -2484,7 +2484,7 @@ export const CHORALE_MELODIES: readonly FamousMelody[] = [
   },
   {
     id: "chorale-338",
-    title: "Jesus, meine Zuversicht (BWV 145/8)",
+    title: "Jesus, meine Zuversicht (BWV 145/a)",
     composer: 'Johann Sebastian Bach',
     mode: 'ionian',
     tonic: { step: 1, alter: 0 },
@@ -2494,7 +2494,7 @@ export const CHORALE_MELODIES: readonly FamousMelody[] = [
   },
   {
     id: "chorale-339",
-    title: "Wer nur den lieben Gott laßt walten (BWV 179/6)",
+    title: "Wer nur den lieben Gott läßt walten (BWV 179/6)",
     composer: 'Johann Sebastian Bach',
     mode: 'aeolian',
     tonic: { step: 5, alter: 0 },
@@ -2674,7 +2674,7 @@ export const CHORALE_MELODIES: readonly FamousMelody[] = [
   },
   {
     id: "chorale-361",
-    title: "Du Lebensfurst, Herr Jesu Christ (BWV 248/12)",
+    title: "Du Lebensfürst, Herr Jesu Christ (BWV 248/12)",
     composer: 'Johann Sebastian Bach',
     mode: 'ionian',
     tonic: { step: 4, alter: 0 },
@@ -2714,7 +2714,7 @@ export const CHORALE_MELODIES: readonly FamousMelody[] = [
   },
   {
     id: "chorale-365",
-    title: "Jesu meiner Seelen Wonne (BWV 359)",
+    title: "Jesu, meiner Seelen Wonne (BWV 359)",
     composer: 'Johann Sebastian Bach',
     mode: 'ionian',
     tonic: { step: 5, alter: 0 },

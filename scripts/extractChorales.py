@@ -4,7 +4,9 @@ digital edition, CC BY-NC-SA 4.0) into src/ear/chorales.ts, as data for the melo
     python -I scripts/extractChorales.py
 Only the notes of the tune are written (Bach's melodies are public domain); the .krn files are not part of the app.
 """
-import glob, html, json, re, sys
+import glob, html, json, re, sys
+
+from choraleNames import BWV, TITLES
 
 DATA = 'data/bach-370-chorales'
 OUT = 'src/ear/chorales.ts'
@@ -163,12 +165,14 @@ def extract(path):
     notes, text = result
     last_bar = notes[-1][0]
     mode, letter, alter = info
-    title = html.unescape(meta.get('OTL@@DE') or meta.get('OTL') or path)
+    number = int(re.search(r'chor(\d+)', path).group(1))
+    title = TITLES.get(number) or html.unescape(meta.get('OTL@@DE') or meta.get('OTL') or path)
+    bwv = f'BWV {BWV[number]}' if number in BWV else meta.get('SCT', '').strip()
     first_number = bar_numbers[notes[0][0]] if bar_numbers[notes[0][0]] else 1
     end_number = bar_numbers[last_bar] if last_bar < len(bar_numbers) else last_bar
     return {
         'id': 'chorale-' + re.search(r'chor(\d+)', path).group(1),
-        'title': f"{title} ({meta.get('SCT', '').strip()})".replace(' ()', ''),
+        'title': f'{title} ({bwv})'.replace(' ()', ''),
         'mode': mode,
         'tonic': [letter_index(letter), alter],
         'bars': ' | '.join(text),

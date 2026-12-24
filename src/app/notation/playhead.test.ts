@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { buildTrack, positionAt, systemBox } from './playhead';
+import { buildTrack, glideMoments, positionAt, sheetScroll, systemBox } from './playhead';
 import type { NotationGeometry } from './render';
 
 const quarter = { numerator: 1, denominator: 4 };
@@ -40,4 +40,27 @@ describe('a voice that opens with a whole-bar rest', () => {
 
   it('starts on the note of the other voice', () => expect(positionAt(track, 0)?.x).toBe(40));
   it('takes every onset of every voice', () => expect(track.anchors.map((a) => a.x)).toEqual([40, 200, 250]));
+});
+
+describe('the sheet moving under the line', () => {
+  // notes a second apart, wide and narrow in turn: the line goes at 60 and 20 pixels a second
+  const xs = Array.from({ length: 41 }, (_, i) => 40 * i + (i % 2 === 1 ? 20 : 0));
+  const lineAt = (t: number): number => {
+    const i = Math.min(39, Math.max(0, Math.floor(t)));
+    return (xs[i] as number) + ((xs[i + 1] as number) - (xs[i] as number)) * Math.min(1, Math.max(0, t - i));
+  };
+  const scrollAt = (t: number) => sheetScroll(glideMoments(t).map(lineAt), 400, 1640);
+  it('keeps the line near the middle, away from the ends', () => {
+    for (let t = 8; t < 32; t += 0.1) expect(Math.abs(lineAt(t) - scrollAt(t) - 200)).toBeLessThan(12);
+  });
+  it('starts at the beginning, stops at the end and never turns back or jumps', () => {
+    expect(scrollAt(0)).toBe(0);
+    expect(scrollAt(40)).toBe(1240);
+    for (let t = 0; t < 40; t += 0.05) {
+      const step = scrollAt(t + 0.05) - scrollAt(t);
+      expect(step).toBeGreaterThanOrEqual(-1e-9);
+      expect(step).toBeLessThan(60 * 0.05 + 1e-9);
+    }
+  });
+  it('does not move a sheet that fits', () => expect(sheetScroll([10, 300], 400, 380)).toBe(0));
 });

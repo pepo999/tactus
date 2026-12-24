@@ -98,7 +98,7 @@ export const tunerScreen: Screen = (context) => {
   let restarts = 0;
 
   async function start(): Promise<void> {
-    stopPlayback(); // the app's own sound would be heard by the microphone
+    stopPlayback(true); // the app's own sound would be heard by the microphone
     startButton.disabled = true;
     message.textContent = '';
     try {

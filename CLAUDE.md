@@ -1294,7 +1294,7 @@ The mixed-species lists reuse the florid three/four-voice page. On every counter
 - **Supersedes the older notes on the "?" button, the PDF button in the header, "Correggi" alone at the bottom, the play buttons beside the tempo, the order of the settings and "Accordatura".**
 - Header (`pageButtons` in `app/pageButtons.ts`): open book = theory (exercises, Armonia, canon), "?" = help on how to use THAT page (every exercise and tool; the keyboard has it in its options sheet), gear.
   Help texts: `app/help/content.italian.ts` / `content.en.ts` (same shape, checked by `help.test.ts`), screen `screens/help.ts`. Rules go in the theory, how the page works in the help: a change to a page's controls must update its help.
-- PDF: `pdfButton`, above the sheet (`.sheet-top`).
+- PDF: `pdfButton`, above the sheet (`.sheet-top`). `printSheet.ts` gives every page its own drawing (`pagesOf`: whole systems only, eight staves of a chorale), because the browser cuts through one long SVG.
 - Bottom bar (`app/checkBar.ts`; counterpoint, Armonia, canon, dictation): play, pause, stop and "Correggi". When the check is off the button itself says why ("mancano 7 note", "11 spazi vuoti" where the user
   chooses the values, "soluzione mostrata"). After a check the page scrolls to the result (`showResult`). The owner wanted to see the bar before deciding: it may change.
 - Settings in four groups: Generali, Esercizi, Suono, Avanzate (playback line, audio buffer, tap delay). In "Timbro" the preset comes first, oscillators and vibrato are closed under "Modifica il suono" (also in the keyboard's sheet).
@@ -1360,12 +1360,12 @@ The mixed-species lists reuse the florid three/four-voice page. On every counter
 - The Fioriture badge is gone (owner, 2026-12-23; supersedes the notes on the `clean/harmony:ornaments` medal): an Armonia exercise with decorations counts for the Armonia badge. The skill `harmony:ornaments` stays in the progress log.
 - Scala di Giacobbe is gone (owner; supersedes the notes on the tonal special): Ad Parnassum is for the modal species only, the tonal side has its 15 badges and the canons with the Ouroboros.
 - The canon animals are silhouettes in one dark colour with a few lines cut out by a mask (owner: the coloured drawings looked like cartoons), on a plain coloured field (`plainField` in `medal.ts`).
-- `#allbadges` (`badgeGalleryScreen`): every badge of both styles in colour, to look at; linked from nowhere, saves nothing, works in the published app too. It replaces `#badges&preview`.
+- The page with every badge in colour (`#allbadges`) and `#badges&preview` are both gone (owner, 2026-12-24).
 - Canon animals, last drawing (owner): realistic silhouettes drawn by us point by point (the owner's photos were only examples, never traced): two ants from above, a bat upside down with no twig, a crab, a snail, a sitting hare, a frog from above, an ouroboros with a thick scaly body, the tail held in its jaws. Each is 48 units wide at scale 2 in `medal.ts`.
 
 ## Bach chorales section (owner's request, built 2026-12-23; NOT tried on a phone; supersedes the TODO about it and "Entry Armonia on the home page")
 - Armonia on the home page opens a menu (`screens/harmonyMenu.ts`): "Armonizzazione" (the exercises; name chosen by Claude, to be confirmed) and "Corali di Bach" (`screens/chorales.ts`, `#chorales`). A place to study: no score, nothing recorded.
-- 369 whole chorales (no. 150 is only a "404" in the source edition): list with search, major / minor, "Un corale a caso"; four staves, numerals the user can hide (`AppSettings.choraleNumerals`), the voices to hear chosen one by one.
+- 369 whole chorales (no. 150 is only a "404" in the source edition): list with search, major / minor, "Casuale", sorted by number, title or BWV (`sortChorales`, `AppSettings.choraleOrder`); four staves, numerals the user can hide (`AppSettings.choraleNumerals`), the voices to hear chosen one by one.
 - NOT now (owner): explaining a tapped beat, "Prova tu", a quiz on the numerals.
 - Data: `scripts/extractBachChorales.py` writes `src/app/assets/bachChorales.json` (generated, loaded only there); read by `app/bachChorales.ts` (pure, tested on every chorale).
   Numerals of the When in Rome corpus (owner's choice, 2026-12-23: the app is free and for a few friends; no explicit licence was found, see `NOTICE.md`; credited on the page). Where an analysis counts the bars
@@ -1374,4 +1374,12 @@ The mixed-species lists reuse the florid three/four-voice page. On every counter
 - Notation: `buildNotation` takes bars of any length, several repeats, pause signs, changes of metre; the time signature is drawn only on the first system.
 - If the app is ever to be sold, the notes (CC BY-NC-SA) must change and the numerals need permission.
 
+- Playback line and sheet (owner's request, built 2026-12-24; NOT tried on a phone; supersedes "`view.follow` jumps"): in "Scorri" the line stays in the middle and the sheet moves under it, evenly (`sheetScroll`, `glideMoments` in
+  `notation/playhead.ts`: the mean of the places of the line 0.8 s before and after). The audio clock advances in blocks as long as the output buffer, so the line follows `createSteadyClock` (`app/steadyClock.ts`): never drive anything on
+  the screen straight from `playbackPosition()`. A finger on the sheet stops the following until it is lifted.
+- Reverb (owner's request, built 2026-12-24; NOT heard on a phone): `SoundSettings.reverb` (`amount` 0 = off, `seconds` 0.5-4), off in every built-in preset, saved with the sound like the filter. One `ConvolverNode` for the whole sound, before the
+  limiter (`applyRoom` in `app/synth.ts`), made only while it is on; the room is computed (`core/reverb.ts`). Measured offline on the PC: under 1% more CPU at 2 s, under 2% at 4 s, same peaks. `clearRoom` empties it before a context sleeps or the microphone opens.
+- Chorale titles and BWV numbers: the source edition has mistakes ("Liebester Jesu"); the corrections are in `scripts/choraleNames.py`, used by both chorale scripts (edit there, then run both). Chorales start at 40 bpm (`FIRST_TEMPOS` in `tempoControl.ts`).
+- Modulating canti firmi (owner: they sounded weird; fixed 2026-12-24): the new leading tone must rise to its tonic inside the excursion (`plan.leading` in `generator/cantusFirmus.ts`), as in Dubois' own two-voice canti firmi; before, 28 of 32 never confirmed the new key. The key is drawn once and tried for its share of the attempts.
+- Medals: Scultore is a chisel and hammer (`chisel`), Esploratore a black and white wind rose (`windRose`); they replace the column and the compass. Liutaio is a black f-hole with round eyes, Ad Parnassum a snowy mountain in its own colours with a halo behind and in front of the top. The theme badges are in the order of the theme dropdown (tested).
 - Canon theory page: examples for three and four voices too (`canonExamples.ts`); every example is one scrolling line that opens at the wrong note.

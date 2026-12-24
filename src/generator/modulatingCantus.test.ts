@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { cantusFirmusOf, key, parsePitchClass, sameKey, tonalityAt, type Tonality } from '../core';
+import { cantusFirmusOf, diatonicIndex, key, parsePitchClass, sameKey, scalePitchClasses, tonalityAt, tonicOf, type Tonality } from '../core';
+import { raisedLeadingTone } from '../rules';
 import { checkCantusFirmusIn } from '../rules/ruleBook';
 import { generateCantusFirmus, GenerationError, MIN_MODULATING_LENGTH } from './cantusFirmus';
 
@@ -29,8 +30,27 @@ describe('a modulating cantus firmus', () => {
       expect(back.bar).toBeLessThanOrEqual(length - 3);
       expect(sameKey(tonalityAt(ex, length - 1), tonality)).toBe(true);
       expect(cantusFirmusOf(ex).events).toHaveLength(length);
+      // the new key is affirmed: its leading tone rises to its tonic inside the excursion
+      const line = cantusFirmusOf(ex).events.flatMap((event) => (event.kind === 'note' ? [event.pitch] : []));
+      const leading = raisedLeadingTone(away.tonality) ?? scalePitchClasses(away.tonality)[6];
+      const rises = line.slice(away.bar, back.bar - 1).some((p, i) => {
+        const next = line[away.bar + i + 1];
+        return p.step === leading?.step && p.alter === leading.alter && next?.step === tonicOf(away.tonality).step && diatonicIndex(next) === diatonicIndex(p) + 1;
+      });
+      expect(rises, line.map((p) => `${p.step}/${p.alter}`).join(' ')).toBe(true);
     }
     expect(made).toBeGreaterThanOrEqual(3);
+  });
+
+  it('goes to every key it may go to, not only to the easiest one', () => {
+    for (const [scale, count] of [['major', 3], ['minor', 2]] as const) {
+      const seen = new Set<string>();
+      for (let seed = 1; seed <= 16; seed++) {
+        const away = generateCantusFirmus({ tonality: key(parsePitchClass('A'), scale), length: 12, seed, style: 'tonal', modulate: true }).sections?.[1]?.tonality;
+        if (away) seen.add(JSON.stringify(tonicOf(away)));
+      }
+      expect(seen.size).toBe(count);
+    }
   });
 
   it('is reproducible from the seed, and refused for modal, modes or short lines', () => {

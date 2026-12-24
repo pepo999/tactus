@@ -170,6 +170,35 @@ const plain = (text: string): string => text.normalize('NFD').replace(/\p{M}/gu,
 
 export type ModeFilter = 'all' | 'major' | 'minor';
 
+/** By number: the order of the printed collection. */
+export const CHORALE_ORDERS = ['number', 'title', 'bwv'] as const;
+export type ChoraleOrder = (typeof CHORALE_ORDERS)[number];
+
+/** "36(2)/8" -> [36, 8]: the first work named, and the movement. */
+const bwvPlace = ({ bwv }: ChoraleData): [number, number] => {
+  const match = /^(\d+)[a-z]?(?:\(\d+\))?(?:\/(\d+))?/.exec(bwv);
+  return [Number(match?.[1] ?? Number.POSITIVE_INFINITY), Number(match?.[2] ?? 0)];
+};
+
+/** The chorales in another order; equal ones stay in the order of the collection. */
+export function sortChorales(chorales: readonly ChoraleData[], order: ChoraleOrder): ChoraleData[] {
+  const sorted = [...chorales];
+  if (order === 'number') return sorted.sort((a, b) => a.n - b.n);
+  if (order === 'bwv') {
+    return sorted.sort((a, b) => {
+      const [[work, movement], [otherWork, otherMovement]] = [bwvPlace(a), bwvPlace(b)];
+      return work - otherWork || movement - otherMovement || a.n - b.n;
+    });
+  }
+  // letters and spaces only: a comma or an apostrophe does not count
+  const letters = ({ title }: ChoraleData): string => plain(title).replace(/[^a-z ]/g, '');
+  const names = new Map(sorted.map((chorale) => [chorale, letters(chorale)]));
+  return sorted.sort((a, b) => {
+    const [first, second] = [names.get(a) as string, names.get(b) as string];
+    return first < second ? -1 : first > second ? 1 : a.n - b.n;
+  });
+}
+
 /** Every word searched must be in the title, the BWV number or the number in the collection. */
 export function findChorales(chorales: readonly ChoraleData[], text: string, filter: ModeFilter): ChoraleData[] {
   const words = plain(text).split(/\s+/).filter((word) => word !== '' && word !== 'bwv');

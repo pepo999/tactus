@@ -9,6 +9,8 @@ import {
   OSCILLATOR_COUNT,
   SOUND_PRESETS,
   RESONANCE_MAX,
+  REVERB_MAX_SECONDS,
+  REVERB_MIN_SECONDS,
   VIBRATO_MAX_CENTS,
   VIBRATO_MAX_RATE,
   VIBRATO_MIN_RATE,
@@ -361,16 +363,22 @@ function tuningControls(read: () => Tuning, write: (next: Tuning) => void) {
     h('p', { class: 'muted small' }, it.settings.vibrato.hint),
   ];
 
-  /** A slider of the whole sound: `show` writes the value beside it. */
-  function slider(label: string, min: number, max: number, step: number, write: (value: number) => void) {
+  /** A slider of the whole sound: `show` writes the value beside it. With `whileMoving` (the text to show) it writes only when it is let go. */
+  function slider(label: string, min: number, max: number, step: number, write: (value: number) => void, whileMoving?: (value: number) => string) {
     const value = h('span', { class: 'value' });
     const input = h('input', {
       type: 'range',
       min: String(min),
       max: String(max),
       step: String(step),
-      oninput: (event) => {
-        write(Number((event.target as HTMLInputElement).value));
+      oninput: () => {
+        if (whileMoving) value.textContent = whileMoving(Number(input.value));
+        else write(Number(input.value));
+        if (!whileMoving) showEffects();
+      },
+      onchange: () => {
+        if (!whileMoving) return;
+        write(Number(input.value));
         showEffects();
       },
     });
@@ -400,8 +408,14 @@ function tuningControls(read: () => Tuning, write: (next: Tuning) => void) {
   );
   const lfoDepth = slider(it.settings.lfo.depth, 0, 1, 0.01, (depth) => change({ lfo: { ...sound().lfo, depth } }));
   const lfoRate = slider(it.settings.lfo.rate, LFO_MIN_RATE, LFO_MAX_RATE, 0.05, (rateHz) => change({ lfo: { ...sound().lfo, rateHz } }));
+  const secondsText = (seconds: number): string => `${seconds.toFixed(1)} s`;
+  const reverbAmount = slider(it.settings.reverb.amount, 0, 1, 0.01, (amount) => change({ reverb: { ...sound().reverb, amount } }));
+  // a new length is a new room to make: once, when the slider is let go
+  const reverbSeconds = slider(it.settings.reverb.seconds, REVERB_MIN_SECONDS, REVERB_MAX_SECONDS, 0.1, (seconds) => change({ reverb: { ...sound().reverb, seconds } }), secondsText);
   function showEffects(): void {
-    const { filter, lfo } = sound();
+    const { filter, lfo, reverb } = sound();
+    reverbAmount.show(reverb.amount, reverb.amount === 0 ? it.settings.reverb.off : `${Math.round(reverb.amount * 100)}%`);
+    reverbSeconds.show(reverb.seconds, secondsText(reverb.seconds), reverb.amount > 0);
     cutoff.show(cutoffPosition(filter.cutoff), filter.cutoff >= CUTOFF_MAX ? it.settings.filter.open : `${filter.cutoff} Hz`);
     resonance.show(filter.resonance, `${filter.resonance.toFixed(1)} dB`);
     lfoTarget.value = lfo.target;
@@ -410,6 +424,7 @@ function tuningControls(read: () => Tuning, write: (next: Tuning) => void) {
   }
   const filterRows = [h('h3', {}, it.settings.filter.title), cutoff.row, resonance.row, h('p', { class: 'muted small' }, it.settings.filter.hint)];
   const lfoRows = [h('h3', {}, it.settings.lfo.title), h('label', { class: 'row' }, h('span', {}, it.settings.lfo.target), lfoTarget), lfoDepth.row, lfoRate.row, h('p', { class: 'muted small' }, it.settings.lfo.hint)];
+  const reverbRows = [h('h3', {}, it.settings.reverb.title), reverbAmount.row, reverbSeconds.row, h('p', { class: 'muted small' }, it.settings.reverb.hint)];
 
   // the oscillators as cards with bookmarks: pressing a bookmark brings that oscillator's settings to the front
   let shownOscillator = 0;
@@ -437,7 +452,7 @@ function tuningControls(read: () => Tuning, write: (next: Tuning) => void) {
   const editor = h(
     'details',
     { class: 'edit-sound', ontoggle: () => { if (editor.open !== context.settings().soundOpen) context.update({ soundOpen: editor.open }); } },
-    h('summary', {}, it.settings.editSound), oscillatorTabs, ...cards.map((c) => c.panel), ...filterRows, ...vibratoRows, ...lfoRows,
+    h('summary', {}, it.settings.editSound), oscillatorTabs, ...cards.map((c) => c.panel), ...filterRows, ...vibratoRows, ...lfoRows, ...reverbRows,
   );
   editor.open = context.settings().soundOpen;
   refresh();

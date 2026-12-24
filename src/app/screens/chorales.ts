@@ -3,7 +3,7 @@
  * which can be hidden to guess them, and listening to all the voices or to some. A place to study: nothing is judged or recorded.
  */
 import { playbackEvents, toSeconds, withBreaths, type Voice } from '../../core';
-import { finalOf, findChorales, homeKey, isMajor, loadChorales, modeOf, pitchClassOf, readChorale, signatureKey, type ChoraleData, type KeyName, type ModeFilter } from '../bachChorales';
+import { CHORALE_ORDERS, finalOf, findChorales, homeKey, isMajor, loadChorales, modeOf, pitchClassOf, readChorale, signatureKey, sortChorales, type ChoraleData, type ChoraleOrder, type KeyName, type ModeFilter } from '../bachChorales';
 import type { AppContext, Screen } from '../context';
 import { h } from '../dom';
 import { icon } from '../icons';
@@ -48,10 +48,19 @@ export const choralesScreen: Screen = (context) => {
       show();
     } }, it.chorales.filters[value]),
   );
-  const found = (): ChoraleData[] => findChorales(chorales, search.value, filter);
+  const order = h(
+    'select',
+    { 'aria-label': it.chorales.order, onchange: () => {
+      context.update({ choraleOrder: order.value as ChoraleOrder });
+      show();
+    } },
+    ...CHORALE_ORDERS.map((value) => h('option', { value }, it.chorales.orders[value])),
+  );
+  order.value = context.settings().choraleOrder;
+  const found = (): ChoraleData[] => sortChorales(findChorales(chorales, search.value, filter), context.settings().choraleOrder);
   const open = (chorale: ChoraleData): void => context.open(choraleScreen(chorale));
   /** One of those in the list, so a search or a filter narrows the choice. */
-  const random = h('button', { class: 'chip', disabled: '', onclick: () => {
+  const random = h('button', { class: 'chip', disabled: '', title: it.chorales.randomHint, onclick: () => {
     const all = found();
     const chosen = all[Math.floor(Math.random() * all.length)];
     if (chosen) open(chosen);
@@ -96,7 +105,7 @@ export const choralesScreen: Screen = (context) => {
       pageButtons(context, { help: () => ({ id: 'chorales', title: it.chorales.title }) }),
     ),
     h('section', { class: 'card' }, search, h('div', { class: 'chips chorale-filters' }, ...filters, random)),
-    h('section', { class: 'card' }, status, list),
+    h('section', { class: 'card' }, h('div', { class: 'chorale-head' }, status, order), list),
     h('p', { class: 'muted small' }, it.chorales.credit),
   );
 };
@@ -134,7 +143,7 @@ export const choraleScreen = (data: ChoraleData): Screen => (context: AppContext
   const stopButton = transportButton('stop', it.exercise.stop, () => player.stop());
 
   const voiceButtons = it.exercise.voiceNames[4]!.map((name, voice) =>
-    h('button', { class: 'chip', onclick: () => {
+    h('button', { class: 'chip', 'aria-label': name, title: name, onclick: () => {
       if (heard.has(voice)) heard.delete(voice);
       else heard.add(voice);
       // while it plays the change is heard at once, from the same place
@@ -142,7 +151,7 @@ export const choraleScreen = (data: ChoraleData): Screen => (context: AppContext
       if (playing) player.pause();
       if (playing && heard.size > 0) play();
       updateControls();
-    } }, name),
+    } }, 'SATB'[voice] as string),
   );
   const numeralsButton = h('button', { class: 'tool numerals-toggle', 'aria-label': it.chorales.numerals, title: it.chorales.numerals, onclick: () => {
     context.update({ choraleNumerals: !context.settings().choraleNumerals });
@@ -182,7 +191,14 @@ export const choraleScreen = (data: ChoraleData): Screen => (context: AppContext
       h('div', { class: 'sheet-top' }, h('p', { class: 'muted small' }, source), h('span', { class: 'sheet-buttons' }, numeralsButton, pdfButton(view.model, () => ({ title: data.title, lines: [source] })))),
       h('div', { class: 'sheet' }, view.mount(player.playhead)),
     ),
-    h('section', { class: 'card' }, h('p', { class: 'muted small' }, it.chorales.voices), h('div', { class: 'chips chorale-voices' }, ...voiceButtons), tempoControl(context, tempoAccess(context, () => TEMPO_KEY), true, tempoUnitAccess(context, () => TEMPO_KEY))),
+    h(
+      'section',
+      { class: 'card chorale-listening' },
+      h('p', { class: 'muted small' }, it.chorales.voices),
+      h('div', { class: 'chips chorale-voices' }, ...voiceButtons),
+      h('p', { class: 'muted small' }, it.tempo.label),
+      tempoControl(context, tempoAccess(context, () => TEMPO_KEY), false, tempoUnitAccess(context, () => TEMPO_KEY)),
+    ),
     h('p', { class: 'muted small' }, it.chorales.credit),
     h('div', { class: 'bottom-bar check-bar' }, h('div', { class: 'chips play' }, playButton, pauseButton, stopButton)),
   );

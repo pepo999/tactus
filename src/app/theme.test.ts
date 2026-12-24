@@ -17,7 +17,7 @@ const contrast = (a: readonly number[], b: readonly number[]): number => {
 
 describe('themes', () => {
   it('has a badge for each', () => {
-    expect(THEME_BADGES.map(({ theme }) => theme).sort()).toEqual([...THEME_IDS].sort());
+    expect(THEME_BADGES.map(({ theme }) => theme)).toEqual([...THEME_IDS]); // in the order of the dropdown (owner)
   });
 
   it('can be read: every colour of text on the cards and on the buttons', () => {

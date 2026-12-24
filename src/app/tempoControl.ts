@@ -28,18 +28,21 @@ export function tempoUnitAccess(context: AppContext, keyOf: () => string): UnitA
   };
 }
 
+/** Where a kind of music starts from a tempo of its own (owner's request); the others start from the general tempo. */
+const FIRST_TEMPOS: Readonly<Record<string, number>> = { chorales: 40 };
+const savedTempo = (context: AppContext, key: string): number => context.settings().tempos[key] ?? FIRST_TEMPOS[key] ?? context.settings().tempo;
+
 /** The tempo number saved for a kind of exercise (owner's request: each exercise keeps its own); a new one starts from the general tempo. */
 export function tempoAccess(context: AppContext, keyOf: () => string): TempoAccess {
   return {
-    get: () => context.settings().tempos[keyOf()] ?? context.settings().tempo,
+    get: () => savedTempo(context, keyOf()),
     set: (tempo) => context.update({ tempos: { ...context.settings().tempos, [keyOf()]: tempo } }),
   };
 }
 
 /** The tempo to play at, in quarter notes per minute: the tempo number of this kind of exercise counted on its unit. */
 export function playbackTempo(context: AppContext, key: string): number {
-  const settings = context.settings();
-  return quarterTempo(settings.tempos[key] ?? settings.tempo, settings.tempoUnits[key] ?? DEFAULT_TEMPO_UNIT);
+  return quarterTempo(savedTempo(context, key), context.settings().tempoUnits[key] ?? DEFAULT_TEMPO_UNIT);
 }
 
 /** Fire this on the control's element when the unit it shows may have changed (e.g. another species was chosen). */

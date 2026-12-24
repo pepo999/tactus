@@ -230,7 +230,7 @@ export const transcribeScreen: Screen = (context) => {
   }
 
   async function startRecording(resume = false): Promise<void> {
-    stopPlayback();
+    stopPlayback(true);
     player.stop();
     say();
     if (!resume) {

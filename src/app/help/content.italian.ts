@@ -249,7 +249,8 @@ export const HELP: Readonly<Record<HelpId, readonly HelpSection[]>> = {
       heading: 'Scegliere un corale',
       items: [
         'Sono 369, interi. Cerca per titolo (anche senza accenti), per numero BWV o per numero della raccolta.',
-        '“Maggiori” e “Minori” riducono la lista. “Un corale a caso” sceglie tra quelli che vedi.',
+        '“Maggiori” e “Minori” riducono la lista. “Casuale” ne apre uno tra quelli che vedi.',
+        'A destra del numero di corali scegli l’ordine: per numero (quello della raccolta stampata), per titolo o per BWV.',
       ],
     },
     {

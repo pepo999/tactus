@@ -12,6 +12,7 @@ export * from './playback';
 export * from './tuning';
 export * from './envelope';
 export * from './soundSettings';
+export * from './reverb';
 export * from './metronome';
 export * from './voiceRanges';
 export * from './progress';

@@ -1542,16 +1542,17 @@ details[open] > summary {
   color: #000;
   font-family: 'Source Serif 4', serif;
 }
-#print-root h1 { font-size: 1.5rem; margin: 0 0 0.3rem; }
-#print-root .print-line { margin: 0 0 0.2rem; font-size: 0.85rem; color: #333; }
-#print-root .print-sheet { margin: 1rem 0; }
-#print-root .print-foot { font-size: 0.7rem; color: #666; margin-top: 1rem; }
+#print-root h1 { font-size: 1.35rem; line-height: 1.2; margin: 0 0 0.2rem; }
+#print-root .print-line { margin: 0; font-size: 0.85rem; color: #333; }
+#print-root .print-page { break-inside: avoid; }
+#print-root .print-page svg { display: block; margin: 0 auto; }
+#print-root .print-foot { font-size: 0.7rem; color: #666; margin: 0.2rem 0 0; }
 @media print {
-  @page { margin: 14mm; }
+  @page { size: A4; margin: 12mm; }
   html, body { background: #fff !important; }
   body.printing > *:not(#print-root) { display: none !important; }
   body.printing #print-root { position: static; left: auto; width: auto; }
-  #print-root svg { width: 100% !important; height: auto !important; }
+  #print-root .print-page:not(:last-of-type) { break-after: page; }
 }
 
 /* the transcription: the shift arrows stand apart from the note values; the measure buttons sit above the sheet, on the right */
@@ -1698,10 +1699,18 @@ details[open] > summary {
 [data-theme='trippy'] .bottom-bar { background: #fbf2fb; }
 
 /* ---- Bach's chorales */
-.chorale-filters { margin-top: 0.75rem; }
+.chorale-filters { margin-top: 0.75rem; flex-wrap: nowrap; gap: 0.35rem; }
+.chorale-filters .chip { flex: 1 1 auto; padding-inline: 0.3rem; text-align: center; }
+.chorale-head { display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; }
+.chorale-head .select-menu { flex: none; width: 9rem; }
 .chorale-filters .chip.active,
 .chorale-voices .chip.active { background: var(--accent); border-color: var(--accent); color: var(--accent-text); }
-.chorale-voices { justify-content: center; margin-bottom: 0.75rem; }
+.chorale-voices { justify-content: center; }
+.chorale-voices .chip { min-width: 3rem; text-align: center; }
+.chorale-listening > p { margin: 0 0 0.6rem; text-align: center; }
+.chorale-listening > p:not(:first-child) { margin-top: 1rem; }
+.chorale-listening .tempo { margin: 0; flex-wrap: nowrap; }
+.chorale-listening .tempo .select-menu { flex: none; width: 8rem; }
 .chorale-list { margin: 0.5rem 0 0; padding: 0; list-style: none; }
 /* only the entries in view are laid out: there are 369 */
 .chorale-list li { border-top: 1px solid var(--border); content-visibility: auto; contain-intrinsic-size: auto 3.6rem; }
